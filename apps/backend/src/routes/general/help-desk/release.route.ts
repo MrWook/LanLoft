@@ -49,7 +49,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       // common cases.
       if (!(await tickets.release(ticket.id, userId))) {
         const current = await tickets.findById(ticket.id)
-        if (current?.closedAt) {
+        if (current !== null && current.closedAt !== null) {
           throw fastify.customErrors.helpDeskTicketClosed({
             origin: 'helpDeskRelease',
           })

@@ -12,6 +12,7 @@ import { renderAsyncComponent } from '~~/tests/utils/renderComponent'
 import grantPermissions from '~~/tests/utils/grantPermissions'
 import { publishLiveUpdate } from '~~/tests/utils/liveUpdates'
 import useApiCall from '~/composables/utils/useApiCall'
+import useUser from '~/composables/useUser'
 import HelpDeskPage from './help-desk.vue'
 
 vi.mock('~/composables/utils/useApiCall')
@@ -106,5 +107,63 @@ describe('help desk page', () => {
 
     await screen.findByText('Problem 9')
     expect(screen.queryByText('Problem 1')).not.toBeInTheDocument()
+  })
+
+  describe('handing a ticket back', () => {
+    beforeEach(() => {
+      grantPermissions('helpDeskMine', 'helpDeskQueue', 'helpDeskClaim')
+      useUser().user.value.userId = 6
+      queueTickets = [
+        ticket(3, {
+          status: HelpDeskStatus.CLAIMED,
+          claimer: { id: 6, displayName: 'Alyx' },
+        }),
+        ticket(4, {
+          status: HelpDeskStatus.CLAIMED,
+          claimer: { id: 7, displayName: 'Barney' },
+        }),
+      ]
+    })
+
+    it('offers it only on a ticket the user claimed', async () => {
+      await renderAsyncComponent(HelpDeskPage)
+      const queue = await screen.findByTestId('help-desk-queue')
+      await within(queue).findByText('Problem 3')
+
+      const cards = within(queue).getAllByTestId('help-desk-ticket')
+      expect(
+        within(cards[0]).getByTestId('help-desk-release'),
+      ).toBeInTheDocument()
+      expect(
+        within(cards[1]).queryByTestId('help-desk-release'),
+      ).not.toBeInTheDocument()
+    })
+
+    it('does not offer it without the claim permission', async () => {
+      grantPermissions('helpDeskMine', 'helpDeskQueue')
+      await renderAsyncComponent(HelpDeskPage)
+      const queue = await screen.findByTestId('help-desk-queue')
+      await within(queue).findByText('Problem 3')
+
+      expect(
+        within(queue).queryByTestId('help-desk-release'),
+      ).not.toBeInTheDocument()
+    })
+
+    it('hands the ticket back', async () => {
+      await renderAsyncComponent(HelpDeskPage)
+      const queue = await screen.findByTestId('help-desk-queue')
+      await within(queue).findByText('Problem 3')
+
+      await userEvent.click(within(queue).getByTestId('help-desk-release'))
+
+      await waitFor(() => {
+        expect(useApiCall).toHaveBeenCalledWith(
+          '/general/help-desk/3/release',
+          { method: 'post' },
+          expect.any(String),
+        )
+      })
+    })
   })
 })

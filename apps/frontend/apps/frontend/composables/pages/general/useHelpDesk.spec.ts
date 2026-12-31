@@ -101,4 +101,32 @@ describe('useHelpDesk', () => {
 
     expect(useApiCall).toHaveBeenCalledTimes(1)
   })
+
+  it('hands a ticket back, reloads and shows the release toast', async () => {
+    grantPermissions('helpDeskQueue', 'helpDeskClaim')
+    vi.mocked(useApiCall).mockImplementation(async (_url, options) =>
+      options?.method === 'post' ? { ok: true } : { tickets: [ticket(3)] },
+    )
+    const $helpDesk = useHelpDesk()
+
+    expect(await $helpDesk.release(3)).toBe(true)
+    await nextTick()
+
+    expect(useApiCall).toHaveBeenCalledWith(
+      '/general/help-desk/3/release',
+      { method: 'post' },
+      'pages.helpDesk.messages.release',
+    )
+    expect($helpDesk.queue.value).toEqual([ticket(3)])
+  })
+
+  it('does not reload when a release fails', async () => {
+    grantPermissions('helpDeskQueue', 'helpDeskClaim')
+    vi.mocked(useApiCall).mockResolvedValue(null)
+    const $helpDesk = useHelpDesk()
+
+    expect(await $helpDesk.release(3)).toBe(false)
+
+    expect(useApiCall).toHaveBeenCalledTimes(1)
+  })
 })

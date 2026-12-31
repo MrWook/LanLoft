@@ -26,7 +26,11 @@ const openTicket: HelpDeskTicketEntry = {
 
 const render = (
   ticket: HelpDeskTicketEntry,
-  props: { canClaim?: boolean; canClose?: boolean } = {},
+  props: {
+    canClaim?: boolean
+    canRelease?: boolean
+    canClose?: boolean
+  } = {},
 ) =>
   renderComponent(HelpDeskTicketCard, {
     props: { canClaim: false, canClose: false, ticket, ...props },
@@ -94,5 +98,28 @@ describe('HelpDeskTicketCard', () => {
 
     render({ ...openTicket, status: HelpDeskStatus.CLOSED }, { canClose: true })
     expect(screen.queryByTestId('help-desk-close')).not.toBeInTheDocument()
+  })
+
+  it('offers release only on a claimed ticket with canRelease', async () => {
+    const claimed = {
+      ...openTicket,
+      status: HelpDeskStatus.CLAIMED,
+      claimer: { id: 2, displayName: 'Alyx' },
+    }
+    const view = render(claimed, { canRelease: true })
+    await userEvent.click(screen.getByTestId('help-desk-release'))
+    expect(view.emitted().release).toHaveLength(1)
+    view.unmount()
+
+    render(claimed)
+    expect(screen.queryByTestId('help-desk-release')).not.toBeInTheDocument()
+    document.body.innerHTML = ''
+
+    render(openTicket, { canRelease: true })
+    expect(screen.queryByTestId('help-desk-release')).not.toBeInTheDocument()
+    document.body.innerHTML = ''
+
+    render({ ...claimed, status: HelpDeskStatus.CLOSED }, { canRelease: true })
+    expect(screen.queryByTestId('help-desk-release')).not.toBeInTheDocument()
   })
 })
