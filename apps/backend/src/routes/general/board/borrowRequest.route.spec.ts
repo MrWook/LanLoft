@@ -13,7 +13,6 @@ import {
 } from '../../../../tests/tournament/routeHarness'
 import { OTHER_ATTENDEE, boardPost } from '../../../../tests/board/fixtures'
 import setupFastify from '../../../../tests/setup/setupFastify'
-import registerRateLimit from '../../../../tests/setup/registerRateLimit'
 import borrowRequestRoute from './borrowRequest.route'
 
 const request = (user: typeof ATTENDEE | null = OTHER_ATTENDEE) =>
@@ -31,10 +30,6 @@ describe('POST /general/board/:id/borrow-request', () => {
         config: {
           name: 'boardBorrowRequest',
           isPermissionNeeded: true,
-          rateLimit: expect.objectContaining({
-            max: 1,
-            timeWindow: '5 minutes',
-          }),
         },
       },
     ])
@@ -132,7 +127,6 @@ describe('POST /general/board/:id/borrow-request', () => {
       .spyOn(Notifier.prototype, 'notify')
       .mockResolvedValue(true)
     const app = await setupFastify()
-    await registerRateLimit(app)
     let user = OTHER_ATTENDEE
     app.addHook('onRequest', async (req) => {
       req.user = user
@@ -150,5 +144,26 @@ describe('POST /general/board/:id/borrow-request', () => {
     user = { ...OTHER_ATTENDEE, userId: 7 }
     expect((await ask(3)).statusCode).toBe(200)
     expect(notifyMock).toHaveBeenCalledTimes(3)
+  })
+
+  it('should not start the cooldown with a refused request', async () => {
+    const findByIdMock = vi
+      .spyOn(BoardPostsRepository.prototype, 'findById')
+      .mockResolvedValue(boardPost({ kind: BoardPostKind.OFFER }))
+    vi.spyOn(UsersRepository.prototype, 'findById').mockResolvedValue(
+      storedUser({ id: 6, username: 'user2' }),
+    )
+    vi.spyOn(Notifier.prototype, 'notify').mockResolvedValue(true)
+    const app = await setupFastify()
+    app.addHook('onRequest', async (req) => {
+      req.user = OTHER_ATTENDEE
+    })
+    app.register(borrowRequestRoute, { prefix: '/board' })
+    const ask = async () =>
+      await app.inject({ method: 'POST', url: '/board/3/borrow-request' })
+
+    expect((await ask()).statusCode).toBe(400)
+    findByIdMock.mockResolvedValue(boardPost())
+    expect((await ask()).statusCode).toBe(200)
   })
 })

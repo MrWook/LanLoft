@@ -7,8 +7,15 @@ import {
 import BoardPostsRepository from '../../../db/repository/BoardPosts'
 import UsersRepository from '../../../db/repository/Users'
 import { NotificationKey } from '../../../services/notifications/messages'
+import Cooldowns from './helper/Cooldowns'
+
+const BORROW_REQUEST_COOLDOWN_MS = 5 * 60 * 1000
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
+  // Every request pings the owner, so one asker may ask for one post once in five minutes. Only a request that passed
+  // the checks starts the cooldown, so a refused one (an unknown post, one already lent) doesn't block the real one,
+  // as a rate limit that counts every request would.
+  const cooldowns = new Cooldowns(BORROW_REQUEST_COOLDOWN_MS)
   const schema = {
     description:
       'Ask the owner of a free lend post to lend it, which sends them a notification',
@@ -28,16 +35,6 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       config: {
         isPermissionNeeded: true,
         name: 'boardBorrowRequest',
-        // Every request pings the owner, so one asker may ask for one post once in five minutes. The in-process rate
-        // limit keyed by asker and post does this without a table of requests: the cooldown is lost on a restart,
-        // which at worst allows one more ping. The authentication hook runs before the one of the limit, so the user
-        // is known here.
-        rateLimit: {
-          max: 1,
-          timeWindow: '5 minutes',
-          keyGenerator: (request) =>
-            `borrow-request-${request.user?.userId.toString() ?? request.ip}-${String((request.params as { id?: unknown }).id)}`,
-        },
       },
     },
     async (request) => {
@@ -56,6 +53,16 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         post.userId === userId
       ) {
         throw fastify.customErrors.boardLendInvalid({
+          origin: 'boardBorrowRequest',
+        })
+      }
+
+      if (
+        !cooldowns.tryStart(
+          `${userId.toString()}-${request.params.id.toString()}`,
+        )
+      ) {
+        throw fastify.customErrors.tooManyRequests({
           origin: 'boardBorrowRequest',
         })
       }
