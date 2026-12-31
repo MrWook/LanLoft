@@ -227,6 +227,7 @@ import {
 import DialogEditAdd from '~/components/dialogs/DialogEditAdd.vue'
 import useFormRules from '~/composables/utils/useFormRules'
 import useModelWrapper from '~/composables/utils/useModelWrapper'
+import useFillOnOpen from '~/composables/utils/useFillOnOpen'
 import useDuty from '~/composables/pages/general/useDuty'
 import useTimeZone from '~/composables/useTimeZone'
 import useSettings from '~/composables/useSettings'
@@ -461,11 +462,6 @@ watch(
   (isOpen) => {
     if (isOpen) {
       void loadUsers()
-      // the default start is the next hour, which a dialog left alive since an earlier opening has outlived
-      if (!props.data) {
-        model.value = createEmptyForm()
-        resetSeries()
-      }
     }
   },
   { immediate: true },
@@ -581,21 +577,20 @@ const onSave = async () => {
   }
 }
 
-watch(
-  () => props.data,
-  (shift) => {
-    model.value = shift
-      ? {
-          title: shift.title,
-          userId: shift.user?.id ?? null,
-          start: toLocalDateTime(new Date(shift.start)),
-          end: toLocalDateTime(new Date(shift.end)),
-          note: shift.note ?? '',
-        }
-      : createEmptyForm()
-  },
-  { immediate: true },
-)
+// Each opening starts from the shift, so an edit a cancel discarded never comes back with the next save, or from an
+// empty form, whose default start is the next hour, which a dialog left alive since an earlier opening has outlived.
+useFillOnOpen(props, (shift) => {
+  resetSeries()
+  model.value = shift
+    ? {
+        title: shift.title,
+        userId: shift.user?.id ?? null,
+        start: toLocalDateTime(new Date(shift.start)),
+        end: toLocalDateTime(new Date(shift.end)),
+        note: shift.note ?? '',
+      }
+    : createEmptyForm()
+})
 
 const onEdit = async () => {
   if (!(new Date(model.value.end) > new Date(model.value.start))) {

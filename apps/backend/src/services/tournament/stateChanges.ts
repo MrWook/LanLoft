@@ -130,11 +130,13 @@ export const startTournament = (
   }
 }
 
-const statusAfterReset = (team: StateTeam) => {
+// A team that lost members while it played (a deleted user stays out of its team) is only registered again, as the
+// check-in refuses an incomplete team and the start would leave it out without anyone being told to check in again
+const statusAfterReset = (team: StateTeam, minTeamSize: number) => {
   switch (team.status) {
     case PLAYING:
     case WITHDRAWN:
-      return CHECKED_IN
+      return team.memberUserIds.length >= minTeamSize ? CHECKED_IN : REGISTERED
     case NOT_STARTED:
       return REGISTERED
     default:
@@ -142,20 +144,27 @@ const statusAfterReset = (team: StateTeam) => {
   }
 }
 
-// Takes the tournament back to the check-in: no matches, the teams that played checked in and keeping their seeds
+// Takes the tournament back to the check-in: no matches, the complete teams that played checked in and keeping their
+// seeds. A team without members, which stayed only because its matches needed it, goes, so it takes no place.
 export const resetTournament = (state: TournamentState): StateChange => {
   if (state.status !== RUNNING && state.status !== TournamentStatus.DONE) {
     throw new TournamentError(ErrorCodes.tournamentNotRunning)
   }
 
+  const isEmpty = (team: StateTeam) => team.memberUserIds.length === 0
+  const removedTeamIds = state.teams.filter(isEmpty).map((team) => team.id)
+
   return {
     status: CHECK_IN,
     matches: [],
-    teams: state.teams.map((team) => ({
-      id: team.id,
-      status: statusAfterReset(team),
-      seed: team.seed,
-    })),
+    teams: state.teams
+      .filter((team) => !isEmpty(team))
+      .map((team) => ({
+        id: team.id,
+        status: statusAfterReset(team, state.minTeamSize),
+        seed: team.seed,
+      })),
+    ...(removedTeamIds.length ? { removedTeamIds } : {}),
   }
 }
 

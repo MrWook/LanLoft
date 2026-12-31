@@ -1290,6 +1290,27 @@ describe('TournamentMatchesRepository', () => {
       )
     })
 
+    it('should register an incomplete team and delete an empty one on a reset', async () => {
+      const { tournament, teams } = await seedRunning(4, 2)
+      const [complete, incomplete, empty, other] = teams
+      await usersRepository.deleteEntry(incomplete.userIds[1])
+      await usersRepository.deleteEntry(empty.userIds[0])
+      await usersRepository.deleteEntry(empty.userIds[1])
+
+      await repository.applyChange(tournament.id, resetTournament, CONFIRM)
+
+      expect(
+        (await tournamentRepository.findTeamRows(tournament.id)).map((team) => [
+          team.id,
+          team.status,
+        ]),
+      ).toEqual([
+        [complete.id, TournamentTeamStatus.CHECKED_IN],
+        [incomplete.id, TournamentTeamStatus.REGISTERED],
+        [other.id, TournamentTeamStatus.CHECKED_IN],
+      ])
+    })
+
     it('should draw the playoffs again after a correction of a group result and link the new matches', async () => {
       const { tournament } = await seedRunning(6, 1, {
         mode: TournamentMode.GROUPS_PLAYOFFS,

@@ -236,6 +236,17 @@ describe('DialogPoll', () => {
       expect(screen.getByRole('button', { name: 'form.edit' })).toBeVisible()
     })
 
+    it('should drop an edit a cancel discarded when the same poll opens again', async () => {
+      const view = renderDialog(poll)
+      await userEvent.clear(getTitle())
+      await userEvent.type(getTitle(), 'Changed')
+
+      await view.rerender({ modelValue: false, data: poll })
+      await view.rerender({ modelValue: true, data: poll })
+
+      expect(getTitle()).toHaveValue('Next game?')
+    })
+
     it('should send the kept items with their ids and the new ones without', async () => {
       apiUpdate.mockResolvedValue({ id: 4 })
       const view = renderDialog(poll)

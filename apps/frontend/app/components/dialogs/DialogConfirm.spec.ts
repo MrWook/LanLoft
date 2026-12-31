@@ -141,6 +141,24 @@ describe('DialogConfirm', () => {
     expect(view.emitted('update:modelValue')).toEqual([[false]])
   })
 
+  it('should confirm once on a double click and again after it opened again', async () => {
+    const data = { id: 7 }
+    const view = renderComponent(DialogConfirm, {
+      props: { modelValue: true, data },
+    })
+    const button = await screen.findByRole('button', { name: 'form.delete' })
+
+    await userEvent.dblClick(button)
+    expect(view.emitted('confirm')).toEqual([[data]])
+
+    await view.rerender({ modelValue: false, data })
+    await view.rerender({ modelValue: true, data })
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'form.delete' }),
+    )
+    expect(view.emitted('confirm')).toEqual([[data], [data]])
+  })
+
   it('should close without confirming on cancel', async () => {
     const view = renderComponent(DialogConfirm, {
       props: { modelValue: true, data: { id: 7 } },

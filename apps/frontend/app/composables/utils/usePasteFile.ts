@@ -14,7 +14,9 @@ interface UpdateModelOptions {
 }
 
 interface FileLoopOptions {
-  event: ClipboardEvent
+  element: EventTarget | null
+  file: File
+  filename: string
   model: Ref<string>
 }
 
@@ -67,21 +69,19 @@ const usePasteFile = () => {
     return null
   }
 
-  const fileLoop = async ({ event, model }: FileLoopOptions, index: number) => {
-    const { clipboardData } = event
-    if (!clipboardData) {
-      return
-    }
-    const file = clipboardData.files[index]
-    const filename = clipboardData.getData('Text')
-
+  const fileLoop = async ({
+    element,
+    file,
+    filename,
+    model,
+  }: FileLoopOptions) => {
     const result = await uploadMarkdownFile({
       file,
       filename,
     })
     if (result) {
       updateModel({
-        element: event.target,
+        element,
         model,
         result,
       })
@@ -92,23 +92,21 @@ const usePasteFile = () => {
     if (!event.clipboardData) {
       return
     }
-    const amountOfFiles = event.clipboardData.files.length
-    if (amountOfFiles < 1) {
+    // The browser empties the clipboard data once the paste event is over, which the first upload outlasts, so the
+    // files and the text are copied before it.
+    const files = Array.from(event.clipboardData.files)
+    if (files.length < 1) {
       return
     }
+    const filename = event.clipboardData.getData('Text')
+    const element = event.target
     // actually typing on the element, stop paste progation to outside paste handler
     event.stopPropagation()
     // intercept paste and format the text
     event.preventDefault()
 
-    for (let i = 0; i < event.clipboardData.files.length; i += 1) {
-      await fileLoop(
-        {
-          event,
-          model,
-        },
-        i,
-      )
+    for (const file of files) {
+      await fileLoop({ element, file, filename, model })
     }
   }
 

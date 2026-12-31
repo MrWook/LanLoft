@@ -122,7 +122,15 @@ export default function useBoard() {
     usePendingIds<number>()
   // Each request pushes to the owner and the backend holds a second one back for a few minutes only, so the page marks
   // a sent request as asked for the rest of the visit instead of offering it again.
-  const askedIds = useState<number[]>('board-borrow-asked', () => [])
+  // The marks belong to the user who asked, so the next user of the tab, after a logout or a login over an expired
+  // session, can ask for the same things.
+  const asked = useState<{ userId: number | null; ids: readonly number[] }>(
+    'board-borrow-asked',
+    () => ({ userId: null, ids: [] }),
+  )
+  const askedIds = computed(() =>
+    asked.value.userId === user.value.userId ? asked.value.ids : [],
+  )
   const isBorrowRequested = (id: number) => askedIds.value.includes(id)
   const requestBorrow = async (id: number) => {
     return await runBorrowRequest(id, async () => {
@@ -133,7 +141,10 @@ export default function useBoard() {
       )
       const isSent = Boolean(response)
       if (isSent && !isBorrowRequested(id)) {
-        askedIds.value = [...askedIds.value, id]
+        asked.value = {
+          userId: user.value.userId,
+          ids: [...askedIds.value, id],
+        }
       }
       return isSent
     })

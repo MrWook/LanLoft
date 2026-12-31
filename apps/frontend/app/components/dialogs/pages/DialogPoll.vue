@@ -132,6 +132,7 @@ import { addHours, format } from 'date-fns'
 import DialogEditAdd from '~/components/dialogs/DialogEditAdd.vue'
 import useFormRules from '~/composables/utils/useFormRules'
 import useModelWrapper from '~/composables/utils/useModelWrapper'
+import useFillOnOpen from '~/composables/utils/useFillOnOpen'
 import usePolls from '~/composables/pages/general/usePolls'
 import type { PollEntry } from '@repo/shared/src/api/general/poll/listPolls.schema'
 import {
@@ -199,13 +200,6 @@ const resetForm = () => {
   model.value = createEmptyForm()
 }
 
-// the default end is set when the form is reset, an hour later it may have passed while the page stayed open
-watch(isDialogOpen, (isOpen) => {
-  if (isOpen && !isEdit.value && new Date(model.value.expires) <= new Date()) {
-    model.value.expires = createEmptyForm().expires
-  }
-})
-
 // the server refuses names of only spaces as well
 const ruleRequireText = (value: string) => ruleRequire(value.trim())
 // a new poll ends in the future, an edited one may have ended already
@@ -261,24 +255,21 @@ const onSave = async () => {
   }
 }
 
-// Edit
-watch(
-  () => props.data,
-  (newModelData) => {
-    if (newModelData) {
-      model.value = {
-        title: newModelData.title,
-        description: newModelData.description,
-        expires: toLocalDateTime(new Date(newModelData.expires)),
-        multiSelect: newModelData.multiSelect,
-        items: newModelData.items.map((item) => createItem(item.name, item.id)),
-      }
-    } else {
-      resetForm()
+// Each opening starts from the poll, or from an empty form whose default end is an hour from now, so an edit a cancel
+// discarded never comes back with the next save
+useFillOnOpen(props, (data) => {
+  if (data) {
+    model.value = {
+      title: data.title,
+      description: data.description,
+      expires: toLocalDateTime(new Date(data.expires)),
+      multiSelect: data.multiSelect,
+      items: data.items.map((item) => createItem(item.name, item.id)),
     }
-  },
-  { immediate: true },
-)
+  } else {
+    resetForm()
+  }
+})
 
 const onEdit = async () => {
   const { data } = props

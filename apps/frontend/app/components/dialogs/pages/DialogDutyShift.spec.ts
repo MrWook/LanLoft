@@ -154,6 +154,20 @@ describe('DialogDutyShift', () => {
     expect(view.emitted('edit')).toBeUndefined()
   })
 
+  it('drops an edit a cancel discarded when the same shift opens again', async () => {
+    const view = renderComponent(DialogDutyShift, {
+      props: { modelValue: true, data: shift },
+    })
+    const title = screen.getByLabelText('pages.duty.dialog.title')
+    await userEvent.clear(title)
+    await userEvent.type(title, 'Bar')
+
+    await view.rerender({ modelValue: false, data: shift })
+    await view.rerender({ modelValue: true, data: shift })
+
+    expect(screen.getByLabelText('pages.duty.dialog.title')).toHaveValue('Door')
+  })
+
   it('offers the users of the duty route', async () => {
     apiUsers.mockResolvedValue([
       { id: 2, displayName: 'Alyx' },

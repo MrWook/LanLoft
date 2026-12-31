@@ -69,6 +69,8 @@ tournament moves it on:
 
 **Add team** adds a team yourself, e.g. for a guest without an account. **Back to draft** and **Reset** undo a step;
 **Back to draft** asks first, since attendees then no longer see the tournament. The teams and their check-ins stay.
+After **Reset**, a team that lost players during the tournament (an account was deleted) has to check in again, and a
+team left without players is removed.
 
 A team with fewer players than the minimum is marked **Incomplete** and says how many it needs; it isn't drawn into the
 bracket. Until the tournament starts, the **Matches** and **Standings** tabs are off, and the page says they follow

@@ -56,7 +56,7 @@ export type AfterTournamentChange = (
   applied: AppliedTournamentChange,
 ) => Promise<void>
 
-// The state a change leaves: the teams it names replace theirs, the matches it gives replace all
+// The state a change leaves: the teams it names replace theirs, the ones it removes go, the matches it gives replace all
 const stateAfter = (
   state: TournamentState,
   change: StateChange,
@@ -64,16 +64,19 @@ const stateAfter = (
   const changedTeams = new Map(
     (change.teams ?? []).map((team) => [team.id, team]),
   )
+  const removedTeamIds = new Set(change.removedTeamIds)
 
   return {
     ...state,
     status: change.status ?? state.status,
-    teams: state.teams.map((team) => {
-      const changed = changedTeams.get(team.id)
-      return changed === undefined
-        ? team
-        : { ...team, status: changed.status, seed: changed.seed }
-    }),
+    teams: state.teams
+      .filter((team) => !removedTeamIds.has(team.id))
+      .map((team) => {
+        const changed = changedTeams.get(team.id)
+        return changed === undefined
+          ? team
+          : { ...team, status: changed.status, seed: changed.seed }
+      }),
     matches: change.matches ?? state.matches,
   }
 }
@@ -422,6 +425,19 @@ class TournamentMatchesRepository {
         .where(
           and(
             eq(tournamentTeamsTable.id, team.id),
+            eq(tournamentTeamsTable.tournamentId, tournamentId),
+          ),
+        )
+        .execute()
+    }
+
+    // Their members and places in matches go with them (onDelete cascade)
+    if (change.removedTeamIds?.length) {
+      await transaction
+        .delete(tournamentTeamsTable)
+        .where(
+          and(
+            inArray(tournamentTeamsTable.id, change.removedTeamIds),
             eq(tournamentTeamsTable.tournamentId, tournamentId),
           ),
         )

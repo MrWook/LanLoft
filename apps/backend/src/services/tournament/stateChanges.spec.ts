@@ -338,6 +338,30 @@ describe('resetTournament', () => {
     ).toEqual([{ id: 101, status: CHECKED_IN, seed: 1 }])
   })
 
+  it('registers a team that lost members while it played and removes an empty one', () => {
+    const state = openState(
+      [
+        teamOf(101, 2, PLAYING, 1),
+        teamOf(102, 1, PLAYING, 2),
+        teamOf(103, 1, WITHDRAWN, 3),
+        teamOf(104, 0, PLAYING, 4),
+        teamOf(105, 0, NOT_STARTED),
+      ],
+      RUNNING,
+    )
+
+    expect(resetTournament(state)).toEqual({
+      status: CHECK_IN,
+      matches: [],
+      teams: [
+        { id: 101, status: CHECKED_IN, seed: 1 },
+        { id: 102, status: REGISTERED, seed: 2 },
+        { id: 103, status: REGISTERED, seed: 3 },
+      ],
+      removedTeamIds: [104, 105],
+    })
+  })
+
   it.each([DRAFT, REGISTRATION, CHECK_IN])(
     'refuses to reset a %s tournament',
     (status) => {
