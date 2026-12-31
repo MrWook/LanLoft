@@ -12,5 +12,6 @@ export const dutyShiftRow = (
   start: new Date('2026-11-21T10:00:00.000Z'),
   end: new Date('2026-11-21T12:00:00.000Z'),
   note: 'Bring the cash box',
+  offeredAt: null,
   ...overrides,
 })

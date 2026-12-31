@@ -20,6 +20,8 @@ const dutyShiftsTable = mysqlTable(
     start: datetime('start', { mode: 'date' }).notNull(),
     end: datetime('end', { mode: 'date' }).notNull(),
     note: varchar('note', { length: 255 }),
+    // Set while the holder offers the shift for someone else to take
+    offeredAt: datetime('offeredAt', { mode: 'date' }),
   },
   (table) => [
     index('dutyShifts_userId_idx').on(table.userId),

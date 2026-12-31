@@ -1,5 +1,16 @@
 import type { MySql2Database } from 'drizzle-orm/mysql2'
-import { and, asc, eq, gt, lte } from 'drizzle-orm'
+import {
+  and,
+  asc,
+  eq,
+  gt,
+  isNotNull,
+  isNull,
+  lte,
+  ne,
+  or,
+  sql,
+} from 'drizzle-orm'
 import dutyShiftsTable, { type DutyShiftsTable } from '../schema/dutyShifts'
 import usersTable from '../schema/users'
 import isMissingReference from '../isMissingReference'
@@ -21,6 +32,7 @@ export interface DutyShiftRow extends DutyShiftFields {
   id: number
   userUsername: string | null
   userNickname: string | null
+  offeredAt: Date | null
 }
 
 const rowColumns = {
@@ -32,6 +44,7 @@ const rowColumns = {
   start: dutyShiftsTable.start,
   end: dutyShiftsTable.end,
   note: dutyShiftsTable.note,
+  offeredAt: dutyShiftsTable.offeredAt,
 }
 
 class DutyShiftsRepository {
@@ -88,14 +101,80 @@ class DutyShiftsRepository {
     return result[0].insertId
   }
 
-  // False when the shift is gone, e.g. removed after the route read it
+  // False when the shift is gone, e.g. removed after the route read it.
+  // A new holder starts without an offer, while an edit that keeps the holder keeps the offer. The offer is cleared
+  // in a statement of its own, as MySQL would judge it against the new userId if both were assigned in one.
   async update(id: number, fields: DutyShiftFields): Promise<boolean> {
+    return await this.db.transaction(async (tx) => {
+      await tx
+        .update(dutyShiftsTable)
+        .set({ offeredAt: null })
+        .where(
+          and(
+            eq(dutyShiftsTable.id, id),
+            sql`NOT (${dutyShiftsTable.userId} <=> ${fields.userId})`,
+          ),
+        )
+        .execute()
+      const result = await tx
+        .update(dutyShiftsTable)
+        .set(fields)
+        .where(eq(dutyShiftsTable.id, id))
+        .execute()
+      return result[0].affectedRows > 0
+    })
+  }
+
+  // False when the user does not hold the shift or it has started. The first offer time stays on a repeated offer.
+  async offer(id: number, userId: number, now: Date): Promise<boolean> {
     const result = await this.db
       .update(dutyShiftsTable)
-      .set(fields)
-      .where(eq(dutyShiftsTable.id, id))
+      .set({
+        offeredAt: sql`COALESCE(${dutyShiftsTable.offeredAt}, ${sql.param(now, dutyShiftsTable.offeredAt)})`,
+      })
+      .where(this.heldNotStarted(id, userId, now))
       .execute()
     return result[0].affectedRows > 0
+  }
+
+  async withdraw(id: number, userId: number, now: Date): Promise<boolean> {
+    const result = await this.db
+      .update(dutyShiftsTable)
+      .set({ offeredAt: null })
+      .where(this.heldNotStarted(id, userId, now))
+      .execute()
+    return result[0].affectedRows > 0
+  }
+
+  // One conditional update decides who wins, so two takers at once can not both succeed.
+  // The holder is refused by the user condition: the connection counts matched rows, so it would match otherwise.
+  async take(id: number, userId: number, now: Date): Promise<boolean> {
+    const result = await this.db
+      .update(dutyShiftsTable)
+      .set({ userId, offeredAt: null })
+      .where(
+        and(
+          eq(dutyShiftsTable.id, id),
+          gt(dutyShiftsTable.start, now),
+          or(
+            isNull(dutyShiftsTable.userId),
+            and(
+              isNotNull(dutyShiftsTable.offeredAt),
+              ne(dutyShiftsTable.userId, userId),
+            ),
+          ),
+        ),
+      )
+      .execute()
+    return result[0].affectedRows > 0
+  }
+
+  private heldNotStarted(id: number, userId: number, now: Date) {
+    return and(
+      eq(dutyShiftsTable.id, id),
+      eq(dutyShiftsTable.userId, userId),
+      gt(dutyShiftsTable.start, now),
+    )
   }
 
   async remove(id: number): Promise<boolean> {

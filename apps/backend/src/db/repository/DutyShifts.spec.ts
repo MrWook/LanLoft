@@ -164,4 +164,128 @@ describe('DutyShiftsRepository', () => {
     expect(await repository.remove(id)).toBe(false)
     expect(await repository.update(id, shift)).toBe(false)
   })
+
+  describe('swaps', () => {
+    const before = at('08:00')
+    let otherId: number
+    let thirdId: number
+
+    beforeAll(async () => {
+      otherId = (
+        await usersRepository.seedEntry({
+          permissionGroupId,
+          nickname: 'Other',
+        })
+      ).id
+      thirdId = (
+        await usersRepository.seedEntry({
+          permissionGroupId,
+          nickname: 'Third',
+        })
+      ).id
+    })
+
+    const rowOf = async (id: number) => {
+      const rows = await repository.findAll()
+      return rows.find((row) => row.id === id)
+    }
+
+    it('lets only the holder offer a shift that has not started', async () => {
+      const shift = await seed({ userId })
+
+      expect(await repository.offer(shift.id, otherId, before)).toBe(false)
+      expect(await repository.offer(shift.id, userId, shift.start)).toBe(false)
+      expect((await rowOf(shift.id))?.offeredAt).toBeNull()
+
+      expect(await repository.offer(shift.id, userId, before)).toBe(true)
+      expect((await rowOf(shift.id))?.offeredAt).toEqual(before)
+    })
+
+    it('keeps the first offer time when a shift is offered twice', async () => {
+      const shift = await seed({ userId })
+
+      await repository.offer(shift.id, userId, before)
+      await repository.offer(shift.id, userId, at('09:00'))
+
+      expect((await rowOf(shift.id))?.offeredAt).toEqual(before)
+    })
+
+    it('withdraws an offer and then refuses a take', async () => {
+      const shift = await seed({ userId })
+      await repository.offer(shift.id, userId, before)
+
+      expect(await repository.withdraw(shift.id, otherId, before)).toBe(false)
+      expect(await repository.withdraw(shift.id, userId, before)).toBe(true)
+      expect((await rowOf(shift.id))?.offeredAt).toBeNull()
+      expect(await repository.take(shift.id, otherId, before)).toBe(false)
+    })
+
+    it('hands an offered shift to the taker and clears the offer', async () => {
+      const shift = await seed({ userId })
+      await repository.offer(shift.id, userId, before)
+
+      expect(await repository.take(shift.id, userId, before)).toBe(false)
+      expect(await repository.take(shift.id, otherId, shift.start)).toBe(false)
+      expect(await repository.take(shift.id, otherId, before)).toBe(true)
+      expect(await rowOf(shift.id)).toMatchObject({
+        userId: otherId,
+        offeredAt: null,
+      })
+      // the new holder can not take it again, as it is no longer offered
+      expect(await repository.take(shift.id, otherId, before)).toBe(false)
+    })
+
+    it('does not let a shift be taken that is held and not offered', async () => {
+      const shift = await seed({ userId })
+
+      expect(await repository.take(shift.id, otherId, before)).toBe(false)
+    })
+
+    it('lets an unassigned shift be taken, also one whose holder was deleted', async () => {
+      const unassigned = await seed()
+      expect(await repository.take(unassigned.id, otherId, before)).toBe(true)
+      expect((await rowOf(unassigned.id))?.userId).toBe(otherId)
+
+      const orphaned = await seed({ userId: null, offeredAt: before })
+      expect(await repository.take(orphaned.id, otherId, before)).toBe(true)
+      expect(await rowOf(orphaned.id)).toMatchObject({
+        userId: otherId,
+        offeredAt: null,
+      })
+    })
+
+    it('gives an offered shift to exactly one of two takers at once', async () => {
+      const shift = await seed({ userId })
+      await repository.offer(shift.id, userId, before)
+
+      const results = await Promise.all([
+        repository.take(shift.id, otherId, before),
+        repository.take(shift.id, thirdId, before),
+      ])
+
+      expect(results.filter(Boolean)).toHaveLength(1)
+      const winner = results[0] ? otherId : thirdId
+      expect((await rowOf(shift.id))?.userId).toBe(winner)
+    })
+
+    it('drops the offer when an edit changes the user and keeps it otherwise', async () => {
+      const shift = await seed({ userId, offeredAt: before })
+      const fields = {
+        title: shift.title,
+        userId,
+        start: shift.start,
+        end: shift.end,
+        note: null,
+      }
+
+      await repository.update(shift.id, { ...fields, title: 'Renamed' })
+      expect(await rowOf(shift.id)).toMatchObject({
+        title: 'Renamed',
+        offeredAt: before,
+      })
+
+      await repository.update(shift.id, { ...fields, userId: otherId })
+      expect((await rowOf(shift.id))?.offeredAt).toBeNull()
+    })
+  })
 })
