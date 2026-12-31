@@ -13,6 +13,14 @@ vi.mock('web-push', async (importOriginal) => ({
   setVapidDetails: vi.fn(),
 }))
 
+// The pair the first start generated, which the repository would read from the database.
+const stored = { publicKey: 'storedPublic', privateKey: 'storedPrivate' }
+vi.mock('../../db/repository/ServerSecrets', () => ({
+  default: class {
+    findOrCreate = vi.fn(async () => JSON.stringify(stored))
+  },
+}))
+
 const keys = {
   APP_VAPID_PUBLIC_KEY: 'public',
   APP_VAPID_PRIVATE_KEY: 'private',
@@ -56,15 +64,27 @@ describe('notifications plugin', () => {
   })
 
   it.each(Object.keys(keys))(
-    'should leave push off without %s',
+    'should fall back to the stored keys without %s',
     async (missing) => {
       const app = await setupApp({ ...keys, [missing]: '' })
 
-      expect(setVapidDetails).not.toHaveBeenCalled()
-      expect(pushOf(app.notifier)).toBeNull()
-      expect(app.pushPublicKey).toBeNull()
+      expect(setVapidDetails).toHaveBeenCalledWith(
+        missing === 'APP_VAPID_SUBJECT'
+          ? 'https://github.com/MrWook/LanLoft'
+          : 'mailto:orga@example.com',
+        'storedPublic',
+        'storedPrivate',
+      )
+      expect(pushOf(app.notifier)).toBeInstanceOf(WebPushSender)
+      expect(app.pushPublicKey).toBe('storedPublic')
     },
   )
+
+  it('should use the stored keys without any env key', async () => {
+    const app = await setupApp()
+
+    expect(app.pushPublicKey).toBe('storedPublic')
+  })
 
   it('should start with push off when the VAPID keys are malformed', async () => {
     vi.mocked(setVapidDetails).mockImplementationOnce(() => {

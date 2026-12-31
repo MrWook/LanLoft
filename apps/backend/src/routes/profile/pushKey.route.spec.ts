@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { generateVAPIDKeys } from 'web-push'
 import setupFastify from '../../../tests/setup/setupFastify'
 import createTestConfig from '../../../tests/setup/createTestConfig'
@@ -6,6 +6,14 @@ import type { Config } from '../../fastify/plugins/env'
 import pluginLiveUpdates from '../../fastify/plugins/liveUpdates'
 import pluginNotifications from '../../fastify/plugins/notifications'
 import pushKeyRoute from './pushKey.route'
+
+// The pair the first start generated, which the repository would read from the database.
+const stored = vi.hoisted(() => ({ publicKey: '', privateKey: '' }))
+vi.mock('../../db/repository/ServerSecrets', () => ({
+  default: class {
+    findOrCreate = vi.fn(async () => JSON.stringify(stored))
+  },
+}))
 
 // The real notifications plugin, so the route answers what the plugin made of the keys
 const setupApp = async (overrides: Partial<Config> = {}) => {
@@ -27,24 +35,26 @@ const validKeys = () => {
   }
 }
 
+Object.assign(stored, generateVAPIDKeys())
+
 describe('GET /profile/push', () => {
-  it('should answer null while push is not configured', async () => {
+  it('should answer the stored public key while push is not configured', async () => {
     const app = await setupApp()
 
     const response = await app.inject({ method: 'GET', url: '/push' })
 
     expect(response.statusCode).toBe(200)
-    expect(response.json()).toEqual({ publicKey: null })
+    expect(response.json()).toEqual({ publicKey: stored.publicKey })
   })
 
-  it('should answer null while a key is missing', async () => {
+  it('should answer the stored public key while an env key is missing', async () => {
     const app = await setupApp({
       APP_VAPID_PUBLIC_KEY: validKeys().APP_VAPID_PUBLIC_KEY,
     })
 
     const response = await app.inject({ method: 'GET', url: '/push' })
 
-    expect(response.json()).toEqual({ publicKey: null })
+    expect(response.json()).toEqual({ publicKey: stored.publicKey })
   })
 
   it('should answer the public key once all keys are set', async () => {
