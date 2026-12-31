@@ -2637,6 +2637,7 @@
       "helpDeskTicketTaken": "Ein anderes Orga-Mitglied kümmert sich schon um diese Anfrage.",
       "helpDeskTicketClosed": "Diese Anfrage ist bereits geschlossen.",
       "helpDeskNotClaimed": "Um diese Anfrage kümmert sich gerade niemand.",
+      "helpDeskImageTooLarge": "Das Bild darf höchstens 8 MiB groß sein.",
       "permissionNotHeld": "Du kannst nur Rechte vergeben, die deine eigene Gruppe hat.",
       "passwordChangeRequired": "Wähle zuerst ein neues Passwort.",
       "currentPasswordInvalid": "Das aktuelle Passwort ist falsch.",

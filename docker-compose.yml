@@ -142,7 +142,8 @@ services:
     networks:
       - lanloft
     volumes:
-      # the uploads (downloads, catalog and markup images), apart from the assets shipped in the image
+      # the uploads (downloads, catalog and markup images), apart from the assets shipped in the image, and the
+      # help desk pictures in the dot folder .private, which is never served under /public
       - backend_uploads:/data/uploads
       # the lan-server's data folder, with LAN_SERVER_DB_PATH=/data/lan-server/players.db; not `:ro`, as the database
       # runs in WAL mode and even a read-only connection has to write the -shm file next to it. For a lan-server

@@ -6,6 +6,7 @@ import {
 } from '@repo/shared/src/api/admin/users/removeUser.schema'
 import UsersRepository from '../../../db/repository/Users'
 import { requireHeldGroup } from '../permission-groups/helper/requireHeldPermissions'
+import prepareHelpDeskImageRemoval from '../../../services/helpDesk/prepareHelpDeskImageRemoval'
 import prepareChatRemoval from '../../../services/chat/prepareChatRemoval'
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
@@ -50,9 +51,10 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     },
     async (request) => {
       const chat = await prepareChatRemoval(fastify, request.params.id)
+      const pictures = prepareHelpDeskImageRemoval(fastify, request.params.id)
       // as on the edit, no one removes a user whose group holds more permissions than their own; checked on the locked
       // row, so a user moved into such a group meanwhile is not removed on the group they had before. The chat goes
-      // in the transaction of the delete, so a refusal leaves it.
+      // in the transaction of the delete, so a refusal leaves it; the files of the help desk pictures go after the commit.
       const result = await new UsersRepository(fastify.db).remove(
         request.params.id,
         async (user) => {
@@ -63,10 +65,14 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
             'usersDelete',
           )
         },
-        chat.remove,
+        async (executor) => {
+          await chat.remove(executor)
+          await pictures.remove(executor)
+        },
       )
       if (result === 'removed') {
         chat.announce()
+        await pictures.removeFiles()
         fastify.liveUpdates.closeUser(request.params.id)
       }
       if (result === 'notFound') {

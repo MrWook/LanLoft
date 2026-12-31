@@ -122,6 +122,7 @@ export enum ErrorCodes {
   helpDeskTicketTaken = 'helpDeskTicketTaken',
   helpDeskTicketClosed = 'helpDeskTicketClosed',
   helpDeskNotClaimed = 'helpDeskNotClaimed',
+  helpDeskImageTooLarge = 'helpDeskImageTooLarge',
   partyJustArchived = 'partyJustArchived',
   partyOpenMoney = 'partyOpenMoney',
   backupInvalid = 'backupInvalid',
@@ -558,6 +559,10 @@ export const errors: Record<ErrorCodes, ErrorDefinition> = {
   },
   [ErrorCodes.helpDeskNotClaimed]: {
     message: 'Nobody holds the help desk ticket',
+  },
+  [ErrorCodes.helpDeskImageTooLarge]: {
+    message: 'The picture of a help desk ticket may be 8 MiB at most',
+    httpCode: 413,
   },
   [ErrorCodes.partyJustArchived]: {
     message: 'A party was archived less than a minute ago',

@@ -11,6 +11,7 @@ import {
   HelpDeskCategory,
 } from '@repo/shared/src/api/general/helpDesk/helpDeskFields.schema'
 import usersTable from './users'
+import filesTable from './independent/files'
 
 // The help requests of the attendees. A ticket is open until an orga claims it and closed once it is solved; its status
 // follows from claimedByUserId and closedAt. The ticket of a deleted asker goes with them, while one whose claimer was
@@ -36,6 +37,12 @@ const helpDeskTicketsTable = mysqlTable(
     }),
     claimedAt: datetime('claimedAt', { mode: 'date' }),
     closedAt: datetime('closedAt', { mode: 'date' }),
+    // The picture the asker attached, stored outside the public uploads (see services/helpDesk/helpDeskImages.ts). The
+    // file row goes with the picture, which leaves the ticket without one.
+    imageFileId: int('imageFileId').references(() => filesTable.id, {
+      onDelete: 'set null',
+      onUpdate: 'restrict',
+    }),
   },
   (table) => [
     index('helpDeskTickets_userId_idx').on(table.userId),

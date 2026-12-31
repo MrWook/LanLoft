@@ -22,12 +22,12 @@ describe('GET /general/help-desk', () => {
     }
   })
 
-  it('returns the unclosed tickets as entries', async () => {
+  it('returns the unclosed tickets as entries and return the image url', async () => {
     vi.spyOn(
       HelpDeskTicketsRepository.prototype,
       'findUnclosed',
     ).mockResolvedValue([
-      ticketRow({ id: 1 }),
+      ticketRow({ id: 1, imageFileId: 31 }),
       ticketRow({
         id: 2,
         claimedByUserId: 6,
@@ -53,6 +53,7 @@ describe('GET /general/help-desk', () => {
         id: 1,
         status: 'open',
         seat: 'A3',
+        imageUrl: '/api/general/help-desk/1/image',
         asker: { id: 5, displayName: 'user1' },
         claimer: null,
       },
@@ -60,6 +61,7 @@ describe('GET /general/help-desk', () => {
     expect(response.json<ListHelpDeskPayloadSchema>().tickets[1]).toMatchObject(
       {
         status: 'claimed',
+        imageUrl: null,
         claimer: { id: 6, displayName: 'Orga' },
       },
     )

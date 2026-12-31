@@ -1,9 +1,11 @@
+import { randomUUID } from 'node:crypto'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { HelpDeskCategory } from '@repo/shared/src/api/general/helpDesk/helpDeskFields.schema'
 import HelpDeskTicketsTestRepository from '~/tests/db/repositories/HelpDeskTicketsTest'
 import UsersTestRepository from '~/tests/db/repositories/UsersTest'
 import PermissionGroupsTestRepository from '~/tests/db/repositories/PermissionGroupsTest'
 import type { HelpDeskTicketsTable } from '~/src/db/schema/helpDeskTickets'
+import filesTable from '~/src/db/schema/independent/files'
 import getDrizzleClient, { DrizzleSetup } from '~/tests/setup/getDrizzleClient'
 
 describe('HelpDeskTicketsRepository', () => {
@@ -224,6 +226,7 @@ describe('HelpDeskTicketsRepository', () => {
       category: HelpDeskCategory.NETWORK,
       text: 'No link',
       seatLabel: 'A1',
+      imageFileId: null,
       createdAt: at('10:00'),
     })
     created.push(id)
@@ -233,6 +236,51 @@ describe('HelpDeskTicketsRepository', () => {
       text: 'No link',
       seatLabel: 'A1',
       closedAt: null,
+    })
+  })
+
+  describe('pictures', () => {
+    const seedPicture = async (userId: number, filePath: string) => {
+      const [{ insertId }] = await drizzleSetup.db
+        .insert(filesTable)
+        .values({ name: `repository-${randomUUID()}.png`, filePath })
+        .execute()
+      return await seed(userId, { imageFileId: insertId })
+    }
+
+    it('finds the path of the picture of a ticket', async () => {
+      const a = await seedUser()
+      const ticket = await seedPicture(a.id, '/.private/help-desk/one.png')
+      const without = await seed(a.id)
+
+      expect(await repository.findImagePath(ticket.id)).toBe(
+        '/.private/help-desk/one.png',
+      )
+      expect(await repository.findImagePath(without.id)).toBeNull()
+    })
+
+    it('removes the pictures of one user only', async () => {
+      const a = await seedUser()
+      const b = await seedUser()
+      await seedPicture(a.id, '/.private/help-desk/a.png')
+      const other = await seedPicture(b.id, '/.private/help-desk/b.png')
+
+      expect(await repository.removeImageFilesOfUser(a.id)).toEqual([
+        '/.private/help-desk/a.png',
+      ])
+      expect(await repository.findImagePath(other.id)).toBe(
+        '/.private/help-desk/b.png',
+      )
+    })
+
+    it('removes the picture row and leaves the ticket without one', async () => {
+      const a = await seedUser()
+      const ticket = await seedPicture(a.id, '/.private/help-desk/a.png')
+
+      await repository.removeImageFilesOfUser(a.id)
+
+      expect(await repository.findImagePath(ticket.id)).toBeNull()
+      expect((await repository.findById(ticket.id))?.imageFileId).toBeNull()
     })
   })
 })

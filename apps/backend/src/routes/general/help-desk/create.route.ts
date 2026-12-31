@@ -2,12 +2,19 @@ import { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import { HELP_DESK_MAX_OPEN_PER_USER } from '@repo/shared/src/api/general/helpDesk/helpDeskFields.schema'
 import {
-  createHelpDeskTicketBodySchema,
+  createHelpDeskTicketFormSchema,
   createHelpDeskTicketPayloadSchema,
 } from '@repo/shared/src/api/general/helpDesk/createHelpDeskTicket.schema'
+import FilesRepository from '../../../db/repository/Files'
 import HelpDeskTicketsRepository from '../../../db/repository/HelpDeskTickets'
 import SeatingRepository from '../../../db/repository/Seating'
 import UsersRepository from '../../../db/repository/Users'
+import {
+  isMultipartFile,
+  removeHelpDeskImages,
+  storeHelpDeskImage,
+} from '../../../services/helpDesk/helpDeskImages'
+import isCatalogImage from '../../admin/orders/catalog/helper/isCatalogImage'
 import { NotificationKey } from '../../../services/notifications/messages'
 import findHelpDeskRecipients from './helper/findHelpDeskRecipients'
 import requireRequestUser from '../../gaming/tournaments/helper/requireRequestUser'
@@ -17,12 +24,14 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     description:
       'Ask the orga on duty for help, which sends them a notification',
     tags: ['help-desk'],
-    body: createHelpDeskTicketBodySchema,
+    body: createHelpDeskTicketFormSchema,
     response: {
       200: createHelpDeskTicketPayloadSchema,
       400: { $ref: 'HttpError' },
+      413: { $ref: 'HttpError' },
       429: { $ref: 'HttpError' },
     },
+    consumes: ['multipart/form-data'],
   }
   fastify.post(
     '',
@@ -54,18 +63,47 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         })
       }
 
-      const text = request.body.text.trim()
+      const text = request.body.text.value.trim()
+      const { image } = request.body
+      // The type is checked before anything is stored; the bytes are checked when the picture is stored.
+      if (image !== undefined && !isMultipartFile(image)) {
+        throw fastify.customErrors.paramsInvalid({ origin: 'helpDeskCreate' })
+      }
+      if (image !== undefined && !isCatalogImage(image)) {
+        throw fastify.customErrors.orderImageType({ origin: 'helpDeskCreate' })
+      }
       const seat = await new SeatingRepository(fastify.db).findSeatLabelOf(
         userId,
       )
       const now = new Date()
-      const id = await tickets.create({
-        userId,
-        category: request.body.category,
-        text,
-        seatLabel: seat,
-        createdAt: now,
-      })
+      const stored =
+        image === undefined ? null : await storeHelpDeskImage(fastify, image)
+      let id: number
+      try {
+        id = await tickets.create({
+          userId,
+          category: request.body.category.value,
+          text,
+          seatLabel: seat,
+          imageFileId: stored?.fileId ?? null,
+          createdAt: now,
+        })
+      } catch (error) {
+        // A picture without a ticket would stay on the disk for good, so it goes with the failed insert. A failed
+        // cleanup is logged, it must not hide the error that made it necessary.
+        if (stored !== null) {
+          try {
+            await new FilesRepository(fastify.db).remove(stored.fileId)
+          } catch (cleanupError) {
+            request.log.error(
+              { err: cleanupError },
+              'Could not delete the file row of a help desk picture',
+            )
+          }
+          await removeHelpDeskImages(fastify, [stored.path])
+        }
+        throw error
+      }
 
       const asker = await new UsersRepository(fastify.db).findById(userId)
       const recipients = await findHelpDeskRecipients(fastify.db, now, userId)

@@ -30,6 +30,10 @@ const toTicketEntry = (row: HelpDeskTicketRow): HelpDeskTicketEntry => {
     createdAt: row.createdAt.toISOString(),
     claimedAt: claimer !== null ? (row.claimedAt?.toISOString() ?? null) : null,
     closedAt: row.closedAt?.toISOString() ?? null,
+    imageUrl:
+      row.imageFileId === null
+        ? null
+        : `/api/general/help-desk/${row.id.toString()}/image`,
     asker: {
       id: row.userId,
       displayName: row.askerNickname ?? row.askerUsername,

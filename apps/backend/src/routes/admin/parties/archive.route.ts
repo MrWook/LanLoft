@@ -5,6 +5,7 @@ import {
   archivePartyPayloadSchema,
 } from '@repo/shared/src/api/admin/parties/archiveParty.schema'
 import archiveParty from '../../../services/parties/archiveParty'
+import { removeHelpDeskImages } from '../../../services/helpDesk/helpDeskImages'
 import PartyArchiveError from '../../../services/parties/PartyArchiveError'
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
@@ -64,14 +65,20 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       // builds on the deleted users before the commit.
       // A tick of the lan-server sync that read the cutoff before the wipe would copy the wiped players and sessions
       // back after it, so the archive runs while the sync is paused.
+      // A retried transaction would call the callback again, so each run starts with an empty list.
+      let imagePaths: readonly string[] = []
       const run = () =>
         fastify.partySimulation.suspend((stopSimulation) =>
-          archiveParty(fastify.db, request.body, stopSimulation),
+          archiveParty(fastify.db, request.body, stopSimulation, (paths) => {
+            imagePaths = paths
+          }),
         )
       try {
         const id = fastify.lanServerSync
           ? await fastify.lanServerSync.pause(run)
           : await run()
+        // The pictures of the help requests went with the rows, so their files go once the commit holds.
+        await removeHelpDeskImages(fastify, imagePaths)
         // The wipe changed every conversation, which no topic stands for. The event goes out once the transaction
         // committed, so a client that reloads at once reads the empty chat.
         fastify.liveUpdates.sendToHolders('chatList', {

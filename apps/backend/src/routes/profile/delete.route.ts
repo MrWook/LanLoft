@@ -8,6 +8,7 @@ import {
 import UsersRepository from '../../db/repository/Users'
 import requireRequestUser from '../gaming/tournaments/helper/requireRequestUser'
 import clearSessionCookie from '../authenticate/helper/clearSessionCookie'
+import prepareHelpDeskImageRemoval from '../../services/helpDesk/prepareHelpDeskImageRemoval'
 import prepareChatRemoval from '../../services/chat/prepareChatRemoval'
 
 const ROUTE_NAME = 'profileDelete'
@@ -82,13 +83,18 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
 
       // The chat goes in the transaction of the delete, so a refused delete leaves it
       const chat = await prepareChatRemoval(fastify, userId)
+      const pictures = prepareHelpDeskImageRemoval(fastify, userId)
       const result = await usersRepository.remove(
         userId,
         undefined,
-        chat.remove,
+        async (executor) => {
+          await chat.remove(executor)
+          await pictures.remove(executor)
+        },
       )
       if (result === 'removed') {
         chat.announce()
+        await pictures.removeFiles()
         fastify.liveUpdates.closeUser(userId)
       }
       // the account went in a second tab between the check above and the remove

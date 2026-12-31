@@ -1,10 +1,23 @@
 import type { MySql2Database } from 'drizzle-orm/mysql2'
-import { aliasedTable, and, asc, count, desc, eq, isNull } from 'drizzle-orm'
+import {
+  aliasedTable,
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  inArray,
+  isNotNull,
+  isNull,
+  type SQL,
+} from 'drizzle-orm'
 import type { HelpDeskCategory } from '@repo/shared/src/api/general/helpDesk/helpDeskFields.schema'
 import helpDeskTicketsTable, {
   type HelpDeskTicketsTable,
 } from '../schema/helpDeskTickets'
 import usersTable from '../schema/users'
+import filesTable from '../schema/independent/files'
+import type { Executor } from './chat/ChatConversations'
 
 export interface HelpDeskTicketFields {
   userId: number
@@ -12,6 +25,8 @@ export interface HelpDeskTicketFields {
   text: string
   seatLabel: string | null
   createdAt: Date
+  // the file row of the attached picture, null without one
+  imageFileId: number | null
 }
 
 // The claimer columns are null for a ticket nobody holds, also after the claimer was deleted
@@ -25,6 +40,7 @@ export interface HelpDeskTicketRow {
   claimedByUserId: number | null
   claimedAt: Date | null
   closedAt: Date | null
+  imageFileId: number | null
   askerUsername: string
   askerNickname: string | null
   claimerUsername: string | null
@@ -43,6 +59,7 @@ const rowColumns = {
   claimedByUserId: helpDeskTicketsTable.claimedByUserId,
   claimedAt: helpDeskTicketsTable.claimedAt,
   closedAt: helpDeskTicketsTable.closedAt,
+  imageFileId: helpDeskTicketsTable.imageFileId,
   askerUsername: usersTable.username,
   askerNickname: usersTable.nickname,
   claimerUsername: claimerAlias.username,
@@ -71,6 +88,67 @@ class HelpDeskTicketsRepository {
       .values(fields)
       .execute()
     return result[0].insertId
+  }
+
+  // Deletes the file rows of the pictures of the tickets that match and returns their stored paths, for the caller to
+  // remove the files once its transaction committed. The tickets keep no picture then.
+  private async removeImageFiles(
+    executor: Executor,
+    condition?: SQL,
+  ): Promise<string[]> {
+    const images = await executor
+      .select({ id: filesTable.id, filePath: filesTable.filePath })
+      .from(helpDeskTicketsTable)
+      .innerJoin(
+        filesTable,
+        eq(helpDeskTicketsTable.imageFileId, filesTable.id),
+      )
+      .where(and(isNotNull(helpDeskTicketsTable.imageFileId), condition))
+      .execute()
+    if (images.length === 0) {
+      return []
+    }
+    await executor
+      .delete(filesTable)
+      .where(
+        inArray(
+          filesTable.id,
+          images.map((image) => image.id),
+        ),
+      )
+      .execute()
+    return images.map((image) => image.filePath)
+  }
+
+  // The tickets of a user that is about to be deleted
+  async removeImageFilesOfUser(
+    userId: number,
+    executor: Executor = this.db,
+  ): Promise<string[]> {
+    return await this.removeImageFiles(
+      executor,
+      eq(helpDeskTicketsTable.userId, userId),
+    )
+  }
+
+  // Every ticket, for the wipe of a party
+  async removeAllImageFiles(executor: Executor = this.db): Promise<string[]> {
+    return await this.removeImageFiles(executor)
+  }
+
+  // The stored path of the picture of a ticket, null when it has none
+  async findImagePath(id: number): Promise<string | null> {
+    const result = await this.db
+      .select({ filePath: filesTable.filePath })
+      .from(helpDeskTicketsTable)
+      .innerJoin(
+        filesTable,
+        eq(helpDeskTicketsTable.imageFileId, filesTable.id),
+      )
+      .where(eq(helpDeskTicketsTable.id, id))
+      .limit(1)
+      .execute()
+    return result.at(0)?.filePath ?? null
   }
 
   async findById(id: number): Promise<HelpDeskTicketsTable | null> {

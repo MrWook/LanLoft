@@ -17,6 +17,7 @@ class HelpDeskTicketsTestRepository extends HelpDeskTicketsRepository {
       claimedByUserId: null,
       claimedAt: null,
       closedAt: null,
+      imageFileId: null,
       ...overwriteEntry,
     }
     const result = await this.db

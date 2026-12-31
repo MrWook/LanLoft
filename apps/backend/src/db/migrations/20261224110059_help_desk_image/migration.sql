@@ -1,0 +1,2 @@
+ALTER TABLE `helpDeskTickets` ADD `imageFileId` int;--> statement-breakpoint
+ALTER TABLE `helpDeskTickets` ADD CONSTRAINT `helpDeskTickets_imageFileId_files_id_fkey` FOREIGN KEY (`imageFileId`) REFERENCES `files`(`id`) ON DELETE SET NULL ON UPDATE RESTRICT;

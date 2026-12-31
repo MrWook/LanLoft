@@ -19,6 +19,9 @@ export const HELP_DESK_TEXT_MAX_LENGTH = 500
 // So one attendee can't flood the queue of the orga
 export const HELP_DESK_MAX_OPEN_PER_USER = 3
 
+// The largest picture on a ticket, as the browser's file input and the backend both check it
+export const HELP_DESK_IMAGE_MAX_BYTES = 8 * 1024 * 1024
+
 export const helpDeskTicketParamsSchema = Type.Object({ id: Type.Number() })
 
 const helpDeskPerson = Type.Object({
@@ -37,6 +40,8 @@ export const helpDeskTicketEntry = Type.Object({
   createdAt: Type.String({ format: 'date-time' }),
   claimedAt: Type.Union([Type.String({ format: 'date-time' }), Type.Null()]),
   closedAt: Type.Union([Type.String({ format: 'date-time' }), Type.Null()]),
+  // where the picture of the ticket is served, null without one; only the asker and the orga on duty may open it
+  imageUrl: Type.Union([Type.String(), Type.Null()]),
   asker: helpDeskPerson,
   // null while nobody holds the ticket, also after the claimer was deleted
   claimer: Type.Union([helpDeskPerson, Type.Null()]),

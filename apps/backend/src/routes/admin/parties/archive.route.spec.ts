@@ -12,6 +12,8 @@ import type { ErrorBody } from '~/tests/utils/errorBody'
 
 vi.mock('../../../services/parties/archiveParty', () => ({ default: vi.fn() }))
 
+const removeFile = vi.fn<(storedPath: string) => Promise<void>>()
+
 const NEXT_PARTY = {
   name: 'LanLoft 2027',
   start: '2027-03-12',
@@ -28,6 +30,7 @@ const archive = async (
 ) => {
   const app = await setupFastify()
   app.decorate('liveUpdates', liveUpdates)
+  app.decorate('removeFile', removeFile)
   const suspend = async <T>(
     work: (stopSimulation: () => Promise<void>) => Promise<T>,
   ) => {
@@ -87,7 +90,40 @@ describe('POST /admin/parties/archive', () => {
       expect.anything(),
       NEXT_PARTY,
       expect.any(Function),
+      expect.any(Function),
     )
+  })
+
+  it('removes the files of the pictures once the archive committed', async () => {
+    vi.mocked(archiveParty).mockImplementation(
+      async (_db, _next, _beforeWipe, onImagesWiped) => {
+        onImagesWiped?.(['/.private/help-desk/a.png'])
+        return await Promise.resolve(4)
+      },
+    )
+    removeFile.mockResolvedValue(undefined)
+
+    const response = await archive(NEXT_PARTY)
+
+    expect(response.statusCode).toBe(200)
+    expect(removeFile).toHaveBeenCalledExactlyOnceWith(
+      '/.private/help-desk/a.png',
+    )
+  })
+
+  it('keeps the files of the pictures when the archive fails', async () => {
+    vi.mocked(archiveParty).mockImplementation(
+      async (_db, _next, _beforeWipe, onImagesWiped) => {
+        onImagesWiped?.(['/.private/help-desk/a.png'])
+        return await Promise.reject(new Error('rolled back'))
+      },
+    )
+    removeFile.mockClear()
+
+    const response = await archive(NEXT_PARTY)
+
+    expect(response.statusCode).toBe(500)
+    expect(removeFile).not.toHaveBeenCalled()
   })
 
   // A tick of the lan-server sync that overlapped the wipe would copy the wiped players and sessions back.
@@ -200,6 +236,7 @@ describe('POST /admin/parties/archive', () => {
     expect(archiveParty).toHaveBeenCalledWith(
       expect.anything(),
       oneDay,
+      expect.any(Function),
       expect.any(Function),
     )
   })

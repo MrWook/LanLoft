@@ -78,6 +78,7 @@ const createFilePlugin: FastifyPluginAsync = async (fastify) => {
   const { uploadPaths } = fastify.config.APP_STATIC
   await fs.promises.mkdir(uploadPaths.filesPath, { recursive: true })
   await fs.promises.mkdir(uploadPaths.imagesPath, { recursive: true })
+  await fs.promises.mkdir(uploadPaths.helpDeskPath, { recursive: true })
   // what is left in there belongs to requests of a process that is gone
   await fs.promises.rm(uploadPaths.incomingPath, {
     recursive: true,

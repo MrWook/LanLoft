@@ -92,10 +92,14 @@ const ask = async (context: ActionContext): Promise<ActionResult> => {
   if (unclosed.length >= HELP_DESK_MAX_OPEN_PER_USER || !request) {
     return 'skipped'
   }
+  // The create takes a multipart form since it may carry a picture; the simulated requests have none.
+  const form = new FormData()
+  form.append('category', request.category)
+  form.append('text', request.text)
   return await send(context, asker, {
     method: 'POST',
     url: BASE_URL,
-    body: request,
+    body: form,
   })
 }
 

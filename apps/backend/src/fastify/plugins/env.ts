@@ -52,6 +52,9 @@ export interface UploadPaths {
   uploadPath: string
   filesPath: string
   imagesPath: string
+  // The pictures of the help desk tickets. The folder is hidden (a dot), so the static route of the uploads never
+  // serves it; only the route of the ticket does, after it checked who asks.
+  helpDeskPath: string
   // where an upload is streamed to while its request is still arriving
   incomingPath: string
 }
@@ -82,6 +85,7 @@ export const getUploadPaths = (uploadPath: string): UploadPaths => ({
   uploadPath,
   filesPath: path.join(uploadPath, 'files'),
   imagesPath: path.join(uploadPath, 'images'),
+  helpDeskPath: path.join(uploadPath, '.private', 'help-desk'),
   incomingPath: path.join(uploadPath, '.incoming'),
 })
 

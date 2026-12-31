@@ -46,7 +46,7 @@ http-client.private.env.json
 
 # turbo
 .turbo
-# the uploads of a local backend (APP_UPLOAD_DIR), src/public holds only the shipped assets
+# the uploads of a local backend (APP_UPLOAD_DIR, with the private help desk pictures in .private), src/public holds only the shipped assets
 apps/backend/uploads
 # database exports, they hold every password hash
 dump*.sql

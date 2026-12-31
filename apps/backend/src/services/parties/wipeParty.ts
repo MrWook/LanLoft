@@ -1,6 +1,7 @@
 import type { MySql2Database } from 'drizzle-orm/mysql2'
 import { inArray, isNotNull, or } from 'drizzle-orm'
 import { ChatConversationKind } from '@repo/shared/src/api/general/chat/chat.schema'
+import HelpDeskTicketsRepository from '../../db/repository/HelpDeskTickets'
 import itemsTable from '../../db/schema/orders/items'
 import usersTable from '../../db/schema/users'
 import etiPlayersTable from '../../db/schema/independent/etiPlayers'
@@ -85,8 +86,14 @@ const WIPED_TABLES = [
 ]
 
 // Empties what belongs to one party and keeps what the next one reuses: users and groups, games, seating plans, the
-// catalog, the cards and the settings. A card's balance is the sum of its user's transactions, so it is 0 afterwards
-const wipeParty = async (tx: Transaction): Promise<void> => {
+// catalog, the cards and the settings. A card's balance is the sum of its user's transactions, so it is 0 afterwards. It resolves with
+// the stored paths of the help desk pictures
+const wipeParty = async (tx: Transaction): Promise<string[]> => {
+  // The pictures first: their file rows go with the rows that point at them, and the caller removes the files once the
+  // transaction committed.
+  const imagePaths = await new HelpDeskTicketsRepository(
+    tx,
+  ).removeAllImageFiles(tx)
   // The matches point at each other; cut those links first, so the delete never depends on the order InnoDB visits
   // the rows in
   await tx
@@ -129,6 +136,7 @@ const wipeParty = async (tx: Transaction): Promise<void> => {
     .set({ paidAt: null, checkedInAt: null })
     .where(or(isNotNull(usersTable.paidAt), isNotNull(usersTable.checkedInAt)))
     .execute()
+  return imagePaths
 }
 
 export default wipeParty

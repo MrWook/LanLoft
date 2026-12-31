@@ -21,6 +21,7 @@ describe('toTicketEntry', () => {
       createdAt: '2026-11-21T10:00:00.000Z',
       claimedAt: null,
       closedAt: null,
+      imageUrl: null,
       asker: { id: 5, displayName: 'user1' },
       claimer: null,
     })
@@ -42,6 +43,12 @@ describe('toTicketEntry', () => {
       closedAt: '2026-11-21T10:30:00.000Z',
       claimer: { id: 7, displayName: 'orga' },
     })
+  })
+
+  it('links the picture of a ticket that has one', () => {
+    expect(toTicketEntry(ticketRow({ imageFileId: 31 })).imageUrl).toBe(
+      '/api/general/help-desk/9/image',
+    )
   })
 
   it('uses the nickname of the asker before the username', () => {

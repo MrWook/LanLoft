@@ -47,6 +47,7 @@ import boardPostsTable from '~/src/db/schema/boardPosts'
 import dutyShiftsTable from '~/src/db/schema/dutyShifts'
 import { HelpDeskCategory } from '@repo/shared/src/api/general/helpDesk/helpDeskFields.schema'
 import helpDeskTicketsTable from '~/src/db/schema/helpDeskTickets'
+import filesTable from '~/src/db/schema/independent/files'
 import restaurantsTable from '~/src/db/schema/restaurants/restaurants'
 import restaurantMenuItemsTable from '~/src/db/schema/restaurants/restaurantMenuItems'
 import launcherSettingsTable from '~/src/db/schema/independent/launcherSettings'
@@ -484,6 +485,38 @@ describe('wipeParty', () => {
       .execute()
     expect(items.length).toBeGreaterThan(0)
     expect(items.every((row) => row.restockAlertedAt === null)).toBe(true)
+  })
+
+  it('removes the pictures', async () => {
+    const { db } = isolated
+    const [{ insertId: fileId }] = await db
+      .insert(filesTable)
+      .values({
+        name: 'wipe-party-picture.png',
+        filePath: '/.private/help-desk/picture.png',
+      })
+      .execute()
+    // the party was wiped by the tests before, so the ticket is seeded here
+    await db
+      .insert(helpDeskTicketsTable)
+      .values({
+        userId,
+        category: HelpDeskCategory.OTHER,
+        text: 'a photo of the cable',
+        seatLabel: null,
+        imageFileId: fileId,
+        createdAt: NOW,
+      })
+      .execute()
+
+    const paths = await isolated.db.transaction(
+      async (tx) => await wipeParty(tx),
+    )
+
+    expect(paths).toEqual(['/.private/help-desk/picture.png'])
+    expect(
+      await db.select().from(filesTable).where(eq(filesTable.id, fileId)),
+    ).toEqual([])
   })
 
   it('resets balance cards to 0', async () => {

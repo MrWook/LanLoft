@@ -3,6 +3,7 @@ import pluginRoutes from '@fastify/routes'
 import { type RouteOptions } from 'fastify'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import UsersRepository from '../../../db/repository/Users'
+import HelpDeskTicketsRepository from '../../../db/repository/HelpDeskTickets'
 import PermissionsRepository from '../../../db/repository/Permissions'
 import setupFastify from '../../../../tests/setup/setupFastify'
 import LiveUpdatesService from '../../../services/LiveUpdates'
@@ -44,10 +45,14 @@ const mockRemove = (
     })
 }
 
+// The files the route deletes once the user is gone
+const removeFile = vi.fn<(storedPath: string) => Promise<void>>()
+
 // Stands in for the jwtVerify of the authentication hook, which sets request.user
 const remove = async (id: string, { isSuper = false } = {}) => {
   const app = await setupFastify()
   app.decorate('liveUpdates', new LiveUpdatesService())
+  app.decorate('removeFile', removeFile)
   app.addHook('onRequest', async (request) => {
     request.user = {
       userId: 1,
@@ -69,6 +74,11 @@ const remove = async (id: string, { isSuper = false } = {}) => {
 
 describe('DELETE /admin/users/remove/:id', () => {
   beforeEach(() => {
+    removeFile.mockReset()
+    vi.spyOn(
+      HelpDeskTicketsRepository.prototype,
+      'removeImageFilesOfUser',
+    ).mockResolvedValue([])
     vi.spyOn(
       PermissionsRepository.prototype,
       'findHeldRouteNames',
@@ -81,6 +91,34 @@ describe('DELETE /admin/users/remove/:id', () => {
       ChatConversationsRepository.prototype,
       'removeOfUser',
     ).mockResolvedValue([])
+  })
+
+  it('removes the pictures of a deleted asker', async () => {
+    mockRemove()
+    const removeImages = vi
+      .spyOn(HelpDeskTicketsRepository.prototype, 'removeImageFilesOfUser')
+      .mockResolvedValue(['/.private/help-desk/a.png'])
+    removeFile.mockResolvedValue(undefined)
+
+    const response = await remove('3')
+
+    expect(response.statusCode).toBe(200)
+    expect(removeImages).toHaveBeenCalledWith(3, transactionStandIn)
+    expect(removeFile).toHaveBeenCalledExactlyOnceWith(
+      '/.private/help-desk/a.png',
+    )
+  })
+
+  it('keeps the pictures when the delete is refused', async () => {
+    mockRemove(2, 'hasBalance')
+    vi.spyOn(
+      HelpDeskTicketsRepository.prototype,
+      'removeImageFilesOfUser',
+    ).mockResolvedValue(['/.private/help-desk/a.png'])
+
+    await remove('3')
+
+    expect(removeFile).not.toHaveBeenCalled()
   })
 
   it('closes the sockets of the removed user', async () => {

@@ -22,11 +22,13 @@ const toDay = (name: string, value: string | null): Date => {
 
 // Stores the recap of the running party, empties its tables and sets up the next one, all in one transaction: a
 // failure anywhere leaves the party as it was. It resolves with the id of the stored party. beforeWipe runs once every
-// refusal has been checked, so a refused archive leaves what it would stop (the party simulation) running.
+// refusal has been checked, so a refused archive leaves what it would stop (the party simulation) running. onImagesWiped
+// gets the stored paths of the help desk pictures, whose files the caller removes once the transaction committed.
 const archiveParty = async (
   db: MySql2Database,
   next: ArchivePartyBody,
   beforeWipe: () => Promise<void> = () => Promise.resolve(),
+  onImagesWiped: (paths: readonly string[]) => void = () => undefined,
 ): Promise<number> =>
   await db.transaction(
     async (tx) => {
@@ -70,7 +72,8 @@ const archiveParty = async (
       await beforeWipe()
 
       const id = await parties.insert(party)
-      await wipeParty(tx)
+      const imagePaths = await wipeParty(tx)
+      onImagesWiped(imagePaths)
       await deleteSimulatedUsers(tx)
       await deleteSimulatedGameServers(tx)
 

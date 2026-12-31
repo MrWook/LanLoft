@@ -18,10 +18,13 @@ describe('GET /general/help-desk/mine', () => {
     }
   })
 
-  it('returns the tickets of the requesting user', async () => {
+  it('returns the tickets of the requesting user and returns the image url', async () => {
     const findByUser = vi
       .spyOn(HelpDeskTicketsRepository.prototype, 'findByUser')
-      .mockResolvedValue([ticketRow({ id: 2 }), ticketRow({ id: 1 })])
+      .mockResolvedValue([
+        ticketRow({ id: 2, imageFileId: 31 }),
+        ticketRow({ id: 1 }),
+      ])
 
     const response = await injectAs(mineRoute, {
       method: 'GET',
@@ -39,6 +42,7 @@ describe('GET /general/help-desk/mine', () => {
       {
         status: 'open',
         seat: 'A3',
+        imageUrl: '/api/general/help-desk/2/image',
         asker: { id: 5, displayName: 'user1' },
       },
     )

@@ -17,6 +17,20 @@ export type CreateHelpDeskTicketBodySchema = Static<
   typeof createHelpDeskTicketBodySchema
 >
 
+// The body as the multipart parser hands it over, every field wrapped in its part. The picture is optional, a ticket
+// without one sends no part.
+export const createHelpDeskTicketFormSchema = Type.Object({
+  category: Type.Object({ value: Type.Enum(HelpDeskCategory) }),
+  text: Type.Object({
+    value: Type.String({
+      minLength: 1,
+      maxLength: HELP_DESK_TEXT_MAX_LENGTH,
+      pattern: '\\S',
+    }),
+  }),
+  image: Type.Optional(Type.Ref('#multipartSharedSchema', { isFile: true })),
+})
+
 export const createHelpDeskTicketPayloadSchema = Type.Object({
   id: Type.Number(),
 })
