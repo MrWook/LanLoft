@@ -23,7 +23,8 @@
     "lint": "turbo run --parallel lint --continue",
     "typecheck": "turbo run --parallel typecheck --continue",
     "test": "turbo run test",
-    "test:e2e": "turbo run test:e2e"
+    "test:e2e": "turbo run test:e2e",
+    "test:visual": "turbo run test:visual"
   },
   "prettier": "@repo/eslint-config/prettier",
   "devDependencies": {

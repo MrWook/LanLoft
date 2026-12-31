@@ -15,7 +15,8 @@
     "dev": "nodemon --exec \"yarn start\" -e .ts",
     "migrate:generate": "drizzle-kit generate",
     "migrate:apply": "drizzle-kit migrate",
-    "db:seed": "yarn run:ts ./src/db/seedDbRun.ts"
+    "db:seed": "yarn run:ts ./src/db/seedDbRun.ts",
+    "visual:server": "yarn run:ts tests/visual/startVisualServer.ts"
   },
   "dependencies": {
     "@fastify/autoload": "6.5.1",

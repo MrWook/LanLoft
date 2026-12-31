@@ -1,0 +1,38 @@
+import { expect, test } from '@playwright/test'
+import { waitForHydration } from '../support/nuxt'
+import { visual } from './env'
+
+// Every page as the admin sees it, i.e. with all add/edit/delete controls.
+// The content is the seed plus apps/backend/tests/visual/seedExampleData.ts.
+const pages = [
+  { name: 'home', path: '/' },
+  { name: 'game-information', path: '/gaming/gameInformation' },
+  {
+    name: 'game-information-details',
+    path: '/gaming/gameInformation/call-of-duty-2',
+  },
+  { name: 'timetable', path: '/gaming/timetable' },
+  { name: 'playing', path: '/gaming/playing' },
+  { name: 'server', path: '/gaming/server' },
+  { name: 'rules', path: '/general/rules' },
+  { name: 'downloads', path: '/general/downloads' },
+  { name: 'faq', path: '/general/faq' },
+  { name: 'admin-settings', path: '/admin/settings' },
+  { name: 'admin-games', path: '/admin/games' },
+  { name: 'admin-users', path: '/admin/users' },
+  { name: 'admin-feedback', path: '/admin/feedback' },
+]
+
+test.beforeEach(async ({ page }) => {
+  // the frontend server runs with the same time, see fixedClock.mts
+  await page.clock.setFixedTime(visual.fixedTime)
+})
+
+for (const { name, path } of pages) {
+  test(`the ${name} page looks as before`, async ({ page }) => {
+    await page.goto(path)
+    await waitForHydration(page)
+
+    await expect(page).toHaveScreenshot(`${name}.png`, { fullPage: true })
+  })
+}

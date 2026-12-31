@@ -1,0 +1,75 @@
+import path from 'node:path'
+import { defineConfig, devices } from '@playwright/test'
+import { VISUAL_ADMIN_STORAGE_STATE, visual } from './visual/env'
+
+// Screenshots of every page, compared against the ones committed in visual/__screenshots__
+// (`--update-snapshots` replaces them). Unlike playwright.config.ts this starts the app itself: a backend on a
+// throwaway database with fixed example data and a production build of the frontend, next to a running `yarn dev`.
+export default defineConfig({
+  testDir: './visual',
+  outputDir: './reports/visual/results',
+  snapshotPathTemplate: '{testDir}/__screenshots__/{platform}/{arg}{ext}',
+  fullyParallel: true,
+  reporter: [
+    ['list'],
+    ['html', { outputFolder: './reports/visual/html', open: 'never' }],
+  ],
+  expect: {
+    toHaveScreenshot: { animations: 'disabled', caret: 'hide' },
+  },
+  use: {
+    baseURL: visual.baseUrl,
+    locale: 'de-DE',
+    timezoneId: visual.timezone,
+    // the PWA's service worker would answer from its cache
+    serviceWorkers: 'block',
+    trace: 'retain-on-failure',
+  },
+  projects: [
+    {
+      name: 'setup',
+      testMatch: /.*\.setup\.ts/,
+    },
+    {
+      name: 'admin',
+      use: {
+        ...devices['Desktop Chrome'],
+        // Lighthouse's desktop preset, shows the sidebar next to the content
+        viewport: { width: 1350, height: 940 },
+        storageState: VISUAL_ADMIN_STORAGE_STATE,
+      },
+      dependencies: ['setup'],
+    },
+  ],
+  webServer: [
+    {
+      command: 'yarn visual:server',
+      cwd: path.join(__dirname, '../backend'),
+      url: `${visual.apiUrl}/.well-known/server-health`,
+      env: {
+        VISUAL_API_PORT: String(visual.apiPort),
+        VISUAL_FRONTEND_URL: visual.baseUrl,
+        VISUAL_ADMIN_PASSWORD: visual.adminPassword,
+      },
+      // pulling the MariaDB image on the first run takes a while
+      timeout: 180_000,
+      // lets the server stop its database container
+      gracefulShutdown: { signal: 'SIGTERM', timeout: 15_000 },
+    },
+    {
+      command:
+        'yarn nuxt build --envName visual && node --import ../e2e/visual/fixedClock.mts .output/visual/server/index.mjs',
+      cwd: path.join(__dirname, '../frontend'),
+      url: visual.baseUrl,
+      env: {
+        NITRO_PORT: String(visual.frontendPort),
+        TZ: visual.timezone,
+        VISUAL_FIXED_TIME: visual.fixedTime,
+        LAN_LOFT_API_URL: visual.apiUrl,
+        LAN_LOFT_PUBLIC_API_URL: visual.apiUrl,
+        LAN_LOFT_BASE_URL: visual.baseUrl,
+      },
+      timeout: 300_000,
+    },
+  ],
+})

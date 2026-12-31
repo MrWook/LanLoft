@@ -83,6 +83,16 @@ export default defineNuxtConfig({
     // the node server does not compress responses on its own
     compressPublicAssets: true,
   },
+  // `nuxt build --envName visual` builds for the visual regression tests (apps/e2e/playwright.visual.config.ts),
+  // into folders of its own so that it does not clash with a running `nuxt dev` or a production build
+  $env: {
+    visual: {
+      buildDir: '.nuxt/visual',
+      nitro: {
+        output: { dir: '.output/visual' },
+      },
+    },
+  },
   pwa: {
     devOptions: {
       enabled: true, // test PWA in dev

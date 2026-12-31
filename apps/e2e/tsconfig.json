@@ -4,5 +4,11 @@
   "compilerOptions": {
     "noEmit": true
   },
-  "include": ["tests", "support", "./playwright.config.ts"]
+  "include": [
+    "tests",
+    "support",
+    "visual",
+    "./playwright.config.ts",
+    "./playwright.visual.config.ts"
+  ]
 }

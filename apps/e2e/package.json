@@ -8,6 +8,8 @@
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",
     "report": "playwright show-report reports/html",
+    "test:visual": "playwright test --config playwright.visual.config.ts",
+    "report:visual": "playwright show-report reports/visual/html",
     "install:browsers": "playwright install chromium",
     "lint": "eslint --fix .",
     "typecheck": "tsc --noEmit"
