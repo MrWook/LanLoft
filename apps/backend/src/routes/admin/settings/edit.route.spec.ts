@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { MySql2Database } from 'drizzle-orm/mysql2'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
+import { PARTY_NAME_MAX_LENGTH } from '@repo/shared/src/api/admin/parties/archiveParty.schema'
 import { ErrorCodes } from '../../../fastify/errors/customErrors'
 import SettingsRepository from '../../../db/repository/Settings'
 import MenuRepository from '../../../db/repository/Menu'
@@ -261,4 +262,18 @@ describe('PUT /admin/settings/edit', () => {
       expect(transaction).not.toHaveBeenCalled()
     },
   )
+
+  // the archive stores the name in parties.name, which a longer one would not fit into
+  it('should save nothing with a name longer than the column of the archived party', async () => {
+    const updateSettingMock = vi.spyOn(SettingsRepository.prototype, 'update')
+
+    const response = await edit(
+      { name: 'x'.repeat(PARTY_NAME_MAX_LENGTH + 1) },
+      [1],
+    )
+
+    expect(response.statusCode).toBe(400)
+    expect(updateSettingMock).not.toHaveBeenCalled()
+    expect(transaction).not.toHaveBeenCalled()
+  })
 })

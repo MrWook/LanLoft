@@ -5,6 +5,7 @@ import {
   tournamentRulesTypebox,
 } from './tournamentFields.schema'
 import { tournamentSettingsTypebox } from './tournamentSettings'
+import { GAME_NAME_MAX_LENGTH } from '../../admin/games/listGames.schema'
 import {
   TOURNAMENT_MAX_TEAMS,
   TOURNAMENT_MAX_TEAM_SIZE,
@@ -23,7 +24,10 @@ export const createTournamentBodySchema = Type.Object({
   name: tournamentNameTypebox,
   // The name of a game of the games list, null for a tournament without a game. Null comes first in the unions:
   // Fastify coerces the body, and a string takes a null as ''.
-  gameName: Type.Union([Type.Null(), Type.String()]),
+  gameName: Type.Union([
+    Type.Null(),
+    Type.String({ maxLength: GAME_NAME_MAX_LENGTH }),
+  ]),
   mode: Type.Enum(TournamentMode),
   startsAt: Type.String({ format: 'date-time' }),
   teamSize: teamSizeTypebox,

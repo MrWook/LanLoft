@@ -1,8 +1,10 @@
 import { Type, type Static } from '@fastify/type-provider-typebox'
 import { emptyResponseTypebox } from '../../emptyResponse.schema'
 
-// the length of the varchar(191) columns the player name and the game go into, and a bound for the hashed fields
-const etiField = Type.String({ maxLength: 191 })
+// The length of the varchar(191) columns the player name and the game go into, and a bound for the hashed fields
+export const ETI_FIELD_MAX_LENGTH = 191
+
+const etiField = Type.String({ maxLength: ETI_FIELD_MAX_LENGTH })
 
 export const etiQuerystringSchema = Type.Object({
   macaddr1: etiField,

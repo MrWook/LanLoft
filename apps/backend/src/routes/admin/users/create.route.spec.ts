@@ -5,6 +5,7 @@ import pluginRoutes from '@fastify/routes'
 import type { RouteOptions } from 'fastify'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import { UserStatus } from '@repo/shared/src/api/typeList.schema'
+import { PASSWORD_MAX_LENGTH } from '@repo/shared/src/api/admin/users/createUser.schema'
 import UsersRepository from '../../../db/repository/Users'
 import PermissionsRepository from '../../../db/repository/Permissions'
 import setupFastify from '../../../../tests/setup/setupFastify'
@@ -198,7 +199,7 @@ describe('POST /admin/users/create', () => {
       url: '/create',
       payload: {
         username: 'newUser',
-        password: 'a'.repeat(73),
+        password: 'a'.repeat(PASSWORD_MAX_LENGTH + 1),
         status: UserStatus.ACTIVE,
         permissionGroupId: 2,
       },

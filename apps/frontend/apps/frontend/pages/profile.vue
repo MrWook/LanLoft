@@ -42,6 +42,7 @@
               autocomplete="current-password"
               :label="$t('pages.profile.currentPassword')"
               :rules="[ruleRequire]"
+              :maxlength="PASSWORD_MAX_LENGTH"
             />
           </VCol>
           <VCol cols="12" md="6">
@@ -52,6 +53,7 @@
               autocomplete="new-password"
               :label="$t('pages.profile.newPassword')"
               :rules="[ruleRequire, ruleMinLength(PASSWORD_MIN_LENGTH)]"
+              :maxlength="PASSWORD_MAX_LENGTH"
             />
           </VCol>
           <VCol cols="12" md="6">
@@ -62,6 +64,7 @@
               autocomplete="new-password"
               :label="$t('pages.profile.confirmPassword')"
               :rules="[ruleRequire, ruleMatchesNewPassword]"
+              :maxlength="PASSWORD_MAX_LENGTH"
             />
           </VCol>
         </VRow>
@@ -84,7 +87,10 @@ import { ruleMinLength, ruleRequire } from '~/utils/formRules'
 import ProfileCard from '~/components/pages/profile/ProfileCard.vue'
 import NotificationCard from '~/components/pages/profile/NotificationCard.vue'
 import useUser from '~/composables/useUser'
-import { PASSWORD_MIN_LENGTH } from '@repo/shared/src/api/admin/users/createUser.schema'
+import {
+  PASSWORD_MAX_LENGTH,
+  PASSWORD_MIN_LENGTH,
+} from '@repo/shared/src/api/admin/users/createUser.schema'
 
 const $i18n = useI18n()
 useHead({

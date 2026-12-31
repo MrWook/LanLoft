@@ -5,15 +5,19 @@ import { UserStatus } from '../../typeList.schema'
 export const PASSWORD_MIN_LENGTH = 2
 
 // bcrypt reads no more than 72 bytes of a password
+export const PASSWORD_MAX_LENGTH = 72
+// The length of the varchar(191) column users.username
+export const USERNAME_MAX_LENGTH = 191
+
 export const passwordTypebox = Type.String({
   minLength: PASSWORD_MIN_LENGTH,
-  maxLength: 72,
+  maxLength: PASSWORD_MAX_LENGTH,
 })
 
 // closed, so that no other column of the user (a nickname, paidAt) comes through; only a super user may send isSuper
 export const createUserBodySchema = Type.Object(
   {
-    username: Type.String({ minLength: 1, maxLength: 191 }),
+    username: Type.String({ minLength: 1, maxLength: USERNAME_MAX_LENGTH }),
     password: passwordTypebox,
     status: Type.Enum(UserStatus),
     permissionGroupId: Type.Number(),

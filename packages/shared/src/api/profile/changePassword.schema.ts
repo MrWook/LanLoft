@@ -1,10 +1,13 @@
 import { Type, type Static } from '@fastify/type-provider-typebox'
 import { emptyResponseTypebox } from '../emptyResponse.schema'
-import { passwordTypebox } from '../admin/users/createUser.schema'
+import {
+  PASSWORD_MAX_LENGTH,
+  passwordTypebox,
+} from '../admin/users/createUser.schema'
 
 export const changePasswordBodySchema = Type.Object({
   // only checked against the stored hash, so no length rules of its own
-  currentPassword: Type.String({ maxLength: 72 }),
+  currentPassword: Type.String({ maxLength: PASSWORD_MAX_LENGTH }),
   newPassword: passwordTypebox,
 })
 

@@ -1,6 +1,7 @@
 import { Type, type Static } from '@fastify/type-provider-typebox'
 import { emptyResponseTypebox } from '../../emptyResponse.schema'
 import { languageTypebox } from '../../language.schema'
+import { PARTY_NAME_MAX_LENGTH } from '../parties/archiveParty.schema'
 
 // the panels the big screen at /screen can show, by id
 export const SCREEN_PANELS = [
@@ -35,7 +36,10 @@ export const editableSettingsTypebox = Type.Object(
     lanPartyStart: Type.Optional(dayTypebox),
     lanPartyEnd: Type.Optional(dayTypebox),
     language: Type.Optional(languageTypebox),
-    name: Type.Optional(Type.String({ minLength: 1 })),
+    // the archive stores the name in parties.name
+    name: Type.Optional(
+      Type.String({ minLength: 1, maxLength: PARTY_NAME_MAX_LENGTH }),
+    ),
     // The livestream and screen pages hand the address to the player, so it is a web address and no javascript: or
     // data: one. flv.js plays http(s) and websocket streams; empty means there is no stream.
     livestreamUrl: Type.Optional(

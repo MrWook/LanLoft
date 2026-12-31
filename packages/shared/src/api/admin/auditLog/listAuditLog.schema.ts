@@ -1,5 +1,9 @@
 import { type Static, Type } from '@fastify/type-provider-typebox'
 
+// The length of the varchar(191) columns auditLog.username and auditLog.routeName the filters match
+export const AUDIT_LOG_USERNAME_MAX_LENGTH = 191
+export const AUDIT_LOG_ROUTE_NAME_MAX_LENGTH = 191
+
 export const auditScopeSchema = Type.Union([
   Type.Literal('attendee'),
   Type.Literal('staff'),
@@ -11,8 +15,12 @@ export const AUDIT_LOG_PAGE_SIZE = 100
 
 // a missing scope means both
 export const listAuditLogQuerystringSchema = Type.Object({
-  username: Type.Optional(Type.String({ maxLength: 191 })),
-  routeName: Type.Optional(Type.String({ maxLength: 191 })),
+  username: Type.Optional(
+    Type.String({ maxLength: AUDIT_LOG_USERNAME_MAX_LENGTH }),
+  ),
+  routeName: Type.Optional(
+    Type.String({ maxLength: AUDIT_LOG_ROUTE_NAME_MAX_LENGTH }),
+  ),
   targetId: Type.Optional(Type.Integer({ minimum: 1 })),
   scope: Type.Optional(auditScopeSchema),
   beforeId: Type.Optional(Type.Integer({ minimum: 1 })),

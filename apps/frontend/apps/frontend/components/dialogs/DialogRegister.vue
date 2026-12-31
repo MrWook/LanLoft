@@ -19,6 +19,7 @@
             autocomplete="username"
             :label="$t('login.username')"
             :rules="[ruleRequire]"
+            :maxlength="USERNAME_MAX_LENGTH"
           />
         </VCol>
         <VCol cols="12" md="6">
@@ -29,6 +30,7 @@
             autocomplete="new-password"
             :label="$t('login.password')"
             :rules="[ruleRequire, ruleMinLength(PASSWORD_MIN_LENGTH)]"
+            :maxlength="PASSWORD_MAX_LENGTH"
           />
         </VCol>
         <VCol cols="12" md="6">
@@ -39,6 +41,7 @@
             autocomplete="new-password"
             :label="$t('register.confirmPassword')"
             :rules="[ruleRequire, ruleMatchesPassword]"
+            :maxlength="PASSWORD_MAX_LENGTH"
           />
         </VCol>
       </VRow>
@@ -49,7 +52,11 @@
 <script lang="ts" setup>
 import { useI18n } from 'vue-i18n'
 import { UserStatus } from '@repo/shared/src/api/typeList.schema'
-import { PASSWORD_MIN_LENGTH } from '@repo/shared/src/api/admin/users/createUser.schema'
+import {
+  PASSWORD_MAX_LENGTH,
+  PASSWORD_MIN_LENGTH,
+  USERNAME_MAX_LENGTH,
+} from '@repo/shared/src/api/admin/users/createUser.schema'
 import DialogWrapper from '~/components/dialogs/DialogWrapper.vue'
 import { ruleMinLength, ruleRequire } from '~/utils/formRules'
 import useUser from '~/composables/useUser'

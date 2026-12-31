@@ -15,6 +15,7 @@
             name="username"
             :label="$t('pages.users.dialog.username')"
             :rules="[ruleRequire]"
+            :maxlength="USERNAME_MAX_LENGTH"
           />
         </VCol>
         <VCol cols="12">
@@ -24,6 +25,7 @@
             :label="$t('pages.users.dialog.password')"
             autocomplete="new-password"
             :rules="passwordFieldRules"
+            :maxlength="PASSWORD_MAX_LENGTH"
             type="password"
           />
         </VCol>
@@ -84,7 +86,9 @@ import { type ListUserEntry } from '@repo/shared/src/api/admin/users/listUser.sc
 import { UserStatus } from '@repo/shared/src/api/typeList.schema'
 import {
   type CreateUserBodySchema,
+  PASSWORD_MAX_LENGTH,
   PASSWORD_MIN_LENGTH,
+  USERNAME_MAX_LENGTH,
 } from '@repo/shared/src/api/admin/users/createUser.schema'
 
 export interface Props extends LayoutWidgetFormProps {

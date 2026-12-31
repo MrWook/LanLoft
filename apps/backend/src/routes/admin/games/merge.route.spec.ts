@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { type RouteOptions } from 'fastify'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
+import { GAME_NAME_MAX_LENGTH } from '@repo/shared/src/api/admin/games/listGames.schema'
 import GamesRepository from '../../../db/repository/Games'
 import type { GamesTable } from '../../../db/schema/independent/games'
 import setupFastify from '../../../../tests/setup/setupFastify'
@@ -167,4 +168,19 @@ describe('POST /admin/games/merge', () => {
     expect(response.statusCode).toBe(400)
     expect(findByNameMock).not.toHaveBeenCalled()
   })
+
+  it.each([
+    ['a target', 'x'.repeat(GAME_NAME_MAX_LENGTH + 1), 'CS2'],
+    ['a source', 'Counter-Strike 2', 'x'.repeat(GAME_NAME_MAX_LENGTH + 1)],
+  ])(
+    'should reject %s longer than the name column',
+    async (_, targetName, sourceName) => {
+      const findByNameMock = vi.spyOn(GamesRepository.prototype, 'findByName')
+
+      const response = await mergeGames(targetName, sourceName)
+
+      expect(response.statusCode).toBe(400)
+      expect(findByNameMock).not.toHaveBeenCalled()
+    },
+  )
 })

@@ -45,6 +45,8 @@
               name="name"
               :label="$t('pages.settings.name')"
               :rules="[ruleRequire]"
+              :counter="PARTY_NAME_MAX_LENGTH"
+              :maxlength="PARTY_NAME_MAX_LENGTH"
             />
           </VCol>
           <VCol cols="12">
@@ -198,6 +200,7 @@ import type { MenuRoutes } from '~/composables/useSettings'
 import useApiCall from '~/composables/utils/useApiCall'
 import { SCREEN_PANELS } from '~/composables/pages/general/useScreenRotation'
 import TreeMenu from '~/components/pages/admin/settings/TreeMenu.vue'
+import { PARTY_NAME_MAX_LENGTH } from '@repo/shared/src/api/admin/parties/archiveParty.schema'
 
 const $i18n = useI18n()
 useHead({

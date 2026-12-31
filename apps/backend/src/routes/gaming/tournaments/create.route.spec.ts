@@ -5,6 +5,7 @@ import {
   TournamentMode,
   TournamentStatus,
 } from '@repo/shared/src/api/gaming/tournaments/tournamentTypes'
+import { GAME_NAME_MAX_LENGTH } from '@repo/shared/src/api/admin/games/listGames.schema'
 import GamesRepository from '../../../db/repository/Games'
 import TournamentRepository from '../../../db/repository/Tournament'
 import setupFastify from '../../../../tests/setup/setupFastify'
@@ -185,6 +186,10 @@ describe('POST /gaming/tournaments', () => {
   it.each([
     ['a name of only whitespace', { name: '   ' }],
     ['a name over 191 characters', { name: 'x'.repeat(192) }],
+    [
+      'a game name longer than its column',
+      { gameName: 'x'.repeat(GAME_NAME_MAX_LENGTH + 1) },
+    ],
     ['a mode that does not exist', { mode: 'swiss' }],
     ['a start that is not a date-time', { startsAt: 'tonight' }],
     ['a team size of 0', { teamSize: 0 }],

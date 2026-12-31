@@ -1,8 +1,9 @@
 import { type Static, Type } from '@fastify/type-provider-typebox'
+import { GAME_NAME_MAX_LENGTH } from './listGames.schema'
 
 export const mergeGamesBodySchema = Type.Object({
-  targetName: Type.String(),
-  sourceName: Type.String(),
+  targetName: Type.String({ maxLength: GAME_NAME_MAX_LENGTH }),
+  sourceName: Type.String({ maxLength: GAME_NAME_MAX_LENGTH }),
 })
 
 export const mergeGamesResponseSchema = Type.Object({

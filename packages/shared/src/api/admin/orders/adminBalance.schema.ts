@@ -8,7 +8,12 @@ import {
 
 // What a person or a reader sends as a card's uid, in any notation; the repository normalizes it. The limit is
 // generous, so that a long text is refused as an invalid card by the repository, not as a bad request.
-const cardUidTypebox = Type.String({ minLength: 1, maxLength: 100 })
+export const CARD_UID_INPUT_MAX_LENGTH = 100
+
+const cardUidTypebox = Type.String({
+  minLength: 1,
+  maxLength: CARD_UID_INPUT_MAX_LENGTH,
+})
 
 export const balanceAccountTypebox = Type.Object({
   userId: Type.Integer(),

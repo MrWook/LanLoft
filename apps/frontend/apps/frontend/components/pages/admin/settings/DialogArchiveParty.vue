@@ -67,6 +67,8 @@
           v-model="nextName"
           :label="$t('pages.settings.archive.nextName')"
           :rules="[ruleRequire]"
+          :counter="PARTY_NAME_MAX_LENGTH"
+          :maxlength="PARTY_NAME_MAX_LENGTH"
         />
         <VRow>
           <VCol cols="12" sm="6">
@@ -128,7 +130,10 @@ import useApiCall from '~/composables/utils/useApiCall'
 import useLiveUpdates from '~/composables/utils/useLiveUpdates'
 import { ruleRequire } from '~/utils/formRules'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
-import type { ArchivePartyPayload } from '@repo/shared/src/api/admin/parties/archiveParty.schema'
+import {
+  type ArchivePartyPayload,
+  PARTY_NAME_MAX_LENGTH,
+} from '@repo/shared/src/api/admin/parties/archiveParty.schema'
 import type { OpenLoansPayload } from '@repo/shared/src/api/admin/parties/openLoans.schema'
 
 const isOpen = defineModel<boolean>()
