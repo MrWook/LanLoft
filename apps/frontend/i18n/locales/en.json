@@ -124,6 +124,7 @@
         "fetching": "Being fetched {percent} %",
         "fetchingUnknown": "Being fetched",
         "noSpace": "No space on the agent",
+        "unavailable": "Only in the LAN agent, which is offline",
         "failed": "The agent could not fetch it"
       },
       "agent": {

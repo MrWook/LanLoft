@@ -108,6 +108,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
               download.agentFileName === null
                 ? uploadSize
                 : download.agentFileSize,
+            isAgentFile: download.agentFileName !== null,
             lanUrl: getLanUrl(download),
             lanStatus: getLanStatus(download),
           }

@@ -124,6 +124,7 @@
         "fetching": "Wird geholt {percent} %",
         "fetchingUnknown": "Wird geholt",
         "noSpace": "Kein Platz auf dem Agenten",
+        "unavailable": "Nur im LAN-Agenten, der offline ist",
         "failed": "Der Agent konnte sie nicht holen"
       },
       "agent": {

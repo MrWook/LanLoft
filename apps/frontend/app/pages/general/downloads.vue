@@ -251,6 +251,17 @@
                   }}
                 </template>
               </VBtn>
+              <!-- a file of the agent's folder has no copy on the server, so it cannot be fetched while the agent is away -->
+              <VBtn
+                v-else-if="download.isAgentFile"
+                :prepend-icon="mdiDownload"
+                variant="flat"
+                class="flex-grow-1"
+                data-testid="download-unavailable"
+                disabled
+              >
+                {{ $t('pages.downloads.lan.unavailable') }}
+              </VBtn>
               <VBtn
                 v-else-if="!isLink(download)"
                 :href="countedUrl(download)"
@@ -438,7 +449,7 @@ const opensNewTab = (download: ListDownloadsEntry) =>
   !/^steam:\/\//i.test(download.url)
 // The image leads where the button does.
 const primaryUrl = (download: ListDownloadsEntry) =>
-  download.lanUrl ?? countedUrl(download)
+  download.lanUrl ?? (download.isAgentFile ? undefined : countedUrl(download))
 const linkTarget = (download: ListDownloadsEntry) =>
   opensNewTab(download) ? '_blank' : undefined
 const linkRel = (download: ListDownloadsEntry) =>

@@ -35,6 +35,7 @@ const downloads: ListDownloadsEntry[] = [
     size: 1_610_612_736,
     checksum: 'a'.repeat(64),
     fetchCount: null,
+    isAgentFile: false,
     lanUrl: null,
     lanStatus: null,
   },
@@ -51,6 +52,7 @@ const downloads: ListDownloadsEntry[] = [
     size: null,
     checksum: null,
     fetchCount: null,
+    isAgentFile: false,
     lanUrl: null,
     lanStatus: null,
   },
@@ -656,6 +658,32 @@ describe('downloads page with the LAN agent', () => {
       'href',
       'http://10.0.0.5:8080/files/1/maps.zip',
     )
+  })
+
+  it('should show a disabled button for an agent file while the agent is offline', async () => {
+    const $downloads = mockDownloads()
+    $downloads.apiList.mockResolvedValue([
+      {
+        ...downloads[0],
+        filePath: null,
+        filename: null,
+        fileSize: null,
+        isAgentFile: true,
+        lanUrl: null,
+        lanStatus: null,
+      },
+    ])
+
+    await renderPage()
+
+    const widget = getDownloadWidget('Map Pack')
+    expect(
+      within(widget).queryByTestId('download-link'),
+    ).not.toBeInTheDocument()
+    expect(
+      within(widget).queryByTestId('download-image-link'),
+    ).not.toBeInTheDocument()
+    expect(within(widget).getByTestId('download-unavailable')).toBeDisabled()
   })
 
   it('should link the backend while there is no LAN copy', async () => {

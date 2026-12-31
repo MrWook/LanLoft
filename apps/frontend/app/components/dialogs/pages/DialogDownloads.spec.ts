@@ -78,6 +78,7 @@ const fileDownload: ListDownloadsEntry = {
   checksum: 'b'.repeat(64),
   fileSize: 5,
   fetchCount: null,
+  isAgentFile: false,
   lanUrl: null,
   lanStatus: null,
 }

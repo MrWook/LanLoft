@@ -14,6 +14,8 @@ export const listDownloadsEntry = Type.Object({
   checksum: Type.Union([Type.String(), Type.Null()]),
   // in bytes, null when the file is missing on the disk
   fileSize: Type.Union([Type.Number(), Type.Null()]),
+  // a download of a loose file of the agent's folder: only the agent serves it, so there is no file route behind it
+  isAgentFile: Type.Boolean(),
   // The link to the copy the download agent keeps in the LAN: set while the agent is online and has the file ready
   lanUrl: Type.Union([Type.String(), Type.Null()]),
   // The agent's progress with the download, null for a download it does not fetch (an upload of its own folder included)

@@ -92,6 +92,7 @@ describe('GET /general/downloads/list', () => {
         size: 3,
         checksum: 'a'.repeat(64),
         fetchCount: null,
+        isAgentFile: false,
         lanUrl: null,
         lanStatus: null,
       },
@@ -250,6 +251,7 @@ describe('GET /general/downloads/list', () => {
       })
 
       expect(entry).toMatchObject({
+        isAgentFile: true,
         lanUrl: 'http://192.168.0.5:8080/files/extra.iso',
         lanStatus: null,
         fileSize: 99,
@@ -272,6 +274,7 @@ describe('GET /general/downloads/list', () => {
       })
 
       expect(entry.lanUrl).toBeNull()
+      expect(entry.isAgentFile).toBe(true)
     })
   })
 
