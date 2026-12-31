@@ -18,6 +18,7 @@ vi.mock('~/composables/pages/admin/useUsers', () => ({
 const user = {
   id: 5,
   username: 'gordon',
+  nickname: null,
   status: UserStatus.ACTIVE,
   isSuper: false,
   mustChangePassword: false,

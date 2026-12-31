@@ -124,7 +124,9 @@ const ruleEndAfterStart = (value: string) =>
   $i18n.t('pages.duty.dialog.endAfterStart')
 
 // only the admins who plan the rota open this dialog, so the user list is theirs to read
-const users = ref<{ id: number; username: string }[]>([])
+const users = ref<{ id: number; username: string; nickname: string | null }[]>(
+  [],
+)
 const $users = useUsers()
 const loadUsers = async () => {
   users.value = await $users.apiList()
@@ -134,6 +136,10 @@ watch(
   (isOpen) => {
     if (isOpen) {
       void loadUsers()
+      // the default start is the next hour, which a dialog left alive since an earlier opening has outlived
+      if (!props.data) {
+        model.value = createEmptyForm()
+      }
     }
   },
   { immediate: true },
@@ -141,7 +147,10 @@ watch(
 
 const userItems = computed(() => [
   { value: null, title: $i18n.t('pages.duty.dialog.unassigned') },
-  ...users.value.map(({ id, username }) => ({ value: id, title: username })),
+  ...users.value.map(({ id, username, nickname }) => ({
+    value: id,
+    title: nickname ?? username,
+  })),
 ])
 
 const toBody = () => ({

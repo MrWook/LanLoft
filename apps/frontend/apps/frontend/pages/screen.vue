@@ -112,6 +112,21 @@ const now = useNow({
   scheduler: (callback) => useIntervalFn(callback, pollInterval),
 })
 
+// The server works out which shift runs and which is next when the route is called, so no DUTY push arrives when one
+// ends. The clock therefore refetches once the end of a running shift or the start of the next one has passed.
+const dutyChangeAt = computed(() => {
+  const times = [
+    ...(duty.value?.running ?? []).map((shift) => shift.end),
+    ...(duty.value?.next ? [duty.value.next.start] : []),
+  ].map((time) => new Date(time).getTime())
+  return times.length ? Math.min(...times) : null
+})
+watch(now, (current) => {
+  if (dutyChangeAt.value !== null && current.getTime() >= dutyChangeAt.value) {
+    void dutyNow.refresh()
+  }
+})
+
 const sortedEntries = computed(() =>
   [...entries.value].sort(
     (a, b) => new Date(a.start).getTime() - new Date(b.start).getTime(),

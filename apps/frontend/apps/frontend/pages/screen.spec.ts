@@ -339,6 +339,33 @@ describe('screen page', () => {
     })
   })
 
+  it('should drop a duty shift once it ends, without a duty live update', async () => {
+    configure(['duty'])
+    data.duty = {
+      running: [
+        {
+          title: 'Bar',
+          displayName: 'Gordon',
+          start: '2019-11-22T12:00:00.000Z',
+          end: '2019-11-22T14:00:00.000Z',
+        },
+      ],
+      next: null,
+    }
+    await renderPage()
+    expect(screen.getByTestId('screen-duty-running')).toHaveTextContent('Bar')
+
+    // the server answers with the shift gone from the moment it ended
+    data.duty = { running: [], next: null }
+    await vi.advanceTimersByTimeAsync(2 * 60 * 60 * 1000)
+
+    await waitFor(() => {
+      expect(
+        screen.queryByTestId('screen-duty-running'),
+      ).not.toBeInTheDocument()
+    })
+  })
+
   it('should call only routes that need no permission', async () => {
     configure(['nowNext', 'announcement', 'tournaments', 'playing', 'duty'])
 

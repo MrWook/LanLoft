@@ -39,6 +39,7 @@ const props = defineProps<Props>()
 const $emit = defineEmits(['update:modelValue', 'lend'])
 const isDialogOpen = useModelWrapper<boolean>(props)
 
+// the borrowers are the attendees, so whoever holds boardLend needs attendeesList too (both are seeded for 'user')
 const $attendees = useAttendees()
 const $board = useBoard()
 

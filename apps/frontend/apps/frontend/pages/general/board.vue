@@ -174,6 +174,7 @@
               :prepend-icon="mdiHandExtended"
               variant="text"
               data-testid="board-borrow-request"
+              :disabled="$board.isBorrowRequestPending(post.id)"
               @click="$board.requestBorrow(post.id)"
             >
               {{ $t('pages.board.askToBorrow') }}
@@ -201,17 +202,8 @@
       </LayoutWidget>
     </VCol>
 
-    <DialogBoardPost
-      v-model="isDialogEditAddOpen"
-      :data="editData"
-      @save="$board.load"
-      @edit="$board.load"
-    />
-    <DialogBoardLend
-      v-model="isLendDialogOpen"
-      :data="lendData"
-      @lend="$board.load"
-    />
+    <DialogBoardPost v-model="isDialogEditAddOpen" :data="editData" />
+    <DialogBoardLend v-model="isLendDialogOpen" :data="lendData" />
     <DialogConfirm
       v-model="isConfirmDialogOpen"
       :data="confirmDialogData"

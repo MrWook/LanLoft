@@ -183,6 +183,19 @@ describe('useBoard', () => {
     )
   })
 
+  it('should send a borrow request only once while the first one runs', async () => {
+    vi.mocked(useApiCall).mockResolvedValue(true)
+    const $board = useBoard()
+
+    const first = $board.requestBorrow(3)
+    expect($board.isBorrowRequestPending(3)).toBe(true)
+    expect(await $board.requestBorrow(3)).toBe(false)
+    await first
+
+    expect(useApiCall).toHaveBeenCalledTimes(1)
+    expect($board.isBorrowRequestPending(3)).toBe(false)
+  })
+
   describe('permissions', () => {
     it('should show edit and delete on the posts the server flags as manageable', () => {
       grantPermissions('boardEdit', 'boardDelete')

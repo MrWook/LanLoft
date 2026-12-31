@@ -95,13 +95,27 @@ export default function useBoard() {
   }
 
   // it only notifies the owner, nothing on the board changes
+  // a second tap while the first call runs would send the owner a second push
+  const pendingBorrowRequests = ref<number[]>([])
+  const isBorrowRequestPending = (id: number) =>
+    pendingBorrowRequests.value.includes(id)
   const requestBorrow = async (id: number) => {
-    const response = await useApiCall(
-      `${apiBasePath}/${id}/borrow-request`,
-      { method: 'post' },
-      `${messagePath}.borrowRequest`,
-    )
-    return Boolean(response)
+    if (isBorrowRequestPending(id)) {
+      return false
+    }
+    pendingBorrowRequests.value.push(id)
+    try {
+      const response = await useApiCall(
+        `${apiBasePath}/${id}/borrow-request`,
+        { method: 'post' },
+        `${messagePath}.borrowRequest`,
+      )
+      return Boolean(response)
+    } finally {
+      pendingBorrowRequests.value = pendingBorrowRequests.value.filter(
+        (pending) => pending !== id,
+      )
+    }
   }
 
   const isAllowedToAdd = computed(() =>
@@ -138,6 +152,7 @@ export default function useBoard() {
     remove,
     lend,
     requestBorrow,
+    isBorrowRequestPending,
     isAllowedToAdd,
     canEdit,
     canDelete,
