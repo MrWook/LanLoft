@@ -21,8 +21,8 @@ const playing: GamesListPayloadSchema = [
     etiGameId: 'cs2',
     playerAmount: 2,
     players: [
-      { name: 'Alice', hash: 'alice-pc' },
-      { name: 'Bob', hash: 'bob-pc' },
+      { name: 'Alice', id: 1 },
+      { name: 'Bob', id: 2 },
     ],
   },
   {
@@ -30,7 +30,7 @@ const playing: GamesListPayloadSchema = [
     gamedigId: null,
     etiGameId: 'minecraft',
     playerAmount: 1,
-    players: [{ name: 'Carol', hash: 'carol-pc' }],
+    players: [{ name: 'Carol', id: 3 }],
   },
   {
     gameName: 'Factorio',
@@ -58,7 +58,7 @@ const mockPlaying = (
   const $playing = {
     apiList: vi.fn().mockResolvedValue(playing),
     apiDelete: vi.fn().mockResolvedValue({ etiGameId: 'minecraft' }),
-    apiDeleteMachine: vi.fn().mockResolvedValue({ hash: 'alice-pc' }),
+    apiDeleteMachine: vi.fn().mockResolvedValue({ id: 1 }),
     isAllowedToDelete: computed(() => isAllowedToDelete),
     isAllowedToDeleteMachine: computed(() => isAllowedToDeleteMachine),
   }
@@ -170,7 +170,7 @@ describe('PagePlaying', () => {
         gamedigId: null,
         etiGameId: 'terraria',
         playerAmount: 1,
-        players: [{ name: 'Dave', hash: 'dave-pc' }],
+        players: [{ name: 'Dave', id: 4 }],
       },
     ])
 
@@ -190,7 +190,7 @@ describe('PagePlaying', () => {
         gamedigId: null,
         etiGameId: 'terraria',
         playerAmount: 1,
-        players: [{ name: 'Dave', hash: 'dave-pc' }],
+        players: [{ name: 'Dave', id: 4 }],
       },
     ])
 
@@ -318,9 +318,7 @@ describe('PagePlaying', () => {
       await screen.findByRole('button', { name: 'form.delete' }),
     )
 
-    expect($playing.apiDeleteMachine).toHaveBeenCalledExactlyOnceWith(
-      'alice-pc',
-    )
+    expect($playing.apiDeleteMachine).toHaveBeenCalledExactlyOnceWith(1)
     expect($playing.apiList).toHaveBeenCalledTimes(1)
     const counterStrike = getGameWidget('Counter-Strike 2')
     expect(within(counterStrike).queryByText('Alice')).not.toBeInTheDocument()
@@ -330,7 +328,7 @@ describe('PagePlaying', () => {
 
   it('should take a game off the list once its last machine is removed', async () => {
     const $playing = mockPlaying(false, true)
-    $playing.apiDeleteMachine.mockResolvedValue({ hash: 'carol-pc' })
+    $playing.apiDeleteMachine.mockResolvedValue({ id: 3 })
     await renderPage()
 
     await userEvent.click(
@@ -342,9 +340,7 @@ describe('PagePlaying', () => {
       await screen.findByRole('button', { name: 'form.delete' }),
     )
 
-    expect($playing.apiDeleteMachine).toHaveBeenCalledExactlyOnceWith(
-      'carol-pc',
-    )
+    expect($playing.apiDeleteMachine).toHaveBeenCalledExactlyOnceWith(3)
     expect(screen.queryByText('Minecraft')).not.toBeInTheDocument()
   })
 

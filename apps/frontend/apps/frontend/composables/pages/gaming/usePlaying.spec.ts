@@ -23,11 +23,11 @@ describe('usePlaying', () => {
     })
   })
 
-  it('should delete one machine by its hash', async () => {
-    vi.mocked(useApiCall).mockResolvedValue({ hash: 'abc' })
+  it('should delete one machine by its id', async () => {
+    vi.mocked(useApiCall).mockResolvedValue({ id: 7 })
 
-    expect(await usePlaying().apiDeleteMachine('abc')).toEqual({ hash: 'abc' })
-    expect(useApiCall).toHaveBeenCalledWith('/gaming/playing/machine/abc', {
+    expect(await usePlaying().apiDeleteMachine(7)).toEqual({ id: 7 })
+    expect(useApiCall).toHaveBeenCalledWith('/gaming/playing/player/7', {
       method: 'delete',
     })
   })

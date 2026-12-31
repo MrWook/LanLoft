@@ -8,7 +8,7 @@ export const removePlayingParamsSchema = Type.Object({
 export const removePlayingPayloadSchema = emptyResponseTypebox
 
 export const removePlayingMachineParamsSchema = Type.Object({
-  hash: Type.String(),
+  id: Type.Integer(),
 })
 
 export type RemovePlayingParamsSchema = Static<typeof removePlayingParamsSchema>

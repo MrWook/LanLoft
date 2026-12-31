@@ -5,7 +5,7 @@ import {
 } from '@repo/shared/src/api/gaming/playing/removePlaying.schema'
 
 const schema = {
-  description: 'Delete all playing entries for a specific game',
+  description: 'End the open sessions of every player of a specific game',
   tags: ['playing'],
   params: removePlayingParamsSchema,
   response: {
@@ -21,7 +21,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     schema,
     config: { isPermissionNeeded: true, name: 'deletePlaying' },
     handler: async (request) => {
-      const isRemoved = await fastify.playingService.remove(
+      const isRemoved = await fastify.playingService.endGame(
         request.params.etiGameId,
       )
       if (!isRemoved) {

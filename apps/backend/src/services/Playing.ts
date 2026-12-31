@@ -126,22 +126,6 @@ class PlayingService {
     return isEnded
   }
 
-  // Kept until the remove routes take endGame and endPlayer.
-  public async remove(etiGameId: string): Promise<boolean> {
-    return await this.endGame(etiGameId)
-  }
-
-  public async removeMachine(hash: string): Promise<boolean> {
-    const player = await this.playersRepository.findBySourceKey(
-      EtiPlayerSource.ETI,
-      hash,
-    )
-    if (!player) {
-      return false
-    }
-    return await this.endPlayer(player.id)
-  }
-
   onUpdate(callback: () => void) {
     this.event.on(PlayingServiceEvent.UPDATED, callback)
   }

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import PlayingRepository from '../../../db/repository/Playing'
+import EtiGameSessionsRepository from '../../../db/repository/EtiGameSessions'
 import setupFastify from '../../../../tests/setup/setupFastify'
 import playingGamesListRoute from './playingGamesList.route'
 
@@ -7,16 +7,14 @@ describe('GET /gaming/playing/games', () => {
   it('should return currently played games successfully', async () => {
     const mockPlaying = [
       {
-        hash: 'hash1',
-        ip: '127.0.0.1',
+        playerId: 1,
         player: 'Player1',
         etiGameId: 'game1',
         gameName: 'Game 1',
         gamedigId: 'g1',
       },
       {
-        hash: 'hash2',
-        ip: '127.0.0.1',
+        playerId: 2,
         player: 'Player2',
         etiGameId: 'game1',
         gameName: 'Game 1',
@@ -24,8 +22,8 @@ describe('GET /gaming/playing/games', () => {
       },
     ]
 
-    const findAllWithGameInfoMock = vi
-      .spyOn(PlayingRepository.prototype, 'findAllWithGameInfo')
+    const findOpenWithGameInfoMock = vi
+      .spyOn(EtiGameSessionsRepository.prototype, 'findOpenWithGameInfo')
       .mockResolvedValue(mockPlaying)
 
     const app = await setupFastify()
@@ -41,24 +39,23 @@ describe('GET /gaming/playing/games', () => {
     expect(payload[0].gameName).toBe('Game 1')
     expect(payload[0].playerAmount).toBe(2)
     expect(payload[0].players).toEqual([
-      { name: 'Player1', hash: 'hash1' },
-      { name: 'Player2', hash: 'hash2' },
+      { name: 'Player1', id: 1 },
+      { name: 'Player2', id: 2 },
     ])
-    expect(findAllWithGameInfoMock).toHaveBeenCalledTimes(1)
+    expect(findOpenWithGameInfoMock).toHaveBeenCalledTimes(1)
   })
 
   it('should group players per game and sort by player amount', async () => {
     const entry = (player: string, gameName: string, etiGameId: string) => ({
-      hash: `hash-${player}`,
-      ip: '127.0.0.1',
+      playerId: Number(player.slice(6)),
       player,
       etiGameId,
       gameName,
       gamedigId: etiGameId,
     })
     vi.spyOn(
-      PlayingRepository.prototype,
-      'findAllWithGameInfo',
+      EtiGameSessionsRepository.prototype,
+      'findOpenWithGameInfo',
     ).mockResolvedValue([
       entry('Player1', 'Minecraft', 'mc'),
       entry('Player2', 'Counter-Strike 2', 'cs2'),
@@ -80,7 +77,7 @@ describe('GET /gaming/playing/games', () => {
         playerAmount: 3,
         players: ['Player2', 'Player3', 'Player5'].map((name) => ({
           name,
-          hash: `hash-${name}`,
+          id: Number(name.slice(6)),
         })),
       },
       {
@@ -90,7 +87,7 @@ describe('GET /gaming/playing/games', () => {
         playerAmount: 2,
         players: ['Player4', 'Player6'].map((name) => ({
           name,
-          hash: `hash-${name}`,
+          id: Number(name.slice(6)),
         })),
       },
       {
@@ -98,23 +95,22 @@ describe('GET /gaming/playing/games', () => {
         gamedigId: 'mc',
         etiGameId: 'mc',
         playerAmount: 1,
-        players: [{ name: 'Player1', hash: 'hash-Player1' }],
+        players: [{ name: 'Player1', id: 1 }],
       },
     ])
   })
 
   it('should sort games with as many players by name', async () => {
     const entry = (player: string, gameName: string) => ({
-      hash: `hash-${player}`,
-      ip: '127.0.0.1',
+      playerId: Number(player.slice(6)),
       player,
       etiGameId: gameName,
       gameName,
       gamedigId: null,
     })
     vi.spyOn(
-      PlayingRepository.prototype,
-      'findAllWithGameInfo',
+      EtiGameSessionsRepository.prototype,
+      'findOpenWithGameInfo',
     ).mockResolvedValue([
       entry('Player1', 'Warcraft III'),
       entry('Player2', 'Age of Empires II'),
@@ -133,12 +129,11 @@ describe('GET /gaming/playing/games', () => {
 
   it('should list a game that is only known to eti', async () => {
     vi.spyOn(
-      PlayingRepository.prototype,
-      'findAllWithGameInfo',
+      EtiGameSessionsRepository.prototype,
+      'findOpenWithGameInfo',
     ).mockResolvedValue([
       {
-        hash: 'h1',
-        ip: '10.0.0.1',
+        playerId: 9,
         player: 'PlayerOne',
         etiGameId: 'stardew',
         gameName: 'Stardew Valley',
@@ -157,15 +152,15 @@ describe('GET /gaming/playing/games', () => {
         gamedigId: null,
         etiGameId: 'stardew',
         playerAmount: 1,
-        players: [{ name: 'PlayerOne', hash: 'h1' }],
+        players: [{ name: 'PlayerOne', id: 9 }],
       },
     ])
   })
 
   it('should return an empty list when nobody is playing', async () => {
     vi.spyOn(
-      PlayingRepository.prototype,
-      'findAllWithGameInfo',
+      EtiGameSessionsRepository.prototype,
+      'findOpenWithGameInfo',
     ).mockResolvedValue([])
 
     const app = await setupFastify()

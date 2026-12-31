@@ -20,9 +20,9 @@ const playing: GamesListPayloadSchema = [
     etiGameId: 'cs2',
     playerAmount: 3,
     players: [
-      { name: 'Alice', hash: 'alice-pc' },
-      { name: 'Bob', hash: 'bob-pc' },
-      { name: 'Carol', hash: 'carol-pc' },
+      { name: 'Alice', id: 1 },
+      { name: 'Bob', id: 2 },
+      { name: 'Carol', id: 3 },
     ],
   },
   {
@@ -30,7 +30,7 @@ const playing: GamesListPayloadSchema = [
     gamedigId: null,
     etiGameId: 'minecraft',
     playerAmount: 1,
-    players: [{ name: 'Dave', hash: 'dave-pc' }],
+    players: [{ name: 'Dave', id: 4 }],
   },
 ]
 
@@ -208,15 +208,15 @@ describe('playingStats', () => {
       {
         ...playing[0],
         playerAmount: 1,
-        players: [{ name: 'Alice', hash: 'alice-pc' }],
+        players: [{ name: 'Alice', id: 1 }],
       },
       {
         ...playing[1],
         playerAmount: 3,
         players: [
-          { name: 'Bob', hash: 'bob-pc' },
-          { name: 'Carol', hash: 'carol-pc' },
-          { name: 'Dave', hash: 'dave-pc' },
+          { name: 'Bob', id: 2 },
+          { name: 'Carol', id: 3 },
+          { name: 'Dave', id: 4 },
         ],
       },
     ])
@@ -242,15 +242,15 @@ describe('playingStats', () => {
       {
         ...playing[0],
         playerAmount: 1,
-        players: [{ name: 'Alice', hash: 'alice-pc' }],
+        players: [{ name: 'Alice', id: 1 }],
       },
       {
         ...playing[1],
         playerAmount: 3,
         players: [
-          { name: 'Bob', hash: 'bob-pc' },
-          { name: 'Carol', hash: 'carol-pc' },
-          { name: 'Dave', hash: 'dave-pc' },
+          { name: 'Bob', id: 2 },
+          { name: 'Carol', id: 3 },
+          { name: 'Dave', id: 4 },
         ],
       },
     ])

@@ -1,9 +1,9 @@
 import { Type, type Static } from '@fastify/type-provider-typebox'
 
-// the hash identifies the machine, so one of them can be taken off the list
+// the id identifies the player, so one of them can be taken off the list
 export const gamesListPlayerType = Type.Object({
   name: Type.String(),
-  hash: Type.String(),
+  id: Type.Integer(),
 })
 
 export const gamesListResponseDataType = Type.Object({

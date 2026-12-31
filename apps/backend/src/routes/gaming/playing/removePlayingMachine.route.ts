@@ -6,7 +6,7 @@ import {
 
 const schema = {
   description:
-    'Delete the playing entry of one machine, e.g. one that crashed during a game',
+    'End the open session of one player, e.g. one whose machine crashed during a game',
   tags: ['playing'],
   params: removePlayingMachineParamsSchema,
   response: {
@@ -18,12 +18,12 @@ const schema = {
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   fastify.route({
     method: 'DELETE',
-    url: '/machine/:hash',
+    url: '/player/:id',
     schema,
     config: { isPermissionNeeded: true, name: 'deletePlayingMachine' },
     handler: async (request) => {
-      const isRemoved = await fastify.playingService.removeMachine(
-        request.params.hash,
+      const isRemoved = await fastify.playingService.endPlayer(
+        request.params.id,
       )
       if (!isRemoved) {
         throw fastify.customErrors.notFound({ origin: 'deletePlayingMachine' })

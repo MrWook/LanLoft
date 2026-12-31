@@ -22,10 +22,10 @@ export default function usePlaying() {
     )
   }
 
-  // one machine, where apiDelete takes every player of the game
-  const apiDeleteMachine = async (hash: string) => {
+  // one player, where apiDelete takes every player of the game
+  const apiDeleteMachine = async (id: number) => {
     return await useApiCall<RemovePlayingMachineParamsSchema>(
-      `${apiBasePath}/machine/${hash}`,
+      `${apiBasePath}/player/${id}`,
       {
         method: 'delete',
       },

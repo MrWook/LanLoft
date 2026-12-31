@@ -4,16 +4,16 @@ import setupFastify from '../../../../tests/setup/setupFastify'
 import removePlayingRoute from './removePlaying.route'
 
 const setupApp = async () => {
-  const remove = vi.fn<PlayingService['remove']>().mockResolvedValue(true)
+  const endGame = vi.fn<PlayingService['endGame']>().mockResolvedValue(true)
   const app = await setupFastify()
-  app.decorate('playingService', { remove } as unknown as PlayingService)
+  app.decorate('playingService', { endGame } as unknown as PlayingService)
   app.register(removePlayingRoute)
-  return { app, remove }
+  return { app, endGame }
 }
 
 describe('DELETE /gaming/playing/:etiGameId', () => {
   it('should remove the playing entries of the game', async () => {
-    const { app, remove } = await setupApp()
+    const { app, endGame } = await setupApp()
 
     const response = await app.inject({
       method: 'DELETE',
@@ -22,11 +22,11 @@ describe('DELETE /gaming/playing/:etiGameId', () => {
 
     expect(response.statusCode).toBe(200)
     expect(response.body).toBe('')
-    expect(remove).toHaveBeenCalledExactlyOnceWith('cs2')
+    expect(endGame).toHaveBeenCalledExactlyOnceWith('cs2')
   })
   it('should answer 404 when no machine plays the game', async () => {
-    const { app, remove } = await setupApp()
-    remove.mockResolvedValue(false)
+    const { app, endGame } = await setupApp()
+    endGame.mockResolvedValue(false)
 
     const response = await app.inject({
       method: 'DELETE',

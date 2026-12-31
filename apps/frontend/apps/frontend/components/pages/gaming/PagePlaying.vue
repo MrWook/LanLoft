@@ -54,7 +54,7 @@
                              request leaves the player listed -->
                         <VChip
                           v-for="player in game.players"
-                          :key="player.hash"
+                          :key="player.id"
                           :model-value="true"
                           size="small"
                           variant="outlined"
@@ -184,11 +184,11 @@ const {
   onDelete: onDeleteMachine,
 } = useConfirmationDialog<GamesListPlayer>()
 const onConfirmRemoveMachine = async (player: GamesListPlayer) => {
-  const success = await $playing.apiDeleteMachine(player.hash)
+  const success = await $playing.apiDeleteMachine(player.id)
   if (success) {
     playing.value = playing.value!.flatMap((game) => {
       const players = game.players.filter(
-        (filteredPlayer) => filteredPlayer.hash !== player.hash,
+        (filteredPlayer) => filteredPlayer.id !== player.id,
       )
       if (players.length === game.players.length) {
         return [game]

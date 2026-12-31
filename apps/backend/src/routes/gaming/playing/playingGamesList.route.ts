@@ -6,13 +6,13 @@ import {
   gamesListResponseDataType,
   gamesListPayloadSchema,
 } from '@repo/shared/src/api/gaming/playing/gamesList.schema'
-import PlayingRepository, {
-  PlayingWithGameInfo,
-} from '../../../db/repository/Playing'
+import EtiGameSessionsRepository, {
+  OpenSessionWithGameInfo,
+} from '../../../db/repository/EtiGameSessions'
 
 type ResponseDataType = Static<typeof gamesListResponseDataType>
 
-const formatGames = (gamesWithPlayers: PlayingWithGameInfo[]) => {
+const formatGames = (gamesWithPlayers: OpenSessionWithGameInfo[]) => {
   const currentlyPlayedGames = new Map<string, ResponseDataType>()
 
   gamesWithPlayers.forEach((entry) => {
@@ -30,7 +30,7 @@ const formatGames = (gamesWithPlayers: PlayingWithGameInfo[]) => {
       currentlyPlayedGames.set(gameName, game)
     }
     game.playerAmount += 1
-    game.players.push({ name: entry.player, hash: entry.hash })
+    game.players.push({ name: entry.player, id: entry.playerId })
   })
 
   // games with as many players go by name, so they keep their order from one request to the next
@@ -56,8 +56,8 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     schema,
     config: { isPermissionNeeded: false, name: 'playingGamesList' },
     handler: async () => {
-      const playingRepository = new PlayingRepository(fastify.db)
-      const games = await playingRepository.findAllWithGameInfo()
+      const sessionsRepository = new EtiGameSessionsRepository(fastify.db)
+      const games = await sessionsRepository.findOpenWithGameInfo()
 
       return formatGames(games)
     },
