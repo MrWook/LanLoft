@@ -162,6 +162,22 @@ class UsersRepository {
     return result[0]?.count ?? 0
   }
 
+  // The active users whose username or nickname is the name, two at most: one match is unambiguous and two are
+  // enough to tell that it is not. The comparison ignores the case through the collation of the columns.
+  async findActiveByName(name: string): Promise<UsersTable[]> {
+    return this.db
+      .select()
+      .from(usersTable)
+      .where(
+        and(
+          eq(usersTable.status, UserStatus.ACTIVE),
+          or(eq(usersTable.nickname, name), eq(usersTable.username, name)),
+        ),
+      )
+      .limit(2)
+      .execute()
+  }
+
   // A username and a nickname share one namespace, so that no one can pass for another user in the lists. The
   // comparison goes through the collation of the columns, which ignores the case like the username index does, and
   // so can use the indexes. Call it inside withNameLock when the name is about to be claimed.

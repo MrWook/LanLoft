@@ -963,6 +963,29 @@ describe('UsersRepository', () => {
     })
   })
 
+  describe('findActiveByName', () => {
+    it('should find an active user by username in any case', async () => {
+      const owner = await usersRepository.seedEntry({
+        permissionGroupId: permissionGroup.id,
+      })
+
+      const found = await usersRepository.findActiveByName(
+        owner.username.toUpperCase(),
+      )
+
+      expect(found.map((user) => user.id)).toEqual([owner.id])
+    })
+
+    it('should not find a blocked user', async () => {
+      const owner = await usersRepository.seedEntry({
+        permissionGroupId: permissionGroup.id,
+        status: UserStatus.BLOCKED,
+      })
+
+      expect(await usersRepository.findActiveByName(owner.username)).toEqual([])
+    })
+  })
+
   describe('updateProfile', () => {
     const emptyFields = {
       nickname: null,

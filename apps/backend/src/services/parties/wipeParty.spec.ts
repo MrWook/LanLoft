@@ -625,6 +625,28 @@ describe('wipeParty', () => {
     ).toEqual([])
   })
 
+  it('removes a forgotten-password ticket without a user', async () => {
+    const { db } = isolated
+    await db
+      .insert(helpDeskTicketsTable)
+      .values({
+        userId: null,
+        claimedName: 'Forgetful',
+        category: HelpDeskCategory.PASSWORD,
+        text: 'At the corner table',
+        seatLabel: null,
+        createdAt: NOW,
+        queuedAt: NOW,
+      })
+      .execute()
+
+    await isolated.db.transaction(async (tx) => {
+      await wipeParty(tx)
+    })
+
+    expect(await db.select().from(helpDeskTicketsTable)).toEqual([])
+  })
+
   it('resets balance cards to 0', async () => {
     const balances = new BalanceTestRepository(isolated.db)
     await balances.seedTransaction(userId, 700)

@@ -142,6 +142,9 @@ export enum ErrorCodes {
   helpDeskTicketClosed = 'helpDeskTicketClosed',
   helpDeskNotClaimed = 'helpDeskNotClaimed',
   helpDeskImageTooLarge = 'helpDeskImageTooLarge',
+  helpDeskOff = 'helpDeskOff',
+  passwordResetForbidden = 'passwordResetForbidden',
+  passwordResetInvalid = 'passwordResetInvalid',
   helpDeskReplyOrderMismatch = 'helpDeskReplyOrderMismatch',
   partyJustArchived = 'partyJustArchived',
   partyOpenMoney = 'partyOpenMoney',
@@ -658,6 +661,20 @@ export const errors: Record<ErrorCodes, ErrorDefinition> = {
   [ErrorCodes.helpDeskImageTooLarge]: {
     message: 'The picture of a help desk ticket may be 8 MiB at most',
     httpCode: 413,
+  },
+  [ErrorCodes.helpDeskOff]: {
+    message: 'The help desk is switched off',
+    httpCode: 404,
+  },
+  [ErrorCodes.passwordResetForbidden]: {
+    message:
+      'The account holds permissions that your own group does not hold, so its password stays',
+    httpCode: 403,
+  },
+  [ErrorCodes.passwordResetInvalid]: {
+    message:
+      'Only the orga member who holds an open forgotten-password request with a found account resets the password',
+    httpCode: 409,
   },
   [ErrorCodes.partyJustArchived]: {
     message: 'A party was archived less than a minute ago',
