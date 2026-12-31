@@ -122,7 +122,7 @@
               name="quietHoursStart"
               :label="$t('pages.settings.quietHoursStart')"
               :hint="$t('pages.settings.quietHoursHint')"
-              :rules="[quietHoursRule]"
+              :rules="[quietHoursRule, quietHoursPairRule]"
               type="time"
               persistent-hint
             />
@@ -132,7 +132,7 @@
               v-model="form.quietHoursEnd"
               name="quietHoursEnd"
               :label="$t('pages.settings.quietHoursEnd')"
-              :rules="[quietHoursRule]"
+              :rules="[quietHoursRule, quietHoursPairRule]"
               type="time"
             />
           </VCol>
@@ -275,6 +275,11 @@ const quietHoursRule = (value: string) =>
   new RegExp(QUIET_TIME_PATTERN).test(value) ||
   $i18n.t('pages.settings.quietHoursInvalid')
 
+// With only one of the two times there would silently be no night, so both are set or both are empty.
+const quietHoursPairRule = () =>
+  (form.value.quietHoursStart === '') === (form.value.quietHoursEnd === '') ||
+  $i18n.t('pages.settings.quietHoursPair')
+
 // A party day is a calendar day the database holds as midnight UTC, so it is read in UTC: in the device's zone a
 // visitor west of Greenwich would see the day before. The form edits a copy, so a value typed and left unsaved, or a
 // save the backend refused, doesn't change the header and the dates of the whole app.
@@ -292,6 +297,13 @@ const form = ref<
     lanPartyEnd: string
   }
 >(copySettings())
+// The default night is no public setting, so settings loaded before this admin logged in (as a guest, in the login
+// dialog) lack it, and saving the form would send it empty and erase it. The page therefore loads the settings with
+// the rights of the admin before the form is used.
+onMounted(async () => {
+  await getSettings()
+  form.value = copySettings()
+})
 const selectedMenuEntries = ref<string[]>([])
 const { exportDatabase, isLoading: isExportLoading } = useDatabaseExport()
 const isArchiveDialogOpen = ref(false)

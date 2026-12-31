@@ -695,7 +695,8 @@
       "quietHoursStart": "Standard-Nacht von",
       "quietHoursEnd": "Standard-Nacht bis",
       "quietHoursHint": "Nutzer bekommen in dieser Nacht Benachrichtigungen ohne Ton, außer sie wählen eigene Zeiten. Beide Felder leer lassen für keine Standard-Nacht.",
-      "quietHoursInvalid": "Gib eine Uhrzeit als HH:mm ein oder lass das Feld leer."
+      "quietHoursInvalid": "Gib eine Uhrzeit als HH:mm ein oder lass das Feld leer.",
+      "quietHoursPair": "Gib beide Zeiten der Standard-Nacht an oder lass beide leer."
     },
     "users": {
       "pendingCount": "{count} wartet auf Freigabe | {count} warten auf Freigabe",
@@ -1873,6 +1874,7 @@
       "gameSearchStatusInvalid": "Die Suche kann nicht in diesen Status wechseln.",
       "gameSearchAlreadyCreated": "Du hast schon eine offene Suche.",
       "settingsTimeZoneInvalid": "Die Zeitzone ist unbekannt.",
+      "settingsQuietHoursInvalid": "Gib beide Zeiten der Standard-Nacht an oder lass beide leer.",
       "orderItemUnavailable": "Etwas in deinem Warenkorb gibt es nicht mehr.",
       "orderOutOfStock": "Nicht mehr genug auf Lager.",
       "orderLineTooLarge": "Du kannst höchstens 20 Stück eines Artikels oder Pakets auf einmal bestellen.",

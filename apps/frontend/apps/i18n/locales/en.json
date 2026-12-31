@@ -748,7 +748,8 @@
       "quietHoursStart": "Default night from",
       "quietHoursEnd": "Default night until",
       "quietHoursHint": "Users get notifications without sound in this night unless they choose their own hours. Leave both empty for no default night.",
-      "quietHoursInvalid": "Enter a time as HH:mm or leave it empty."
+      "quietHoursInvalid": "Enter a time as HH:mm or leave it empty.",
+      "quietHoursPair": "Set both times of the default night or leave both empty."
     },
     "users": {
       "pendingCount": "{count} waiting for approval",
@@ -1873,6 +1874,7 @@
       "gameSearchStatusInvalid": "The search can't change to this status.",
       "gameSearchAlreadyCreated": "You already have an open search.",
       "settingsTimeZoneInvalid": "The time zone is unknown.",
+      "settingsQuietHoursInvalid": "Set both times of the default night or leave both empty.",
       "orderItemUnavailable": "Something in your cart is no longer available.",
       "orderOutOfStock": "Not enough left in stock.",
       "orderLineTooLarge": "You can order at most 20 of one item or bundle at once.",

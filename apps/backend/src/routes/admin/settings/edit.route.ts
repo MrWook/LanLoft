@@ -45,6 +45,19 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         })
       }
 
+      // With one time only there would silently be no night, so both are saved or none; an empty time is no time.
+      const { quietHoursStart, quietHoursEnd } = request.body.settings
+      const hasStart = quietHoursStart !== undefined && quietHoursStart !== ''
+      const hasEnd = quietHoursEnd !== undefined && quietHoursEnd !== ''
+      const isHalfNight =
+        (quietHoursStart !== undefined || quietHoursEnd !== undefined) &&
+        hasStart !== hasEnd
+      if (isHalfNight) {
+        throw fastify.customErrors.settingsQuietHoursInvalid({
+          origin: 'settingsEdit',
+        })
+      }
+
       // the schema coerced the interval to a number, the table stores every value as text
       const settings = Object.fromEntries(
         Object.entries(request.body.settings).map(([name, value]) => [

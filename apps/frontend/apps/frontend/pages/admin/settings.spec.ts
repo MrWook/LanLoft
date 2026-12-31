@@ -44,6 +44,13 @@ const renderPage = async (
   renderComponent(Settings)
   // The menu tree is filled on mount
   await screen.findByText('pages.settings.menuSelection')
+  // the page loads the settings with the rights of the admin on mount, which the tests below don't count
+  await waitFor(() => {
+    expect(useApiCall).toHaveBeenCalledWith('/admin/settings', {
+      method: 'get',
+    })
+  })
+  vi.mocked(useApiCall).mockClear()
   return settings
 }
 
@@ -266,6 +273,58 @@ describe('settings page', () => {
       quietHoursStart: '',
       quietHoursEnd: '',
     })
+  })
+
+  it('should not wipe the stored night when the settings were loaded as a guest', async () => {
+    // a guest got no night, the admin's own request returns it
+    vi.mocked(useApiCall).mockResolvedValueOnce({
+      settings: {
+        lanPartyStart: '2026-10-16',
+        lanPartyEnd: '2026-10-18',
+        language: Language.EN,
+        name: 'LanLoft',
+        livestreamUrl: '',
+        timeZone: 'Europe/Berlin',
+        quietHoursStart: '01:00',
+        quietHoursEnd: '09:00',
+      },
+      menu: [],
+    })
+    await renderPage(undefined, { quietHoursStart: '', quietHoursEnd: '' })
+    await waitFor(() => {
+      expect(
+        screen.getByLabelText('pages.settings.quietHoursStart'),
+      ).toHaveValue('01:00')
+    })
+
+    await userEvent.click(screen.getByRole('button', { name: 'form.save' }))
+
+    await waitFor(() => {
+      expect(useApiCall).toHaveBeenCalledWith(
+        '/admin/settings',
+        expect.objectContaining({ method: 'put' }),
+      )
+    })
+    const putCall = vi
+      .mocked(useApiCall)
+      .mock.calls.find(([, options]) => options?.method === 'put')!
+    expect(
+      (putCall[1].body as { settings: Record<string, unknown> }).settings,
+    ).toMatchObject({ quietHoursStart: '01:00', quietHoursEnd: '09:00' })
+  })
+
+  it('should not save a night with only one time', async () => {
+    await renderPage(undefined, { quietHoursStart: '01:00', quietHoursEnd: '' })
+
+    await userEvent.click(screen.getByRole('button', { name: 'form.save' }))
+
+    expect(
+      await screen.findAllByText('pages.settings.quietHoursPair'),
+    ).not.toHaveLength(0)
+    expect(useApiCall).not.toHaveBeenCalledWith(
+      '/admin/settings',
+      expect.objectContaining({ method: 'put' }),
+    )
   })
 
   it('should keep the approval switch disabled while signing up is off', async () => {

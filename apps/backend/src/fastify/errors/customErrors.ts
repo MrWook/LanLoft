@@ -63,6 +63,7 @@ export enum ErrorCodes {
   gameSearchStatusInvalid = 'gameSearchStatusInvalid',
   gameSearchAlreadyCreated = 'gameSearchAlreadyCreated',
   settingsTimeZoneInvalid = 'settingsTimeZoneInvalid',
+  settingsQuietHoursInvalid = 'settingsQuietHoursInvalid',
   orderItemUnavailable = 'orderItemUnavailable',
   orderOutOfStock = 'orderOutOfStock',
   orderLineTooLarge = 'orderLineTooLarge',
@@ -316,6 +317,9 @@ export const errors: Record<ErrorCodes, ErrorDefinition> = {
   },
   [ErrorCodes.settingsTimeZoneInvalid]: {
     message: 'The time zone is unknown',
+  },
+  [ErrorCodes.settingsQuietHoursInvalid]: {
+    message: 'The default night needs both times or none',
   },
   [ErrorCodes.orderItemUnavailable]: {
     message: "An item or bundle of the order isn't available",

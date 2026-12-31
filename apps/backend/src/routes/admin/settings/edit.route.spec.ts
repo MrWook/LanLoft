@@ -144,6 +144,43 @@ describe('PUT /admin/settings/edit', () => {
     },
   )
 
+  it.each([
+    { quietHoursStart: '01:00', quietHoursEnd: '' },
+    { quietHoursStart: '', quietHoursEnd: '09:00' },
+    { quietHoursStart: '01:00' },
+    { quietHoursEnd: '09:00' },
+  ])('should save nothing with half a night %j', async (night) => {
+    const updateSettingMock = vi.spyOn(SettingsRepository.prototype, 'update')
+    const findMenuMock = vi.spyOn(MenuRepository.prototype, 'findAll')
+
+    const app = await setupApp()
+    const response = await app.inject({
+      method: 'PUT',
+      url: '/edit',
+      payload: { settings: { name: 'LanLoft', ...night }, menu: [1] },
+    })
+
+    expect(response.statusCode).toBe(400)
+    expect(response.json().code).toBe(ErrorCodes.settingsQuietHoursInvalid)
+    expect(updateSettingMock).not.toHaveBeenCalled()
+    expect(findMenuMock).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    { quietHoursStart: '01:00', quietHoursEnd: '09:00' },
+    { quietHoursStart: '', quietHoursEnd: '' },
+  ])('should save a whole night %j', async (night) => {
+    const updateSettingMock = vi
+      .spyOn(SettingsRepository.prototype, 'update')
+      .mockResolvedValue(undefined)
+    vi.spyOn(MenuRepository.prototype, 'findAll').mockResolvedValue([])
+
+    const response = await edit({ name: 'LanLoft', ...night })
+
+    expect(response.statusCode).toBe(200)
+    expect(updateSettingMock).toHaveBeenCalled()
+  })
+
   it('should run every write in one transaction', async () => {
     const updateSettingMock = vi
       .spyOn(SettingsRepository.prototype, 'update')
