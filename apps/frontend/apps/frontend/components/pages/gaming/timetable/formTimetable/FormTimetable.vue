@@ -16,6 +16,7 @@
           :event="event"
           @edit="onEdit"
           @delete="onDelete"
+          @remind="onRemind"
         />
       </template>
       <template #day-body="{ date, week }">
@@ -61,7 +62,7 @@ const end = computed(() => {
 })
 const props = defineProps<Props>()
 
-const $emit = defineEmits(['edit', 'delete'])
+const $emit = defineEmits(['edit', 'delete', 'remind'])
 
 const onEdit = (timeTableEvent: TimetableEvent) => {
   $emit('edit', timeTableEvent)
@@ -69,6 +70,10 @@ const onEdit = (timeTableEvent: TimetableEvent) => {
 
 const onDelete = (timeTableEvent: TimetableEvent) => {
   $emit('delete', timeTableEvent)
+}
+
+const onRemind = (timeTableEvent: TimetableEvent) => {
+  $emit('remind', timeTableEvent)
 }
 
 const shownHours = computed(() => {

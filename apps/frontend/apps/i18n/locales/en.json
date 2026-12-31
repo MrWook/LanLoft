@@ -29,6 +29,14 @@
         "endDay": "End day",
         "endTime": "End time"
       },
+      "subscribe": {
+        "link": "Subscribe to calendar",
+        "copy": "Copy the calendar link"
+      },
+      "remind": {
+        "set": "Remind me before it starts",
+        "remove": "Remove the reminder"
+      },
       "legend": {
         "label": "Legend",
         "upcoming": "Upcoming",

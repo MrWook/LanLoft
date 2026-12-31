@@ -51,6 +51,7 @@ describe('useTimetable', () => {
     ['isAllowedToAdd', 'timetableCreate'],
     ['isAllowedToUpdate', 'timetableEdit'],
     ['isAllowedToDelete', 'timetableDelete'],
+    ['isAllowedToRemind', 'timetableRemind'],
   ] as const)('should grant %s with %s', (permission, routeName) => {
     const timetable = useTimetable()
 
@@ -59,5 +60,79 @@ describe('useTimetable', () => {
     grantPermissions(routeName)
 
     expect(timetable[permission].value).toBe(true)
+  })
+
+  describe('reminders', () => {
+    it('should not ask for the reminders without permission', async () => {
+      const timetable = useTimetable()
+
+      await timetable.loadReminders()
+
+      expect(useApiCall).not.toHaveBeenCalled()
+      expect(timetable.reminders.value).toEqual(new Set())
+    })
+
+    it('should load the reminders as a set with permission', async () => {
+      grantPermissions('timetableRemind')
+      vi.mocked(useApiCall).mockResolvedValue([2, 5])
+      const timetable = useTimetable()
+
+      await timetable.loadReminders()
+
+      expect(useApiCall).toHaveBeenCalledWith('/gaming/timetable/reminders', {})
+      expect(timetable.reminders.value).toEqual(new Set([2, 5]))
+    })
+
+    it('should keep the reminders when loading fails', async () => {
+      grantPermissions('timetableRemind')
+      vi.mocked(useApiCall).mockResolvedValueOnce([2])
+      const timetable = useTimetable()
+      await timetable.loadReminders()
+      vi.mocked(useApiCall).mockResolvedValueOnce(null)
+
+      await timetable.loadReminders()
+
+      expect(timetable.reminders.value).toEqual(new Set([2]))
+    })
+
+    it('should set a reminder that is not set yet', async () => {
+      vi.mocked(useApiCall).mockResolvedValue(true)
+      const timetable = useTimetable()
+
+      await timetable.toggleReminder(4)
+
+      expect(useApiCall).toHaveBeenCalledWith(
+        '/gaming/timetable/4/remind',
+        { method: 'put', body: { remind: true } },
+        'pages.timetable.remind',
+      )
+      expect(timetable.reminders.value).toEqual(new Set([4]))
+    })
+
+    it('should remove a reminder that is set', async () => {
+      grantPermissions('timetableRemind')
+      vi.mocked(useApiCall).mockResolvedValueOnce([4])
+      const timetable = useTimetable()
+      await timetable.loadReminders()
+      vi.mocked(useApiCall).mockResolvedValueOnce(true)
+
+      await timetable.toggleReminder(4)
+
+      expect(useApiCall).toHaveBeenLastCalledWith(
+        '/gaming/timetable/4/remind',
+        { method: 'put', body: { remind: false } },
+        'pages.timetable.remind',
+      )
+      expect(timetable.reminders.value).toEqual(new Set())
+    })
+
+    it('should keep the reminders when the request fails', async () => {
+      vi.mocked(useApiCall).mockResolvedValue(null)
+      const timetable = useTimetable()
+
+      await timetable.toggleReminder(4)
+
+      expect(timetable.reminders.value).toEqual(new Set())
+    })
   })
 })

@@ -59,6 +59,10 @@ const mockTimetable = (list: TimetableEntry[] | null = entries) => {
     isAllowedToAdd: computed(() => true),
     isAllowedToUpdate: computed(() => true),
     isAllowedToDelete: computed(() => true),
+    isAllowedToRemind: computed(() => false),
+    reminders: ref(new Set<number>()),
+    loadReminders: vi.fn(),
+    toggleReminder: vi.fn(),
   }
   vi.mocked(useTimetable).mockReturnValue($timetable)
   return $timetable

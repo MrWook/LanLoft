@@ -6,6 +6,7 @@ import {
 } from '@repo/shared/src/api/gaming/timetable/listTimetable.schema'
 import { type CreateTimetablePayloadSchema } from '@repo/shared/src/api/gaming/timetable/createTimetable.schema'
 import { type EditTimetablePayloadSchema } from '@repo/shared/src/api/gaming/timetable/editTimetable.schema'
+import { type ListTimetableRemindersPayloadSchema } from '@repo/shared/src/api/gaming/timetable/listTimetableReminders.schema'
 import { type RemoveTimetableParamsSchema } from '@repo/shared/src/api/gaming/timetable/removeTimetable.schema'
 
 export default function useTimetable() {
@@ -40,6 +41,22 @@ export default function useTimetable() {
     )
   }
 
+  const apiListReminders = async () => {
+    return await useApiCall<ListTimetableRemindersPayloadSchema>(
+      `${apiBasePath}/reminders`,
+      {},
+    )
+  }
+
+  const apiRemind = async (id: number, remind: boolean) => {
+    // no success toast, the bell shows the saved state itself
+    return await useApiCall(
+      `${apiBasePath}/${id}/remind`,
+      { method: 'put', body: { remind } },
+      'pages.timetable.remind',
+    )
+  }
+
   const $permissions = usePermissions()
   const isAllowedToUpdate = computed(() => {
     return $permissions.checkPermissionByRouteName('timetableEdit')
@@ -51,6 +68,41 @@ export default function useTimetable() {
     return $permissions.checkPermissionByRouteName('timetableCreate')
   })
 
+  const isAllowedToRemind = computed(() => {
+    return $permissions.checkPermissionByRouteName('timetableRemind')
+  })
+
+  // the ids of the entries the user wants a reminder for
+  const reminders = ref(new Set<number>())
+
+  const loadReminders = async () => {
+    // a logged out visitor has no reminders, and the route would refuse them
+    if (!isAllowedToRemind.value) {
+      return
+    }
+    const ids = await apiListReminders()
+    // keep the known reminders when the request fails
+    if (ids) {
+      reminders.value = new Set(ids)
+    }
+  }
+
+  const toggleReminder = async (id: number) => {
+    const remind = !reminders.value.has(id)
+    const success = await apiRemind(id, remind)
+    if (!success) {
+      return
+    }
+    // a new set, so the entries that read it update
+    const next = new Set(reminders.value)
+    if (remind) {
+      next.add(id)
+    } else {
+      next.delete(id)
+    }
+    reminders.value = next
+  }
+
   return {
     apiList,
     apiCreate,
@@ -59,5 +111,9 @@ export default function useTimetable() {
     isAllowedToUpdate,
     isAllowedToDelete,
     isAllowedToAdd,
+    isAllowedToRemind,
+    reminders,
+    loadReminders,
+    toggleReminder,
   }
 }

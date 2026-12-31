@@ -14,6 +14,7 @@
           :event="event"
           @edit="$emit('edit', $event)"
           @delete="$emit('delete', $event)"
+          @remind="$emit('remind', $event)"
         />
       </template>
     </section>
@@ -38,6 +39,7 @@ const props = defineProps<Props>()
 defineEmits<{
   edit: [event: TimetableEvent]
   delete: [event: TimetableEvent]
+  remind: [event: TimetableEvent]
 }>()
 
 const { inTimeZone } = useTimeZone()

@@ -23,6 +23,12 @@
     </template>
     <LayoutWidget :title="typedEvent.title" :enable-content-actions="true">
       <template #widget-header-action>
+        <!-- the popup stays open, so the bell shows the new state right away -->
+        <TimetableRemindButton
+          v-if="typedEvent.remindable"
+          :reminded="Boolean(typedEvent.reminded)"
+          @toggle="$emit('remind', typedEvent)"
+        />
         <ButtonEdit v-if="typedEvent.editable" @click="onEdit(typedEvent)" />
         <ButtonDelete
           v-if="typedEvent.deletable"
@@ -45,6 +51,7 @@
 import LayoutWidget from '~/components/layout/Widget/LayoutWidget.vue'
 import ButtonEdit from '~/components/common/buttons/ButtonEdit.vue'
 import ButtonDelete from '~/components/common/buttons/ButtonDelete.vue'
+import TimetableRemindButton from '~/components/pages/gaming/timetable/TimetableRemindButton.vue'
 import type { TimetableEvent } from '~/components/pages/gaming/timetable/formTimetable/formTimetable.props'
 // @ts-expect-error what the fuck
 import type { CalendarEvent } from 'vuetify/lib/components/VCalendar/types'
@@ -56,7 +63,7 @@ interface Props {
 
 const props = defineProps<Props>()
 
-const $emit = defineEmits(['edit', 'delete'])
+const $emit = defineEmits(['edit', 'delete', 'remind'])
 
 const typedEvent = computed(() => {
   return props.event as TimetableEvent

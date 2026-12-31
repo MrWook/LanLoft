@@ -106,4 +106,31 @@ describe('TimetableAgendaEntry', () => {
       ])
     },
   )
+
+  it('should show no bell unless the event is remindable', () => {
+    renderEntry({ reminded: true })
+
+    expect(screen.queryByTestId('timetable-remind')).not.toBeInTheDocument()
+  })
+
+  it('should show the bell as set for a reminded event and emit remind', async () => {
+    const view = renderEntry({ remindable: true, reminded: true })
+
+    const bell = screen.getByTestId('timetable-remind')
+    expect(bell).toHaveAttribute('aria-pressed', 'true')
+    await userEvent.click(bell)
+
+    expect(view.emitted('remind')).toEqual([
+      [{ ...event, remindable: true, reminded: true }],
+    ])
+  })
+
+  it('should show the bell as not set for an event without a reminder', () => {
+    renderEntry({ remindable: true, reminded: false })
+
+    expect(screen.getByTestId('timetable-remind')).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    )
+  })
 })

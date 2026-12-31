@@ -41,7 +41,15 @@
         {{ event.content }}
       </p>
     </div>
-    <div v-if="event.editable || event.deletable" class="agenda-entry__actions">
+    <div
+      v-if="event.remindable || event.editable || event.deletable"
+      class="agenda-entry__actions"
+    >
+      <TimetableRemindButton
+        v-if="event.remindable"
+        :reminded="Boolean(event.reminded)"
+        @toggle="$emit('remind', event)"
+      />
       <ButtonEdit v-if="event.editable" @click="$emit('edit', event)" />
       <ButtonDelete v-if="event.deletable" @click="$emit('delete', event)" />
     </div>
@@ -53,6 +61,7 @@ import { format } from 'date-fns'
 import ButtonDelete from '~/components/common/buttons/ButtonDelete.vue'
 import ButtonEdit from '~/components/common/buttons/ButtonEdit.vue'
 import type { TimetableEvent } from '~/components/pages/gaming/timetable/formTimetable/formTimetable.props'
+import TimetableRemindButton from '~/components/pages/gaming/timetable/TimetableRemindButton.vue'
 import timetableEventColors from '~/components/pages/gaming/timetable/timetableEventColors'
 import useTimeZone from '~/composables/useTimeZone'
 
@@ -69,6 +78,7 @@ const props = withDefaults(defineProps<Props>(), {
 defineEmits<{
   edit: [event: TimetableEvent]
   delete: [event: TimetableEvent]
+  remind: [event: TimetableEvent]
 }>()
 
 const status = computed(() => props.event.status ?? 'upcoming')

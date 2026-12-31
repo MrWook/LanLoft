@@ -9,6 +9,9 @@ export interface TimetableEvent {
   content: string
   deletable?: boolean
   editable?: boolean
+  // the bell: the user may set reminders and the event is not over yet
+  remindable?: boolean
+  reminded?: boolean
   color?: string
   status?: TimetableEventStatus
   timed: boolean

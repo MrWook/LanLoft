@@ -145,4 +145,25 @@ describe('FormTimetableEventMenu', () => {
     expect(view.emitted('edit')).toBeUndefined()
     expect(view.emitted('delete')).toBeUndefined()
   })
+
+  it('should show no bell in the details unless the event is remindable', async () => {
+    renderMenu()
+    await openMenu()
+
+    expect(screen.queryByTestId('timetable-remind')).not.toBeInTheDocument()
+  })
+
+  it('should emit remind from the bell and keep the details open', async () => {
+    const view = renderMenu({ remindable: true, reminded: true })
+    await openMenu()
+
+    const bell = screen.getByTestId('timetable-remind')
+    expect(bell).toHaveAttribute('aria-pressed', 'true')
+    await userEvent.click(bell)
+
+    expect(view.emitted('remind')).toEqual([
+      [expect.objectContaining({ id: 3, remindable: true })],
+    ])
+    expect(screen.getByTestId('layout-widget')).toBeVisible()
+  })
 })

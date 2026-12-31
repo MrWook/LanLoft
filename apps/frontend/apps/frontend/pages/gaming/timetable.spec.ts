@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /* eslint-disable vue/one-component-per-file -- test stubs */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { computed, defineComponent, h, type PropType } from 'vue'
+import { computed, defineComponent, h, ref, type PropType } from 'vue'
 import { screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { type TimetableEntry } from '@repo/shared/src/api/gaming/timetable/listTimetable.schema'
@@ -68,7 +68,7 @@ const FormTimetable = defineComponent({
   props: {
     events: { type: Array as PropType<TimetableEvent[]>, required: true },
   },
-  emits: ['edit', 'delete'],
+  emits: ['edit', 'delete', 'remind'],
   setup: (props, { emit }) => {
     const edit = (event: TimetableEvent) => {
       emit('edit', event)
@@ -100,6 +100,19 @@ const FormTimetable = defineComponent({
               },
               `delete ${event.title}`,
             ),
+            // the bell of the real calendar, in the state the page hands it
+            event.remindable
+              ? h(
+                  'button',
+                  {
+                    'aria-pressed': event.reminded,
+                    'onClick': () => {
+                      emit('remind', event)
+                    },
+                  },
+                  `bell ${event.title}`,
+                )
+              : null,
           ]),
         ),
       )
@@ -142,6 +155,8 @@ interface Permissions {
   isAllowedToAdd?: boolean
   isAllowedToUpdate?: boolean
   isAllowedToDelete?: boolean
+  isAllowedToRemind?: boolean
+  reminders?: number[]
 }
 
 const mockTimetable = (permissions: Permissions = {}) => {
@@ -153,6 +168,10 @@ const mockTimetable = (permissions: Permissions = {}) => {
     isAllowedToAdd: computed(() => permissions.isAllowedToAdd ?? false),
     isAllowedToUpdate: computed(() => permissions.isAllowedToUpdate ?? false),
     isAllowedToDelete: computed(() => permissions.isAllowedToDelete ?? false),
+    isAllowedToRemind: computed(() => permissions.isAllowedToRemind ?? false),
+    reminders: ref(new Set(permissions.reminders ?? [])),
+    loadReminders: vi.fn().mockResolvedValue(undefined),
+    toggleReminder: vi.fn().mockResolvedValue(undefined),
   }
   vi.mocked(useTimetable).mockReturnValue($timetable)
   return $timetable
@@ -163,13 +182,13 @@ const TimetableAgenda = defineComponent({
   props: {
     events: { type: Array as PropType<TimetableEvent[]>, required: true },
   },
-  emits: ['edit', 'delete'],
+  emits: ['edit', 'delete', 'remind'],
   setup: (props, { emit }) => {
     return () =>
       h(
         'div',
         { 'data-testid': 'agenda' },
-        props.events.map((event) =>
+        props.events.flatMap((event) => [
           h(
             'button',
             {
@@ -179,7 +198,20 @@ const TimetableAgenda = defineComponent({
             },
             `agenda edit ${event.title}`,
           ),
-        ),
+          ...(event.remindable
+            ? [
+                h(
+                  'button',
+                  {
+                    onClick: () => {
+                      emit('remind', event)
+                    },
+                  },
+                  `agenda bell ${event.title}`,
+                ),
+              ]
+            : []),
+        ]),
       )
   },
 })
@@ -243,6 +275,8 @@ describe('timetable page', () => {
         end: '2026-10-16T11:00:00.000Z',
         deletable: false,
         editable: false,
+        remindable: false,
+        reminded: false,
         color: 'event-past',
         status: 'past',
         timed: true,
@@ -438,6 +472,8 @@ describe('timetable page', () => {
       end: '2026-10-16T21:00:00.000Z',
       deletable: false,
       editable: false,
+      remindable: false,
+      reminded: false,
       color: 'event-upcoming',
       status: 'upcoming',
       timed: true,
@@ -555,5 +591,93 @@ describe('timetable page', () => {
 
     expect($timetable.apiDelete).toHaveBeenCalledOnce()
     expect(shownEvents()).toHaveLength(3)
+  })
+
+  describe('reminders', () => {
+    it('should show no bell without the permission', async () => {
+      mockTimetable()
+
+      await renderPage()
+
+      expect(shownEvents().map((event) => event.remindable)).toEqual([
+        false,
+        false,
+        false,
+      ])
+      expect(screen.queryByRole('button', { name: /bell/ })).toBeNull()
+    })
+
+    it('should not ask for the reminders without the permission', async () => {
+      const $timetable = mockTimetable()
+
+      await renderPage()
+
+      // loadReminders itself returns without the permission, the page just asks
+      expect($timetable.loadReminders).toHaveBeenCalledOnce()
+    })
+
+    it('should show a bell on the entries that are not over yet', async () => {
+      mockTimetable({ isAllowedToRemind: true })
+
+      await renderPage()
+
+      // the Opening ended at 11:00, before now
+      expect(shownEvents().map((event) => event.remindable)).toEqual([
+        false,
+        true,
+        true,
+      ])
+      expect(
+        screen.queryByRole('button', { name: 'bell Opening' }),
+      ).not.toBeInTheDocument()
+    })
+
+    it('should show the bell of a reminded entry as set', async () => {
+      mockTimetable({ isAllowedToRemind: true, reminders: [3] })
+
+      await renderPage()
+
+      expect(
+        screen.getByRole('button', { name: 'bell Quake Duel' }),
+      ).toHaveAttribute('aria-pressed', 'true')
+      expect(
+        screen.getByRole('button', { name: 'bell CS2 Tournament' }),
+      ).toHaveAttribute('aria-pressed', 'false')
+    })
+
+    it.each([['bell'], ['agenda bell']])(
+      'should toggle the reminder from the %s',
+      async (name) => {
+        const $timetable = mockTimetable({ isAllowedToRemind: true })
+        await renderPage()
+
+        await userEvent.click(
+          screen.getByRole('button', { name: `${name} Quake Duel` }),
+        )
+
+        expect($timetable.toggleReminder).toHaveBeenCalledExactlyOnceWith(3)
+      },
+    )
+
+    it('should take the bell away once the entry is over', async () => {
+      vi.useFakeTimers({
+        now,
+        toFake: [
+          'Date',
+          'setTimeout',
+          'clearTimeout',
+          'setInterval',
+          'clearInterval',
+        ],
+      })
+      mockTimetable({ isAllowedToRemind: true })
+      await renderPage()
+      expect(shownEvent(2)?.remindable).toBe(true)
+
+      vi.setSystemTime(new Date('2026-10-16T16:30:00.000Z'))
+      await vi.advanceTimersByTimeAsync(pollInterval)
+
+      expect(shownEvent(2)?.remindable).toBe(false)
+    })
   })
 })

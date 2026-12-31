@@ -29,6 +29,14 @@
         "endDay": "Endtag",
         "endTime": "Endzeitpunkt"
       },
+      "subscribe": {
+        "link": "Kalender abonnieren",
+        "copy": "Kalender-Link kopieren"
+      },
+      "remind": {
+        "set": "Vor dem Start erinnern",
+        "remove": "Erinnerung entfernen"
+      },
       "legend": {
         "label": "Legende",
         "upcoming": "Anstehend",

@@ -11,6 +11,7 @@
     <VCol cols="12">
       <LayoutWidget :enable-header="false">
         <template #widget-content>
+          <TimetableSubscribe />
           <TimetableLegend />
           <!-- by CSS instead of useDisplay, so the server renders the one that fits as well -->
           <div class="d-none d-md-block" data-testid="timetable-calendar">
@@ -18,6 +19,7 @@
               :events="shownEvents"
               @edit="onEditEvent"
               @delete="onDelete"
+              @remind="onRemind"
             />
           </div>
           <!-- a wrapper of its own, the display of the list's root would override d-md-none -->
@@ -26,6 +28,7 @@
               :events="shownEvents"
               @edit="onEditEvent"
               @delete="onDelete"
+              @remind="onRemind"
             />
           </div>
         </template>
@@ -53,6 +56,7 @@
 import LayoutWidget from '~/components/layout/Widget/LayoutWidget.vue'
 import FormTimetable from '~/components/pages/gaming/timetable/formTimetable/FormTimetable.vue'
 import TimetableLegend from '~/components/pages/gaming/timetable/TimetableLegend.vue'
+import TimetableSubscribe from '~/components/pages/gaming/timetable/TimetableSubscribe.vue'
 import TimetableAgenda from '~/components/pages/gaming/timetable/TimetableAgenda.vue'
 import toTimetableEvent, {
   withTimetableEventStatus,
@@ -104,8 +108,24 @@ const now = useNow({
   scheduler: (callback) => useIntervalFn(callback, pollInterval),
 })
 const shownEvents = computed(() => {
-  return events.value.map((event) => withTimetableEventStatus(event, now.value))
+  return events.value.map((event) => {
+    const withStatus = withTimetableEventStatus(event, now.value)
+    return {
+      ...withStatus,
+      // a reminder is for what is still to come, so a finished event gets no bell
+      remindable:
+        $timetable.isAllowedToRemind.value && withStatus.status !== 'past',
+      reminded: $timetable.reminders.value.has(event.id),
+    }
+  })
 })
+
+// in the browser only, the server renders no bells; the permission may also arrive after the page is mounted
+onMounted($timetable.loadReminders)
+watch($timetable.isAllowedToRemind, () => $timetable.loadReminders())
+const onRemind = async (event: TimetableEvent) => {
+  await $timetable.toggleReminder(event.id)
+}
 
 const { openEditAddDialog, openAdd, isDialogEditAddOpen, editData } =
   useEditAddDialog<TimetableEntry>()
