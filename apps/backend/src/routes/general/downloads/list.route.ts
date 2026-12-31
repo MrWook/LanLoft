@@ -46,8 +46,12 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     if (!isReady) {
       return null
     }
-    const name = download.agentFileName ?? agentFetchName(download)
-    return `${publicUrl.replace(/\/+$/, '')}/files/${download.id}/${encodeURIComponent(name)}`
+    const base = publicUrl.replace(/\/+$/, '')
+    // the agent serves a loose file from the top of its folder, and a fetched download under the id of its download
+    if (download.agentFileName !== null) {
+      return `${base}/files/${encodeURIComponent(download.agentFileName)}`
+    }
+    return `${base}/files/${download.id}/${encodeURIComponent(agentFetchName(download))}`
   }
 
   // a download of the agent itself is no fetch, so it has no progress

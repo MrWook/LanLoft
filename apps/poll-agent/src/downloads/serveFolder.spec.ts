@@ -49,6 +49,9 @@ beforeEach(async () => {
   await writeFile(join(folder, '1', 'ünï code.zip'), content)
   await writeFile(join(folder, '1', 'half.zip.part'), 'abc')
   await writeFile(join(folder, 'secret.txt'), 'secret')
+  await writeFile(join(folder, 'loose.iso'), content)
+  await writeFile(join(folder, 'big.iso.part'), 'abc')
+  await writeFile(join(folder, '.hidden'), 'hidden')
   socketPath = join(folder, 's.sock')
   server = createServer(
     createFileListener(folder, (id) => (id === 1 ? checksum : null)),
@@ -122,6 +125,56 @@ describe('serveFolder', () => {
     const answer = await send('/files/1/half.zip.part')
 
     expect(answer.status).toBe(404)
+  })
+
+  describe('a loose file', () => {
+    it('serves a file of the top level without an ETag', async () => {
+      const answer = await send('/files/loose.iso')
+
+      expect(answer.status).toBe(200)
+      expect(answer.text).toBe(content)
+      expect(answer.headers.etag).toBeUndefined()
+      expect(answer.headers['content-disposition']).toContain('loose.iso')
+    })
+
+    it('serves a range and answers HEAD', async () => {
+      const ranged = await send('/files/loose.iso', { Range: 'bytes=2-4' })
+      const head = await send('/files/loose.iso', {}, 'HEAD')
+
+      expect(ranged.status).toBe(206)
+      expect(ranged.text).toBe('234')
+      expect(head.status).toBe(200)
+      expect(head.text).toBe('')
+    })
+
+    it('answers 416 for a range past the end', async () => {
+      const answer = await send('/files/loose.iso', { Range: 'bytes=50-' })
+
+      expect(answer.status).toBe(416)
+    })
+
+    it('does not serve a part file, a dotfile or a folder', async () => {
+      for (const path of [
+        '/files/big.iso.part',
+        '/files/.hidden',
+        '/files/1',
+      ]) {
+        const answer = await send(path)
+        expect(answer.status, path).toBe(404)
+      }
+    })
+
+    it('keeps an encoded path inside the folder', async () => {
+      for (const path of [
+        '/files/%2e%2e',
+        '/files/..%2Fsecret.txt',
+        '/files/%2e%2e%2fsecret.txt',
+        '/files/%2Fetc%2Fpasswd',
+      ]) {
+        const answer = await send(path)
+        expect(answer.status, path).toBe(404)
+      }
+    })
   })
 
   it('answers 404 for a file that is not there', async () => {

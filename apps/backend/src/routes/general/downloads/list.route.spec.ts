@@ -250,7 +250,7 @@ describe('GET /general/downloads/list', () => {
       })
 
       expect(entry).toMatchObject({
-        lanUrl: 'http://192.168.0.5:8080/files/1/extra.iso',
+        lanUrl: 'http://192.168.0.5:8080/files/extra.iso',
         lanStatus: null,
         fileSize: 99,
         filePath: null,

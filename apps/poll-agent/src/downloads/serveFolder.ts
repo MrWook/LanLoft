@@ -27,34 +27,40 @@ const sendEmpty = (
   response.end()
 }
 
-// Reads the part of a request URL after /files/ into a download id and a name, or undefined for anything else.
+// The decoded name must be one plain file name, so no separator, dot segment or part file gets through.
+const isPlainName = (name: string): boolean =>
+  name !== '' &&
+  name !== '.' &&
+  name !== '..' &&
+  basename(name) === name &&
+  !name.includes('\\') &&
+  !name.includes('\0') &&
+  !name.endsWith(PART_SUFFIX)
+
+// Reads the part of a request URL after /files/ into a name and the id of its download, which is null for a loose file
+// at the top of the folder. Anything else gives undefined.
 const parseTarget = (
   rawUrl: string,
-): { downloadId: number; name: string } | undefined => {
+): { downloadId: number | null; name: string } | undefined => {
   const path = rawUrl.split('?').at(0) ?? ''
   if (!path.startsWith(FILES_PREFIX)) {
     return undefined
   }
   const segments = path.slice(FILES_PREFIX.length).split('/')
-  const [idText, encodedName] = segments
-  if (segments.length !== 2) {
-    return undefined
-  }
   try {
-    const name = decodeURIComponent(encodedName)
-    if (!/^\d+$/.test(idText)) {
+    if (segments.length === 1) {
+      const name = decodeURIComponent(segments[0])
+      // a dotfile in the folder is nothing the organizers put there to share
+      return isPlainName(name) && !name.startsWith('.')
+        ? { downloadId: null, name }
+        : undefined
+    }
+    const [idText, encodedName] = segments
+    if (segments.length !== 2 || !/^\d+$/.test(idText)) {
       return undefined
     }
-    // the decoded name must be one plain file name, so no separator, dot segment or part file gets through
-    const isPlain =
-      name !== '' &&
-      name !== '.' &&
-      name !== '..' &&
-      basename(name) === name &&
-      !name.includes('\\') &&
-      !name.includes('\0') &&
-      !name.endsWith(PART_SUFFIX)
-    return isPlain ? { downloadId: Number(idText), name } : undefined
+    const name = decodeURIComponent(encodedName)
+    return isPlainName(name) ? { downloadId: Number(idText), name } : undefined
   } catch {
     return undefined
   }
@@ -106,14 +112,19 @@ async function handle(
     sendEmpty(response, 404)
     return
   }
-  const path = join(folder, String(target.downloadId), target.name)
+  const path =
+    target.downloadId === null
+      ? join(folder, target.name)
+      : join(folder, String(target.downloadId), target.name)
   const stats = await stat(path).catch(() => undefined)
   if (!stats?.isFile()) {
     sendEmpty(response, 404)
     return
   }
   const { size } = stats
-  const checksum = readChecksum(target.downloadId)
+  // a loose file has no checksum known, so it goes out without an ETag
+  const checksum =
+    target.downloadId === null ? null : readChecksum(target.downloadId)
   const etag = checksum === null ? null : `"${checksum}"`
   const headers: Record<string, string> = {
     'Accept-Ranges': 'bytes',
@@ -165,8 +176,8 @@ const encodeRfc5987 = (name: string): string =>
     (char) => `%${char.charCodeAt(0).toString(16).toUpperCase()}`,
   )
 
-// Serves <folder>/<downloadId>/<name> as /files/<downloadId>/<name> to anyone in the LAN. A download whose checksum is
-// unknown goes out without an ETag.
+// Serves <folder>/<downloadId>/<name> as /files/<downloadId>/<name> and a loose file of the folder's top level as
+// /files/<name> to anyone in the LAN. A file whose checksum is unknown goes out without an ETag.
 export function serveFolder(
   folder: string,
   port: number,
