@@ -396,7 +396,7 @@
         },
         "resetDialog": {
           "header": "Reset tournament",
-          "text": "Reset “{name}”? All matches and results are deleted and the tournament goes back to the check-in.",
+          "text": "Reset “{name}”? All matches and results are deleted and the tournament goes back to the check-in. The seeding stays, including the one drawn at the start.",
           "confirm": "Reset"
         },
         "deleteDialog": {

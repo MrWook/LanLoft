@@ -396,7 +396,7 @@
         },
         "resetDialog": {
           "header": "Turnier zurücksetzen",
-          "text": "Soll „{name}“ zurückgesetzt werden? Alle Matches und Ergebnisse werden gelöscht und das Turnier geht zurück zum Check-in.",
+          "text": "Soll „{name}“ zurückgesetzt werden? Alle Matches und Ergebnisse werden gelöscht und das Turnier geht zurück zum Check-in. Die Setzliste bleibt erhalten, auch die beim Start ausgeloste.",
           "confirm": "Zurücksetzen"
         },
         "deleteDialog": {
