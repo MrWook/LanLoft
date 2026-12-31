@@ -7,8 +7,11 @@ import {
 import { isPredefinedPermissionGroup } from '@repo/shared/src/api/admin/permissionGroups/permissionGroupFields.schema'
 import PermissionGroupsRepository from '../../../db/repository/PermissionGroups'
 import PermissionsRepository from '../../../db/repository/Permissions'
+import isDuplicateEntry from '../../../db/isDuplicateEntry'
 import getGrantablePermissions from './helper/getGrantablePermissions'
 import requireHeldPermissions from './helper/requireHeldPermissions'
+
+const NAME_INDEX = 'name'
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   const schema = {
@@ -18,6 +21,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     body: editPermissionGroupBodySchema,
     response: {
       200: editPermissionGroupPayloadSchema,
+      400: { $ref: 'HttpError' },
       404: { $ref: 'HttpError' },
     },
   }
@@ -76,12 +80,27 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         'permissionGroupsEdit',
       )
 
-      await permissionGroupsRepository.update(
-        group.id,
-        { name },
-        routeNames,
-        grantableRouteNames,
-      )
+      // the check above answers the common case, the unique index decides between two requests at the same time
+      let isUpdated: boolean
+      try {
+        isUpdated = await permissionGroupsRepository.update(
+          group.id,
+          { name },
+          routeNames,
+          grantableRouteNames,
+        )
+      } catch (error) {
+        if (isDuplicateEntry(error, NAME_INDEX)) {
+          throw fastify.customErrors.permissionGroupAlreadyExists({
+            origin: 'permissionGroupsEdit',
+          })
+        }
+        throw error
+      }
+      // deleted after it was read above
+      if (!isUpdated) {
+        throw fastify.customErrors.notFound({ origin: 'permissionGroupsEdit' })
+      }
     },
   )
 }

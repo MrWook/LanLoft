@@ -16,6 +16,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     body: createMarkupBodySchema,
     response: {
       200: createMarkupPayloadSchema,
+      400: { $ref: 'HttpError' },
       404: { $ref: 'HttpError' },
     },
   }

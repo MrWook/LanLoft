@@ -4,8 +4,11 @@ import {
   createPermissionGroupPayloadSchema,
 } from '@repo/shared/src/api/admin/permissionGroups/createPermissionGroup.schema'
 import PermissionGroupsRepository from '../../../db/repository/PermissionGroups'
+import isDuplicateEntry from '../../../db/isDuplicateEntry'
 import getGrantablePermissions from './helper/getGrantablePermissions'
 import requireHeldPermissions from './helper/requireHeldPermissions'
+
+const NAME_INDEX = 'name'
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   const schema = {
@@ -14,6 +17,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     body: createPermissionGroupBodySchema,
     response: {
       200: createPermissionGroupPayloadSchema,
+      400: { $ref: 'HttpError' },
       404: { $ref: 'HttpError' },
     },
   }
@@ -55,7 +59,17 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         'permissionGroupsCreate',
       )
 
-      return await permissionGroupsRepository.create({ name }, routeNames)
+      // the check above answers the common case, the unique index decides between two requests at the same time
+      try {
+        return await permissionGroupsRepository.create({ name }, routeNames)
+      } catch (error) {
+        if (isDuplicateEntry(error, NAME_INDEX)) {
+          throw fastify.customErrors.permissionGroupAlreadyExists({
+            origin: 'permissionGroupsCreate',
+          })
+        }
+        throw error
+      }
     },
   )
 }

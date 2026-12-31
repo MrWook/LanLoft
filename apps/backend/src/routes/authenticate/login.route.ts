@@ -48,7 +48,9 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     body: loginBodySchema,
     response: {
       200: loginPayloadSchema,
+      400: { $ref: 'HttpError' },
       404: { $ref: 'HttpError' },
+      429: { $ref: 'HttpError' },
     },
   }
 

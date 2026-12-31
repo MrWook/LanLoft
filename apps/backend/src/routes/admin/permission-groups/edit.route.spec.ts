@@ -79,7 +79,7 @@ describe('PUT /admin/permission-groups/:id', () => {
     ).mockResolvedValue(null)
     const updateMock = vi
       .spyOn(PermissionGroupsRepository.prototype, 'update')
-      .mockResolvedValue()
+      .mockResolvedValue(true)
 
     const response = await inject({
       name: ' Orga ',
@@ -106,6 +106,45 @@ describe('PUT /admin/permission-groups/:id', () => {
 
     expect(response.statusCode).toBe(404)
     expect(updateMock).not.toHaveBeenCalled()
+  })
+
+  it('should fail for a group deleted after it was read', async () => {
+    vi.spyOn(
+      PermissionGroupsRepository.prototype,
+      'findById',
+    ).mockResolvedValue(helpers)
+    vi.spyOn(
+      PermissionGroupsRepository.prototype,
+      'findByName',
+    ).mockResolvedValue(null)
+    vi.spyOn(PermissionGroupsRepository.prototype, 'update').mockResolvedValue(
+      false,
+    )
+
+    const response = await inject({ name: 'Orga', routeNames: [] })
+
+    expect(response.statusCode).toBe(404)
+  })
+
+  it('should refuse a name another request took meanwhile', async () => {
+    vi.spyOn(
+      PermissionGroupsRepository.prototype,
+      'findById',
+    ).mockResolvedValue(helpers)
+    vi.spyOn(
+      PermissionGroupsRepository.prototype,
+      'findByName',
+    ).mockResolvedValue(null)
+    vi.spyOn(PermissionGroupsRepository.prototype, 'update').mockRejectedValue(
+      Object.assign(new Error("Duplicate entry 'Orga' for key 'name'"), {
+        code: 'ER_DUP_ENTRY',
+      }),
+    )
+
+    const response = await inject({ name: 'Orga', routeNames: [] })
+
+    expect(response.statusCode).toBe(400)
+    expect(response.json().code).toBe('permissionGroupAlreadyExists')
   })
 
   it('should not take the name of another group', async () => {
@@ -138,7 +177,7 @@ describe('PUT /admin/permission-groups/:id', () => {
     ).mockResolvedValue(helpers)
     const updateMock = vi
       .spyOn(PermissionGroupsRepository.prototype, 'update')
-      .mockResolvedValue()
+      .mockResolvedValue(true)
 
     const response = await inject({ name: 'helpers', routeNames: [] })
 
@@ -184,7 +223,7 @@ describe('PUT /admin/permission-groups/:id', () => {
     ).mockResolvedValue(attendees)
     const updateMock = vi
       .spyOn(PermissionGroupsRepository.prototype, 'update')
-      .mockResolvedValue()
+      .mockResolvedValue(true)
 
     const response = await inject(
       { name: ' user ', routeNames: ['timetableCreate'] },
@@ -261,7 +300,7 @@ describe('PUT /admin/permission-groups/:id', () => {
     ).mockResolvedValue(tournaments)
     const updateMock = vi
       .spyOn(PermissionGroupsRepository.prototype, 'update')
-      .mockResolvedValue()
+      .mockResolvedValue(true)
 
     const response = await inject(
       { name: 'tournaments', routeNames: ['timetableCreate'] },
@@ -329,7 +368,7 @@ describe('PUT /admin/permission-groups/:id', () => {
     it('should let the group keep what it holds already', async () => {
       const updateMock = vi
         .spyOn(PermissionGroupsRepository.prototype, 'update')
-        .mockResolvedValue()
+        .mockResolvedValue(true)
 
       const response = await injectAsMember(['timetableCreate'])
 

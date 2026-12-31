@@ -284,8 +284,9 @@ describe('PollRepository', () => {
       })
       const now = new Date('2025-10-10T11:00:00.000Z')
 
-      await repository.close(poll.id, now)
+      const isClosed = await repository.close(poll.id, now)
 
+      expect(isClosed).toBe(true)
       expect((await repository.findDetails(poll.id))!.expires).toEqual(now)
     })
 
@@ -294,11 +295,24 @@ describe('PollRepository', () => {
         expires: new Date('2025-10-10T12:00:00.000Z'),
       })
 
-      await repository.close(poll.id, new Date('2025-10-10T13:00:00.000Z'))
+      const isClosed = await repository.close(
+        poll.id,
+        new Date('2025-10-10T13:00:00.000Z'),
+      )
 
+      expect(isClosed).toBe(true)
       expect((await repository.findDetails(poll.id))!.expires).toEqual(
         new Date('2025-10-10T12:00:00.000Z'),
       )
+    })
+
+    it('should answer false for an unknown poll', async () => {
+      const poll = await repository.seedEntry()
+      await repository.remove(poll.id)
+
+      const isClosed = await repository.close(poll.id, new Date())
+
+      expect(isClosed).toBe(false)
     })
   })
 

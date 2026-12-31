@@ -363,4 +363,28 @@ describe('matchGames', () => {
       mergedEntries: 0,
     })
   })
+
+  it('should cut a name to its column and skip a game whose id is too long', () => {
+    const longName = `${'a'.repeat(190)} b`
+    const result = matchGames(
+      {
+        ['x'.repeat(192)]: gamedigGame('Too long id'),
+        long: gamedigGame(longName),
+      },
+      [
+        { gameId: 'y'.repeat(192), gameName: 'Too long too' },
+        // cut to the same name as the gamedig game, so the two merge
+        { gameId: 'other', gameName: `${'A'.repeat(190)} c` },
+      ],
+      [],
+    )
+
+    expect(result).toEqual({
+      gamesToInsert: [
+        { name: 'a'.repeat(190), gamedigId: 'long', etiId: 'other' },
+      ],
+      skipped: 2,
+      mergedEntries: 1,
+    })
+  })
 })

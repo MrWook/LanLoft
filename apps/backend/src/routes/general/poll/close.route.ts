@@ -29,7 +29,10 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     async (request) => {
       const pollRepository = new PollRepository(fastify.db)
 
-      await pollRepository.close(request.params.id, new Date())
+      const isClosed = await pollRepository.close(request.params.id, new Date())
+      if (!isClosed) {
+        throw fastify.customErrors.notFound({ origin: 'pollClose' })
+      }
     },
   )
 }

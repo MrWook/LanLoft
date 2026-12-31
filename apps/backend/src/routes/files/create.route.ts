@@ -5,7 +5,6 @@ import {
   createFilePayloadSchema,
 } from '@repo/shared/src/api/files/createFile.schema'
 
-// curl -X POST -F file=@./apps/backend/src/public/image-not-found.png http:/localhost:3000/api/files
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   const schema = {
     description: 'Create files entry',

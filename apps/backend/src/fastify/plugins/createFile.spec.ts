@@ -170,6 +170,29 @@ describe('createFile plugin', () => {
     )
   })
 
+  it('should cut a long name to its column and keep the extension', async () => {
+    const createMock = vi
+      .spyOn(FilesRepository.prototype, 'create')
+      .mockResolvedValue({ id: 7, name: '', filePath: '' })
+    const app = await setupApp()
+
+    const response = await upload(
+      app,
+      `${'a'.repeat(178)} bbbbbb.png`,
+      'png',
+      'images',
+    )
+
+    // "/images/" leaves 183 of the 191 characters, and the cut's dash goes
+    const filename = `${'a'.repeat(178)}.png`
+    expect(response.statusCode).toBe(200)
+    expect(createMock).toHaveBeenCalledWith({
+      name: filename,
+      filePath: `/images/${filename}`,
+    })
+    expect(fs.existsSync(path.join(uploadPath, 'images', filename))).toBe(true)
+  })
+
   it.each(['???', '..', '.'])(
     'should store a file named %s under a generated name',
     async (name) => {

@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import isDuplicateEntry from '../isDuplicateEntry'
 import { randomUUID } from 'node:crypto'
 import PermissionGroupsTestRepository from '~/tests/db/repositories/PermissionGroupsTest'
 import PermissionsTestRepository from '~/tests/db/repositories/PermissionsTest'
@@ -151,9 +152,40 @@ describe('PermissionGroupsRepository', () => {
       routeName: 'profileUpdate',
     })
 
-    await repository.update(seeded.id, { name: seeded.name }, [], ['pollVote'])
+    const isUpdated = await repository.update(
+      seeded.id,
+      { name: seeded.name },
+      [],
+      ['pollVote'],
+    )
 
+    // the name stays, which counts as found all the same
+    expect(isUpdated).toBe(true)
     expect(await routeNamesOf(seeded.id)).toEqual(['profileUpdate'])
+  })
+
+  it('should grant nothing to a group that is gone', async () => {
+    const seeded = await repository.seedEntry()
+    await repository.remove(seeded.id)
+
+    const isUpdated = await repository.update(
+      seeded.id,
+      { name: seeded.name },
+      ['pollVote'],
+      ['pollVote'],
+    )
+
+    expect(isUpdated).toBe(false)
+    expect(await routeNamesOf(seeded.id)).toEqual([])
+  })
+
+  it('should refuse the name of another group by its unique index', async () => {
+    const edited = await repository.seedEntry()
+    const other = await repository.seedEntry()
+
+    await expect(
+      repository.update(edited.id, { name: other.name }, [], []),
+    ).rejects.toSatisfy((error) => isDuplicateEntry(error, 'name'))
   })
 
   it('should not touch the permissions of other groups', async () => {

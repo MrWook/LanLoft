@@ -38,6 +38,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     body: signUpBodySchema,
     response: {
       200: createdTeamPayloadSchema,
+      400: { $ref: 'HttpError' },
       404: { $ref: 'HttpError' },
     },
   }

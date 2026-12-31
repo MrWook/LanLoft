@@ -105,19 +105,24 @@ class PermissionGroupsRepository {
   }
 
   // Out of the grantableRouteNames the group holds exactly the routeNames afterwards, which must be among them. Its
-  // permissions of other names, such as the ones seeded for routes that don't exist yet, stay as they are
+  // permissions of other names, such as the ones seeded for routes that don't exist yet, stay as they are. False when
+  // the group is gone, e.g. deleted after the route read it; the update locks its row, so it can't go in between.
   async update(
     id: number,
     data: PermissionGroupsTableNew,
     routeNames: string[],
     grantableRouteNames: string[],
-  ): Promise<void> {
-    await this.db.transaction(async (transaction) => {
-      await transaction
+  ): Promise<boolean> {
+    return await this.db.transaction(async (transaction) => {
+      // mysql2 sets FOUND_ROWS, so a group that keeps its name counts as well
+      const result = await transaction
         .update(permissionGroupsTable)
         .set(data)
         .where(eq(permissionGroupsTable.id, id))
         .execute()
+      if (result[0].affectedRows === 0) {
+        return false
+      }
       if (grantableRouteNames.length) {
         await transaction
           .delete(permissionsTable)
@@ -140,6 +145,7 @@ class PermissionGroupsRepository {
           )
           .execute()
       }
+      return true
     })
   }
 

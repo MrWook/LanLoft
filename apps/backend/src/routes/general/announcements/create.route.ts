@@ -13,6 +13,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     body: createAnnouncementBodySchema,
     response: {
       200: createAnnouncementPayloadSchema,
+      400: { $ref: 'HttpError' },
       404: { $ref: 'HttpError' },
     },
   }

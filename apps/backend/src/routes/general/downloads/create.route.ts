@@ -22,6 +22,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     body: createDownloadsBodySchema,
     response: {
       200: createDownloadsPayloadSchema,
+      400: { $ref: 'HttpError' },
       404: { $ref: 'HttpError' },
     },
     consumes: ['multipart/form-data'],

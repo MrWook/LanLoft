@@ -205,6 +205,44 @@ describe('FoodRunRepository', () => {
     })
   })
 
+  it('ignores an id sent along with a menu item or a line', async () => {
+    const host = await seedUser()
+    const user = await seedUser()
+    const taker = await seedRun(host.id, [PIZZA])
+    const [pizza] = taker.items
+    await repository.setOwnLines(
+      taker.id,
+      user.id,
+      { payment: FoodRunPayment.CASH, lines: lines([pizza.id, 1]) },
+      NOW,
+    )
+    const [taken] = await repository.findLines(taker.id)
+
+    // the nested objects of the bodies aren't closed, so a client can send an id the insert must not take
+    const run = await seedRun(host.id, [
+      { ...COLA, id: pizza.id } as typeof COLA,
+    ])
+    const [cola] = run.items
+    const lineWithId = {
+      id: taken.id,
+      menuItemId: cola.id,
+      quantity: 2,
+      note: '',
+    }
+    await repository.setOwnLines(
+      run.id,
+      user.id,
+      { payment: FoodRunPayment.CASH, lines: [lineWithId] },
+      NOW,
+    )
+
+    expect(cola).toEqual({ ...COLA, id: expect.any(Number), foodRunId: run.id })
+    expect(cola.id).not.toBe(pizza.id)
+    const [line] = await repository.findLines(run.id)
+    expect(line.id).not.toBe(taken.id)
+    expect(line).toMatchObject({ menuItemId: cola.id, quantity: 2 })
+  })
+
   it('refuses a deadline in the past on create', async () => {
     const host = await seedUser()
 

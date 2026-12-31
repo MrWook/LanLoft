@@ -279,10 +279,18 @@ class FoodRunRepository {
               createdAt: now,
             })
             .$returningId()
+          // the fields are picked, as the menu items of the body aren't closed and an id sent along must not reach the
+          // insert
           if (body.menu.length) {
             await transaction
               .insert(foodRunMenuItemsTable)
-              .values(body.menu.map((item) => ({ ...item, foodRunId: id })))
+              .values(
+                body.menu.map((item) => ({
+                  foodRunId: id,
+                  name: item.name,
+                  price: item.price,
+                })),
+              )
               .execute()
           }
           return { id }
@@ -512,7 +520,13 @@ class FoodRunRepository {
           await transaction
             .insert(foodRunLinesTable)
             .values(
-              body.lines.map((line) => ({ ...line, foodRunId: id, userId })),
+              body.lines.map((line) => ({
+                foodRunId: id,
+                userId,
+                menuItemId: line.menuItemId,
+                quantity: line.quantity,
+                note: line.note,
+              })),
             )
             .execute()
         },

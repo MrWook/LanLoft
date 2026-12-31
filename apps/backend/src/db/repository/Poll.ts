@@ -226,13 +226,23 @@ class PollRepository {
     )
   }
 
-  // Ends the poll now, a poll that is closed already keeps its end
-  async close(id: number, now: Date): Promise<void> {
-    await this.db
+  // Ends the poll now, a poll that is closed already keeps its end. False when there is no such poll.
+  async close(id: number, now: Date): Promise<boolean> {
+    const result = await this.db
       .update(pollTable)
       .set({ expires: now })
       .where(and(eq(pollTable.id, id), gt(pollTable.expires, now)))
       .execute()
+    if (result[0].affectedRows > 0) {
+      return true
+    }
+    // nothing changed either for a poll that is closed already, which counts as closed
+    const [existing] = await this.db
+      .select({ id: pollTable.id })
+      .from(pollTable)
+      .where(eq(pollTable.id, id))
+      .execute()
+    return existing !== undefined
   }
 
   // The items and votes go with it (onDelete cascade)

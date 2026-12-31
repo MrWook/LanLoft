@@ -17,6 +17,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     body: createGameInformationBodySchema,
     response: {
       200: createGameInformationPayloadSchema,
+      400: { $ref: 'HttpError' },
       404: { $ref: 'HttpError' },
     },
   }

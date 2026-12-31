@@ -43,6 +43,8 @@ export const fetchEtiGames = async (): Promise<EtiGame[]> => {
   try {
     const databasePath = path.join(directory, 'game.db')
     await writeFile(databasePath, database)
+    // node:sqlite only reads synchronously, which holds the event loop for the read of one table of a few thousand
+    // rows, a few milliseconds, on an admin route that runs once per party; not worth a worker thread
     const db = new DatabaseSync(databasePath, { readOnly: true })
     try {
       return db
@@ -56,6 +58,18 @@ export const fetchEtiGames = async (): Promise<EtiGame[]> => {
   }
 }
 
+// The length of the varchar(191) columns games.name, games.etiId and games.gamedigId
+const GAMES_COLUMN_MAX_LENGTH = 191
+
+// The column counts characters, not UTF-16 units, so a pair of surrogates isn't split. The trailing spaces a cut leaves
+// go, as the collation ignores them anyway
+const toStoredName = (name: string) =>
+  Array.from(name).slice(0, GAMES_COLUMN_MAX_LENGTH).join('').trimEnd()
+
+// An id can't be cut, it would no longer be the one the ETI client or gamedig reports
+const fitsIdColumn = (id: string) =>
+  Array.from(id).length <= GAMES_COLUMN_MAX_LENGTH
+
 // The name is the primary key, and the collation compares it without case, accents or trailing spaces
 const toNameKey = (name: string) =>
   name.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trimEnd()
@@ -67,11 +81,16 @@ const toNameKey = (name: string) =>
 // skipped as well, since a single clash would fail the whole insert. An ETI id
 // goes into one game only, since the playing and server lists join the games
 // by their ids and would show a row once for every game holding it.
+// A name is cut to its column before the matching, so a name too long can't
+// fail the insert, and a game whose id is too long for its column is skipped.
 export const matchGames = (
   gamedigGames: GamedigGames,
-  etiGames: EtiGame[],
+  externalEtiGames: EtiGame[],
   existingGames: GamesTable[],
 ) => {
+  const etiGames = externalEtiGames
+    .filter((game) => fitsIdColumn(game.gameId))
+    .map((game) => ({ ...game, gameName: toStoredName(game.gameName) }))
   const toIdSet = (ids: (string | null)[]) =>
     new Set(ids.flatMap((id) => (id === null ? [] : [id.toLowerCase()])))
   const existingGamedigIds = toIdSet(
@@ -103,22 +122,26 @@ export const matchGames = (
   const gamesToInsert: GamesTableNew[] = []
   const takenEtiIds = new Set(existingEtiIds)
   const mergedEtiGames = new Set<EtiGame>()
-  let skipped = 0
+  let skipped = externalEtiGames.length - etiGames.length
   let mergedEntries = 0
 
   Object.entries(gamedigGames).forEach(([gamedigId, gameData]) => {
-    if (existingGamedigIds.has(gamedigId.toLowerCase())) {
+    if (
+      !fitsIdColumn(gamedigId) ||
+      existingGamedigIds.has(gamedigId.toLowerCase())
+    ) {
       skipped += 1
       return
     }
 
-    const foundEtiGame = findMatchingEtiGame(gamedigId, gameData.name)
+    const name = toStoredName(gameData.name)
+    const foundEtiGame = findMatchingEtiGame(gamedigId, name)
     if (foundEtiGame && existingEtiIds.has(foundEtiGame.gameId.toLowerCase())) {
       skipped += 1
       return
     }
     // the matching ETI game stays unmerged, so the ETI loop decides about it on its own
-    if (takenNames.has(toNameKey(gameData.name))) {
+    if (takenNames.has(toNameKey(name))) {
       skipped += 1
       return
     }
@@ -134,9 +157,9 @@ export const matchGames = (
       takenEtiIds.add(matchingEtiGame.gameId.toLowerCase())
     }
 
-    takenNames.add(toNameKey(gameData.name))
+    takenNames.add(toNameKey(name))
     gamesToInsert.push({
-      name: gameData.name,
+      name,
       gamedigId,
       etiId: matchingEtiGame?.gameId ?? null,
     })

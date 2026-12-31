@@ -16,6 +16,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     body: profileEditBodySchema,
     response: {
       200: profileDetailPayloadSchema,
+      400: { $ref: 'HttpError' },
     },
   }
 

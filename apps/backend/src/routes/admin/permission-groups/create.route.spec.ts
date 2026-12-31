@@ -134,6 +134,23 @@ describe('POST /admin/permission-groups', () => {
     expect(createMock).not.toHaveBeenCalled()
   })
 
+  it('should refuse a name another request took meanwhile', async () => {
+    vi.spyOn(
+      PermissionGroupsRepository.prototype,
+      'findByName',
+    ).mockResolvedValue(null)
+    vi.spyOn(PermissionGroupsRepository.prototype, 'create').mockRejectedValue(
+      Object.assign(new Error("Duplicate entry 'Helpers' for key 'name'"), {
+        code: 'ER_DUP_ENTRY',
+      }),
+    )
+
+    const response = await inject({ name: 'Helpers', routeNames: [] })
+
+    expect(response.statusCode).toBe(400)
+    expect(response.json().code).toBe('permissionGroupAlreadyExists')
+  })
+
   it.each([
     ['a route everybody may call', 'timetableList'],
     ['an unknown route', 'timetableNuke'],

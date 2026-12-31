@@ -44,14 +44,31 @@ const receivedFiles = new WeakMap<MultipartFile, string>()
 const requestFiles = new WeakMap<FastifyRequest, string[]>()
 
 const FILES_NAME_INDEX = 'files_name_unique'
+// the length of the varchar(191) columns files.name and files.filePath
+const FILE_PATH_MAX_LENGTH = 191
+
+// Cuts a name to the given length and keeps its extension, which the download and the image type depend on. slugify
+// leaves only ASCII, so the characters are the bytes.
+const cutFilename = (filename: string, maxLength: number) => {
+  if (filename.length <= maxLength) return filename
+  const extension = path.extname(filename)
+  if (extension.length >= maxLength) return filename.slice(0, maxLength)
+  const base = filename
+    .slice(0, maxLength - extension.length)
+    .replace(/-+$/, '')
+  return `${base}${extension}`
+}
 
 const createFilePlugin: FastifyPluginAsync = async (fastify) => {
   const { uploadPaths } = fastify.config.APP_STATIC
-  fs.mkdirSync(uploadPaths.filesPath, { recursive: true })
-  fs.mkdirSync(uploadPaths.imagesPath, { recursive: true })
+  await fs.promises.mkdir(uploadPaths.filesPath, { recursive: true })
+  await fs.promises.mkdir(uploadPaths.imagesPath, { recursive: true })
   // what is left in there belongs to requests of a process that is gone
-  fs.rmSync(uploadPaths.incomingPath, { recursive: true, force: true })
-  fs.mkdirSync(uploadPaths.incomingPath, { recursive: true })
+  await fs.promises.rm(uploadPaths.incomingPath, {
+    recursive: true,
+    force: true,
+  })
+  await fs.promises.mkdir(uploadPaths.incomingPath, { recursive: true })
 
   const resolvePublicFile: ResolvePublicFile = (storedPath) =>
     path.join(uploadPaths.uploadPath, storedPath)
@@ -119,14 +136,19 @@ const createFilePlugin: FastifyPluginAsync = async (fastify) => {
     }
     const filesRepository = new FilesRepository(fastify.db)
     const usedPath = isFile ? uploadPaths.filesPath : uploadPaths.imagesPath
-    const slug = slugify(part.filename)
+    const folder = `/${path
+      .relative(uploadPaths.uploadPath, usedPath)
+      .split(path.sep)
+      .join('/')}/`
+    // the stored path holds the folder as well, so the name gets what the column leaves of it
+    const slug = cutFilename(
+      slugify(part.filename),
+      FILE_PATH_MAX_LENGTH - folder.length,
+    )
     // a name of symbols slugifies to "" and a name of dots stays one, both would point at the folder or its parent
     const filename = /^\.*$/.test(slug) ? randomUUID() : slug
     const filePath = path.join(usedPath, filename)
-    const storedPath = `/${path
-      .relative(uploadPaths.uploadPath, filePath)
-      .split(path.sep)
-      .join('/')}`
+    const storedPath = `${folder}${filename}`
     const fileAlreadyExists = () =>
       fastify.customErrors.fileAlreadyExists({
         origin: 'files: filesCreate',

@@ -38,7 +38,7 @@ describe('PUT /general/poll/:id/close', () => {
   it('should close the poll now', async () => {
     const closeMock = vi
       .spyOn(PollRepository.prototype, 'close')
-      .mockResolvedValue(undefined)
+      .mockResolvedValue(true)
 
     const app = await setupFastify()
     app.register(closePollRoute, { prefix: '/poll' })
@@ -49,5 +49,15 @@ describe('PUT /general/poll/:id/close', () => {
       3,
       new Date('2019-11-22T13:00:00.000Z'),
     )
+  })
+
+  it('should answer 404 for an unknown poll', async () => {
+    vi.spyOn(PollRepository.prototype, 'close').mockResolvedValue(false)
+
+    const app = await setupFastify()
+    app.register(closePollRoute, { prefix: '/poll' })
+    const response = await app.inject({ method: 'PUT', url: '/poll/3/close' })
+
+    expect(response.statusCode).toBe(404)
   })
 })
