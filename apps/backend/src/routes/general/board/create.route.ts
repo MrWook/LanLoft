@@ -6,6 +6,7 @@ import {
 } from '@repo/shared/src/api/general/board/createBoardPost.schema'
 import BoardPostsRepository from '../../../db/repository/BoardPosts'
 import emptyToNull from './helper/emptyToNull'
+import requireRequestUser from '../../gaming/tournaments/helper/requireRequestUser'
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   const schema = {
@@ -27,15 +28,13 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       },
     },
     async (request) => {
-      const id = await new BoardPostsRepository(fastify.db).create(
-        request.user!.userId,
-        {
-          kind: request.body.kind,
-          title: request.body.title.trim(),
-          body: emptyToNull(request.body.body),
-          createdAt: new Date(),
-        },
-      )
+      const { userId } = requireRequestUser(fastify, request, 'boardCreate')
+      const id = await new BoardPostsRepository(fastify.db).create(userId, {
+        kind: request.body.kind,
+        title: request.body.title.trim(),
+        body: emptyToNull(request.body.body),
+        createdAt: new Date(),
+      })
 
       return { id }
     },

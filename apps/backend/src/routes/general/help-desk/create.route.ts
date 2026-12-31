@@ -10,6 +10,7 @@ import SeatingRepository from '../../../db/repository/Seating'
 import UsersRepository from '../../../db/repository/Users'
 import { NotificationKey } from '../../../services/notifications/messages'
 import findHelpDeskRecipients from './helper/findHelpDeskRecipients'
+import requireRequestUser from '../../gaming/tournaments/helper/requireRequestUser'
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   const schema = {
@@ -42,7 +43,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       },
     },
     async (request) => {
-      const { userId } = request.user!
+      const { userId } = requireRequestUser(fastify, request, 'helpDeskCreate')
       const tickets = new HelpDeskTicketsRepository(fastify.db)
 
       // Two requests at once can both pass this check. That is acceptable, since the limit only guards against spam.

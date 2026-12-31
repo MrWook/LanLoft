@@ -6,6 +6,7 @@ import HelpDeskTicketsRepository from '../../../db/repository/HelpDeskTickets'
 import UsersRepository from '../../../db/repository/Users'
 import { NotificationKey } from '../../../services/notifications/messages'
 import { HELP_DESK_HANDLE_PERMISSION } from './helper/canHandleTickets'
+import requireRequestUser from '../../gaming/tournaments/helper/requireRequestUser'
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   const schema = {
@@ -29,7 +30,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       },
     },
     async (request) => {
-      const { userId } = request.user!
+      const { userId } = requireRequestUser(fastify, request, 'helpDeskClaim')
       const tickets = new HelpDeskTicketsRepository(fastify.db)
       const ticket = await tickets.findById(request.params.id)
       if (!ticket) {

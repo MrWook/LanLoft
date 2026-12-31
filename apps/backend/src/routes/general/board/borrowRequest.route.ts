@@ -8,6 +8,7 @@ import BoardPostsRepository from '../../../db/repository/BoardPosts'
 import UsersRepository from '../../../db/repository/Users'
 import { NotificationKey } from '../../../services/notifications/messages'
 import Cooldowns from './helper/Cooldowns'
+import requireRequestUser from '../../gaming/tournaments/helper/requireRequestUser'
 
 const BORROW_REQUEST_COOLDOWN_MS = 5 * 60 * 1000
 
@@ -38,7 +39,11 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       },
     },
     async (request) => {
-      const { userId } = request.user!
+      const { userId } = requireRequestUser(
+        fastify,
+        request,
+        'boardBorrowRequest',
+      )
       const post = await new BoardPostsRepository(fastify.db).findById(
         request.params.id,
       )

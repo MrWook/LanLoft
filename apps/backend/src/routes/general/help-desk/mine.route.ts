@@ -2,6 +2,7 @@ import { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox'
 import { listHelpDeskPayloadSchema } from '@repo/shared/src/api/general/helpDesk/listHelpDesk.schema'
 import HelpDeskTicketsRepository from '../../../db/repository/HelpDeskTickets'
 import toTicketEntry from './helper/toTicketEntry'
+import requireRequestUser from '../../gaming/tournaments/helper/requireRequestUser'
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   const schema = {
@@ -21,8 +22,9 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       },
     },
     async (request) => {
+      const { userId } = requireRequestUser(fastify, request, 'helpDeskMine')
       const rows = await new HelpDeskTicketsRepository(fastify.db).findByUser(
-        request.user!.userId,
+        userId,
       )
       return { tickets: rows.map(toTicketEntry) }
     },
