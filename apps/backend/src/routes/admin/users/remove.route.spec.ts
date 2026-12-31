@@ -1,10 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import pluginRoutes from '@fastify/routes'
 import { type RouteOptions } from 'fastify'
+import { QuietHoursMode } from '@repo/shared/src/api/notificationAreas'
+import { UserStatus } from '@repo/shared/src/api/typeList.schema'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import UsersRepository from '../../../db/repository/Users'
 import PermissionsRepository from '../../../db/repository/Permissions'
 import setupFastify from '../../../../tests/setup/setupFastify'
+import LiveUpdatesService from '../../../services/LiveUpdates'
+import ChatConversationsRepository from '../../../db/repository/chat/ChatConversations'
+import { ChatConversationKind } from '@repo/shared/src/api/general/chat/chat.schema'
+import chatConversation from '../../../../tests/chat/chatConversation'
 import removeUserRoute from './remove.route'
 import type { ErrorBody } from '~/tests/utils/errorBody'
 
@@ -20,17 +26,42 @@ const groupPermissions: Record<number, string[]> = {
 const mockRemove = (
   permissionGroupId = 2,
   result: Awaited<ReturnType<UsersRepository['remove']>> = 'removed',
-) =>
-  vi
+) => {
+  // The route reads the user before the chat is removed, so a refused request leaves the chat alone
+  vi.spyOn(UsersRepository.prototype, 'findById').mockResolvedValue({
+    id: 3,
+    username: 'user1',
+    password: 'hash',
+    status: UserStatus.ACTIVE,
+    isSuper: false,
+    mustChangePassword: false,
+    passwordChangedAt: null,
+    isSimulated: false,
+    quietHoursMode: QuietHoursMode.DEFAULT,
+    quietHoursStart: null,
+    quietHoursEnd: null,
+    nickname: null,
+    clanTag: null,
+    steam: null,
+    discord: null,
+    battleNet: null,
+    epic: null,
+    paidAt: null,
+    checkedInAt: null,
+    permissionGroupId,
+  })
+  return vi
     .spyOn(UsersRepository.prototype, 'remove')
     .mockImplementation(async (_id, check) => {
       await check?.({ permissionGroupId })
       return result
     })
+}
 
 // Stands in for the jwtVerify of the authentication hook, which sets request.user
 const remove = async (id: string, { isSuper = false } = {}) => {
   const app = await setupFastify()
+  app.decorate('liveUpdates', new LiveUpdatesService())
   app.addHook('onRequest', async (request) => {
     request.user = {
       userId: 1,
@@ -56,6 +87,82 @@ describe('DELETE /admin/users/remove/:id', () => {
       PermissionsRepository.prototype,
       'findHeldRouteNames',
     ).mockImplementation(async (groupId) => groupPermissions[groupId])
+    vi.spyOn(
+      ChatConversationsRepository.prototype,
+      'findForUser',
+    ).mockResolvedValue([])
+    vi.spyOn(
+      ChatConversationsRepository.prototype,
+      'removeOfUser',
+    ).mockResolvedValue([])
+  })
+
+  it('closes the sockets of the removed user', async () => {
+    mockRemove()
+    const closeUser = vi
+      .spyOn(LiveUpdatesService.prototype, 'closeUser')
+      .mockReturnValue(undefined)
+
+    const response = await remove('3')
+
+    expect(response.statusCode).toBe(200)
+    expect(closeUser).toHaveBeenCalledWith(3)
+  })
+
+  it('closes no socket when the delete is refused', async () => {
+    mockRemove(2, 'hasBalance')
+    const closeUser = vi
+      .spyOn(LiveUpdatesService.prototype, 'closeUser')
+      .mockReturnValue(undefined)
+
+    const response = await remove('3')
+
+    expect(response.statusCode).toBe(400)
+    expect(closeUser).not.toHaveBeenCalled()
+  })
+
+  it('removes the chat of the user and announces the changed conversations', async () => {
+    mockRemove()
+    // 7 is a direct message, 9 a group the user only belongs to
+    vi.spyOn(
+      ChatConversationsRepository.prototype,
+      'findForUser',
+    ).mockResolvedValue([
+      chatConversation(7, ChatConversationKind.DIRECT, [3, 6]),
+      chatConversation(9, ChatConversationKind.GROUP, [4, 3, 6]),
+    ])
+    const removeOfUser = vi
+      .spyOn(ChatConversationsRepository.prototype, 'removeOfUser')
+      .mockResolvedValue([7])
+    const sendToUsers = vi
+      .spyOn(LiveUpdatesService.prototype, 'sendToUsers')
+      .mockReturnValue(undefined)
+
+    const response = await remove('3')
+
+    expect(response.statusCode).toBe(200)
+    expect(removeOfUser).toHaveBeenCalledWith(3)
+    expect(sendToUsers).toHaveBeenCalledWith([6], {
+      kind: 'conversation.changed',
+      conversationId: 7,
+    })
+    expect(sendToUsers).toHaveBeenCalledWith([4, 6], {
+      kind: 'conversation.changed',
+      conversationId: 9,
+    })
+  })
+
+  it('removes no chat when the requester may not remove the user', async () => {
+    mockRemove(3)
+    const removeOfUser = vi.spyOn(
+      ChatConversationsRepository.prototype,
+      'removeOfUser',
+    )
+
+    const response = await remove('3')
+
+    expect(response.statusCode).toBe(403)
+    expect(removeOfUser).not.toHaveBeenCalled()
   })
 
   it('should need a permission and publish the topics of the data deleted with the user and of the orders that lose it', async () => {

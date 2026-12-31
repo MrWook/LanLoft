@@ -92,6 +92,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       }
       const { loaded } = request.body
       let previousStatus = userData.status
+      let previousGroupId = userData.permissionGroupId
       let { isSuper } = userData
 
       // Every check runs on the locked row, so none passes on a value another edit changed meanwhile
@@ -105,6 +106,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
           throw fastify.customErrors.userChanged({ origin: 'usersEdit' })
         }
         previousStatus = current.status
+        previousGroupId = current.permissionGroupId
         isSuper = request.body.isSuper ?? current.isSuper
         // request.user is set by the jwtVerify of the authentication hook; only a super user edits a super user or
         // hands out the flag
@@ -186,6 +188,15 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       const updatedUser = await updateUser()
       if (!updatedUser) {
         throw fastify.customErrors.userNotFound({ origin: 'usersEdit' })
+      }
+
+      // A user who is no longer active or has another group would only lose their sockets, or the topics they hold,
+      // on the next heartbeat
+      const isDeactivated =
+        previousStatus !== request.body.status &&
+        request.body.status !== UserStatus.ACTIVE
+      if (isDeactivated || previousGroupId !== request.body.permissionGroupId) {
+        fastify.liveUpdates.closeUser(userData.id)
       }
 
       // activating a registered user approves their sign-up, as the approve route does

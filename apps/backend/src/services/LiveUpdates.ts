@@ -126,6 +126,18 @@ class LiveUpdatesService {
     })
   }
 
+  // Every socket with a user session; the sockets of guests stay. What is pending goes out first, as the restore
+  // publishes the topic that tells the pages to reload just before.
+  public closeAllUsers() {
+    if (this.timeout) {
+      clearTimeout(this.timeout)
+      this.send()
+    }
+    this.sessions.forEach((_session, client) => {
+      client.close(SESSION_ENDED_CODE)
+    })
+  }
+
   public hasOpenSocket(userId: number) {
     return (this.socketCounts.get(userId) ?? 0) > 0
   }

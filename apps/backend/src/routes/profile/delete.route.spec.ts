@@ -1,5 +1,5 @@
 import { QuietHoursMode } from '@repo/shared/src/api/notificationAreas'
-import { beforeAll, describe, expect, it, vi } from 'vitest'
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import bcrypt from 'bcrypt'
 import { UserStatus } from '@repo/shared/src/api/typeList.schema'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
@@ -9,6 +9,10 @@ import setupFastify from '../../../tests/setup/setupFastify'
 import createTestConfig from '../../../tests/setup/createTestConfig'
 import registerRateLimit from '../../../tests/setup/registerRateLimit'
 import registerJwt from '../../../tests/setup/registerJwt'
+import LiveUpdatesService from '../../services/LiveUpdates'
+import ChatConversationsRepository from '../../db/repository/chat/ChatConversations'
+import { ChatConversationKind } from '@repo/shared/src/api/general/chat/chat.schema'
+import chatConversation from '../../../tests/chat/chatConversation'
 import deleteRoute from './delete.route'
 import type { ErrorBody } from '~/tests/utils/errorBody'
 
@@ -19,6 +23,7 @@ const setupApp = async ({ isLoggedIn = true } = {}) => {
   app.decorate('config', createTestConfig())
   await registerJwt(app)
   await registerRateLimit(app)
+  app.decorate('liveUpdates', new LiveUpdatesService())
   await app.register(pluginRoutes)
   app.addHook('onRequest', async (request) => {
     request.user = isLoggedIn
@@ -69,6 +74,125 @@ const deleteProfile = (
 describe('DELETE /profile', () => {
   beforeAll(async () => {
     passwordHash = await bcrypt.hash('old-secret', 4)
+  })
+
+  beforeEach(() => {
+    vi.spyOn(
+      ChatConversationsRepository.prototype,
+      'findForUser',
+    ).mockResolvedValue([])
+    vi.spyOn(
+      ChatConversationsRepository.prototype,
+      'removeOfUser',
+    ).mockResolvedValue([])
+  })
+
+  it('closes the sockets of the user', async () => {
+    vi.spyOn(UsersRepository.prototype, 'findById').mockResolvedValue(
+      storedUser(),
+    )
+    vi.spyOn(UsersRepository.prototype, 'remove').mockResolvedValue('removed')
+    const closeUser = vi
+      .spyOn(LiveUpdatesService.prototype, 'closeUser')
+      .mockReturnValue(undefined)
+    const app = await setupApp()
+
+    const response = await deleteProfile(app)
+
+    expect(response.statusCode).toBe(200)
+    expect(closeUser).toHaveBeenCalledWith(5)
+  })
+
+  it('closes no socket when the delete is refused', async () => {
+    vi.spyOn(UsersRepository.prototype, 'findById').mockResolvedValue(
+      storedUser(),
+    )
+    vi.spyOn(UsersRepository.prototype, 'remove').mockResolvedValue(
+      'hasBalance',
+    )
+    const closeUser = vi
+      .spyOn(LiveUpdatesService.prototype, 'closeUser')
+      .mockReturnValue(undefined)
+    const app = await setupApp()
+
+    const response = await deleteProfile(app)
+
+    expect(response.statusCode).toBe(400)
+    expect(closeUser).not.toHaveBeenCalled()
+  })
+
+  it('removes the chat of the user and announces the changed conversations', async () => {
+    vi.spyOn(UsersRepository.prototype, 'findById').mockResolvedValue(
+      storedUser(),
+    )
+    vi.spyOn(UsersRepository.prototype, 'remove').mockResolvedValue('removed')
+    // 7 is a direct message, 8 a group the user owns, 9 a group they only belong to, 10 a room
+    vi.spyOn(
+      ChatConversationsRepository.prototype,
+      'findForUser',
+    ).mockResolvedValue([
+      chatConversation(10, ChatConversationKind.ROOM, []),
+      chatConversation(7, ChatConversationKind.DIRECT, [5, 6]),
+      chatConversation(8, ChatConversationKind.GROUP, [5, 6, 7]),
+      chatConversation(9, ChatConversationKind.GROUP, [4, 5, 6]),
+    ])
+    const removeOfUser = vi
+      .spyOn(ChatConversationsRepository.prototype, 'removeOfUser')
+      .mockResolvedValue([7, 8])
+    const sendToUsers = vi
+      .spyOn(LiveUpdatesService.prototype, 'sendToUsers')
+      .mockReturnValue(undefined)
+    const app = await setupApp()
+
+    const response = await deleteProfile(app)
+
+    expect(response.statusCode).toBe(200)
+    expect(removeOfUser).toHaveBeenCalledWith(5)
+    expect(sendToUsers).toHaveBeenCalledTimes(3)
+    expect(sendToUsers).toHaveBeenCalledWith([6], {
+      kind: 'conversation.changed',
+      conversationId: 7,
+    })
+    expect(sendToUsers).toHaveBeenCalledWith([6, 7], {
+      kind: 'conversation.changed',
+      conversationId: 8,
+    })
+    expect(sendToUsers).toHaveBeenCalledWith([4, 6], {
+      kind: 'conversation.changed',
+      conversationId: 9,
+    })
+  })
+
+  it('announces only the conversations that went when the delete is refused', async () => {
+    vi.spyOn(UsersRepository.prototype, 'findById').mockResolvedValue(
+      storedUser(),
+    )
+    vi.spyOn(UsersRepository.prototype, 'remove').mockResolvedValue(
+      'hasBalance',
+    )
+    vi.spyOn(
+      ChatConversationsRepository.prototype,
+      'findForUser',
+    ).mockResolvedValue([
+      chatConversation(7, ChatConversationKind.DIRECT, [5, 6]),
+      chatConversation(9, ChatConversationKind.GROUP, [4, 5, 6]),
+    ])
+    vi.spyOn(
+      ChatConversationsRepository.prototype,
+      'removeOfUser',
+    ).mockResolvedValue([7])
+    const sendToUsers = vi
+      .spyOn(LiveUpdatesService.prototype, 'sendToUsers')
+      .mockReturnValue(undefined)
+    const app = await setupApp()
+
+    await deleteProfile(app)
+
+    expect(sendToUsers).toHaveBeenCalledTimes(1)
+    expect(sendToUsers).toHaveBeenCalledWith([6], {
+      kind: 'conversation.changed',
+      conversationId: 7,
+    })
   })
 
   it('should remove the user and clear the session cookie', async () => {

@@ -85,6 +85,9 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         passwordChangedAt,
       })
       await setSessionCookie(fastify, reply, { ...user, passwordChangedAt })
+      // The sockets of the sessions from before would only notice on their next heartbeat; the browsers reconnect with
+      // the new token
+      fastify.liveUpdates.closeUser(user.id)
     },
   )
 }

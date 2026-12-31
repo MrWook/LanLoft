@@ -46,6 +46,7 @@ const form = (withFile = true) => {
 describe('POST /admin/settings/restore', () => {
   // One app for all tests: ajvFilePlugin rewrites the `isFile` schemas it compiles, and the schema is module-level
   const publish = vi.fn()
+  const closeAllUsers = vi.fn()
   const stopSimulation = vi.fn()
   const pause = vi.fn()
   const audits: unknown[] = []
@@ -56,7 +57,7 @@ describe('POST /admin/settings/restore', () => {
     app = await setupFastify()
     await registerMultipart(app)
     app.decorate('config', createTestConfig())
-    app.decorate('liveUpdates', { publish } as never)
+    app.decorate('liveUpdates', { publish, closeAllUsers } as never)
     app.decorate('receivedUploadPath', () => '/uploads/.incoming/abc')
     app.decorate('partySimulation', {
       suspend: async (work: (stop: () => Promise<void>) => Promise<unknown>) =>
@@ -138,6 +139,26 @@ describe('POST /admin/settings/restore', () => {
     expect(isRestoreRunning()).toBe(true)
   })
 
+  it('closes the sockets of every user once the restore is done', async () => {
+    vi.mocked(restoreBackup).mockResolvedValue(manifest)
+
+    const response = await restore()
+
+    expect(response.statusCode).toBe(200)
+    expect(closeAllUsers).toHaveBeenCalledTimes(1)
+  })
+
+  it('closes no socket when the backup is refused', async () => {
+    vi.mocked(restoreBackup).mockRejectedValue(
+      new BackupRefusedError('backupInvalid'),
+    )
+
+    const response = await restore()
+
+    expect(response.statusCode).toBe(400)
+    expect(closeAllUsers).not.toHaveBeenCalled()
+  })
+
   it('should stop the simulation and pause the lan-server sync before the restore', async () => {
     const order: string[] = []
     stopSimulation.mockImplementation(async () => {
@@ -176,6 +197,7 @@ describe('POST /admin/settings/restore', () => {
     expect(response.json<ErrorBody>().code).toBe('restoreIncomplete')
     expect(isRestoreRunning()).toBe(true)
     expect(publish).toHaveBeenCalledWith([LiveUpdateTopic.SERVER_RESTART])
+    expect(closeAllUsers).toHaveBeenCalledTimes(1)
     expect(scheduleRestart).toHaveBeenCalledOnce()
   })
 

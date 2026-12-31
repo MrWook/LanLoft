@@ -7,6 +7,7 @@ import setupFastify from '../../../tests/setup/setupFastify'
 import createTestConfig from '../../../tests/setup/createTestConfig'
 import registerRateLimit from '../../../tests/setup/registerRateLimit'
 import registerJwt from '../../../tests/setup/registerJwt'
+import LiveUpdatesService from '../../services/LiveUpdates'
 import passwordRoute from './password.route'
 import type { ErrorBody } from '~/tests/utils/errorBody'
 
@@ -17,6 +18,7 @@ const setupApp = async ({ isLoggedIn = true } = {}) => {
   app.decorate('config', createTestConfig())
   await registerJwt(app)
   await registerRateLimit(app)
+  app.decorate('liveUpdates', new LiveUpdatesService())
   app.addHook('onRequest', async (request) => {
     request.user = isLoggedIn
       ? {
@@ -117,6 +119,41 @@ describe('PUT /profile/password', () => {
       isSuper: false,
       passwordChangedAt: passwordChangedAt!.getTime() / 1000,
     })
+  })
+
+  // the sockets would only notice on their next heartbeat that the sessions from before the change ended
+  it('closes the sockets of the user', async () => {
+    vi.spyOn(UsersRepository.prototype, 'findById').mockResolvedValue(
+      storedUser(),
+    )
+    vi.spyOn(UsersRepository.prototype, 'update').mockResolvedValue(null)
+    const closeUser = vi
+      .spyOn(LiveUpdatesService.prototype, 'closeUser')
+      .mockReturnValue(undefined)
+    const app = await setupApp()
+
+    const response = await changePassword(app)
+
+    expect(response.statusCode).toBe(200)
+    expect(closeUser).toHaveBeenCalledWith(5)
+  })
+
+  it('closes no socket when the current password is wrong', async () => {
+    vi.spyOn(UsersRepository.prototype, 'findById').mockResolvedValue(
+      storedUser(),
+    )
+    const closeUser = vi
+      .spyOn(LiveUpdatesService.prototype, 'closeUser')
+      .mockReturnValue(undefined)
+    const app = await setupApp()
+
+    const response = await changePassword(app, {
+      currentPassword: 'guessed',
+      newPassword: 'new-secret',
+    })
+
+    expect(response.statusCode).toBe(400)
+    expect(closeUser).not.toHaveBeenCalled()
   })
 
   it('should refuse a wrong current password', async () => {

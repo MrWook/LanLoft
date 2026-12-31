@@ -6,6 +6,7 @@ import {
 } from '@repo/shared/src/api/admin/users/removeUser.schema'
 import UsersRepository from '../../../db/repository/Users'
 import { requireHeldGroup } from '../permission-groups/helper/requireHeldPermissions'
+import removeChatOfUser from '../../../services/chat/removeChatOfUser'
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   const schema = {
@@ -48,9 +49,28 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       },
     },
     async (request) => {
+      const usersRepository = new UsersRepository(fastify.db)
+      // The chat goes before the user, whose delete would only clear the owner of their groups. So the checks that
+      // the delete makes on the locked row that decide beforehand are made here too: the user's group, and a super
+      // user, who is never removed. A refusal later on, e.g. a balance, leaves the user and their chat is gone
+      // all the same, which is why the members of those conversations are told.
+      const target = await usersRepository.findById(request.params.id)
+      if (!target) {
+        throw fastify.customErrors.notFound({ origin: 'usersDelete' })
+      }
+      await requireHeldGroup(
+        fastify,
+        request,
+        target.permissionGroupId,
+        'usersDelete',
+      )
+      const announceChat = target.isSuper
+        ? null
+        : await removeChatOfUser(fastify, target.id)
+
       // as on the edit, no one removes a user whose group holds more permissions than their own; checked on the locked
       // row, so a user moved into such a group meanwhile is not removed on the group they had before
-      const result = await new UsersRepository(fastify.db).remove(
+      const result = await usersRepository.remove(
         request.params.id,
         async (user) => {
           await requireHeldGroup(
@@ -61,6 +81,10 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
           )
         },
       )
+      announceChat?.(result === 'removed')
+      if (result === 'removed') {
+        fastify.liveUpdates.closeUser(request.params.id)
+      }
       if (result === 'notFound') {
         throw fastify.customErrors.notFound({ origin: 'usersDelete' })
       }

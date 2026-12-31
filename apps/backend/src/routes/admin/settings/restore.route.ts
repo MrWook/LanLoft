@@ -84,6 +84,8 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
           : await run()
         // Tells every open page to reload, it flushes before the restart closes the server
         fastify.liveUpdates.publish([LiveUpdateTopic.SERVER_RESTART])
+        // The users of the backup are others than the ones the sockets were opened for
+        fastify.liveUpdates.closeAllUsers()
         scheduleRestart(fastify, reply)
         return { restoredAt: manifest.createdAt, version: manifest.version }
       } catch (error) {
@@ -93,6 +95,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
           // again repairs it.
           request.log.error({ err: error }, 'The restore stopped halfway')
           fastify.liveUpdates.publish([LiveUpdateTopic.SERVER_RESTART])
+          fastify.liveUpdates.closeAllUsers()
           scheduleRestart(fastify, reply)
           throw fastify.customErrors.restoreIncomplete({ origin })
         }

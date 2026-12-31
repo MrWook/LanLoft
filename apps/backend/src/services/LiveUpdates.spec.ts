@@ -353,6 +353,36 @@ describe('LiveUpdatesService', () => {
       expect(other.close).not.toHaveBeenCalled()
     })
 
+    it('should close every socket with a user session on closeAllUsers', async () => {
+      const service = createService()
+      const client = await addUserClient(service, attendee)
+      const other = await addUserClient(service, { ...attendee, userId: 2 })
+      const guest = addClient(service)
+
+      service.closeAllUsers()
+
+      expect(client.close).toHaveBeenCalledWith(4001)
+      expect(other.close).toHaveBeenCalledWith(4001)
+      expect(guest.close).not.toHaveBeenCalled()
+    })
+
+    it('should send what is pending before closeAllUsers closes the sockets', async () => {
+      const service = createService()
+      const client = await addUserClient(service, attendee)
+      service.publish([LiveUpdateTopic.SERVER_RESTART])
+
+      service.closeAllUsers()
+
+      expect(sentTopics(client)).toContainEqual({
+        type: 'topics',
+        topics: [LiveUpdateTopic.SERVER_RESTART],
+      })
+      expect(client.close).toHaveBeenCalledWith(4001)
+      expect(client.send.mock.invocationCallOrder[0]).toBeLessThan(
+        client.close.mock.invocationCallOrder[0],
+      )
+    })
+
     it('should close a socket on the heartbeat once verify gives null', async () => {
       const service = createService()
       const verify = vi

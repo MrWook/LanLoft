@@ -1,7 +1,8 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import setupFastify from '../../../tests/setup/setupFastify'
 import createTestConfig from '../../../tests/setup/createTestConfig'
 import registerJwt from '../../../tests/setup/registerJwt'
+import LiveUpdatesService from '../../services/LiveUpdates'
 import logoutRoute from './logout.route'
 
 describe('POST /authenticate/logout', () => {
@@ -45,5 +46,51 @@ describe('POST /authenticate/logout', () => {
       (entry) => entry.name === 'authorization',
     )
     expect(cookie).toMatchObject({ value: '', secure: true })
+  })
+
+  it('closes the sockets of the user', async () => {
+    const closeUser = vi
+      .spyOn(LiveUpdatesService.prototype, 'closeUser')
+      .mockReturnValue(undefined)
+    const app = await setupFastify()
+    app.decorate('config', createTestConfig())
+    app.decorate('liveUpdates', new LiveUpdatesService())
+    await registerJwt(app)
+    app.register(logoutRoute)
+    const token = app.jwt.sign({
+      userId: 5,
+      username: 'user1',
+      permissionGroupId: 2,
+      isSuper: false,
+    })
+
+    const response = await app.inject({
+      method: 'POST',
+      url: '/logout',
+      cookies: { authorization: token },
+    })
+
+    expect(response.statusCode).toBe(200)
+    expect(closeUser).toHaveBeenCalledWith(5)
+  })
+
+  it('closes no socket when the token is not valid', async () => {
+    const closeUser = vi
+      .spyOn(LiveUpdatesService.prototype, 'closeUser')
+      .mockReturnValue(undefined)
+    const app = await setupFastify()
+    app.decorate('config', createTestConfig())
+    app.decorate('liveUpdates', new LiveUpdatesService())
+    await registerJwt(app)
+    app.register(logoutRoute)
+
+    const response = await app.inject({
+      method: 'POST',
+      url: '/logout',
+      cookies: { authorization: 'some-token' },
+    })
+
+    expect(response.statusCode).toBe(200)
+    expect(closeUser).not.toHaveBeenCalled()
   })
 })

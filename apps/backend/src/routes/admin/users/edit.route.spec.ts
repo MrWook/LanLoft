@@ -15,6 +15,7 @@ import createTestConfig from '../../../../tests/setup/createTestConfig'
 import registerJwt from '../../../../tests/setup/registerJwt'
 import Notifier from '../../../services/notifications/Notifier'
 import { NotificationKey } from '../../../services/notifications/messages'
+import LiveUpdatesService from '../../../services/LiveUpdates'
 import editUserRoute from './edit.route'
 import type { ErrorBody } from '~/tests/utils/errorBody'
 
@@ -22,6 +23,7 @@ import type { ErrorBody } from '~/tests/utils/errorBody'
 const setupApp = async ({ isSuper = false } = {}) => {
   const app = await setupFastify()
   app.decorate('config', createTestConfig())
+  app.decorate('liveUpdates', new LiveUpdatesService())
   await registerJwt(app)
   // the form sends the values it loaded; unless a test sends others, those of the row the repository locks
   app.addHook('preValidation', async (request) => {
@@ -149,6 +151,74 @@ describe('PUT /admin/users/edit/:id', () => {
         ],
       },
     ])
+  })
+
+  it('closes the sockets of a user who is blocked', async () => {
+    mockUser(existingUser)
+    const closeUser = vi
+      .spyOn(LiveUpdatesService.prototype, 'closeUser')
+      .mockReturnValue(undefined)
+    const app = await setupApp()
+
+    const response = await app.inject({
+      method: 'PUT',
+      url: '/edit/3',
+      payload: { ...body, status: UserStatus.BLOCKED },
+    })
+
+    expect(response.statusCode).toBe(200)
+    expect(closeUser).toHaveBeenCalledWith(3)
+  })
+
+  it('closes the sockets of a user who moves to another group', async () => {
+    mockUser(existingUser)
+    const closeUser = vi
+      .spyOn(LiveUpdatesService.prototype, 'closeUser')
+      .mockReturnValue(undefined)
+    const app = await setupApp()
+
+    const response = await app.inject({
+      method: 'PUT',
+      url: '/edit/3',
+      payload: { ...body, permissionGroupId: 1 },
+    })
+
+    expect(response.statusCode).toBe(200)
+    expect(closeUser).toHaveBeenCalledWith(3)
+  })
+
+  it('closes no socket when only the name changes', async () => {
+    mockUser(existingUser)
+    const closeUser = vi
+      .spyOn(LiveUpdatesService.prototype, 'closeUser')
+      .mockReturnValue(undefined)
+    const app = await setupApp()
+
+    const response = await app.inject({
+      method: 'PUT',
+      url: '/edit/3',
+      payload: { ...body, username: 'renamed' },
+    })
+
+    expect(response.statusCode).toBe(200)
+    expect(closeUser).not.toHaveBeenCalled()
+  })
+
+  it('closes no socket when the block is refused', async () => {
+    mockUser(existingUser, null)
+    const closeUser = vi
+      .spyOn(LiveUpdatesService.prototype, 'closeUser')
+      .mockReturnValue(undefined)
+    const app = await setupApp()
+
+    const response = await app.inject({
+      method: 'PUT',
+      url: '/edit/3',
+      payload: { ...body, status: UserStatus.BLOCKED },
+    })
+
+    expect(response.statusCode).toBe(400)
+    expect(closeUser).not.toHaveBeenCalled()
   })
 
   it('should hash a new password before storing it', async () => {
