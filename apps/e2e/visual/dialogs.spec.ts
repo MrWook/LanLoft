@@ -46,6 +46,11 @@ const rejectedOrderNote = 'Ohne Basilikum'
 // the payment method of seedExampleData.ts that pays from the balance, and a card nobody holds
 const balanceMethod = 'Guthaben'
 const unknownCardUid = '04B33C2D'
+// the admin's own post, which they can edit, and orga's free thing to lend, of the board of seedExampleData.ts
+const ownBoardPost = 'Netzwerkkabel 10 m'
+const lendableBoardPost = 'Ersatzmaus'
+// a running shift of the rota of seedExampleData.ts, with a note
+const dutyShift = 'Bar'
 
 // A row of the table, or on a phone the card that replaces it (DataTableCards.vue), which has no cells
 const rowWithCell = (page: Page, cell: string) =>
@@ -107,6 +112,18 @@ const openDialogLoading = async (
   const dialog = await openDialog(page, opener)
   await list
   return dialog
+}
+
+// The board loads its posts in the browser, once hydrated. A post's widget carries the test id board-post in place of
+// layout-widget, so it is found by its header text here instead of through widgetByTitle
+const boardPost = async (page: Page, title: string) => {
+  const post = page.getByTestId('board-post').filter({
+    has: page.getByTestId('widget-header-text').getByText(title, {
+      exact: true,
+    }),
+  })
+  await expect(post).toBeVisible()
+  return post
 }
 
 // The dialogs of a game information and of a tournament load the games for their game select
@@ -543,6 +560,58 @@ const dialogs: Dialog[] = [
     path: '/admin/permissionGroups',
     open: (page) =>
       openDialog(page, rowWithCell(page, 'Helfer').getByTestId('button-edit')),
+  },
+  {
+    name: 'board-add',
+    path: '/general/board',
+    open: async (page) => {
+      await boardPost(page, ownBoardPost)
+      return openDialog(page, page.getByTestId('dialog-open-add'))
+    },
+  },
+  {
+    name: 'board-edit',
+    path: '/general/board',
+    open: async (page) =>
+      openDialog(
+        page,
+        (await boardPost(page, ownBoardPost)).getByTestId('button-edit'),
+      ),
+  },
+  {
+    // the attendees to lend it to load once it opens
+    name: 'board-lend',
+    path: '/general/board',
+    open: async (page) =>
+      openDialogLoading(
+        page,
+        (await boardPost(page, lendableBoardPost)).getByTestId('board-lend'),
+        '/api/general/attendees',
+      ),
+  },
+  {
+    // the users to assign load once it opens, and the start is the next full hour of the fixed clock
+    name: 'duty-add',
+    path: '/general/duty',
+    open: (page) =>
+      openDialogLoading(
+        page,
+        page.getByTestId('dialog-open-add'),
+        '/api/admin/users',
+      ),
+  },
+  {
+    name: 'duty-edit',
+    path: '/general/duty',
+    open: (page) =>
+      openDialogLoading(
+        page,
+        page
+          .getByTestId('duty-shift')
+          .filter({ hasText: dutyShift })
+          .getByTestId('button-edit'),
+        '/api/admin/users',
+      ),
   },
 ]
 

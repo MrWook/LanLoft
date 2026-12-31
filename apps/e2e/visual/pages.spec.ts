@@ -3,6 +3,12 @@ import { waitForHydration } from '../support/nuxt'
 import { offerCard, scanCard } from '../support/orders'
 import { visual } from './env'
 import { loadLazyImages } from './lazyImages'
+import { routeServerHistory } from './serverHistory'
+
+// the strips of the polled game servers 1 to 3, which load in the browser
+const waitForServerHistory = async (page: Page) => {
+  await expect(page.getByTestId('server-history')).toHaveCount(3)
+}
 
 // Every page as the admin sees it, i.e. with all add/edit/delete controls.
 // The content is the seed plus apps/backend/tests/visual/seedExampleData.ts.
@@ -13,7 +19,7 @@ const pages: {
   // what the admin does on the page before the screenshot
   prepare?: (page: Page) => Promise<void>
 }[] = [
-  { name: 'home', path: '/' },
+  { name: 'home', path: '/', prepare: waitForServerHistory },
   { name: 'game-information', path: '/gaming/gameInformation' },
   {
     name: 'game-information-details',
@@ -21,7 +27,8 @@ const pages: {
   },
   { name: 'timetable', path: '/gaming/timetable' },
   { name: 'playing', path: '/gaming/playing' },
-  { name: 'server', path: '/gaming/server' },
+  // the day before the fixed clock in the strips, see serverHistory.ts
+  { name: 'server', path: '/gaming/server', prepare: waitForServerHistory },
   // the game searches of seedExampleData.ts: two open ones, one of them full, and a running one
   { name: 'game-search', path: '/gaming/gameSearch' },
   // the player before the viewer pressed play, so no stream is needed
@@ -51,6 +58,24 @@ const pages: {
   },
   // the shop of seedExampleData.ts with a sold out item and bundle, and the admin's own orders
   { name: 'orders', path: '/general/orders' },
+  // the board of seedExampleData.ts with a post of every kind and the admin's loans; the list loads in the browser
+  {
+    name: 'board',
+    path: '/general/board',
+    prepare: async (page) => {
+      await expect(page.getByTestId('board-post')).toHaveCount(7)
+      await expect(page.getByTestId('board-loans')).toBeVisible()
+    },
+  },
+  // the rota of seedExampleData.ts over two days, with two shifts running at the fixed clock and an open one
+  {
+    name: 'duty',
+    path: '/general/duty',
+    prepare: async (page) => {
+      await expect(page.getByTestId('duty-shift')).toHaveCount(6)
+      await expect(page.getByTestId('duty-running-chip')).toHaveCount(2)
+    },
+  },
   { name: 'admin-settings', path: '/admin/settings' },
   { name: 'admin-games', path: '/admin/games' },
   { name: 'admin-users', path: '/admin/users' },
@@ -106,6 +131,7 @@ const pages: {
 test.beforeEach(async ({ page }) => {
   // the frontend server runs with the same time, see fixedClock.mts
   await page.clock.setFixedTime(visual.fixedTime)
+  await routeServerHistory(page)
 })
 
 // The drawer scrolls on its own, so whatever of the sidebar is below the viewport is missing from every screenshot.

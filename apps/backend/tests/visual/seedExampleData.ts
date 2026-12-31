@@ -40,6 +40,10 @@ import itemGroupAssociationsTable from '../../src/db/schema/orders/itemGroupAsso
 import ordersTable from '../../src/db/schema/orders/orders'
 import orderItemsTable from '../../src/db/schema/orders/orderItems'
 import balanceTransactionsTable from '../../src/db/schema/orders/balanceTransactions'
+import boardPostsTable from '../../src/db/schema/boardPosts'
+import dutyShiftsTable from '../../src/db/schema/dutyShifts'
+import gameServerStatusEventsTable from '../../src/db/schema/gameServerStatusEvents'
+import { BoardPostKind } from '@repo/shared/src/api/general/board/boardFields.schema'
 import {
   disputeResult,
   reportResult,
@@ -520,6 +524,9 @@ export default async function seedExampleData(
   await seedGameSearches(db, userId)
   await seedOrders(db, userId)
   await seedBalance(db, userId)
+  await seedBoard(db, userId)
+  await seedDuty(db, userId)
+  await seedGameServerHistory(db)
 }
 
 // A member of an example team: a guest by name or a user by username
@@ -1536,4 +1543,169 @@ const seedBalance = async (
     },
     new Date('2019-11-22T12:35:00Z'),
   )
+}
+
+// The board with a post of every kind, all open: the backend runs on the real clock and leaves out a post resolved more
+// than a day before it, so a resolved one would never show. The admin lent a thing to anna and borrowed one from her,
+// so the page shows both lists of the admin's loans, and orga's free thing offers the lend dialog.
+const seedBoard = async (
+  db: MySql2Database,
+  userId: (username: string) => number,
+) => {
+  const posts = [
+    {
+      id: 1,
+      author: 'anna',
+      kind: BoardPostKind.LOST,
+      title: 'Schwarzer Rucksack',
+      body: 'Mit einem LanLoft-Aufnäher, zuletzt an Tisch B gesehen.\nBitte bei mir abgeben!',
+      createdAt: new Date('2019-11-22T07:40:00Z'),
+    },
+    {
+      id: 2,
+      author: 'orga',
+      kind: BoardPostKind.FOUND,
+      title: 'USB-Stick (32 GB)',
+      body: 'Lag neben der Kaffeemaschine, liegt jetzt am Einlass.',
+      createdAt: new Date('2019-11-22T08:15:00Z'),
+    },
+    {
+      id: 3,
+      author: 'ben',
+      kind: BoardPostKind.OFFER,
+      title: 'Mehrfachsteckdose übrig',
+      body: null,
+      createdAt: new Date('2019-11-22T09:05:00Z'),
+    },
+    {
+      id: 4,
+      author: 'admin',
+      kind: BoardPostKind.WANTED,
+      title: 'Netzwerkkabel 10 m',
+      body: 'Für den Stream-PC, gerne nur bis Sonntag.',
+      createdAt: new Date('2019-11-22T10:30:00Z'),
+    },
+    {
+      id: 5,
+      author: 'admin',
+      kind: BoardPostKind.LEND,
+      title: 'Xbox-Controller',
+      body: 'Mit Kabel, für Rocket League.',
+      createdAt: new Date('2019-11-21T18:00:00Z'),
+      borrower: 'anna',
+      lentAt: new Date('2019-11-22T11:30:00Z'),
+    },
+    {
+      id: 6,
+      author: 'anna',
+      kind: BoardPostKind.LEND,
+      title: 'Lötkolben',
+      body: null,
+      createdAt: new Date('2019-11-21T19:20:00Z'),
+      borrower: 'admin',
+      lentAt: new Date('2019-11-22T12:10:00Z'),
+    },
+    {
+      id: 7,
+      author: 'orga',
+      kind: BoardPostKind.LEND,
+      title: 'Ersatzmaus',
+      body: 'Kabelgebunden, falls deine schlapp macht.',
+      createdAt: new Date('2019-11-21T17:00:00Z'),
+    },
+  ]
+  await db
+    .insert(boardPostsTable)
+    .values(
+      posts.map(({ author, borrower, ...post }) => ({
+        ...post,
+        userId: userId(author),
+        borrowerUserId: borrower === undefined ? null : userId(borrower),
+      })),
+    )
+    .execute()
+}
+
+// The duty rota of the party's Friday and Saturday (Europe/Berlin, the instants are UTC): shifts before the fixed clock
+// of the screenshots, two running at 14:00, later ones and one nobody has taken yet
+const seedDuty = async (
+  db: MySql2Database,
+  userId: (username: string) => number,
+) => {
+  const shifts = [
+    {
+      id: 1,
+      title: 'Einlass',
+      user: 'orga',
+      start: new Date('2019-11-22T07:00:00Z'),
+      end: new Date('2019-11-22T11:00:00Z'),
+      note: null,
+    },
+    {
+      id: 2,
+      title: 'Bar',
+      user: 'anna',
+      start: new Date('2019-11-22T11:00:00Z'),
+      end: new Date('2019-11-22T15:00:00Z'),
+      note: 'Die Kasse steht im Schrank hinter der Theke.',
+    },
+    {
+      id: 3,
+      title: 'Technik-Bereitschaft',
+      user: 'admin',
+      start: new Date('2019-11-22T12:00:00Z'),
+      end: new Date('2019-11-22T18:00:00Z'),
+      note: null,
+    },
+    {
+      id: 4,
+      title: 'Einlass',
+      user: 'ben',
+      start: new Date('2019-11-22T15:00:00Z'),
+      end: new Date('2019-11-22T19:00:00Z'),
+      note: null,
+    },
+    {
+      id: 5,
+      title: 'Nachtschicht',
+      user: null,
+      start: new Date('2019-11-22T23:00:00Z'),
+      end: new Date('2019-11-23T03:00:00Z'),
+      note: 'Runde durch die Halle, Licht im Flur an lassen.',
+    },
+    {
+      id: 6,
+      title: 'Frühstück',
+      user: 'orga',
+      start: new Date('2019-11-23T07:00:00Z'),
+      end: new Date('2019-11-23T09:00:00Z'),
+      note: null,
+    },
+  ]
+  await db
+    .insert(dutyShiftsTable)
+    .values(
+      shifts.map(({ user, ...shift }) => ({
+        ...shift,
+        userId: user === null ? null : userId(user),
+      })),
+    )
+    .execute()
+}
+
+// The logged states of the polled servers 1 to 3, the custom server 4 is never polled. The backend answers the history
+// by the real clock, so every page that does not rewrite it in the browser draws the last state as the whole strip;
+// the server page of the screenshots gets the day before the fixed clock as visual/serverHistory.ts sends it.
+const seedGameServerHistory = async (db: MySql2Database) => {
+  await db
+    .insert(gameServerStatusEventsTable)
+    .values([
+      { gameServerId: 1, online: true, at: new Date('2019-11-21T10:00:00Z') },
+      { gameServerId: 2, online: true, at: new Date('2019-11-21T10:00:00Z') },
+      { gameServerId: 2, online: false, at: new Date('2019-11-22T02:00:00Z') },
+      { gameServerId: 2, online: true, at: new Date('2019-11-22T04:30:00Z') },
+      { gameServerId: 3, online: true, at: new Date('2019-11-21T10:00:00Z') },
+      { gameServerId: 3, online: false, at: new Date('2019-11-22T11:30:00Z') },
+    ])
+    .execute()
 }
