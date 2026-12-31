@@ -140,6 +140,45 @@
             :clearable="!isEdit"
           />
         </VCol>
+        <!-- an announcement sent at once has nothing to repeat, the server ignores a repeat there -->
+        <template v-if="isRepeatShown">
+          <VCol cols="12" :md="repeatMode === RepeatMode.HOURS ? 4 : 6">
+            <VSelect
+              v-model="repeatMode"
+              name="repeatMode"
+              :items="repeatModeOptions"
+              :label="$t('pages.announcements.dialog.repeat')"
+              :hint="$t('pages.announcements.dialog.repeatHint')"
+              persistent-hint
+              data-testid="announcement-repeat"
+            />
+          </VCol>
+          <VCol v-if="repeatMode === RepeatMode.HOURS" cols="12" md="3">
+            <VTextField
+              v-model="repeatHours"
+              name="repeatHours"
+              type="number"
+              min="1"
+              max="23"
+              :label="$t('pages.announcements.dialog.repeatHours')"
+              :rules="[ruleRepeatHours]"
+            />
+          </VCol>
+          <VCol
+            v-if="repeatMode !== RepeatMode.NEVER"
+            cols="12"
+            :md="repeatMode === RepeatMode.HOURS ? 5 : 6"
+          >
+            <VTextField
+              v-model="repeatUntil"
+              name="repeatUntil"
+              type="datetime-local"
+              :label="$t('pages.announcements.dialog.repeatUntil')"
+              :hint="$t('pages.announcements.dialog.repeatUntilHint')"
+              persistent-hint
+            />
+          </VCol>
+        </template>
       </VRow>
     </template>
   </DialogEditAdd>
@@ -165,6 +204,7 @@ import useTimeZone from '~/composables/useTimeZone'
 import { TZDate } from '@date-fns/tz'
 import { format } from 'date-fns'
 import { UserStatus } from '@repo/shared/src/api/userTypes'
+import useSettings from '~/composables/useSettings'
 
 const $i18n = useI18n()
 const { ruleRequire } = useFormRules()
@@ -205,9 +245,31 @@ const sendAt = ref('')
 // off by default, as a takeover pushes everything else off the big screen
 const isTakeover = ref(false)
 const takeoverSeconds = ref(60)
+// daily is a repeat of 24 hours on the wall clock of the party, the hours are the ones between two sends
+enum RepeatMode {
+  NEVER = 'never',
+  DAILY = 'daily',
+  HOURS = 'hours',
+}
+const DAILY_HOURS = 24
+const DEFAULT_REPEAT_HOURS = 3
+const repeatMode = ref(RepeatMode.NEVER)
+const repeatHours = ref(String(DEFAULT_REPEAT_HOURS))
+// the local time of the field like `sendAt`, the end of the party while nothing else is picked
+const repeatUntil = ref('')
 const sendAtField = ref<{ $el: HTMLElement } | null>(null)
 
 const { timeZone, inTimeZone } = useTimeZone()
+const { settings: partySettings } = useSettings()
+
+const toLocalDateTime = (date: Date) => {
+  // a party without an end has no date to start from, the server then asks for one
+  if (Number.isNaN(date.getTime())) {
+    return ''
+  }
+  return format(date, "yyyy-MM-dd'T'HH:mm", { in: inTimeZone.value })
+}
+const partyEnd = () => toLocalDateTime(partySettings.value.config.lanPartyEnd)
 
 const isEdit = computed(() => props.data !== null)
 // targeted, but every target was deleted: saved without new ones, it would go to everyone instead of nobody
@@ -224,6 +286,9 @@ const reset = () => {
   permissionGroupIds.value = []
   seatingPlanIds.value = []
   sendAt.value = ''
+  repeatMode.value = RepeatMode.NEVER
+  repeatHours.value = String(DEFAULT_REPEAT_HOURS)
+  repeatUntil.value = ''
 }
 const idsOf = (kind: AnnouncementTargetKind) => {
   return (props.data?.targets ?? [])
@@ -247,9 +312,18 @@ watch(
       seatingPlanIds.value = idsOf(AnnouncementTargetKind.SEATING_PLAN)
       isTakeover.value = props.data.takeoverSeconds !== null
       takeoverSeconds.value = props.data.takeoverSeconds ?? 60
-      sendAt.value = format(new Date(props.data.sendAt), "yyyy-MM-dd'T'HH:mm", {
-        in: inTimeZone.value,
-      })
+      sendAt.value = toLocalDateTime(new Date(props.data.sendAt))
+      const { repeatEveryHours, repeatUntil: until } = props.data
+      if (repeatEveryHours === null) {
+        repeatMode.value = RepeatMode.NEVER
+      } else if (repeatEveryHours === DAILY_HOURS) {
+        repeatMode.value = RepeatMode.DAILY
+      } else {
+        repeatMode.value = RepeatMode.HOURS
+        repeatHours.value = String(repeatEveryHours)
+      }
+      // a series without an end of its own runs to the end of the party
+      repeatUntil.value = until ? toLocalDateTime(new Date(until)) : partyEnd()
       isFilledFromEntry = true
     } else if (isFilledFromEntry) {
       reset()
@@ -332,12 +406,12 @@ const ruleSendAtRequired = () => {
 }
 
 // The field holds a wall clock time without a zone, which is the one of the party, not of the device.
-const toSendAt = () => {
-  if (!sendAt.value) {
+const toIso = (localDateTime: string) => {
+  if (!localDateTime) {
     return undefined
   }
   // The numbers are given to TZDate one by one, as it reads a string without an offset in the zone of the device.
-  const [year, month, day, hour, minute] = sendAt.value
+  const [year, month, day, hour, minute] = localDateTime
     .split(/[-T:]/)
     .map(Number)
   // a plain Date, since the ISO string of a TZDate carries the offset of the party instead of Z
@@ -346,6 +420,7 @@ const toSendAt = () => {
   )
   return Number.isNaN(date.getTime()) ? undefined : date.toISOString()
 }
+const toSendAt = () => toIso(sendAt.value)
 
 const toTargets = () => {
   const ofKind = (kind: AnnouncementTargetKind, ids: number[]) => {
@@ -391,6 +466,72 @@ const takeoverOptions = computed(() =>
   })),
 )
 
+const isScheduledLater = computed(() => {
+  const sendAtIso = toSendAt()
+  return Boolean(sendAtIso && new Date(sendAtIso).getTime() > Date.now())
+})
+// An edit keeps the entry pending, so its repeat stays editable even when the time has passed: the scheduler sends it
+// and moves it on.
+const isRepeatShown = computed(() => isEdit.value || isScheduledLater.value)
+
+const repeatModeOptions = computed(() => [
+  {
+    title: $i18n.t('pages.announcements.dialog.repeatNever'),
+    value: RepeatMode.NEVER,
+  },
+  {
+    title: $i18n.t('pages.announcements.dialog.repeatDaily'),
+    value: RepeatMode.DAILY,
+  },
+  {
+    title: $i18n.t('pages.announcements.dialog.repeatHoursOption'),
+    value: RepeatMode.HOURS,
+  },
+])
+// the first pick of a repeat starts from the end of the party, a picked end stays
+watch(repeatMode, (mode) => {
+  if (mode !== RepeatMode.NEVER && !repeatUntil.value) {
+    repeatUntil.value = partyEnd()
+  }
+})
+
+// daily has its own entry, so the hours stop before the 24
+const ruleRepeatHours = (value: string) => {
+  const hours = Number(value)
+  if (!Number.isInteger(hours) || hours < 1 || hours >= DAILY_HOURS) {
+    return $i18n.t('pages.announcements.dialog.repeatHoursInvalid')
+  }
+  return true
+}
+
+const toRepeatHours = () => {
+  switch (repeatMode.value) {
+    case RepeatMode.NEVER:
+      return undefined
+    case RepeatMode.DAILY:
+      return DAILY_HOURS
+    case RepeatMode.HOURS:
+      return Number(repeatHours.value)
+    default: {
+      const unreachable: never = repeatMode.value
+      return unreachable
+    }
+  }
+}
+// The server reads a missing field as "never", for the full replace of an edit too. An end without a repeat is refused,
+// so both go or none.
+const repeatFields = () => {
+  const repeatEveryHours = toRepeatHours()
+  if (!isRepeatShown.value || repeatEveryHours === undefined) {
+    return {}
+  }
+  const repeatUntilIso = toIso(repeatUntil.value)
+  return {
+    repeatEveryHours,
+    ...(repeatUntilIso ? { repeatUntil: repeatUntilIso } : {}),
+  }
+}
+
 // The button says what a save does, as empty pickers mean everyone and an empty or past time means now. An edit keeps
 // "Edit", since it stays pending.
 const primaryText = computed(() => {
@@ -398,7 +539,7 @@ const primaryText = computed(() => {
     return undefined
   }
   const sendAtIso = toSendAt()
-  if (sendAtIso && new Date(sendAtIso).getTime() > Date.now()) {
+  if (sendAtIso && isScheduledLater.value) {
     return $i18n.t('pages.announcements.dialog.scheduleFor', {
       time: $i18n.d(new Date(sendAtIso), 'dateDayTime'),
     })
@@ -424,6 +565,7 @@ const onSave = async () => {
     ...(targets.length ? { targets } : {}),
     ...takeoverField(),
     ...(sendAtIso ? { sendAt: sendAtIso } : {}),
+    ...repeatFields(),
   })
   // an immediate one whose targets resolved to nobody answers without ids and counts as sent
   if (response) {
@@ -445,6 +587,7 @@ const onEdit = async () => {
     ...(targets.length ? { targets } : {}),
     ...takeoverField(),
     sendAt: sendAtIso,
+    ...repeatFields(),
   })
   if (response) {
     $emit('edit')

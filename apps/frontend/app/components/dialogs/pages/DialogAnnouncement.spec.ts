@@ -9,6 +9,7 @@ import type { ScheduledAnnouncementEntry } from '@repo/shared/src/api/admin/anno
 import { AnnouncementTargetKind } from '@repo/shared/src/api/general/announcements/announcementTargets.schema'
 import { tz } from '@date-fns/tz'
 import renderComponent from '~~/tests/utils/renderComponent'
+import useSettings from '~/composables/useSettings'
 import DialogAnnouncement from './DialogAnnouncement.vue'
 
 const {
@@ -486,6 +487,164 @@ describe('DialogAnnouncement', () => {
       )
 
       expect(screen.queryByRole('option')).not.toBeInTheDocument()
+    })
+  })
+
+  describe('repeat', () => {
+    beforeEach(() => {
+      vi.spyOn(Date, 'now').mockReturnValue(
+        new Date('2026-06-01T10:00:00.000Z').getTime(),
+      )
+      // 18:00 in Berlin
+      useSettings().settings.value.config.lanPartyEnd = new Date(
+        '2026-12-03T17:00:00.000Z',
+      )
+    })
+    afterEach(() => {
+      vi.restoreAllMocks()
+    })
+
+    const fillSchedule = async () => {
+      await screen.findByText('pages.announcements.dialog.header')
+      await userEvent.type(getMessageField(), 'Pizza ist da')
+      await fireEvent.update(
+        screen.getByLabelText('pages.announcements.dialog.sendAt'),
+        '2026-12-01T20:30',
+      )
+    }
+    const pickRepeat = async (name: string) => {
+      await userEvent.click(
+        screen.getByRole('combobox', {
+          name: 'pages.announcements.dialog.repeat',
+        }),
+      )
+      await userEvent.click(await screen.findByRole('option', { name }))
+    }
+    const schedule = () =>
+      userEvent.click(
+        screen.getByRole('button', {
+          name: 'pages.announcements.dialog.scheduleFor',
+        }),
+      )
+
+    it('sends a daily repeat', async () => {
+      apiCreate.mockResolvedValue({ id: null, scheduledId: 5 })
+      renderComponent(DialogAnnouncement, { props: { modelValue: true } })
+      await fillSchedule()
+
+      await pickRepeat('pages.announcements.dialog.repeatDaily')
+      await schedule()
+
+      expect(apiCreate).toHaveBeenCalledExactlyOnceWith({
+        message: 'Pizza ist da',
+        sendAt: '2026-12-01T19:30:00.000Z',
+        repeatEveryHours: 24,
+        repeatUntil: '2026-12-03T17:00:00.000Z',
+      })
+    })
+
+    it('sends every 3 hours', async () => {
+      apiCreate.mockResolvedValue({ id: null, scheduledId: 5 })
+      renderComponent(DialogAnnouncement, { props: { modelValue: true } })
+      await fillSchedule()
+
+      await pickRepeat('pages.announcements.dialog.repeatHoursOption')
+      expect(
+        screen.getByLabelText('pages.announcements.dialog.repeatHours'),
+      ).toHaveValue(3)
+      await schedule()
+
+      expect(apiCreate).toHaveBeenCalledExactlyOnceWith({
+        message: 'Pizza ist da',
+        sendAt: '2026-12-01T19:30:00.000Z',
+        repeatEveryHours: 3,
+        repeatUntil: '2026-12-03T17:00:00.000Z',
+      })
+    })
+
+    it("prefills the party's end", async () => {
+      renderComponent(DialogAnnouncement, { props: { modelValue: true } })
+      await fillSchedule()
+
+      await pickRepeat('pages.announcements.dialog.repeatDaily')
+
+      expect(
+        screen.getByLabelText('pages.announcements.dialog.repeatUntil'),
+      ).toHaveValue('2026-12-03T18:00')
+    })
+
+    it('sends no repeat by default', async () => {
+      apiCreate.mockResolvedValue({ id: null, scheduledId: 5 })
+      renderComponent(DialogAnnouncement, { props: { modelValue: true } })
+      await fillSchedule()
+
+      await schedule()
+
+      expect(apiCreate).toHaveBeenCalledExactlyOnceWith({
+        message: 'Pizza ist da',
+        sendAt: '2026-12-01T19:30:00.000Z',
+      })
+    })
+
+    it('hides the repeat for a send at once', async () => {
+      renderComponent(DialogAnnouncement, { props: { modelValue: true } })
+      await screen.findByText('pages.announcements.dialog.header')
+
+      expect(
+        screen.queryByTestId('announcement-repeat'),
+      ).not.toBeInTheDocument()
+    })
+
+    it('refuses hours outside of 1 to 23', async () => {
+      renderComponent(DialogAnnouncement, { props: { modelValue: true } })
+      await fillSchedule()
+      await pickRepeat('pages.announcements.dialog.repeatHoursOption')
+
+      await fireEvent.update(
+        screen.getByLabelText('pages.announcements.dialog.repeatHours'),
+        '24',
+      )
+      await schedule()
+
+      expect(
+        await screen.findByText(
+          'pages.announcements.dialog.repeatHoursInvalid',
+        ),
+      ).toBeTruthy()
+      expect(apiCreate).not.toHaveBeenCalled()
+    })
+
+    it('prefills the repeat of an entry and sends it again on an edit', async () => {
+      apiScheduledEdit.mockResolvedValue({})
+      renderComponent(DialogAnnouncement, {
+        props: {
+          modelValue: true,
+          data: {
+            id: 4,
+            message: 'Essen im Saal',
+            sendAt: '2026-12-01T19:30:00.000Z',
+            createdBy: 'anna',
+            takeoverSeconds: null,
+            repeatEveryHours: 6,
+            repeatUntil: '2026-12-02T17:00:00.000Z',
+            isTargeted: false,
+            targets: [],
+          },
+        },
+      })
+      await screen.findByText('pages.announcements.dialog.editHeader')
+
+      expect(
+        screen.getByLabelText('pages.announcements.dialog.repeatHours'),
+      ).toHaveValue(6)
+      await userEvent.click(screen.getByRole('button', { name: 'form.edit' }))
+
+      expect(apiScheduledEdit).toHaveBeenCalledExactlyOnceWith(4, {
+        message: 'Essen im Saal',
+        sendAt: '2026-12-01T19:30:00.000Z',
+        repeatEveryHours: 6,
+        repeatUntil: '2026-12-02T17:00:00.000Z',
+      })
     })
   })
 

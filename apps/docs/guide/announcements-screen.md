@@ -15,7 +15,11 @@ a page for a TV or projector in the hall that shows what is going on.
    seconds, 1, 2, 5 or 10 minutes. It only works for an announcement to everyone, so the switch is off and disabled as
    soon as you pick recipients.
 5. Pick a **Send time**, or leave it empty to send it now.
-6. Send. The button says what happens: **Send to everyone now**, **Send now** to the picked recipients, or **Schedule
+6. For a later send time, pick **Repeat**: **Daily** (at the same time of day) or **Every few hours** (1 to 23). It
+   repeats until **Repeat until**, which starts at the end of the party. Each send replaces the previous one, so
+   attendees see only the newest on the home page. A repeat needs the end of the party (**System → Settings**) or its
+   own end.
+7. Send. The button says what happens: **Send to everyone now**, **Send now** to the picked recipients, or **Schedule
    for** the picked time.
 
 A takeover that is running shows its end time in the list. Click **End takeover** on its row to give the screen back
@@ -24,7 +28,7 @@ before the time is up.
 A sent announcement lists its first five recipients and counts the rest; hover the cell for all of them.
 
 The list shows what is **Pending** and what was **Sent**. A pending announcement can be changed, deleted or sent with
-**Send now**. **Use as template** copies the message of a sent one into a new announcement.
+**Send now**; for a repeating one that uses up the upcoming send, and the series goes on with the one after. **Use as template** copies the message of a sent one into a new announcement.
 
 ![The announcements](../../e2e/visual/__screenshots__/darwin/pages/admin-announcements.png)
 

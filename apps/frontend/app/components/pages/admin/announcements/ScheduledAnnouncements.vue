@@ -14,6 +14,20 @@
         <span class="text-no-wrap">
           {{ $d(new Date(item.sendAt), 'dateDayTime') }}
         </span>
+        <div
+          v-if="item.repeatEveryHours !== null"
+          class="d-flex align-center ga-1 text-caption text-medium-emphasis"
+          data-testid="scheduled-repeat"
+        >
+          <VIcon :icon="mdiRepeat" size="x-small" />
+          {{
+            item.repeatEveryHours === 24
+              ? $t('pages.announcementsAdmin.repeatDaily')
+              : $t('pages.announcementsAdmin.repeatHours', {
+                  n: item.repeatEveryHours,
+                })
+          }}
+        </div>
       </template>
       <template #[`item.message`]="{ item }">
         <!-- typed into a textarea, so it keeps its line breaks -->
@@ -95,7 +109,7 @@
 
 <script lang="ts" setup>
 import DataTableCards from '~/components/common/DataTableCards.vue'
-import { mdiSend } from '@mdi/js'
+import { mdiRepeat, mdiSend } from '@mdi/js'
 import ButtonDelete from '~/components/common/buttons/ButtonDelete.vue'
 import ButtonEdit from '~/components/common/buttons/ButtonEdit.vue'
 import DialogConfirm from '~/components/dialogs/DialogConfirm.vue'

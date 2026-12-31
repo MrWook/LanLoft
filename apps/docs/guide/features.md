@@ -65,7 +65,7 @@ it. The **Menu** tab of the [settings](./settings#menu-selection) switches off e
 
 - **[Check-in](./check-in):** who arrived and who paid, with the waiting sign-ups and the seats.
 - **[Announcements](./announcements-screen#send-an-announcement)** to everyone, a tournament, a permission group or a
-  seating plan, now or at a set time, and on request as a takeover that fills the big screen for a while.
+  seating plan, now, at a set time or repeating daily or every few hours, and on request as a takeover that fills the big screen for a while.
 - **[Big screen](./announcements-screen#the-big-screen):** a page for the TV in the hall that rotates through now and
   next, announcements, tournaments, who plays what, the livestream, the duty rota, the poll, the seating plan and the
   sponsors, with a QR code of LanLoft as a panel or in the corner.

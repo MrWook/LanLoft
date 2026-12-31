@@ -71,6 +71,26 @@ const mockAnnouncements = (
 const table = () => within(screen.getByTestId('data-table'))
 
 describe('ScheduledAnnouncements', () => {
+  it('shows the rhythm of a repeating announcement', () => {
+    mockAnnouncements(false)
+
+    renderComponent(ScheduledAnnouncements, {
+      props: {
+        items: [
+          { ...entries[0], repeatEveryHours: 24 },
+          { ...entries[1], repeatEveryHours: 3 },
+          entries[2],
+        ],
+      },
+    })
+
+    const rhythms = table().getAllByTestId('scheduled-repeat')
+    expect(rhythms.map((rhythm) => rhythm.textContent.trim())).toEqual([
+      'pages.announcementsAdmin.repeatDaily',
+      'pages.announcementsAdmin.repeatHours',
+    ])
+  })
+
   it('should show a row per pending announcement with time, text, targets and author', () => {
     mockAnnouncements(false)
 
