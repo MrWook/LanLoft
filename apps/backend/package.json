@@ -47,7 +47,8 @@
     "mysql2": "3.24.6",
     "pino": "10.4.0",
     "slugify": "1.6.9",
-    "typebox": "1.2.19"
+    "typebox": "1.2.19",
+    "web-push": "4.0.0"
   },
   "devDependencies": {
     "@repo/eslint-config": "*",
@@ -56,6 +57,7 @@
     "@types/bcrypt": "6.0.0",
     "@types/gamedig": "5.0.3",
     "@types/node": "24.1.0",
+    "@types/web-push": "3.6.4",
     "@types/ws": "8.18.2",
     "@vitest/coverage-v8": "5.0.4",
     "@vitest/ui": "5.0.4",

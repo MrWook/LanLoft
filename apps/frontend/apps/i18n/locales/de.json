@@ -760,7 +760,9 @@
         "ordersBalanceView": "Guthaben ansehen",
         "ordersBalanceEdit": "Guthaben aufladen, auszahlen und Karten zuordnen",
         "ordersAdminSell": "An der Theke verkaufen",
-        "profileUpdate": "Eigenes Passwort ändern"
+        "profileUpdate": "Eigenes Passwort ändern",
+        "profilePushSubscribe": "Push-Benachrichtigungen für einen Browser einschalten",
+        "profilePushUnsubscribe": "Push-Benachrichtigungen für einen Browser ausschalten"
       }
     },
     "ordersAdmin": {

@@ -17,6 +17,9 @@ export enum EnvironmentKey {
   APP_JWT_SECRET = 'APP_JWT_SECRET',
   APP_UPLOAD_DIR = 'APP_UPLOAD_DIR',
   APP_ADMIN_INITIAL_PASSWORD = 'APP_ADMIN_INITIAL_PASSWORD',
+  APP_VAPID_PUBLIC_KEY = 'APP_VAPID_PUBLIC_KEY',
+  APP_VAPID_PRIVATE_KEY = 'APP_VAPID_PRIVATE_KEY',
+  APP_VAPID_SUBJECT = 'APP_VAPID_SUBJECT',
 }
 
 export interface APP_STATIC {
@@ -63,6 +66,9 @@ export interface Config {
   [EnvironmentKey.APP_JWT_SECRET]: string
   [EnvironmentKey.APP_UPLOAD_DIR]: string
   [EnvironmentKey.APP_ADMIN_INITIAL_PASSWORD]?: string
+  [EnvironmentKey.APP_VAPID_PUBLIC_KEY]?: string
+  [EnvironmentKey.APP_VAPID_PRIVATE_KEY]?: string
+  [EnvironmentKey.APP_VAPID_SUBJECT]?: string
   [EnvironmentKey.APP_STATIC]: APP_STATIC
 }
 
@@ -78,10 +84,17 @@ export const getUploadPaths = (uploadPath: string): UploadPaths => ({
 // both from the location of this file, so they don't depend on the working directory the backend was started from
 const backendPath = path.join(__dirname, '..', '..', '..')
 const assetsPath = path.join(backendPath, 'src', 'public')
+// Web Push is on only when all three VAPID keys are set, see services/notifications/getVapidConfig.ts
+const OPTIONAL_KEYS = new Set<string>([
+  EnvironmentKey.APP_ADMIN_INITIAL_PASSWORD,
+  EnvironmentKey.APP_VAPID_PUBLIC_KEY,
+  EnvironmentKey.APP_VAPID_PRIVATE_KEY,
+  EnvironmentKey.APP_VAPID_SUBJECT,
+])
 const schema = {
   type: 'object',
   required: Object.keys(EnvironmentKey).filter(
-    (key) => key !== EnvironmentKey.APP_ADMIN_INITIAL_PASSWORD,
+    (key) => !OPTIONAL_KEYS.has(key),
   ),
   properties: {
     APP_STATIC: {
@@ -155,6 +168,11 @@ const schema = {
       type: 'string',
       pattern: `^(|.{${PASSWORD_MIN_LENGTH},})$`,
     },
+    // empty as docker-compose.yml passes them when unset, which leaves push off
+    APP_VAPID_PUBLIC_KEY: { type: 'string' },
+    APP_VAPID_PRIVATE_KEY: { type: 'string' },
+    // a mailto: or https: url, which the push services use to reach the operator
+    APP_VAPID_SUBJECT: { type: 'string' },
   },
 }
 const envConfig: FastifyPluginAsync = async (fastify) => {

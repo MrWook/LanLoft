@@ -1,0 +1,58 @@
+import { describe, expect, it, vi } from 'vitest'
+import PushSubscriptionsRepository from '../../db/repository/PushSubscriptions'
+import setupFastify from '../../../tests/setup/setupFastify'
+import pushSubscribeRoute from './pushSubscribe.route'
+
+// Stands in for the jwtVerify of the authentication hook, which sets request.user
+const setupApp = async ({ isLoggedIn = true } = {}) => {
+  const app = await setupFastify()
+  app.addHook('onRequest', async (request) => {
+    request.user = isLoggedIn
+      ? {
+          userId: 5,
+          username: 'user1',
+          permissionGroupId: 2,
+          isSuper: false,
+          exp: new Date(),
+        }
+      : null
+  })
+  app.register(pushSubscribeRoute)
+  await app.ready()
+  return app
+}
+
+const payload = {
+  endpoint: 'https://push/a',
+  keys: { p256dh: 'key', auth: 'auth' },
+}
+
+describe('POST /profile/push', () => {
+  it('should store the subscription of the caller', async () => {
+    const upsertMock = vi
+      .spyOn(PushSubscriptionsRepository.prototype, 'upsert')
+      .mockResolvedValue()
+    const app = await setupApp()
+
+    const response = await app.inject({ method: 'POST', url: '/push', payload })
+
+    expect(response.statusCode).toBe(200)
+    expect(upsertMock).toHaveBeenCalledWith(
+      5,
+      { endpoint: 'https://push/a', p256dh: 'key', auth: 'auth' },
+      expect.any(Date),
+    )
+  })
+
+  it('should answer 401 without a login', async () => {
+    const upsertMock = vi
+      .spyOn(PushSubscriptionsRepository.prototype, 'upsert')
+      .mockResolvedValue()
+    const app = await setupApp({ isLoggedIn: false })
+
+    const response = await app.inject({ method: 'POST', url: '/push', payload })
+
+    expect(response.statusCode).toBe(401)
+    expect(upsertMock).not.toHaveBeenCalled()
+  })
+})

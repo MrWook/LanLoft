@@ -811,7 +811,9 @@
         "ordersBalanceView": "View balances",
         "ordersBalanceEdit": "Top up, pay out balances and link cards",
         "ordersAdminSell": "Sell at the counter",
-        "profileUpdate": "Change own password"
+        "profileUpdate": "Change own password",
+        "profilePushSubscribe": "Turn push notifications on for a browser",
+        "profilePushUnsubscribe": "Turn push notifications off for a browser"
       }
     },
     "ordersAdmin": {
