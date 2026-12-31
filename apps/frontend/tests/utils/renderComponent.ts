@@ -3,7 +3,7 @@ import { defineComponent, h, Suspense } from 'vue'
 import { vi } from 'vitest'
 import { render, type RenderOptions } from '@testing-library/vue'
 import { flushPromises } from '@vue/test-utils'
-import { createVuetify } from 'vuetify'
+import { createVuetify, type VuetifyOptions } from 'vuetify'
 import icons from '~~/config/vuetifyIcons'
 import LayoutWidget from '~/components/layout/Widget/LayoutWidget.vue'
 import LayoutWidgetForm from '~/components/layout/Widget/LayoutWidgetForm.vue'
@@ -26,18 +26,23 @@ const nuxtStubs = {
   }),
 }
 
-// Renders with Vuetify installed, $t returning the translation key, $d the
+// Renders with Vuetify installed (without the app's `ssr: true`, pass `vuetify: { ssr: true }` where that matters,
+// e.g. for useDisplay().ssr), $t returning the translation key, $d the
 // format and the date in UTC, $n the format and the number, and the components
 // Nuxt auto-imports that the components use without importing
 export default function renderComponent<Component>(
   component: Component,
-  options: RenderOptions<Component> = {},
+  options: RenderOptions<Component> & { vuetify?: VuetifyOptions } = {},
 ) {
+  const { vuetify, ...renderOptions } = options
   return render(component, {
-    ...options,
+    ...renderOptions,
     global: {
       ...options.global,
-      plugins: [createVuetify({ icons }), ...(options.global?.plugins ?? [])],
+      plugins: [
+        createVuetify({ icons, ...vuetify }),
+        ...(options.global?.plugins ?? []),
+      ],
       components: {
         LayoutWidget,
         LayoutWidgetForm,

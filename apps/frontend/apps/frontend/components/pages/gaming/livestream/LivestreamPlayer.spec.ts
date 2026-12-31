@@ -35,6 +35,13 @@ const url = 'http://stream.lan/live/lanloft.flv'
 
 const renderPlayer = () => renderComponent(LivestreamPlayer, { props: { url } })
 
+// the app's Vuetify has ssr: true, where VVideo's own autoplay never runs
+const renderAutoplayingPlayer = () =>
+  renderComponent(LivestreamPlayer, {
+    props: { url, autoplay: true },
+    vuetify: { ssr: true },
+  })
+
 const video = () => document.querySelector('video')!
 
 // the play button VVideo shows before the stream was loaded
@@ -95,7 +102,7 @@ describe('LivestreamPlayer', () => {
   })
 
   it('should start muted without a press on play when it autoplays', async () => {
-    renderComponent(LivestreamPlayer, { props: { url, autoplay: true } })
+    renderAutoplayingPlayer()
 
     await waitFor(() => {
       expect(flvPlayer.load).toHaveBeenCalled()
@@ -105,6 +112,19 @@ describe('LivestreamPlayer', () => {
       video(),
     )
     expect(video().muted).toBe(true)
+  })
+
+  it('should start playing once the video is loaded when it autoplays', async () => {
+    renderAutoplayingPlayer()
+    await waitFor(() => {
+      expect(flvPlayer.load).toHaveBeenCalled()
+    })
+
+    await fireEvent(video(), new Event('loadeddata'))
+
+    await waitFor(() => {
+      expect(play).toHaveBeenCalled()
+    })
   })
 
   it('should keep the console free of the debug output of flv.js', async () => {

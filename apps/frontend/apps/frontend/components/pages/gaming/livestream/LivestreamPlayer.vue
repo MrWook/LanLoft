@@ -7,7 +7,7 @@
       v-model:error="error"
       v-model:playing="playing"
       v-model:volume="volume"
-      :eager="attempt > 0"
+      :eager="autoplay || attempt > 0"
       :autoplay="autoplay"
       :muted="autoplay"
       :max-width="maxWidth"
@@ -113,7 +113,8 @@ const start = async (element: HTMLVideoElement) => {
   flvPlayer.load()
 }
 
-// VVideo adds its video element once the viewer pressed play, so only those who watch load the stream
+// VVideo adds its video element once the viewer pressed play, so only those who watch load the stream. An autoplaying
+// player renders it at once (see eager), as VVideo's own autoplay does not run with the app's ssr option.
 watch(
   () => player.value?.video,
   (element) => {
@@ -144,9 +145,9 @@ const retry = () => {
   attempt.value++
 }
 
-// a player that started over plays right away, the viewer pressed play before
+// a player that started over plays right away, the viewer pressed play before, and so does one that autoplays
 const onLoaded = () => {
-  if (attempt.value > 0) {
+  if (props.autoplay || attempt.value > 0) {
     playing.value = true
   }
 }
