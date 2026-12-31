@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+/* eslint-disable vue/one-component-per-file -- test stubs */
 import { describe, expect, it, vi } from 'vitest'
 import { computed, defineComponent, h } from 'vue'
 import { screen, within } from '@testing-library/vue'
@@ -8,6 +9,7 @@ import {
   ADMIN_ANNOUNCEMENTS_LIMIT,
   type ListAdminAnnouncementsPayloadSchema,
 } from '@repo/shared/src/api/admin/announcements/listAdminAnnouncements.schema'
+import { type ListScheduledAnnouncementsPayloadSchema } from '@repo/shared/src/api/admin/announcements/scheduledAnnouncements.schema'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import { renderAsyncComponent } from '~~/tests/utils/renderComponent'
 import { publishLiveUpdate } from '~~/tests/utils/liveUpdates'
@@ -37,6 +39,37 @@ const DialogAnnouncement = defineComponent({
       ])
   },
 })
+
+// Shows the pending ones it got and lets a test emit that one was deleted
+const ScheduledAnnouncements = defineComponent({
+  props: { items: { type: Array, default: () => [] } },
+  emits: ['deleted'],
+  setup: (props, { emit }) => {
+    const deleted = () => {
+      emit('deleted')
+    }
+    return () =>
+      h('div', { 'data-testid': 'scheduled' }, [
+        h(
+          'span',
+          { 'data-testid': 'scheduled-count' },
+          String(props.items.length),
+        ),
+        h('button', { onClick: deleted }, 'scheduled deleted'),
+      ])
+  },
+})
+
+const scheduled: ListScheduledAnnouncementsPayloadSchema = [
+  {
+    id: 4,
+    message: 'Essen im Saal',
+    sendAt: '2019-11-22T18:00:00.000Z',
+    createdBy: 'anna',
+    isTargeted: false,
+    targets: [],
+  },
+]
 
 const announcements: ListAdminAnnouncementsPayloadSchema = [
   {
@@ -74,11 +107,15 @@ const mockAnnouncements = (permissions: Permissions = {}) => {
   const $announcements = {
     apiList: vi.fn(),
     apiAdminList: vi.fn().mockResolvedValue(announcements),
+    apiScheduledList: vi.fn().mockResolvedValue(scheduled),
+    apiScheduledDelete: vi.fn(),
+    apiTargets: vi.fn(),
     apiCreate: vi.fn(),
     apiDelete: vi.fn().mockResolvedValue({}),
     isAllowedToList: computed(() => true),
     isAllowedToAdd: computed(() => permissions.isAllowedToAdd ?? false),
     isAllowedToDelete: computed(() => permissions.isAllowedToDelete ?? false),
+    isAllowedToDeleteScheduled: computed(() => false),
   }
   vi.mocked(useAnnouncements).mockReturnValue($announcements)
   return $announcements
@@ -86,7 +123,7 @@ const mockAnnouncements = (permissions: Permissions = {}) => {
 
 const renderPage = () =>
   renderAsyncComponent(Announcements, {
-    global: { stubs: { DialogAnnouncement } },
+    global: { stubs: { DialogAnnouncement, ScheduledAnnouncements } },
   })
 
 const getRow = (message: string) => {
@@ -146,6 +183,58 @@ describe('announcements admin page', () => {
         'pages.announcementsAdmin.everyone',
       ],
     ])
+  })
+
+  it('should show the pending announcements above the sent ones', async () => {
+    const $announcements = mockAnnouncements({ isAllowedToAdd: true })
+
+    await renderPage()
+
+    expect(screen.getByTestId('scheduled-count')).toHaveTextContent('1')
+    expect($announcements.apiScheduledList).toHaveBeenCalledOnce()
+    expect(
+      screen
+        .getByText('pages.announcementsAdmin.pending')
+        .compareDocumentPosition(
+          screen.getByText('pages.announcementsAdmin.sent'),
+        ),
+    ).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+  })
+
+  it('should not ask for the pending ones without the permission to send', async () => {
+    const $announcements = mockAnnouncements()
+
+    await renderPage()
+
+    expect($announcements.apiScheduledList).not.toHaveBeenCalled()
+    expect(screen.queryByTestId('scheduled')).not.toBeInTheDocument()
+  })
+
+  it('should reload the pending ones after one was deleted', async () => {
+    const $announcements = mockAnnouncements({ isAllowedToAdd: true })
+    await renderPage()
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'scheduled deleted' }),
+    )
+
+    expect($announcements.apiScheduledList).toHaveBeenCalledTimes(2)
+  })
+
+  it('should reload the pending ones after saving and on a live update', async () => {
+    const $announcements = mockAnnouncements({ isAllowedToAdd: true })
+    await renderPage()
+
+    await userEvent.click(screen.getByTestId('dialog-open-add'))
+    await userEvent.click(screen.getByRole('button', { name: 'dialog save' }))
+    expect($announcements.apiScheduledList).toHaveBeenCalledTimes(2)
+
+    $announcements.apiScheduledList.mockResolvedValue([])
+    publishLiveUpdate(LiveUpdateTopic.ANNOUNCEMENTS)
+    await flushPromises()
+
+    expect($announcements.apiScheduledList).toHaveBeenCalledTimes(3)
+    expect(screen.getByTestId('scheduled-count')).toHaveTextContent('0')
   })
 
   it('should not show any actions without permissions', async () => {

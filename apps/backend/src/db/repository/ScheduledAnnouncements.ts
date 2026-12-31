@@ -1,0 +1,349 @@
+import type { MySql2Database } from 'drizzle-orm/mysql2'
+import { and, asc, eq, inArray, isNotNull, lte } from 'drizzle-orm'
+import {
+  AnnouncementTargetKind,
+  type AnnouncementTarget,
+} from '@repo/shared/src/api/general/announcements/announcementTargets.schema'
+import { UserStatus } from '@repo/shared/src/api/typeList.schema'
+import scheduledAnnouncementsTable, {
+  scheduledAnnouncementTargetsTable,
+} from '../schema/scheduledAnnouncements'
+import usersTable from '../schema/users'
+import permissionGroupsTable from '../schema/permissionGroups'
+import tournamentsTable from '../schema/tournament/tournaments'
+import tournamentTeamMembersTable from '../schema/tournament/tournamentTeamMembers'
+import seatingPlansTable from '../schema/seating/seatingPlans'
+import seatingElementsTable from '../schema/seating/seatingElements'
+import seatingSeatsTable from '../schema/seating/seatingSeats'
+import seatingOccupantsTable from '../schema/seating/seatingOccupants'
+
+export interface DueScheduledAnnouncement {
+  id: number
+  message: string
+  targets: AnnouncementTarget[]
+}
+
+export interface PendingScheduledAnnouncement {
+  id: number
+  message: string
+  sendAt: Date
+  createdBy: string | null
+  // whether the entry has targets at all, which tells everyone from targets that are all gone
+  isTargeted: boolean
+  targets: { kind: AnnouncementTargetKind; id: number; name: string }[]
+}
+
+const idsOfKind = (
+  targets: AnnouncementTarget[],
+  kind: AnnouncementTargetKind,
+) => targets.filter((target) => target.kind === kind).map((target) => target.id)
+
+class ScheduledAnnouncementsRepository {
+  constructor(protected db: MySql2Database) {
+    this.db = db
+  }
+
+  async create(
+    entry: {
+      message: string
+      sendAt: Date
+      createdAt: Date
+      createdBy: number
+    },
+    targets: AnnouncementTarget[],
+  ): Promise<{ id: number }> {
+    return await this.db.transaction(async (transaction) => {
+      const [created] = await transaction
+        .insert(scheduledAnnouncementsTable)
+        .values(entry)
+        .$returningId()
+      if (targets.length > 0) {
+        await transaction
+          .insert(scheduledAnnouncementTargetsTable)
+          .values(
+            targets.map((target) => ({
+              scheduledAnnouncementId: created.id,
+              kind: target.kind,
+              targetId: target.id,
+            })),
+          )
+          .execute()
+      }
+      return created
+    })
+  }
+
+  // The entries whose time has come, the longest waiting first.
+  async findDue(now: Date): Promise<DueScheduledAnnouncement[]> {
+    const entries = await this.db
+      .select({
+        id: scheduledAnnouncementsTable.id,
+        message: scheduledAnnouncementsTable.message,
+      })
+      .from(scheduledAnnouncementsTable)
+      .where(lte(scheduledAnnouncementsTable.sendAt, now))
+      .orderBy(
+        asc(scheduledAnnouncementsTable.sendAt),
+        asc(scheduledAnnouncementsTable.id),
+      )
+      .execute()
+    const targets = await this.findTargets(entries.map(({ id }) => id))
+    return entries.map((entry) => ({
+      ...entry,
+      targets: (targets.get(entry.id) ?? []).map(({ kind, id }) => ({
+        kind,
+        id,
+      })),
+    }))
+  }
+
+  // The waiting entries, the soonest first, with the names of their targets. A target whose row is gone is left out.
+  async findPending(): Promise<PendingScheduledAnnouncement[]> {
+    const entries = await this.db
+      .select({
+        id: scheduledAnnouncementsTable.id,
+        message: scheduledAnnouncementsTable.message,
+        sendAt: scheduledAnnouncementsTable.sendAt,
+        createdBy: usersTable.username,
+      })
+      .from(scheduledAnnouncementsTable)
+      .leftJoin(
+        usersTable,
+        eq(usersTable.id, scheduledAnnouncementsTable.createdBy),
+      )
+      .orderBy(
+        asc(scheduledAnnouncementsTable.sendAt),
+        asc(scheduledAnnouncementsTable.id),
+      )
+      .execute()
+    const targets = await this.findTargets(entries.map(({ id }) => id))
+    return entries.map((entry) => ({
+      ...entry,
+      isTargeted: (targets.get(entry.id) ?? []).length > 0,
+      targets: (targets.get(entry.id) ?? []).flatMap((target) =>
+        target.name === null
+          ? []
+          : [{ kind: target.kind, id: target.id, name: target.name }],
+      ),
+    }))
+  }
+
+  async remove(id: number): Promise<boolean> {
+    const result = await this.db
+      .delete(scheduledAnnouncementsTable)
+      .where(eq(scheduledAnnouncementsTable.id, id))
+      .execute()
+    return result[0].affectedRows > 0
+  }
+
+  // The users the targets name now, sorted and without duplicates: the members of the teams of a tournament, the
+  // active users of a group, the occupants of the seats of a plan and the picked users. A target whose row is gone
+  // adds nobody.
+  async resolveRecipients(targets: AnnouncementTarget[]): Promise<number[]> {
+    const recipients = new Set<number>()
+
+    const userIds = idsOfKind(targets, AnnouncementTargetKind.USER)
+    if (userIds.length > 0) {
+      const rows = await this.db
+        .select({ id: usersTable.id })
+        .from(usersTable)
+        .where(inArray(usersTable.id, userIds))
+        .execute()
+      rows.forEach(({ id }) => recipients.add(id))
+    }
+
+    const tournamentIds = idsOfKind(targets, AnnouncementTargetKind.TOURNAMENT)
+    if (tournamentIds.length > 0) {
+      // A guest of a team has no user.
+      const rows = await this.db
+        .select({ id: tournamentTeamMembersTable.userId })
+        .from(tournamentTeamMembersTable)
+        .where(
+          and(
+            inArray(tournamentTeamMembersTable.tournamentId, tournamentIds),
+            isNotNull(tournamentTeamMembersTable.userId),
+          ),
+        )
+        .execute()
+      rows.forEach(({ id }) => id !== null && recipients.add(id))
+    }
+
+    const groupIds = idsOfKind(targets, AnnouncementTargetKind.PERMISSION_GROUP)
+    if (groupIds.length > 0) {
+      const rows = await this.db
+        .select({ id: usersTable.id })
+        .from(usersTable)
+        .where(
+          and(
+            inArray(usersTable.permissionGroupId, groupIds),
+            eq(usersTable.status, UserStatus.ACTIVE),
+          ),
+        )
+        .execute()
+      rows.forEach(({ id }) => recipients.add(id))
+    }
+
+    const planIds = idsOfKind(targets, AnnouncementTargetKind.SEATING_PLAN)
+    if (planIds.length > 0) {
+      const rows = await this.db
+        .select({ id: seatingOccupantsTable.userId })
+        .from(seatingOccupantsTable)
+        .innerJoin(
+          seatingSeatsTable,
+          eq(seatingSeatsTable.id, seatingOccupantsTable.seatId),
+        )
+        .innerJoin(
+          seatingElementsTable,
+          eq(seatingElementsTable.id, seatingSeatsTable.elementId),
+        )
+        .where(inArray(seatingElementsTable.planId, planIds))
+        .execute()
+      rows.forEach(({ id }) => recipients.add(id))
+    }
+
+    return [...recipients].sort((a, b) => a - b)
+  }
+
+  // The targets whose row does not exist, for a route that refuses to schedule for them.
+  async findMissingTargets(
+    targets: AnnouncementTarget[],
+  ): Promise<AnnouncementTarget[]> {
+    const names = await this.findNames(targets)
+    return targets.filter((target) => !names.has(`${target.kind}:${target.id}`))
+  }
+
+  // The tournaments, permission groups and seating plans an announcement can be aimed at, by name.
+  async findTargetOptions(): Promise<{
+    tournaments: { id: number; name: string }[]
+    permissionGroups: { id: number; name: string }[]
+    seatingPlans: { id: number; name: string }[]
+  }> {
+    const [tournaments, permissionGroups, seatingPlans] = await Promise.all([
+      this.db
+        .select({ id: tournamentsTable.id, name: tournamentsTable.name })
+        .from(tournamentsTable)
+        .orderBy(asc(tournamentsTable.name), asc(tournamentsTable.id))
+        .execute(),
+      this.db
+        .select({
+          id: permissionGroupsTable.id,
+          name: permissionGroupsTable.name,
+        })
+        .from(permissionGroupsTable)
+        .orderBy(asc(permissionGroupsTable.name), asc(permissionGroupsTable.id))
+        .execute(),
+      this.db
+        .select({ id: seatingPlansTable.id, name: seatingPlansTable.name })
+        .from(seatingPlansTable)
+        .orderBy(asc(seatingPlansTable.name), asc(seatingPlansTable.id))
+        .execute(),
+    ])
+    return { tournaments, permissionGroups, seatingPlans }
+  }
+
+  private async findTargets(ids: number[]) {
+    const byEntry = new Map<
+      number,
+      { kind: AnnouncementTargetKind; id: number; name: string | null }[]
+    >()
+    if (ids.length === 0) {
+      return byEntry
+    }
+
+    const rows = await this.db
+      .select()
+      .from(scheduledAnnouncementTargetsTable)
+      .where(
+        inArray(scheduledAnnouncementTargetsTable.scheduledAnnouncementId, ids),
+      )
+      .orderBy(
+        asc(scheduledAnnouncementTargetsTable.kind),
+        asc(scheduledAnnouncementTargetsTable.targetId),
+      )
+      .execute()
+    const names = await this.findNames(
+      rows.map((row) => ({ kind: row.kind, id: row.targetId })),
+    )
+    for (const row of rows) {
+      const list = byEntry.get(row.scheduledAnnouncementId) ?? []
+      list.push({
+        kind: row.kind,
+        id: row.targetId,
+        name: names.get(`${row.kind}:${row.targetId}`) ?? null,
+      })
+      byEntry.set(row.scheduledAnnouncementId, list)
+    }
+    return byEntry
+  }
+
+  // The names of the rows the targets point at, by `kind:id`; a row that is gone has none.
+  private async findNames(
+    targets: AnnouncementTarget[],
+  ): Promise<Map<string, string>> {
+    const names = new Map<string, string>()
+    const lookups: {
+      kind: AnnouncementTargetKind
+      rows: Promise<{ id: number; name: string }[]>
+    }[] = []
+
+    const userIds = idsOfKind(targets, AnnouncementTargetKind.USER)
+    if (userIds.length > 0) {
+      lookups.push({
+        kind: AnnouncementTargetKind.USER,
+        rows: this.db
+          .select({ id: usersTable.id, name: usersTable.username })
+          .from(usersTable)
+          .where(inArray(usersTable.id, userIds))
+          .execute(),
+      })
+    }
+    const tournamentIds = idsOfKind(targets, AnnouncementTargetKind.TOURNAMENT)
+    if (tournamentIds.length > 0) {
+      lookups.push({
+        kind: AnnouncementTargetKind.TOURNAMENT,
+        rows: this.db
+          .select({ id: tournamentsTable.id, name: tournamentsTable.name })
+          .from(tournamentsTable)
+          .where(inArray(tournamentsTable.id, tournamentIds))
+          .execute(),
+      })
+    }
+    const groupIds = idsOfKind(targets, AnnouncementTargetKind.PERMISSION_GROUP)
+    if (groupIds.length > 0) {
+      lookups.push({
+        kind: AnnouncementTargetKind.PERMISSION_GROUP,
+        rows: this.db
+          .select({
+            id: permissionGroupsTable.id,
+            name: permissionGroupsTable.name,
+          })
+          .from(permissionGroupsTable)
+          .where(inArray(permissionGroupsTable.id, groupIds))
+          .execute(),
+      })
+    }
+    const planIds = idsOfKind(targets, AnnouncementTargetKind.SEATING_PLAN)
+    if (planIds.length > 0) {
+      lookups.push({
+        kind: AnnouncementTargetKind.SEATING_PLAN,
+        rows: this.db
+          .select({ id: seatingPlansTable.id, name: seatingPlansTable.name })
+          .from(seatingPlansTable)
+          .where(inArray(seatingPlansTable.id, planIds))
+          .execute(),
+      })
+    }
+
+    // Awaited together, as the lookups are already running: one that fails while an earlier one is still pending
+    // would otherwise be an unhandled rejection.
+    const found = await Promise.all(lookups.map(({ rows }) => rows))
+    for (const [index, { kind }] of lookups.entries()) {
+      for (const row of found[index]) {
+        names.set(`${kind}:${row.id}`, row.name)
+      }
+    }
+    return names
+  }
+}
+
+export default ScheduledAnnouncementsRepository

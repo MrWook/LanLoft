@@ -1,0 +1,141 @@
+<template>
+  <div>
+    <DataTableCards
+      v-if="items.length"
+      v-model:sort-by="sortBy"
+      :headers="headers"
+      :items="items"
+      item-value="id"
+      :items-per-page="itemsPerPage"
+      :hide-default-footer="fitsOnFirstPage(items)"
+    >
+      <template #[`item.sendAt`]="{ item }">
+        <!-- $d formats in the time zone of the party -->
+        <span class="text-no-wrap">
+          {{ $d(new Date(item.sendAt), 'dateDayTime') }}
+        </span>
+      </template>
+      <template #[`item.message`]="{ item }">
+        <!-- typed into a textarea, so it keeps its line breaks -->
+        <span class="announcement-message">{{ item.message }}</span>
+      </template>
+      <template #[`item.targets`]="{ item }">
+        <span
+          v-if="!item.targets.length"
+          class="text-medium-emphasis"
+          :data-testid="
+            item.isTargeted ? 'scheduled-nobody' : 'scheduled-everyone'
+          "
+        >
+          {{
+            item.isTargeted
+              ? $t('pages.announcementsAdmin.noRecipientsLeft')
+              : $t('pages.announcementsAdmin.everyone')
+          }}
+        </span>
+        <span v-else class="d-inline-flex flex-wrap ga-1">
+          <VChip
+            v-for="target in item.targets"
+            :key="`${target.kind}-${target.id}`"
+            size="small"
+            data-testid="scheduled-target"
+          >
+            {{ target.name }}
+          </VChip>
+        </span>
+      </template>
+      <template #[`item.createdBy`]="{ item }">
+        <span :class="{ 'text-medium-emphasis': !item.createdBy }">
+          {{ item.createdBy ?? $t('pages.announcementsAdmin.deletedAuthor') }}
+        </span>
+      </template>
+      <template #[`item.actions`]="{ item }">
+        <ButtonDelete
+          v-if="$announcements.isAllowedToDeleteScheduled.value"
+          @click.stop="onDelete(item)"
+        />
+      </template>
+    </DataTableCards>
+    <p v-else class="text-body-2 text-medium-emphasis">
+      {{ $t('pages.announcementsAdmin.noPending') }}
+    </p>
+    <DialogConfirm
+      v-model="isConfirmDialogOpen"
+      :data="confirmDialogData"
+      :item-name="confirmDialogData?.message"
+      @confirm="onConfirmRemove"
+    />
+  </div>
+</template>
+
+<script lang="ts" setup>
+import DataTableCards from '~/components/common/DataTableCards.vue'
+import ButtonDelete from '~/components/common/buttons/ButtonDelete.vue'
+import DialogConfirm from '~/components/dialogs/DialogConfirm.vue'
+import type { DataTableHeader } from '~/types'
+import { type ScheduledAnnouncementEntry } from '@repo/shared/src/api/admin/announcements/scheduledAnnouncements.schema'
+import useAnnouncements from '~/composables/pages/general/useAnnouncements'
+import useConfirmationDialog from '~/composables/utils/useConfirmationDialog'
+import fitsOnFirstPage, { itemsPerPage } from '~/utils/fitsOnFirstPage'
+
+interface Props {
+  items: ScheduledAnnouncementEntry[]
+}
+
+defineProps<Props>()
+const $emit = defineEmits<{ deleted: [] }>()
+
+const $i18n = useI18n()
+const $announcements = useAnnouncements()
+
+// the columns next to the message get a fixed width, so the message takes the rest of the row
+const headers: DataTableHeader[] = [
+  {
+    title: $i18n.t('pages.announcementsAdmin.pendingTable.sendAt'),
+    key: 'sendAt',
+    width: 180,
+  },
+  {
+    title: $i18n.t('pages.announcementsAdmin.pendingTable.message'),
+    key: 'message',
+  },
+  {
+    title: $i18n.t('pages.announcementsAdmin.pendingTable.targets'),
+    key: 'targets',
+    width: 240,
+    sortable: false,
+  },
+  {
+    title: $i18n.t('pages.announcementsAdmin.pendingTable.createdBy'),
+    key: 'createdBy',
+    width: 140,
+  },
+  {
+    title: $i18n.t('pages.announcementsAdmin.pendingTable.actions'),
+    key: 'actions',
+    width: 80,
+    sortable: false,
+  },
+]
+// the next one to go out first
+const sortBy = ref<{ key: string; order: 'asc' | 'desc' }[]>([
+  { key: 'sendAt', order: 'asc' },
+])
+
+const { isConfirmDialogOpen, confirmDialogData, onDelete } =
+  useConfirmationDialog<ScheduledAnnouncementEntry>()
+const onConfirmRemove = async (announcement: ScheduledAnnouncementEntry) => {
+  const success = await $announcements.apiScheduledDelete(announcement.id)
+  if (success) {
+    $emit('deleted')
+  }
+}
+</script>
+
+<style lang="scss" scoped>
+.announcement-message {
+  // a long word does not widen the table
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+</style>

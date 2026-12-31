@@ -7,7 +7,15 @@
         @add="isDialogOpen = true"
       />
     </VCol>
+    <!-- the pending ones are listed by the route of sending, so a viewer who may not send sees only the sent ones -->
+    <VCol v-if="$announcements.isAllowedToAdd.value" cols="12">
+      <h2 class="text-h6 mb-2">{{ $t('pages.announcementsAdmin.pending') }}</h2>
+      <ScheduledAnnouncements :items="pending" @deleted="refreshAll" />
+    </VCol>
     <VCol cols="12" class="entry-row">
+      <h2 v-if="$announcements.isAllowedToAdd.value" class="text-h6 mb-2">
+        {{ $t('pages.announcementsAdmin.sent') }}
+      </h2>
       <!-- no loading bar: the list reloads on every live update, it would flash each time -->
       <DataTableCards
         v-model:sort-by="sortBy"
@@ -60,7 +68,7 @@
     <DialogAnnouncement
       v-if="$announcements.isAllowedToAdd.value"
       v-model="isDialogOpen"
-      @save="refresh"
+      @save="refreshAll"
     />
     <DialogConfirm
       v-model="isConfirmDialogOpen"
@@ -80,6 +88,7 @@ import {
 } from '@repo/shared/src/api/admin/announcements/listAdminAnnouncements.schema'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import ButtonDelete from '~/components/common/buttons/ButtonDelete.vue'
+import ScheduledAnnouncements from '~/components/pages/admin/announcements/ScheduledAnnouncements.vue'
 import DialogAnnouncement from '~/components/dialogs/pages/DialogAnnouncement.vue'
 import DialogConfirm from '~/components/dialogs/DialogConfirm.vue'
 import useAnnouncements from '~/composables/pages/general/useAnnouncements'
@@ -104,7 +113,30 @@ const { data, refresh } = await useAsyncData(
     },
   },
 )
-useLiveUpdates(LiveUpdateTopic.ANNOUNCEMENTS, refresh)
+
+const { data: pending, refresh: refreshPending } = await useAsyncData(
+  'announcements-admin-scheduled',
+  async () => {
+    if (!$announcements.isAllowedToAdd.value) {
+      return []
+    }
+    return await $announcements.apiScheduledList()
+  },
+  {
+    default() {
+      return []
+    },
+  },
+)
+// a new one is pending or sent, a deleted one is gone from either list, and the scheduler moves one from the first to the second
+const refreshAll = async () => {
+  // both requests run at once
+  const reloadSent = refresh()
+  const reloadPending = refreshPending()
+  await reloadSent
+  await reloadPending
+}
+useLiveUpdates(LiveUpdateTopic.ANNOUNCEMENTS, refreshAll)
 
 // the columns next to the message get a fixed width, so the message takes the rest of the row
 const headers: DataTableHeader[] = [

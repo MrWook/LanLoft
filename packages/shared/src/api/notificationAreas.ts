@@ -12,6 +12,7 @@ export enum NotificationArea {
   FOOD_RUNS = 'foodRuns',
   DUTY = 'duty',
   ACCOUNT = 'account',
+  ANNOUNCEMENTS = 'announcements',
 }
 
 // The Record makes a new notification key without an area a type error, so a user can always mute it by its area.

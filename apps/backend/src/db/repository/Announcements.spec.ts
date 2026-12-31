@@ -9,6 +9,7 @@ import {
 } from 'vitest'
 import { randomUUID } from 'node:crypto'
 import AnnouncementsTestRepository from '~/tests/db/repositories/AnnouncementsTest'
+import ScheduledAnnouncementsTestRepository from '~/tests/db/repositories/ScheduledAnnouncementsTest'
 import UsersTestRepository from '~/tests/db/repositories/UsersTest'
 import PermissionGroupsTestRepository from '~/tests/db/repositories/PermissionGroupsTest'
 import getDrizzleClient, { DrizzleSetup } from '~/tests/setup/getDrizzleClient'
@@ -17,6 +18,7 @@ describe('AnnouncementsRepository', () => {
   let drizzleSetup: DrizzleSetup
   let repository: AnnouncementsTestRepository
   let usersRepository: UsersTestRepository
+  let scheduledRepository: ScheduledAnnouncementsTestRepository
   let permissionGroupId: number
 
   const seedUser = async (username?: string) => {
@@ -30,6 +32,9 @@ describe('AnnouncementsRepository', () => {
     drizzleSetup = await getDrizzleClient()
     repository = new AnnouncementsTestRepository(drizzleSetup.db)
     usersRepository = new UsersTestRepository(drizzleSetup.db)
+    scheduledRepository = new ScheduledAnnouncementsTestRepository(
+      drizzleSetup.db,
+    )
     const permissionGroup = await new PermissionGroupsTestRepository(
       drizzleSetup.db,
     ).seedEntry()
@@ -256,6 +261,108 @@ describe('AnnouncementsRepository', () => {
 
       expect(created).toBeNull()
       expect(await repository.findNewestWithRecipients(10)).toEqual([])
+    })
+  })
+
+  describe('create for a scheduled announcement', () => {
+    // The scheduled entries are shared with the other specs, so only the own ones are looked at.
+    const pendingIds = async () =>
+      (await scheduledRepository.findPending()).map(({ id }) => id)
+
+    it('should create one announcement however often it is sent', async () => {
+      const recipient = await seedUser()
+      const { id: scheduledId } = await scheduledRepository.seedEntry()
+
+      const first = await repository.create(
+        { message: 'later', createdAt: new Date() },
+        [recipient.id],
+        [],
+        scheduledId,
+      )
+      const second = await repository.create(
+        { message: 'later', createdAt: new Date() },
+        [recipient.id],
+        [],
+        scheduledId,
+      )
+
+      expect(first).not.toBeNull()
+      expect(second).toBeNull()
+      expect(await repository.findNewestWithRecipients(10)).toHaveLength(1)
+      expect(await pendingIds()).not.toContain(scheduledId)
+    })
+
+    it('should send a public announcement once', async () => {
+      const { id: scheduledId } = await scheduledRepository.seedEntry()
+
+      const created = await repository.create(
+        { message: 'all', createdAt: new Date() },
+        [],
+        [],
+        scheduledId,
+      )
+
+      expect(created).not.toBeNull()
+      expect(await repository.findNewestWithRecipients(10)).toHaveLength(1)
+    })
+
+    it('should create nothing and keep the pending entry when a recipient is deleted', async () => {
+      const recipient = await seedUser()
+      const deleted = await seedUser()
+      await usersRepository.deleteEntry(deleted.id)
+      const { id: scheduledId } = await scheduledRepository.seedEntry()
+
+      const created = await repository.create(
+        { message: 'later', createdAt: new Date() },
+        [recipient.id, deleted.id],
+        [],
+        scheduledId,
+      )
+
+      expect(created).toBeNull()
+      expect(await repository.findNewestWithRecipients(10)).toEqual([])
+      expect(await pendingIds()).toContain(scheduledId)
+    })
+
+    it('should keep the pending entry when a recipient is deleted after the read', async () => {
+      const recipient = await seedUser()
+      const deleted = await seedUser()
+      await usersRepository.deleteEntry(deleted.id)
+      const { id: scheduledId } = await scheduledRepository.seedEntry()
+      // The read of the recipients still finds the deleted user, so the insert trips over the foreign key
+      const transaction = drizzleSetup.db.transaction.bind(drizzleSetup.db)
+      vi.spyOn(drizzleSetup.db, 'transaction').mockImplementationOnce(
+        (run, config) =>
+          transaction(
+            (tx) =>
+              run(
+                Object.assign(Object.create(tx), {
+                  select: () => ({
+                    from: () => ({
+                      where: () => ({
+                        execute: async () => [
+                          { id: recipient.id },
+                          { id: deleted.id },
+                        ],
+                      }),
+                    }),
+                  }),
+                }),
+              ),
+            config,
+          ),
+      )
+
+      const created = await repository.create(
+        { message: 'later', createdAt: new Date() },
+        [recipient.id, deleted.id],
+        [],
+        scheduledId,
+      )
+
+      expect(created).toBeNull()
+      expect(await repository.findNewestWithRecipients(10)).toEqual([])
+      expect(await pendingIds()).toContain(scheduledId)
     })
   })
 

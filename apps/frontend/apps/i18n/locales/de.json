@@ -120,7 +120,13 @@
         "header": "Ansage senden",
         "message": "Nachricht",
         "recipients": "Empfänger",
-        "recipientsHint": "Leer lassen, um die Ansage an alle zu senden"
+        "recipientsHint": "Leer lassen, um die Ansage an alle zu senden",
+        "tournaments": "Turniere",
+        "permissionGroups": "Berechtigungsgruppen",
+        "seatingPlans": "Sitzpläne",
+        "sendAt": "Sendezeit",
+        "sendAtHint": "In der Zeitzone der Party ({timeZone}). Leer lassen, um sie sofort zu senden.",
+        "sendAtIncomplete": "Datum und Uhrzeit angeben oder beides leer lassen."
       },
       "strip": {
         "label": "Ansage",
@@ -131,6 +137,17 @@
     },
     "announcementsAdmin": {
       "header": "Ansagen",
+      "pending": "Ausstehend",
+      "sent": "Gesendet",
+      "pendingTable": {
+        "sendAt": "Sendezeit",
+        "message": "Nachricht",
+        "targets": "Empfänger",
+        "createdBy": "Autor",
+        "actions": "Aktionen"
+      },
+      "noPending": "Keine ausstehenden Ansagen",
+      "deletedAuthor": "Gelöschter Nutzer",
       "table": {
         "createdAt": "Datum",
         "message": "Nachricht",
@@ -762,6 +779,7 @@
       },
       "areas": {
         "adminAnnouncements": "Ansagen-Übersicht",
+        "adminAnnouncementsScheduled": "Geplante Ansagen",
         "adminAttendance": "Anwesenheit",
         "adminAuditLog": "Änderungsprotokoll",
         "adminFeedback": "Feedback",
@@ -865,6 +883,7 @@
         "announcementsCreate": "Ansagen senden",
         "announcementsDelete": "Ansagen löschen",
         "announcementsAdminList": "Alle Ansagen mit Empfängern ansehen",
+        "announcementsScheduledDelete": "Geplante Ansagen löschen",
         "downloadsCreate": "Downloads hinzufügen",
         "downloadsDelete": "Downloads löschen",
         "pollCreate": "Abstimmungen hinzufügen",
@@ -1450,7 +1469,8 @@
           "helpDesk": "Hilfe-Schalter",
           "foodRuns": "Essenstouren",
           "duty": "Dienstplan",
-          "account": "Konto"
+          "account": "Konto",
+          "announcements": "Ansagen"
         }
       },
       "fields": {

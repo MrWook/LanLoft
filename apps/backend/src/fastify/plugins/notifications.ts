@@ -1,10 +1,12 @@
 import type { FastifyPluginAsync } from 'fastify'
 import fastifyPlugin from 'fastify-plugin'
 import { setVapidDetails } from 'web-push'
+import { UserStatus } from '@repo/shared/src/api/typeList.schema'
 import AnnouncementsRepository from '../../db/repository/Announcements'
 import NotificationPreferencesRepository from '../../db/repository/NotificationPreferences'
 import PushSubscriptionsRepository from '../../db/repository/PushSubscriptions'
 import SettingsRepository from '../../db/repository/Settings'
+import UsersRepository from '../../db/repository/Users'
 import Notifier from '../../services/notifications/Notifier'
 import WebPushSender from '../../services/notifications/WebPushSender'
 import getVapidConfig from '../../services/notifications/getVapidConfig'
@@ -15,6 +17,7 @@ import getVapidConfig from '../../services/notifications/getVapidConfig'
 // never comes would also suppress the notifications of its own tab.
 const notificationsPlugin: FastifyPluginAsync = async (fastify) => {
   const settings = new SettingsRepository(fastify.db)
+  const users = new UsersRepository(fastify.db)
   let vapid = getVapidConfig(fastify.config)
   if (vapid) {
     try {
@@ -36,6 +39,10 @@ const notificationsPlugin: FastifyPluginAsync = async (fastify) => {
       announcements: new AnnouncementsRepository(fastify.db),
       settings,
       preferences: new NotificationPreferencesRepository(fastify.db),
+      activeUserIds: async () => {
+        const active = await users.findByStatus(UserStatus.ACTIVE)
+        return active.map(({ id }) => id)
+      },
       publish: (topics) => {
         fastify.liveUpdates.publish(topics)
       },

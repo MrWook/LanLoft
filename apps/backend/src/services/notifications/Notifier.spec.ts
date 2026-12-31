@@ -22,18 +22,28 @@ const setup = (push: PushSender | null = null, now: Date = NOW) => {
     Promise.resolve(settingValues[name] ?? null),
   )
   const findByUserIds = vi.fn().mockResolvedValue(new Map())
+  const activeUserIds = vi.fn().mockResolvedValue([1, 2, 3])
   const publish = vi.fn()
   const log = { error: vi.fn(), warn: vi.fn() }
   const notifier = new Notifier({
     announcements: { create },
     settings: { findValue },
     preferences: { findByUserIds },
+    activeUserIds,
     publish,
     push,
     log: log as unknown as FastifyBaseLogger,
     now: () => now,
   })
-  return { notifier, create, findValue, findByUserIds, publish, log }
+  return {
+    notifier,
+    create,
+    findValue,
+    findByUserIds,
+    activeUserIds,
+    publish,
+    log,
+  }
 }
 
 describe('Notifier', () => {
@@ -158,6 +168,165 @@ describe('Notifier', () => {
       [3],
       [],
     )
+  })
+
+  describe('announceWithId', () => {
+    it('tells the id of the announcement it created', async () => {
+      const { notifier, create } = setup()
+      create.mockResolvedValue({ id: 42 })
+
+      await expect(notifier.announceWithId('x', null)).resolves.toEqual({
+        outcome: 'sent',
+        id: 42,
+      })
+    })
+
+    it('tells a gone recipient from nobody to send to', async () => {
+      const { notifier, create } = setup()
+      create.mockResolvedValue(null)
+
+      await expect(notifier.announceWithId('x', [1])).resolves.toEqual({
+        outcome: 'recipientGone',
+        id: null,
+      })
+      await expect(notifier.announceWithId('x', [])).resolves.toEqual({
+        outcome: 'nobody',
+        id: null,
+      })
+    })
+
+    it('tells a storage failure from a gone recipient', async () => {
+      const { notifier, create } = setup()
+      create.mockRejectedValue(new Error('db down'))
+
+      await expect(notifier.announceWithId('x', [1])).resolves.toEqual({
+        outcome: 'failed',
+        id: null,
+      })
+    })
+  })
+
+  describe('announceWithId', () => {
+    const NIGHT = new Date('2026-11-20T02:00:00.000Z')
+    const preferences = (
+      mutedAreas: NotificationArea[],
+      quietHoursMode: QuietHoursMode,
+    ) => ({
+      mutedAreas,
+      quietHoursMode,
+      quietHoursStart: null,
+      quietHoursEnd: null,
+    })
+    const mutedAndNight = new Map([
+      [2, preferences([NotificationArea.ANNOUNCEMENTS], QuietHoursMode.OFF)],
+      [3, preferences([], QuietHoursMode.DEFAULT)],
+      [1, preferences([], QuietHoursMode.OFF)],
+    ])
+
+    it('stores it for the targets, silent for the muted and the night ones, and pushes the rest', async () => {
+      const send = vi.fn().mockResolvedValue(undefined)
+      const { notifier, create, findByUserIds, publish } = setup(
+        { send },
+        NIGHT,
+      )
+      findByUserIds.mockResolvedValue(mutedAndNight)
+
+      await expect(
+        notifier.announceWithId('Doors close', [1, 2, 3]),
+      ).resolves.toEqual({ outcome: 'sent', id: 1 })
+
+      expect(create).toHaveBeenCalledWith(
+        { message: 'Doors close', createdAt: NIGHT },
+        [1, 2, 3],
+        [2, 3],
+      )
+      expect(send).toHaveBeenCalledWith([1], 'Doors close', '/')
+      expect(publish).toHaveBeenCalledWith([LiveUpdateTopic.ANNOUNCEMENTS])
+    })
+
+    it('stores a public one without recipients and pushes the active users who are not silent', async () => {
+      const send = vi.fn().mockResolvedValue(undefined)
+      const { notifier, create, findByUserIds, publish } = setup(
+        { send },
+        NIGHT,
+      )
+      findByUserIds.mockResolvedValue(mutedAndNight)
+
+      await expect(
+        notifier.announceWithId('Doors close', null),
+      ).resolves.toEqual({ outcome: 'sent', id: 1 })
+
+      expect(findByUserIds).toHaveBeenCalledWith([1, 2, 3])
+      expect(create).toHaveBeenCalledWith(
+        { message: 'Doors close', createdAt: NIGHT },
+        [],
+        [],
+      )
+      expect(send).toHaveBeenCalledWith([1], 'Doors close', '/')
+      expect(publish).toHaveBeenCalledWith([LiveUpdateTopic.ANNOUNCEMENTS])
+    })
+
+    it('never makes an empty target public', async () => {
+      const send = vi.fn().mockResolvedValue(undefined)
+      const { notifier, create, publish } = setup({ send })
+
+      await expect(notifier.announceWithId('x', [])).resolves.toEqual({
+        outcome: 'nobody',
+        id: null,
+      })
+
+      expect(create).not.toHaveBeenCalled()
+      expect(publish).not.toHaveBeenCalled()
+      expect(send).not.toHaveBeenCalled()
+    })
+
+    it('reports recipientGone and publishes and pushes nothing when the recipients are gone', async () => {
+      const send = vi.fn().mockResolvedValue(undefined)
+      const { notifier, create, publish } = setup({ send })
+      create.mockResolvedValue(null)
+
+      await expect(notifier.announceWithId('x', [1])).resolves.toEqual({
+        outcome: 'recipientGone',
+        id: null,
+      })
+
+      expect(publish).not.toHaveBeenCalled()
+      expect(send).not.toHaveBeenCalled()
+    })
+
+    it('passes the scheduled id on to create', async () => {
+      const { notifier, create } = setup()
+
+      await notifier.announceWithId('x', [1], 7)
+
+      expect(create).toHaveBeenCalledWith(expect.anything(), [1], [], 7)
+    })
+
+    it('reports sent when a scheduled announcement was sent by another run or its recipients are gone', async () => {
+      const send = vi.fn().mockResolvedValue(undefined)
+      const { notifier, create, publish } = setup({ send })
+      create.mockResolvedValue(null)
+
+      await expect(notifier.announceWithId('x', [1], 7)).resolves.toEqual({
+        outcome: 'sent',
+        id: null,
+      })
+
+      expect(publish).not.toHaveBeenCalled()
+      expect(send).not.toHaveBeenCalled()
+    })
+
+    it('reports failed and logs when it cannot be stored', async () => {
+      const { notifier, create, log } = setup()
+      create.mockRejectedValue(new Error('db down'))
+
+      await expect(notifier.announceWithId('x', [1])).resolves.toEqual({
+        outcome: 'failed',
+        id: null,
+      })
+
+      expect(log.error).toHaveBeenCalledTimes(1)
+    })
   })
 
   describe('loud and silent', () => {

@@ -15,6 +15,9 @@ import tournamentMatchesTable from '../../db/schema/tournament/tournamentMatches
 import tournamentMatchTeamsTable from '../../db/schema/tournament/tournamentMatchTeams'
 import announcementsTable from '../../db/schema/independent/announcements'
 import announcementUsersTable from '../../db/schema/announcementUsers'
+import scheduledAnnouncementsTable, {
+  scheduledAnnouncementTargetsTable,
+} from '../../db/schema/scheduledAnnouncements'
 import pollTable from '../../db/schema/poll/poll'
 import pollItemsTable from '../../db/schema/poll/pollItems'
 import pollVotesTable from '../../db/schema/poll/pollVotes'
@@ -53,6 +56,8 @@ const WIPED_TABLES = [
   pollVotesTable,
   pollItemsTable,
   pollTable,
+  scheduledAnnouncementTargetsTable,
+  scheduledAnnouncementsTable,
   announcementUsersTable,
   announcementsTable,
   gameSearchUsersTable,
