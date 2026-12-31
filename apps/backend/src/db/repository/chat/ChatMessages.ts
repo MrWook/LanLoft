@@ -79,20 +79,21 @@ class ChatMessagesRepository {
     limit: number,
   ): Promise<ChatMessage[]> {
     const beforeCount = Math.floor(limit / 2)
-    const older = beforeCount
-      ? await this.db
-          .select()
-          .from(chatMessagesTable)
-          .where(
-            and(
-              eq(chatMessagesTable.conversationId, conversationId),
-              lt(chatMessagesTable.id, around),
-            ),
-          )
-          .orderBy(desc(chatMessagesTable.id))
-          .limit(beforeCount)
-          .execute()
-      : []
+    let older: ChatMessagesTable[] = []
+    if (beforeCount > 0) {
+      older = await this.db
+        .select()
+        .from(chatMessagesTable)
+        .where(
+          and(
+            eq(chatMessagesTable.conversationId, conversationId),
+            lt(chatMessagesTable.id, around),
+          ),
+        )
+        .orderBy(desc(chatMessagesTable.id))
+        .limit(beforeCount)
+        .execute()
+    }
     const newer = await this.db
       .select()
       .from(chatMessagesTable)
