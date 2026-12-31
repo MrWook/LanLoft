@@ -5,6 +5,10 @@ const ANSWER_MAX_LENGTH = 64 * 1024
 const MAX_DEPTH = 5
 const MAX_ARRAY_ENTRIES = 20
 const SECRET_KEY = /password|token|secret|p256dh|^auth$|^keys$/i
+// Flags whose names match a secret but hold no secret, and an audit wants to show who set them.
+const HARMLESS_KEYS = new Set(['mustChangePassword'])
+const isSecretKey = (key: string): boolean =>
+  SECRET_KEY.test(key) && !HARMLESS_KEYS.has(key)
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -62,7 +66,7 @@ const redact = (
     }
     const result: Record<string, unknown> = {}
     for (const [key, entry] of Object.entries(part)) {
-      result[key] = SECRET_KEY.test(key)
+      result[key] = isSecretKey(key)
         ? REDACTED
         : redact(entry, depth + 1, seen, limits)
     }

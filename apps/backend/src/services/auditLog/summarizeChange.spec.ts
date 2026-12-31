@@ -32,6 +32,12 @@ describe('summarizeChange', () => {
     )
   })
 
+  it('keeps the mustChangePassword flag', () => {
+    expect(summarizeChange({ mustChangePassword: true, password: 'x' })).toBe(
+      JSON.stringify({ mustChangePassword: true, password: REDACTED }),
+    )
+  })
+
   it('keeps a card uid in full', () => {
     expect(summarizeChange({ uid: '04:A2:2B:1C' })).toBe(
       JSON.stringify({ uid: '04:A2:2B:1C' }),
