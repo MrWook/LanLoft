@@ -109,6 +109,10 @@ _Avoid_: Statistics, summary
 A message the orga sends to everyone or to chosen Users, Tournaments, Permission groups or Seating plans, as a push and in the app; a Scheduled announcement goes out at a set time.
 _Avoid_: Broadcast, news
 
+**Takeover**:
+An Announcement to everyone that holds the big screen for 30 seconds to 10 minutes with its message in large type and a chime, until it runs out or the orga ends it; a newer Takeover replaces the running one.
+_Avoid_: Popup, alert
+
 **Notification area**:
 One of the topics a push belongs to (orders, tournaments, game search, seating, board, game servers, timetable, help desk, food runs, duty, account, announcements), which a User can mute; their Quiet hours hold back pushes at night.
 _Avoid_: Channel, category
