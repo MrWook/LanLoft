@@ -592,6 +592,30 @@ describe('TournamentTeamsRepository', () => {
       ])
     })
 
+    it('should hand the captain over to a user before a guest who joined earlier', async () => {
+      const tournament = await seedTournament({ teamSize: 3 })
+      const [captain, third] = [await seedUser(), await seedUser()]
+      await tournamentRepository.seedTeam(tournament.id, {}, [
+        { userId: captain.id },
+        { guestName: 'someGuest' },
+        { userId: third.id },
+      ])
+
+      await repository.removeMember(
+        tournament.id,
+        await memberIdOf(tournament.id, captain.id),
+        OPEN,
+      )
+
+      const [found] = await repository.findByTournament(tournament.id)
+      expect(
+        found.members.map((member) => [member.guestName, member.isCaptain]),
+      ).toEqual([
+        ['someGuest', false],
+        [null, true],
+      ])
+    })
+
     it('should keep the captain when another member leaves', async () => {
       const tournament = await seedTournament({ teamSize: 3 })
       const [captain, second, third] = [

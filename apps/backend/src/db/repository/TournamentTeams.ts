@@ -245,8 +245,8 @@ class TournamentTeamsRepository {
     )
   }
 
-  // The member who joined first after the captain takes over when the captain leaves, the team goes with its last
-  // member. With a team, a member of another team is refused as notFound, as a captain has no say over other teams.
+  // The member who joined first after the captain takes over when the captain leaves, a user before any guest, since a
+  // guest can't act for the team. The team goes with its last member. With a team, a member of another team is refused as notFound, as a captain has no say over other teams.
   async removeMember(
     tournamentId: number,
     memberId: number,
@@ -285,6 +285,7 @@ class TournamentTeamsRepository {
           .from(tournamentTeamMembersTable)
           .where(eq(tournamentTeamMembersTable.teamId, teamId))
           .orderBy(
+            asc(sql`${tournamentTeamMembersTable.userId} is null`),
             asc(tournamentTeamMembersTable.joinedAt),
             asc(tournamentTeamMembersTable.id),
           )
