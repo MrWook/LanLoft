@@ -21,6 +21,27 @@ games.
 
 ![Who is playing what](../../e2e/visual/__screenshots__/darwin/pages/playing.png)
 
+## The launcher.ini
+
+The ETI launchers look for `http://launcher.lan/launcher.ini` in the LAN and read the party's settings from it. LanLoft
+serves that file, so you change it in LanLoft and not in the lan-server.
+
+1. Point the name `launcher.lan` at the machine that runs LanLoft: a DNS entry on the router, or a line in dnsmasq
+   (`address=/launcher.lan/<IP of the machine>`).
+2. Open **System → Launcher**. The page lists the entries of the file, with the address the clients read it from, so
+   you can check it. Change a value, add an entry of your own with **Add entry**, remove one with the bin, move one with
+   the arrows, and click **Save**.
+
+Two entries need your attention:
+
+- `lan_url` is the address the launcher opens for the party. It is `http://launcher.lan`, since LanLoft answers there.
+- `stats_url` is where the old ETI client reports the games. It is `http://launcher.lan/api/gaming/playing/eti`, the
+  address of the [set-up](#set-it-up) above. Change it only if LanLoft runs under another name.
+
+The nine entries that the page starts with (`lan_title`, `lan_id`, `lan_url`, `force_lan_mode`, `force_http_only`,
+`primary_color`, `motd`, `lan_server` and `stats_url`) can't be deleted, only changed. A value can't hold a brace or a
+line break.
+
 ## During the party
 
 - An attendee clicks **That's me** on their PC, so their name shows instead of the PC's name.

@@ -25,6 +25,10 @@ _Avoid_: Playing record, activity
 **Player link**:
 The claim of a User that a Player is theirs ("That's me"); a Player is never matched to a User automatically.
 
+**Launcher setting**:
+One key/value line of the `launcher.ini` that LanLoft serves to the ETI launchers, edited under System → Launcher. Nine base keys are always there and can't be deleted; the admin may add keys of their own.
+_Avoid_: Launcher config, ini setting
+
 ### Game Catalog
 
 **Game**:
