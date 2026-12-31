@@ -608,7 +608,8 @@
       "exportDatabase": "Datenbank exportieren",
       "exportDatabaseHeader": "Datenbank",
       "exportDatabaseDescription": "Lädt die komplette Datenbank als SQL-Dump herunter, zum Beispiel als Sicherung vor einem Update.",
-      "openScreen": "Großbildschirm öffnen"
+      "openScreen": "Großbildschirm öffnen",
+      "openScreenHint": "Über http kann der Browser den Bildschirm nicht wachhalten: Schalte den Ruhezustand des Anzeigegeräts im Betriebssystem oder Kiosk-Browser aus. Mit https oder localhost bleibt der Bildschirm von selbst an."
     },
     "users": {
       "header": "Benutzer",
@@ -1258,13 +1259,11 @@
       "title": "Screen",
       "now": "Jetzt",
       "next": "Als Nächstes",
-      "nothingNext": "Es läuft nichts und es steht nichts mehr an.",
       "announcement": "Ankündigung",
       "tournaments": "Turniere",
       "playing": "Wer spielt was",
       "players": "{n} Spieler",
-      "server": "Server: {address}",
-      "livestream": "Livestream"
+      "server": "Server: {address}"
     }
   },
   "feedback": {

@@ -13,6 +13,8 @@ One machine in the LAN runs everything with Docker ([Docker Desktop](https://www
 on Windows and macOS, Docker Engine with the compose plugin on Linux, x86-64 or ARM64 like a Raspberry Pi with a 64-bit
 system). It needs Docker Compose 2.23.1 or newer, which `docker compose version` shows; an older one rejects the
 `docker-compose.yml`. The attendees open one address, `http://<address of that machine>`, in their browser.
+The big screen for the hall is at `/screen` (Admin → Settings links it). Over plain `http` the browser cannot keep that
+display awake, so turn off its sleep in the operating system or the kiosk browser; `https` or `localhost` keeps it awake.
 
 ### First start
 

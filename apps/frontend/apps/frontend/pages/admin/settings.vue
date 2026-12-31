@@ -123,6 +123,10 @@
             >
               {{ $t('pages.settings.openScreen') }}
             </VBtn>
+            <!-- navigator.wakeLock needs a secure context, see useWakeLock -->
+            <p class="text-caption text-medium-emphasis mt-2">
+              {{ $t('pages.settings.openScreenHint') }}
+            </p>
           </VCol>
           <TreeMenu v-model="selectedMenuEntries" />
         </VRow>
@@ -187,7 +191,7 @@ const languages = Object.values(Language).map((language) => ({
 // the zones the browser knows, the server checks the chosen one against its own
 const timeZones = Intl.supportedValuesOf('timeZone')
 
-// the select keeps the order of the choices, which is the order the screen rotates in
+// the select keeps the order the panels were clicked in, which is the order the screen rotates in
 const screenPanelItems = SCREEN_PANELS.map((panel) => ({
   title: $i18n.t(`pages.settings.screenPanel.${panel}`),
   value: panel,

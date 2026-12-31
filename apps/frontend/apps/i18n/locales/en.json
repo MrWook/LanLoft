@@ -659,7 +659,8 @@
       "exportDatabase": "Export database",
       "exportDatabaseHeader": "Database",
       "exportDatabaseDescription": "Downloads the whole database as an SQL dump, for example as a backup before an update.",
-      "openScreen": "Open big screen"
+      "openScreen": "Open big screen",
+      "openScreenHint": "Over plain http the browser cannot keep the screen awake: turn off the sleep of the display in the operating system or the kiosk browser. With https or localhost the screen stays awake on its own."
     },
     "users": {
       "header": "Users",
@@ -1258,13 +1259,11 @@
       "title": "Screen",
       "now": "Now",
       "next": "Next",
-      "nothingNext": "Nothing is running and nothing else is coming up.",
       "announcement": "Announcement",
       "tournaments": "Tournaments",
       "playing": "Who plays what",
       "players": "{n} player | {n} players",
-      "server": "Server: {address}",
-      "livestream": "Livestream"
+      "server": "Server: {address}"
     }
   },
   "feedback": {

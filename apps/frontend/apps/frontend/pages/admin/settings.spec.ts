@@ -416,4 +416,10 @@ describe('settings page', () => {
     expect(link).toHaveAttribute('href', '/screen')
     expect(link).toHaveAttribute('target', '_blank')
   })
+
+  it('should tell where the screen stays awake next to the link', async () => {
+    await renderPage()
+
+    expect(screen.getByText('pages.settings.openScreenHint')).toBeVisible()
+  })
 })
