@@ -125,7 +125,8 @@
         "permissionGroups": "Permission groups",
         "seatingPlans": "Seating plans",
         "sendAt": "Send time",
-        "sendAtHint": "In the time zone of the party ({timeZone}). Leave empty to send it now."
+        "sendAtHint": "In the time zone of the party ({timeZone}). Leave empty to send it now.",
+        "sendAtIncomplete": "Enter the date and the time, or leave both empty."
       },
       "strip": {
         "label": "Announcement",

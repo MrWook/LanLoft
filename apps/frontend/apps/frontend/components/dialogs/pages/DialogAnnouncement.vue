@@ -69,11 +69,13 @@
         </VCol>
         <VCol cols="12">
           <VTextField
+            ref="sendAtField"
             v-model="sendAt"
             name="sendAt"
             type="datetime-local"
             :label="$t('pages.announcements.dialog.sendAt')"
             :hint="$t('pages.announcements.dialog.sendAtHint', { timeZone })"
+            :rules="[ruleCompleteDateTime]"
             persistent-hint
             clearable
           />
@@ -100,6 +102,7 @@ import useTimeZone from '~/composables/useTimeZone'
 import { TZDate } from '@date-fns/tz'
 import { UserStatus } from '@repo/shared/src/api/typeList.schema'
 
+const $i18n = useI18n()
 const { ruleRequire } = useFormRules()
 
 interface Props {
@@ -118,6 +121,7 @@ const permissionGroupIds = ref<number[]>([])
 const seatingPlanIds = ref<number[]>([])
 // the local time of the field, e.g. "2026-12-01T20:30", empty means now
 const sendAt = ref('')
+const sendAtField = ref<{ $el: HTMLElement } | null>(null)
 
 const { timeZone } = useTimeZone()
 
@@ -174,13 +178,29 @@ watch(
   { immediate: true },
 )
 
+// A datetime-local with only the date or only the time filled has an empty value, and the announcement would go out
+// at once, so the browser's own verdict on the half-filled input is read from the input.
+const ruleCompleteDateTime = () => {
+  const input = sendAtField.value?.$el.querySelector('input')
+  if (input?.validity.badInput) {
+    return $i18n.t('pages.announcements.dialog.sendAtIncomplete')
+  }
+  return true
+}
+
 // The field holds a wall clock time without a zone, which is the one of the party, not of the device.
 const toSendAt = () => {
   if (!sendAt.value) {
     return undefined
   }
+  // The numbers are given to TZDate one by one, as it reads a string without an offset in the zone of the device.
+  const [year, month, day, hour, minute] = sendAt.value
+    .split(/[-T:]/)
+    .map(Number)
   // a plain Date, since the ISO string of a TZDate carries the offset of the party instead of Z
-  const date = new Date(new TZDate(`${sendAt.value}:00`, timeZone.value))
+  const date = new Date(
+    new TZDate(year, month - 1, day, hour, minute, timeZone.value),
+  )
   return Number.isNaN(date.getTime()) ? undefined : date.toISOString()
 }
 
@@ -195,15 +215,16 @@ const toTargets = () => {
       permissionGroupIds.value,
     ),
     ...ofKind(AnnouncementTargetKind.SEATING_PLAN, seatingPlanIds.value),
-    ...ofKind(AnnouncementTargetKind.USER, userIds.value),
   ]
 }
 
 const onSave = async () => {
   const targets = toTargets()
   const sendAtIso = toSendAt()
+  // The picked users go as `userIds`, which the route counts as targets of the kind user without the limit on `targets`.
   const response = await $announcements.apiCreate({
     message: message.value,
+    ...(userIds.value.length ? { userIds: userIds.value } : {}),
     ...(targets.length ? { targets } : {}),
     ...(sendAtIso ? { sendAt: sendAtIso } : {}),
   })

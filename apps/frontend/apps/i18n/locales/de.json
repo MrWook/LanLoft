@@ -125,7 +125,8 @@
         "permissionGroups": "Berechtigungsgruppen",
         "seatingPlans": "Sitzpläne",
         "sendAt": "Sendezeit",
-        "sendAtHint": "In der Zeitzone der Party ({timeZone}). Leer lassen, um sie sofort zu senden."
+        "sendAtHint": "In der Zeitzone der Party ({timeZone}). Leer lassen, um sie sofort zu senden.",
+        "sendAtIncomplete": "Datum und Uhrzeit angeben oder beides leer lassen."
       },
       "strip": {
         "label": "Ansage",

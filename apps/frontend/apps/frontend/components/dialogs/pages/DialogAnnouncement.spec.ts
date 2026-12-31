@@ -204,10 +204,7 @@ describe('DialogAnnouncement', () => {
 
       expect(apiCreate).toHaveBeenNthCalledWith(1, {
         message: 'Deine Pizza ist fertig',
-        targets: [
-          { kind: 'user', id: 3 },
-          { kind: 'user', id: 4 },
-        ],
+        userIds: [3, 4],
       })
       expect(apiCreate).toHaveBeenNthCalledWith(2, {
         message: 'Pizza ist da',
@@ -243,10 +240,8 @@ describe('DialogAnnouncement', () => {
 
       expect(apiCreate).toHaveBeenCalledExactlyOnceWith({
         message: 'Essen im Saal',
-        targets: [
-          { kind: 'seatingPlan', id: 8 },
-          { kind: 'user', id: 3 },
-        ],
+        userIds: [3],
+        targets: [{ kind: 'seatingPlan', id: 8 }],
         sendAt: '2026-12-01T19:30:00.000Z',
       })
     })
@@ -267,6 +262,25 @@ describe('DialogAnnouncement', () => {
         message: 'Essen im Saal',
         sendAt: '2026-07-01T18:30:00.000Z',
       })
+    })
+
+    it('should refuse a send time with only the date or the time filled', async () => {
+      renderComponent(DialogAnnouncement, { props: { modelValue: true } })
+      await screen.findByText('pages.announcements.dialog.header')
+
+      await userEvent.type(getMessageField(), 'Essen im Saal')
+      // the browser reports a half-filled input with an empty value and this flag
+      Object.defineProperty(
+        screen.getByLabelText('pages.announcements.dialog.sendAt'),
+        'validity',
+        { value: { badInput: true } },
+      )
+      await userEvent.click(screen.getByRole('button', { name: 'form.submit' }))
+
+      expect(
+        await screen.findByText('pages.announcements.dialog.sendAtIncomplete'),
+      ).toBeTruthy()
+      expect(apiCreate).not.toHaveBeenCalled()
     })
 
     it('should send a tournament and a permission group without a time', async () => {
