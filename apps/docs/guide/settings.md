@@ -50,7 +50,7 @@ from the saved one, **Discard changes** next to the save button brings the saved
 ## Home page
 
 **Home page** sets the default order of the sections on the home page, shown to everyone who has not chosen their own.
-Move a section with the arrows; **Reset to the shipped order** brings back the order LanLoft starts with. Players can
+Drag a section by its handle or move it with the arrows; **Reset to the shipped order** brings back the order LanLoft starts with. Players can
 change the order for themselves and hide sections in their profile, and what you set here stays the order of everyone
 who has not. A section whose page you switched off on the **Menu** tab is hidden for everyone, whatever the order says.
 

@@ -235,6 +235,7 @@
               :sections="form.homeSections"
               :is-togglable="false"
               @move="moveHomeSection"
+              @reorder="reorderHomeSections"
             />
           </VCol>
           <VCol cols="12">
@@ -596,6 +597,10 @@ const moveHomeSection = (section: HomeSection, direction: -1 | 1) => {
   sections.splice(from, 1)
   sections.splice(to, 0, section)
   form.value.homeSections = sections
+}
+
+const reorderHomeSections = (sections: readonly HomeSection[]) => {
+  form.value.homeSections = [...sections]
 }
 
 const resetHomeSections = () => {

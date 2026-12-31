@@ -1,9 +1,13 @@
 // @vitest-environment jsdom
-import { describe, expect, it } from 'vitest'
-import { screen } from '@testing-library/vue'
+import { describe, expect, it, vi } from 'vitest'
+import { screen, waitFor } from '@testing-library/vue'
+import Sortable from 'sortablejs'
 import userEvent from '@testing-library/user-event'
+import dragSortableRow from '~~/tests/utils/dragSortableRow'
 import renderComponent from '~~/tests/utils/renderComponent'
 import HomeSectionOrderList from './HomeSectionOrderList.vue'
+
+vi.mock('sortablejs')
 
 describe('HomeSectionOrderList', () => {
   const sections = ['nowNext', 'faq', 'rules'] as const
@@ -74,6 +78,50 @@ describe('HomeSectionOrderList', () => {
     ).not.toBeInTheDocument()
     expect(
       screen.queryByTestId('home-section-faq-toggle'),
+    ).not.toBeInTheDocument()
+  })
+
+  it('should emit the new order after a row was dragged and keep the rows where Vue put them', async () => {
+    const view = renderComponent(HomeSectionOrderList, {
+      props: { sections, isTogglable: true },
+    })
+
+    await dragSortableRow(0, 2)
+
+    expect(view.emitted('reorder')).toEqual([[['faq', 'rules', 'nowNext']]])
+    // The props have not changed, so the rows stay in their order, the locked ones around them.
+    expect(
+      screen
+        .getAllByRole('listitem')
+        .map((row) => row.getAttribute('data-testid')),
+    ).toEqual([
+      'home-section-announcements',
+      'home-section-nowNext',
+      'home-section-faq',
+      'home-section-rules',
+      'home-section-sponsors',
+    ])
+  })
+
+  it('should let only the movable rows be dragged by their handle and nothing while disabled', async () => {
+    renderComponent(HomeSectionOrderList, {
+      props: { sections, isTogglable: true, isDisabled: true },
+    })
+
+    const create = vi.spyOn(Sortable, 'create')
+    await waitFor(() => {
+      expect(create).toHaveBeenCalledWith(
+        expect.any(HTMLElement) as HTMLElement,
+        expect.objectContaining({
+          draggable: '.home-section-list__row--movable',
+          handle: '.home-section-list__handle',
+          disabled: true,
+        }) as unknown,
+      )
+    })
+    expect(screen.getByTestId('home-section-faq-handle')).toBeInTheDocument()
+    expect(
+      screen.queryByTestId('home-section-announcements-handle'),
     ).not.toBeInTheDocument()
   })
 })

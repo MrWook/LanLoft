@@ -13,6 +13,7 @@
         is-togglable
         :is-disabled="isSaving || !canEdit"
         @move="move"
+        @reorder="reorder"
         @toggle="toggle"
       />
       <VBtn
@@ -92,6 +93,15 @@ const move = async (section: HomeSection, direction: -1 | 1) => {
   const to = order.indexOf(neighbour)
   order[from] = neighbour
   order[to] = section
+  await saveOnce({ order, hiddenSections: layout.value.hiddenSections })
+}
+
+// The list shows only the offered sections, so their new order fills the places they held, and the others keep theirs.
+const reorder = async (sections: readonly HomeSection[]) => {
+  const placed = [...sections]
+  const order = fullOrder(layout.value.order).map((section) =>
+    isOffered(section) ? (placed.shift() ?? section) : section,
+  )
   await saveOnce({ order, hiddenSections: layout.value.hiddenSections })
 }
 

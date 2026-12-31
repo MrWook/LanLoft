@@ -4,6 +4,7 @@ import { computed, ref } from 'vue'
 import { screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { renderAsyncComponent } from '~~/tests/utils/renderComponent'
+import dragSortableRow from '~~/tests/utils/dragSortableRow'
 import grantPermissions from '~~/tests/utils/grantPermissions'
 import setMenu from '~~/tests/utils/setMenu'
 import useSettings from '~/composables/useSettings'
@@ -14,6 +15,7 @@ import HomeLayoutCard from './HomeLayoutCard.vue'
 
 vi.mock('~/utils/getMenu')
 vi.mock('~/composables/pages/general/useHomeLayout')
+vi.mock('sortablejs')
 
 const save = vi.fn()
 const reset = vi.fn()
@@ -117,6 +119,29 @@ describe('HomeLayoutCard', () => {
         'faq',
       ],
       hiddenSections: ['firstSteps'],
+    })
+  })
+
+  it('should save a dragged order into the places of the listed sections and keep the others where they are', async () => {
+    await renderAsyncComponent(HomeLayoutCard)
+
+    // The listed rows are nowNext, weekend, firstSteps, faq and rules, and the rules go to the top.
+    await dragSortableRow(4, 0)
+
+    expect(save).toHaveBeenCalledWith({
+      order: [
+        'rules',
+        'nowNext',
+        'weekend',
+        'gameSearch',
+        'tournaments',
+        'playing',
+        'firstSteps',
+        'server',
+        'gameInformation',
+        'faq',
+      ],
+      hiddenSections: [],
     })
   })
 

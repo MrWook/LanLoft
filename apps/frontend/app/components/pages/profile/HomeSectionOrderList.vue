@@ -1,5 +1,5 @@
 <template>
-  <ul class="home-section-list">
+  <ul ref="list" class="home-section-list">
     <li
       v-if="isTogglable"
       class="home-section-list__row"
@@ -14,9 +14,17 @@
     <li
       v-for="(section, index) in sections"
       :key="section"
-      class="home-section-list__row"
+      class="home-section-list__row home-section-list__row--movable"
       :data-testid="`home-section-${section}`"
     >
+      <!-- The arrows move a row for the keyboard and a screen reader, so the handle is for the pointer only. -->
+      <VIcon
+        :icon="mdiDragVertical"
+        class="home-section-list__handle"
+        :class="{ 'home-section-list__handle--disabled': isDisabled }"
+        aria-hidden="true"
+        :data-testid="`home-section-${section}-handle`"
+      />
       <VSwitch
         v-if="isTogglable"
         :model-value="!hidden.includes(section)"
@@ -74,10 +82,17 @@
 </template>
 
 <script lang="ts" setup>
-import { mdiArrowDown, mdiArrowUp, mdiLock } from '@mdi/js'
+import { mdiArrowDown, mdiArrowUp, mdiDragVertical, mdiLock } from '@mdi/js'
 import type { HomeSection } from '@repo/shared/src/api/admin/settings/settingsTypes'
 
-const { hidden = [], isDisabled } = defineProps<{
+import type Sortable from 'sortablejs'
+import type { SortableEvent } from 'sortablejs'
+
+const {
+  sections,
+  hidden = [],
+  isDisabled,
+} = defineProps<{
   sections: readonly HomeSection[]
   hidden?: readonly HomeSection[]
   // Without it the list only orders, e.g. where the sections can't be hidden.
@@ -89,7 +104,54 @@ const { hidden = [], isDisabled } = defineProps<{
 const emit = defineEmits<{
   move: [section: HomeSection, direction: -1 | 1]
   toggle: [section: HomeSection, isShown: boolean]
+  reorder: [sections: HomeSection[]]
 }>()
+
+const list = useTemplateRef<HTMLElement>('list')
+let sortable: Sortable | undefined
+
+// Vue owns the rows, so the row Sortable moved goes back to where it was, and the new order arrives through the props.
+const onUpdate = (event: SortableEvent) => {
+  const { item, from, oldIndex, oldDraggableIndex, newDraggableIndex } = event
+  if (
+    oldIndex === undefined ||
+    oldDraggableIndex === undefined ||
+    newDraggableIndex === undefined
+  ) {
+    return
+  }
+  from.removeChild(item)
+  from.insertBefore(item, from.children.item(oldIndex))
+  const next = [...sections]
+  next.splice(newDraggableIndex, 0, ...next.splice(oldDraggableIndex, 1))
+  emit('reorder', next)
+}
+
+// Sortable reads the window while it loads, so it is imported in the browser only.
+onMounted(async () => {
+  const { default: SortableJs } = await import('sortablejs')
+  if (!list.value) {
+    return
+  }
+  sortable = SortableJs.create(list.value, {
+    // The locked rows sit in the same list and neither move nor count for the indexes.
+    draggable: '.home-section-list__row--movable',
+    handle: '.home-section-list__handle',
+    animation: 150,
+    disabled: isDisabled,
+    onUpdate,
+  })
+})
+
+watch(
+  () => isDisabled,
+  (value) => sortable?.option('disabled', value),
+)
+
+onBeforeUnmount(() => {
+  sortable?.destroy()
+  sortable = undefined
+})
 </script>
 
 <style lang="scss" scoped>
@@ -110,5 +172,16 @@ const emit = defineEmits<{
 
 .home-section-list__name {
   flex: 1;
+}
+
+.home-section-list__handle {
+  cursor: grab;
+  touch-action: none;
+  opacity: 0.6;
+}
+
+.home-section-list__handle--disabled {
+  cursor: default;
+  opacity: 0.3;
 }
 </style>
