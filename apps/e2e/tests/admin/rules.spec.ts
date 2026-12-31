@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { removeLeftovers, uniqueName } from '../../support/api'
+import { apiUrl, removeLeftovers, uniqueName } from '../../support/api'
 import de from '../../support/i18n'
 import { waitForHydration } from '../../support/nuxt'
 import { typeOption } from '../../support/vuetify'
@@ -16,15 +16,19 @@ test.beforeEach(() => {
 })
 
 test.afterEach(async ({ request }) => {
-  await removeLeftovers<RuleEntry>(
-    request,
-    '/general/rules?language=de',
-    (rule) => rule.text === text,
-    (rule) => `/general/rules/${rule.id}`,
-  )
+  // rules are listed per language
+  for (const language of ['de', 'en']) {
+    await removeLeftovers<RuleEntry>(
+      request,
+      `/general/rules?language=${language}`,
+      (rule) => rule.text.startsWith(text),
+      (rule) => `/general/rules/${rule.id}`,
+    )
+  }
 })
 
-test('admin adds a rule and deletes it again', async ({ page }) => {
+test('admin adds, edits and deletes a rule', async ({ page }) => {
+  const editedText = `${text}-edited`
   const content = page.getByTestId('layout-content')
   await page.goto('/general/rules')
   await waitForHydration(page)
@@ -44,7 +48,20 @@ test('admin adds a rule and deletes it again', async ({ page }) => {
   const rule = content.getByTestId('layout-widget').filter({ hasText: text })
   await expect(rule).toBeVisible()
 
-  await rule.getByTestId('button-delete').click()
+  await rule.getByTestId('button-edit').click()
+  await expect(dialog.getByLabel(de.pages.rules.dialog.text)).toHaveValue(text)
+  await dialog.getByLabel(de.pages.rules.dialog.text).fill(editedText)
+  await dialog.getByRole('button', { name: de.form.edit }).click()
+
+  await expect(page.getByTestId('toast')).toContainText(
+    de.server.API_PUT_SUCCEED,
+  )
+  const editedRule = content
+    .getByTestId('layout-widget')
+    .filter({ hasText: editedText })
+  await expect(editedRule).toBeVisible()
+
+  await editedRule.getByTestId('button-delete').click()
   await page
     .getByRole('dialog')
     .getByRole('button', { name: de.form.delete })
@@ -53,5 +70,24 @@ test('admin adds a rule and deletes it again', async ({ page }) => {
   await expect(page.getByTestId('toast')).toContainText(
     de.server.API_DELETE_SUCCEED,
   )
-  await expect(rule).toBeHidden()
+  await expect(editedRule).toBeHidden()
+})
+
+test('only rules in the language from the settings are listed', async ({
+  page,
+  request,
+}) => {
+  // the settings language of the seeded environment is de
+  for (const language of ['de', 'en']) {
+    const response = await request.post(apiUrl('/general/rules'), {
+      data: { text: `${text}-${language}`, language },
+    })
+    expect(response.status()).toBe(200)
+  }
+
+  await page.goto('/general/rules')
+
+  const content = page.getByTestId('layout-content')
+  await expect(content.getByText(`${text}-de`, { exact: true })).toBeVisible()
+  await expect(content.getByText(`${text}-en`, { exact: true })).toBeHidden()
 })

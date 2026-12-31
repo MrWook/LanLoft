@@ -45,6 +45,25 @@ for (const path of publicPages) {
   })
 }
 
+test('an unknown page shows the not found page with a link home', async ({
+  page,
+}) => {
+  const response = await page.goto('/e2e-unknown-page')
+
+  expect(response?.status()).toBe(404)
+  await expect(
+    page.getByRole('heading', { name: de.fetch.errors.notFound }),
+  ).toBeVisible()
+
+  await waitForHydration(page)
+  await page
+    .getByTestId('layout-content')
+    .getByRole('link', { name: de.home })
+    .click()
+
+  await expect(page).toHaveURL('/')
+})
+
 test('anonymous visitors are redirected from admin pages to home', async ({
   page,
 }) => {

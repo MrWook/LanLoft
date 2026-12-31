@@ -7,6 +7,7 @@
       <VCard
         v-if="checkIsPageActive(element.props.showMoreLink)"
         variant="text"
+        :data-testid="`home-${element.name}`"
       >
         <component
           :is="element.component"
@@ -39,12 +40,14 @@ const checkIsPageActive = (path: string) => {
 
 const elements = [
   {
+    name: 'playing',
     component: PlayingStats,
     props: {
       showMoreLink: '/gaming/playing',
     },
   },
   {
+    name: 'faq',
     component: PageFaq,
     path: '/general/faq',
     props: {
@@ -54,6 +57,7 @@ const elements = [
     },
   },
   {
+    name: 'server',
     component: PageServer,
     path: '/gaming/server',
     props: {
@@ -63,6 +67,7 @@ const elements = [
     },
   },
   {
+    name: 'gameInformation',
     component: PageGameInformation,
     path: '/gaming/gameInformation',
     props: {
@@ -72,6 +77,7 @@ const elements = [
     },
   },
   {
+    name: 'rules',
     component: PageRules,
     path: '/general/rules',
     props: {

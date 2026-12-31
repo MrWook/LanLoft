@@ -4,7 +4,7 @@ import registerMultipart from '../../../tests/setup/registerMultipart'
 import createMarkupFileRoute from './createFile.route'
 
 describe('POST /markup/file', () => {
-  it('stores the uploaded file and returns its name', async () => {
+  it('stores the uploaded file and returns its name and id', async () => {
     const createFile = vi
       .fn()
       .mockResolvedValue({ id: 7, filename: 'banner.png' })
@@ -23,7 +23,7 @@ describe('POST /markup/file', () => {
     })
 
     expect(response.statusCode).toBe(200)
-    expect(response.json()).toEqual({ filename: 'banner.png' })
+    expect(response.json()).toEqual({ filename: 'banner.png', fileId: 7 })
     expect(createFile).toHaveBeenCalledOnce()
     const [part] = createFile.mock.calls[0]
     expect(part.filename).toBe('banner.png')

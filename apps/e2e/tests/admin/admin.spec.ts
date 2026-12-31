@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { env } from '../../support/env'
 import de from '../../support/i18n'
+import { editablePages } from '../../support/pages'
 
 // Runs with the stored admin session from tests/auth.setup.ts
 const adminPages = [
@@ -34,14 +35,6 @@ for (const path of adminPages) {
 }
 
 // Counterpart of tests/public/readOnly.spec.ts
-const editablePages = [
-  '/general/rules',
-  '/general/downloads',
-  '/gaming/gameInformation',
-  '/gaming/server',
-  '/gaming/timetable',
-]
-
 for (const path of editablePages) {
   test(`admin can add content on ${path}`, async ({ page }) => {
     await page.goto(path)

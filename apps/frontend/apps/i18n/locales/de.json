@@ -61,6 +61,35 @@
         "language": "Sprache"
       }
     },
+    "gamesAdmin": {
+      "header": "Spiele",
+      "search": "Suche",
+      "selected": "{count} ausgewählt",
+      "clearSelection": "Auswahl aufheben",
+      "table": {
+        "name": "Name",
+        "gamedigId": "GameDig-ID",
+        "etiId": "ETI-ID"
+      },
+      "merge": {
+        "action": "Zusammenführen",
+        "title": "Spiele zusammenführen",
+        "message": "{game1} übernimmt die IDs von {game2}, danach wird {game2} gelöscht."
+      },
+      "updateData": {
+        "title": "Spieldaten aktualisieren",
+        "description": "Lädt die Spielelisten von GameDig und ETI und fügt neue Spiele hinzu. Vorhandene Spiele bleiben unverändert.",
+        "loading": "Spieldaten werden geladen …",
+        "completed": "Aktualisierung abgeschlossen",
+        "imported": "Importiert",
+        "skipped": "Übersprungen",
+        "gamedigEntries": "GameDig-Einträge",
+        "etiEntries": "ETI-Einträge",
+        "mergedEntries": "Zusammengeführte Einträge",
+        "errors": "Fehler",
+        "start": "Aktualisieren"
+      }
+    },
     "server": {
       "header": "Vorhandene Server",
       "dialog": {
@@ -327,6 +356,7 @@
   "descriptionMissing": "Beschreibung fehlt",
   "showMore": "Mehr",
   "add": "Hinzufügen",
+  "update": "Aktualisieren",
   "remove": "Entfernen",
   "dialog": {
     "confirm": {

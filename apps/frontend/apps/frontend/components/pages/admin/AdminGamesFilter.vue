@@ -6,7 +6,7 @@
           v-model="filter.search"
           data-testid="text-field-search"
           append-icon="mdi-magnify"
-          :label="$t(`pages.games.search`)"
+          :label="$t(`pages.gamesAdmin.search`)"
           single-line
           hide-details
         />

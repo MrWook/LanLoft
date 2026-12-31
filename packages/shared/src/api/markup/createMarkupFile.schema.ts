@@ -8,6 +8,7 @@ export const createMarkupFileBodySchema = Type.Object({
 
 export const createMarkupFilePayloadSchema = Type.Object({
   filename: Type.String(),
+  fileId: Type.Number(),
 })
 
 export type CreateMarkupFilePayloadSchema = Static<

@@ -15,7 +15,7 @@ export default async function seedMenu(db: MySql2Database) {
       { id: 8, titleKey: 'gaming', isActive: true },
       { id: 9, titleKey: 'gameInformation', isActive: true },
       { id: 10, titleKey: 'server', isActive: true },
-      { id: 11, titleKey: 'game-search', isActive: false },
+      { id: 11, titleKey: 'gameSearch', isActive: false },
       { id: 12, titleKey: 'playing', isActive: true },
       { id: 13, titleKey: 'timetable', isActive: true },
       { id: 14, titleKey: 'livestream', isActive: false },

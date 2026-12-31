@@ -1,15 +1,15 @@
 <template>
   <DialogWrapper
     v-model="isDialogOpen"
-    :title="$t('dialog.confirm.header')"
-    :btn-primary-text="$t('form.delete')"
+    :title="title ?? $t('dialog.confirm.header')"
+    :btn-primary-text="confirmText ?? $t('form.delete')"
     @save="onSave"
   >
     <template #default>
       <VRow>
         <VCol>
           <VLabel>
-            {{ $t('dialog.confirm.text') }}
+            {{ text ?? $t('dialog.confirm.text') }}
           </VLabel>
         </VCol>
       </VRow>
@@ -21,9 +21,13 @@
 import DialogWrapper from '~/components/dialogs/DialogWrapper.vue'
 import useModelWrapper from '~/composables/utils/useModelWrapper'
 
+// Asks before deleting unless other texts are given
 interface Props {
   data: any
   modelValue: boolean
+  title?: string
+  text?: string
+  confirmText?: string
 }
 
 const props = defineProps<Props>()

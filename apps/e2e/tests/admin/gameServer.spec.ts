@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { removeLeftovers } from '../../support/api'
+import { apiUrl, removeLeftovers } from '../../support/api'
 import de from '../../support/i18n'
 import { waitForHydration } from '../../support/nuxt'
 import { typeOption } from '../../support/vuetify'
@@ -12,6 +12,9 @@ interface GameServerEntry {
 const { dialog: labels } = de.pages.gaming.server
 // A seeded game with a GameDig id, only those can get a server
 const game = 'Counter-Strike 2'
+const gamedigId = 'counterstrike2'
+// The home page shows the first servers only, see pages/index.vue
+const previewedServers = 4
 let ip: string
 
 test.beforeEach(() => {
@@ -29,7 +32,7 @@ test.afterEach(async ({ request }) => {
   )
 })
 
-test('admin adds a custom game server and deletes it again', async ({
+test('admin adds a custom game server, changes its port and deletes it again', async ({
   page,
 }) => {
   await page.goto('/gaming/server')
@@ -52,7 +55,21 @@ test('admin adds a custom game server and deletes it again', async ({
     .filter({ hasText: `${ip}:27015` })
   await expect(server.getByTestId('widget-header-text')).toHaveText(game)
 
-  await server.getByTestId('button-delete').click()
+  await server.getByTestId('button-edit').click()
+  await expect(dialog.getByLabel(labels.ip)).toHaveValue(ip)
+  await dialog.getByLabel(labels.port).fill('27016')
+  await dialog.getByRole('button', { name: de.form.edit }).click()
+
+  await expect(page.getByTestId('toast')).toContainText(
+    de.server.API_PUT_SUCCEED,
+  )
+  await expect(server).toBeHidden()
+  const editedServer = page
+    .getByTestId('layout-widget')
+    .filter({ hasText: `${ip}:27016` })
+  await expect(editedServer.getByTestId('widget-header-text')).toHaveText(game)
+
+  await editedServer.getByTestId('button-delete').click()
   await page
     .getByRole('dialog')
     .getByRole('button', { name: de.form.delete })
@@ -61,5 +78,41 @@ test('admin adds a custom game server and deletes it again', async ({
   await expect(page.getByTestId('toast')).toContainText(
     de.server.API_DELETE_SUCCEED,
   )
-  await expect(server).toBeHidden()
+  await expect(editedServer).toBeHidden()
+})
+
+test('the home page previews the first game servers and links to all of them', async ({
+  page,
+  request,
+}) => {
+  // one server more than the preview shows, all on the address of this test
+  const ports = Array.from({ length: previewedServers + 1 }, (_, index) =>
+    String(27015 + index),
+  )
+  for (const port of ports) {
+    const response = await request.post(apiUrl('/gaming/game-server'), {
+      data: { gamedigId, ip, port, customServer: true },
+    })
+    expect(response.status()).toBe(200)
+  }
+
+  await page.goto('/')
+  await waitForHydration(page)
+  const preview = page.getByTestId('home-server')
+
+  // the page header is a widget as well, it holds the show more link
+  await expect(
+    preview.getByTestId('layout-widget').filter({
+      hasNot: page.getByRole('link', { name: de.showMore }),
+    }),
+  ).toHaveCount(previewedServers)
+
+  await preview.getByRole('link', { name: de.showMore }).click()
+
+  await expect(page).toHaveURL('/gaming/server')
+  for (const port of ports) {
+    await expect(
+      page.getByTestId('layout-widget').filter({ hasText: `${ip}:${port}` }),
+    ).toBeVisible()
+  }
 })

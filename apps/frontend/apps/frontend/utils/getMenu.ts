@@ -133,7 +133,7 @@ export default () => {
           needPermission: true,
         },
         {
-          id: 24,
+          id: 26,
           key: 'games',
           props: { to: '/admin/games', appendIcon: 'mdi-gamepad' },
           needPermission: true,

@@ -45,6 +45,10 @@ const { settings } = useSettings()
 const { data } = await useAsyncData('game-details', async () => {
   return await $gameInformation.apiDetail(slug, settings.value.config.language)
 })
+// e.g. the old url of a renamed game, fatal so it shows the error page on client side navigation as well
+if (!data.value) {
+  throw createError({ statusCode: 404, fatal: true })
+}
 
 useHead({
   title: computed(() => {

@@ -2,18 +2,18 @@
   <VDialog v-model="isOpen" max-width="600px">
     <VCard>
       <VCardTitle>
-        {{ $i18n.t('pages.games.updateData.title') }}
+        {{ $i18n.t('pages.gamesAdmin.updateData.title') }}
       </VCardTitle>
 
       <VCardText>
         <div v-if="!isLoading && !result">
-          {{ $i18n.t('pages.games.updateData.description') }}
+          {{ $i18n.t('pages.gamesAdmin.updateData.description') }}
         </div>
 
         <div v-if="isLoading" class="text-center py-4">
           <VProgressCircular indeterminate color="primary" />
           <div class="mt-2">
-            {{ $i18n.t('pages.games.updateData.loading') }}
+            {{ $i18n.t('pages.gamesAdmin.updateData.loading') }}
           </div>
         </div>
 
@@ -22,16 +22,20 @@
             :type="result.errors.length > 0 ? 'warning' : 'success'"
             class="mb-4"
           >
-            {{ $i18n.t('pages.games.updateData.completed') }}
+            {{ $i18n.t('pages.gamesAdmin.updateData.completed') }}
           </VAlert>
 
           <div class="mb-4">
             <div>
-              <strong>{{ $i18n.t('pages.games.updateData.imported') }}:</strong>
+              <strong>
+                {{ $i18n.t('pages.gamesAdmin.updateData.imported') }}:
+              </strong>
               {{ result.imported }}
             </div>
             <div>
-              <strong>{{ $i18n.t('pages.games.updateData.skipped') }}:</strong>
+              <strong>
+                {{ $i18n.t('pages.gamesAdmin.updateData.skipped') }}:
+              </strong>
               {{ result.skipped }}
             </div>
           </div>
@@ -39,19 +43,19 @@
           <div class="mb-4">
             <div>
               <strong>
-                {{ $i18n.t('pages.games.updateData.gamedigEntries') }}:
+                {{ $i18n.t('pages.gamesAdmin.updateData.gamedigEntries') }}:
               </strong>
               {{ result.summary.gamedigEntries }}
             </div>
             <div>
               <strong>
-                {{ $i18n.t('pages.games.updateData.etiEntries') }}:
+                {{ $i18n.t('pages.gamesAdmin.updateData.etiEntries') }}:
               </strong>
               {{ result.summary.etiEntries }}
             </div>
             <div>
               <strong>
-                {{ $i18n.t('pages.games.updateData.mergedEntries') }}:
+                {{ $i18n.t('pages.gamesAdmin.updateData.mergedEntries') }}:
               </strong>
               {{ result.summary.mergedEntries }}
             </div>
@@ -59,7 +63,7 @@
 
           <div v-if="result.errors.length > 0">
             <VAlert type="error" class="mb-2">
-              {{ $i18n.t('pages.games.updateData.errors') }}
+              {{ $i18n.t('pages.gamesAdmin.updateData.errors') }}
             </VAlert>
             <ul>
               <li v-for="error in result.errors" :key="error">{{ error }}</li>
@@ -76,7 +80,7 @@
           :disabled="isLoading"
           @click="close"
         >
-          {{ $i18n.t('common.cancel') }}
+          {{ $i18n.t('form.cancel') }}
         </VBtn>
         <VBtn
           v-if="!result"
@@ -84,10 +88,10 @@
           :loading="isLoading"
           @click="onUpdateData"
         >
-          {{ $i18n.t('pages.games.updateData.start') }}
+          {{ $i18n.t('pages.gamesAdmin.updateData.start') }}
         </VBtn>
         <VBtn v-if="result" color="primary" @click="close">
-          {{ $i18n.t('common.close') }}
+          {{ $i18n.t('form.close') }}
         </VBtn>
       </VCardActions>
     </VCard>

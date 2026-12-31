@@ -14,6 +14,9 @@
       "gameRequired": "Game selection is required"
     }
   },
+  "table": {
+    "filter": "Filter"
+  },
   "pages": {
     "markdown": {
       "update": "Update entry"
@@ -56,6 +59,35 @@
         "name": "Game name",
         "content": "Content",
         "language": "Language"
+      }
+    },
+    "gamesAdmin": {
+      "header": "Games",
+      "search": "Search",
+      "selected": "{count} selected",
+      "clearSelection": "Clear selection",
+      "table": {
+        "name": "Name",
+        "gamedigId": "GameDig ID",
+        "etiId": "ETI ID"
+      },
+      "merge": {
+        "action": "Merge",
+        "title": "Merge games",
+        "message": "{game1} takes over the ids of {game2}, then {game2} is deleted."
+      },
+      "updateData": {
+        "title": "Update game data",
+        "description": "Loads the game lists of GameDig and ETI and adds new games. Existing games stay unchanged.",
+        "loading": "Loading game data …",
+        "completed": "Update finished",
+        "imported": "Imported",
+        "skipped": "Skipped",
+        "gamedigEntries": "GameDig entries",
+        "etiEntries": "ETI entries",
+        "mergedEntries": "Merged entries",
+        "errors": "Errors",
+        "start": "Update"
       }
     },
     "server": {
@@ -190,11 +222,12 @@
       "merchandise": "Merchandise",
       "poll": "Polls",
       "downloads": "Downloads",
-      "seating": "seating plan"
+      "seating": "seating plan",
+      "orders": "Order"
     },
     "gaming": {
       "title": "Gaming",
-      "games": "Game information",
+      "gameInformation": "Game information",
       "server": "Game Servers",
       "gameSearch": "Search for players",
       "playing": "Currently playing",
@@ -208,7 +241,8 @@
       "logs": "Logs",
       "settings": "settings",
       "feedback": "Feedback",
-      "ordersAdmin": "Orders"
+      "ordersAdmin": "Orders",
+      "games": "Games"
     },
     "orderSystem": "Order",
     "logout": "Logout",
@@ -254,6 +288,7 @@
   "descriptionMissing": "Description missing",
   "showMore": "Show more",
   "add": "Add",
+  "update": "Update",
   "remove": "remove",
   "dialog": {
     "confirm": {

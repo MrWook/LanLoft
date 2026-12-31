@@ -6,6 +6,7 @@ import { widgetByTitle } from '../../support/vuetify'
 // tests/admin/playing.spec.ts uses another game because deleting there removes every player of that game.
 const snakeybus = { etiId: 'snakeybus', name: 'Snakeybus' }
 const stickFight = { etiId: 'stickfight', name: 'Stick Fight: The Game' }
+const deathRally = { etiId: 'deathrally', name: 'Death Rally' }
 
 test('a machine reporting a game through ETI is listed with its player', async ({
   page,
@@ -63,6 +64,24 @@ test('a machine switching games is only listed under the new game', async ({
   await expect(
     page.getByText(machine.player_name, { exact: true }),
   ).toHaveCount(1)
+
+  await reportPlaying(request, machine)
+})
+
+test('the home page lists the games that are being played', async ({
+  page,
+  request,
+}) => {
+  const machine = etiMachine('playing-home')
+  await reportPlaying(request, machine, deathRally.etiId)
+
+  await page.goto('/')
+
+  await expect(
+    page
+      .getByTestId('layout-content')
+      .getByText(deathRally.name, { exact: true }),
+  ).toBeVisible()
 
   await reportPlaying(request, machine)
 })

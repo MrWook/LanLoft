@@ -9,6 +9,7 @@ import { env } from '../../support/env'
 import de from '../../support/i18n'
 import { submitLogin } from '../../support/login'
 import { waitForHydration } from '../../support/nuxt'
+import { editablePages } from '../../support/pages'
 import { selectOption } from '../../support/vuetify'
 
 interface UserEntry {
@@ -81,14 +82,133 @@ test('admin creates a user and deletes it again', async ({ page }) => {
   await expect(row).toBeHidden()
 })
 
+test('a registered user can log in after an admin activated them', async ({
+  browser,
+  page,
+}) => {
+  await createUser('registered')
+  await page.goto('/admin/users')
+  await waitForHydration(page)
+
+  const row = page.getByRole('row').filter({ hasText: username })
+  await expect(
+    row.getByRole('cell', { name: 'registered', exact: true }),
+  ).toBeVisible()
+  await row.getByTestId('button-edit').click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog.getByLabel(de.pages.users.dialog.username)).toHaveValue(
+    username,
+  )
+  await selectOption(dialog, de.pages.users.dialog.status, 'active')
+  await dialog.getByRole('button', { name: de.form.edit }).click()
+
+  await expect(page.getByTestId('toast')).toContainText(
+    de.server.API_PUT_SUCCEED,
+  )
+  await expect(
+    row.getByRole('cell', { name: 'active', exact: true }),
+  ).toBeVisible()
+
+  const visitorContext = await browser.newContext({
+    storageState: { cookies: [], origins: [] },
+  })
+  const visitor = await visitorContext.newPage()
+  await visitor.goto('/')
+  await waitForHydration(visitor)
+  // the password field was left empty while editing, so the password stays the same
+  await submitLogin(visitor, username, password)
+
+  await expect(visitor.getByTestId('toast')).toContainText(de.login.success)
+  await visitorContext.close()
+})
+
+test('admin moves a user to another permission group', async ({ page }) => {
+  await createUser('active')
+  await page.goto('/admin/users')
+  await waitForHydration(page)
+
+  const row = page.getByRole('row').filter({ hasText: username })
+  await expect(
+    row.getByRole('cell', { name: 'user', exact: true }),
+  ).toBeVisible()
+  await row.getByTestId('button-edit').click()
+  const dialog = page.getByRole('dialog')
+  await selectOption(dialog, de.pages.users.dialog.permissionGroupId, 'admin')
+  await dialog.getByRole('button', { name: de.form.edit }).click()
+
+  await expect(page.getByTestId('toast')).toContainText(
+    de.server.API_PUT_SUCCEED,
+  )
+  await page.reload()
+  await expect(
+    row.getByRole('cell', { name: 'admin', exact: true }),
+  ).toBeVisible()
+})
+
+test('a user can only log in with the new password after an admin changed it', async ({
+  browser,
+  page,
+}) => {
+  const newPassword = 'E2e-New-Password-5678!'
+  await createUser('active')
+  await page.goto('/admin/users')
+  await waitForHydration(page)
+
+  await page
+    .getByRole('row')
+    .filter({ hasText: username })
+    .getByTestId('button-edit')
+    .click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByLabel(de.pages.users.dialog.password).fill(newPassword)
+  await dialog.getByRole('button', { name: de.form.edit }).click()
+
+  await expect(page.getByTestId('toast')).toContainText(
+    de.server.API_PUT_SUCCEED,
+  )
+
+  const visitorContext = await browser.newContext({
+    storageState: { cookies: [], origins: [] },
+  })
+  const visitor = await visitorContext.newPage()
+  await visitor.goto('/')
+  await waitForHydration(visitor)
+  await submitLogin(visitor, username, password)
+
+  await expect(visitor.getByTestId('toast')).toContainText(de.login.error)
+
+  // the login dialog stays open after a failed login
+  const loginDialog = visitor.getByRole('dialog')
+  await loginDialog.getByLabel(de.login.password).fill(newPassword)
+  await loginDialog.getByRole('button', { name: de.form.submit }).click()
+
+  await expect(visitor.getByTestId('toast')).toContainText(de.login.success)
+  await visitorContext.close()
+})
+
 test('the super user can be edited but not deleted', async ({ page }) => {
   await page.goto('/admin/users')
+  await waitForHydration(page)
 
   const row = page.getByRole('row').filter({
     has: page.getByRole('cell', { name: env.adminUsername, exact: true }),
   })
-  await expect(row.getByTestId('button-edit')).toBeVisible()
   await expect(row.getByTestId('button-delete')).toBeHidden()
+  await row.getByTestId('button-edit').click()
+
+  // the backend rejects changing the permission group or status of the super user
+  const dialog = page.getByRole('dialog')
+  await expect(dialog.getByLabel(de.pages.users.dialog.username)).toHaveValue(
+    env.adminUsername,
+  )
+  await expect(
+    dialog.getByRole('combobox', {
+      name: de.pages.users.dialog.permissionGroupId,
+    }),
+  ).toBeHidden()
+  await expect(
+    dialog.getByRole('combobox', { name: de.pages.users.dialog.status }),
+  ).toBeHidden()
 })
 
 test.describe('logging in as a created user', () => {
@@ -122,6 +242,28 @@ test.describe('logging in as a created user', () => {
       await page.goto(path)
 
       await expect(page).toHaveURL('/')
+    }
+  })
+
+  // Counterpart of tests/public/readOnly.spec.ts for a logged in visitor
+  test('an active user without admin rights cannot change the content pages', async ({
+    page,
+  }) => {
+    await createUser('active')
+
+    await submitLogin(page, username, password)
+
+    await expect(page.getByTestId('toast')).toContainText(de.login.success)
+    for (const path of editablePages) {
+      await page.goto(path)
+      await waitForHydration(page)
+
+      await expect(
+        page.getByRole('button', { name: de.login.logout }),
+      ).toBeVisible()
+      await expect(page.getByTestId('dialog-open-add')).toHaveCount(0)
+      await expect(page.getByTestId('button-delete')).toHaveCount(0)
+      await expect(page.getByTestId('button-edit')).toHaveCount(0)
     }
   })
 

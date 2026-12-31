@@ -1,7 +1,7 @@
 <template>
   <VRow>
     <VCol cols="12">
-      <LayoutWidgetPageHeader name="games">
+      <LayoutWidgetPageHeader name="gamesAdmin">
         <template #actions>
           <VBtn
             v-if="$games.isAllowedToUpdateData"
@@ -22,7 +22,9 @@
           <div class="d-flex align-center justify-space-between">
             <div>
               {{
-                $i18n.t('pages.games.selected', { count: selectedGames.length })
+                $i18n.t('pages.gamesAdmin.selected', {
+                  count: selectedGames.length,
+                })
               }}
             </div>
             <div>
@@ -32,10 +34,10 @@
                 :disabled="!$games.isAllowedToMerge.value"
                 @click="onMergeSelected"
               >
-                {{ $i18n.t('pages.games.merge') }}
+                {{ $i18n.t('pages.gamesAdmin.merge.action') }}
               </VBtn>
               <VBtn variant="outlined" class="ml-2" @click="clearSelection">
-                {{ $i18n.t('common.clear') }}
+                {{ $i18n.t('pages.gamesAdmin.clearSelection') }}
               </VBtn>
             </div>
           </div>
@@ -64,10 +66,12 @@
       @success="onUpdateDataSuccess"
     />
 
-    <!-- TODO change text of dialog confirm as there stand "wollen sie wirklich löschen" -->
     <DialogConfirm
       v-model="isMergeDialogOpen"
       :data="mergeDialogData"
+      :title="mergeDialogData?.title"
+      :text="mergeDialogData?.message"
+      :confirm-text="$i18n.t('pages.gamesAdmin.merge.action')"
       @confirm="onConfirmMerge"
     />
   </VRow>
@@ -107,16 +111,16 @@ const filter = ref({ search: '' })
 // Table headers
 const headers: DataTableHeader[] = [
   {
-    title: $i18n.t('pages.games.table.name'),
+    title: $i18n.t('pages.gamesAdmin.table.name'),
     key: 'name',
     sortable: true,
   },
   {
-    title: $i18n.t('pages.games.table.gamedigId'),
+    title: $i18n.t('pages.gamesAdmin.table.gamedigId'),
     key: 'gamedigId',
   },
   {
-    title: $i18n.t('pages.games.table.etiId'),
+    title: $i18n.t('pages.gamesAdmin.table.etiId'),
     key: 'etiId',
   },
 ]
@@ -163,8 +167,8 @@ const onMergeSelected = () => {
   if (!game1 || !game2) return
 
   mergeDialogData.value = {
-    title: $i18n.t('pages.games.merge.title'),
-    message: $i18n.t('pages.games.merge.message', {
+    title: $i18n.t('pages.gamesAdmin.merge.title'),
+    message: $i18n.t('pages.gamesAdmin.merge.message', {
       game1: game1.name,
       game2: game2.name,
     }),
