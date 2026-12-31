@@ -7,8 +7,9 @@ livestream, with an admin area for all of it.
 ## Run a LAN party
 
 One machine in the LAN runs everything with Docker ([Docker Desktop](https://www.docker.com/products/docker-desktop/)
-on Windows and macOS, Docker Engine with the compose plugin on Linux). The attendees open one address,
-`http://<address of that machine>`, in their browser.
+on Windows and macOS, Docker Engine with the compose plugin on Linux, x86-64 or ARM64 like a Raspberry Pi with a 64-bit
+system). It needs Docker Compose 2.23.1 or newer, which `docker compose version` shows; an older one rejects the
+`docker-compose.yml`. The attendees open one address, `http://<address of that machine>`, in their browser.
 
 ### First start
 
@@ -23,16 +24,18 @@ docker compose up -d
 
 ```powershell
 # Windows (PowerShell)
+[Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 Invoke-WebRequest -UseBasicParsing https://raw.githubusercontent.com/MrWook/LanLoft/main/setup.ps1 -OutFile setup.ps1
 powershell -ExecutionPolicy Bypass -File setup.ps1
 docker compose up -d
 ```
 
 The setup script downloads `docker-compose.yml` and `.env.example`, writes a `.env` with fresh secrets and prints the
-address to open and the first password of `admin`. Running it again keeps what is set. `docker compose up -d` pulls the
-images; MariaDB creates the database on its first start, and the backend waits for it, migrates it and fills it with the
-defaults (menu, permissions, settings, an admin). Log in as `admin` with that password; the first login asks for a new
-one. `docker compose logs -f backend` shows what the backend does.
+address to open and the first password of `admin` (the first line of the Windows block lets an older PowerShell reach
+GitHub). Running it again keeps what is set and no longer prints the password, which only holds until the first login.
+`docker compose up -d` pulls the images; MariaDB creates the database on its first start, and the backend waits for it,
+migrates it and fills it with the defaults (menu, permissions, settings, an admin). Log in as `admin` with that
+password; the first login asks for a new one. `docker compose logs -f backend` shows what the backend does.
 
 Without the script, copy `.env.example` to `.env` and fill in the secrets yourself, see the comments in it.
 
@@ -40,10 +43,13 @@ Without the script, copy `.env.example` to `.env` and fill in the secrets yourse
 
 - **Give the machine a fixed address** in the LAN (a static IP or a DHCP reservation in the router), since the
   attendees and their ETI clients use that address all weekend.
-- **Open the port** in the machine's firewall: 80, or `LANLOFT_PORT` in `.env` when 80 is taken. On Windows, allow
-  Docker Desktop through the Windows Defender Firewall for private networks. Nothing else has to be reachable: the
-  proxy in front passes `/api` and `/public` to the backend and the rest to the frontend, and MariaDB is published on
-  `127.0.0.1` only.
+- **Open the port** in the machine's firewall: 80, or `LANLOFT_PORT` in `.env` when 80 is taken, e.g. `8080`; the
+  attendees then open `http://<address>:8080`. On Windows, IIS or another service of the system often holds 80, so
+  `docker compose up` fails with "ports are not available"; allow Docker Desktop through the Windows Defender Firewall
+  for private networks. Nothing else has to be reachable: the proxy in front passes `/api` and `/public` to the backend
+  and the rest to the frontend, and MariaDB has no port on the machine at all.
+- **Set up the party** after the first login: under Admin → Settings its name, dates, language and time zone (German
+  and `Europe/Berlin` until changed), and the rules on the rules page, which start out in German.
 - **Pull the images at home** with `docker compose pull`, in case the party has no internet. Once pulled, LanLoft needs
   none.
 

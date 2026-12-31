@@ -50,16 +50,14 @@ services:
       MYSQL_DATABASE: "lanloft"
       MYSQL_USER: "lanloft"
       MYSQL_PASSWORD: ${MYSQL_PASSWORD:?run setup.sh or setup.ps1, or set it in .env, see .env.example}
-    # only for the host itself, the backend reaches it through the network
-    ports:
-      - 127.0.0.1:3306:3306
-    # the first start initializes the database before it takes connections, the backend waits for that
+    # the first start initializes the database before it takes connections, the backend waits for that; the retries
+    # leave a slow machine a few minutes for it
     healthcheck:
       test: ['CMD', 'healthcheck.sh', '--connect', '--innodb_initialized']
       start_period: 30s
       interval: 10s
       timeout: 5s
-      retries: 3
+      retries: 10
     networks:
       - lanloft
   frontend:

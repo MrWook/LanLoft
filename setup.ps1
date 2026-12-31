@@ -3,6 +3,8 @@
 # never changes the passwords MariaDB was created with. Run it with
 #   powershell -ExecutionPolicy Bypass -File setup.ps1
 $ErrorActionPreference = 'Stop'
+# Windows PowerShell 5.1 may still offer only TLS 1.0, which GitHub refuses
+[Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 
 $repositoryUrl = 'https://raw.githubusercontent.com/MrWook/LanLoft/main'
 
@@ -24,12 +26,14 @@ function New-RandomHex([int] $length) {
   return -join ($bytes | ForEach-Object { $_.ToString('x2') })
 }
 
+# the password only holds until the first login changes it, so it is shown only when this run sets it
+$adminPassword = if ((Get-Content .env) -contains 'ADMIN_INITIAL_PASSWORD=') { New-RandomHex 8 } else { '' }
 # fills in only the secrets that are still empty
 $secrets = @{
   'MYSQL_ROOT_PASSWORD=' = New-RandomHex 32
   'MYSQL_PASSWORD=' = New-RandomHex 32
   'JWT_SECRET=' = New-RandomHex 32
-  'ADMIN_INITIAL_PASSWORD=' = New-RandomHex 8
+  'ADMIN_INITIAL_PASSWORD=' = $adminPassword
 }
 $lines = Get-Content .env | ForEach-Object {
   if ($secrets.ContainsKey($_)) { $_ + $secrets[$_] } else { $_ }
@@ -40,9 +44,11 @@ $lines = Get-Content .env | ForEach-Object {
 $values = @{}
 Get-Content .env | Where-Object { $_ -match '^([A-Z_]+)=(.*)$' } | ForEach-Object { $values[$Matches[1]] = $Matches[2] }
 $port = if ($values['LANLOFT_PORT']) { $values['LANLOFT_PORT'] } else { '80' }
-$address = (Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue |
-  Where-Object { $_.IPAddress -notlike '127.*' -and $_.IPAddress -notlike '169.254.*' -and $_.InterfaceAlias -notlike 'vEthernet*' } |
-  Select-Object -First 1).IPAddress
+# the adapter with a default gateway, as a VPN or a virtual machine brings adapters of its own
+$address = (Get-NetIPConfiguration -ErrorAction SilentlyContinue |
+  Where-Object { $_.IPv4DefaultGateway -and $_.NetAdapter.Status -eq 'Up' } |
+  Select-Object -First 1).IPv4Address.IPAddress |
+  Select-Object -First 1
 if (-not $address) { $address = '<address of this machine>' }
 $url = "http://$address"
 if ($port -ne '80') { $url = "${url}:$port" }
@@ -50,5 +56,10 @@ if ($port -ne '80') { $url = "${url}:$port" }
 Write-Host ''
 Write-Host 'The .env is ready. Next:'
 Write-Host '  docker compose up -d'
-Write-Host "Then open $url and log in as admin with the ADMIN_INITIAL_PASSWORD from .env"
-Write-Host "($($values['ADMIN_INITIAL_PASSWORD'])). The first login asks for a new password."
+if ($adminPassword) {
+  Write-Host "Then open $url and log in as admin with the password $adminPassword"
+  Write-Host '(ADMIN_INITIAL_PASSWORD in .env). The first login asks for a new one.'
+} else {
+  Write-Host "Then open $url. The ADMIN_INITIAL_PASSWORD in .env only works until the first login of admin"
+  Write-Host 'changes it, and only on an empty database.'
+}

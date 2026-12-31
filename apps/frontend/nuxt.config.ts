@@ -93,9 +93,9 @@ export default defineNuxtConfig({
     manifest,
     workbox: {
       navigateFallback: '/',
-      // behind the proxy of docker-compose.yml the backend shares the origin, so opening a download or the
-      // swagger UI must reach it instead of the cached app
-      navigateFallbackDenylist: [/^\/api\//, /^\/public\//, /^\/documentation/],
+      // behind the proxy of docker-compose.yml the backend shares the origin, so opening a download must reach it
+      // instead of the cached app
+      navigateFallbackDenylist: [/^\/api\//, /^\/public\//],
     },
   },
 })

@@ -22,7 +22,12 @@ random_hex() {
   od -An -tx1 -N"$1" /dev/urandom | tr -d ' \n'
 }
 
-admin_password=$(random_hex 8)
+# the password only holds until the first login changes it, so it is shown only when this run sets it
+if grep -qx 'ADMIN_INITIAL_PASSWORD=' .env; then
+  admin_password=$(random_hex 8)
+else
+  admin_password=
+fi
 # fills in only the secrets that are still empty
 awk \
   -v mysql_root_password="$(random_hex 32)" \
@@ -40,7 +45,17 @@ chmod 600 .env
 
 port=$(sed -n 's/^LANLOFT_PORT=//p' .env)
 port=${port:-80}
-address=$( (hostname -I 2>/dev/null || ipconfig getifaddr en0 2>/dev/null || true) | awk '{ print $1 }')
+# the address of the interface the default route goes through, as hostname -I may list a docker bridge first
+lan_address() {
+  ip -4 route get 1.1.1.1 2>/dev/null | sed -n 's/.* src \([0-9.]*\).*/\1/p'
+  interface=$(route -n get default 2>/dev/null | awk '/interface:/ { print $2 }')
+  if [ -n "$interface" ]; then
+    ipconfig getifaddr "$interface" 2>/dev/null
+  fi
+  hostname -I 2>/dev/null | awk '{ print $1 }'
+  ipconfig getifaddr en0 2>/dev/null
+}
+address=$(lan_address | grep -m1 . || true)
 url="http://${address:-<address of this machine>}"
 if [ "$port" != 80 ]; then
   url="$url:$port"
@@ -49,5 +64,10 @@ fi
 echo
 echo "The .env is ready. Next:"
 echo "  docker compose up -d"
-echo "Then open $url and log in as admin with the ADMIN_INITIAL_PASSWORD from .env"
-echo "($(sed -n 's/^ADMIN_INITIAL_PASSWORD=//p' .env)). The first login asks for a new password."
+if [ -n "$admin_password" ]; then
+  echo "Then open $url and log in as admin with the password $admin_password"
+  echo "(ADMIN_INITIAL_PASSWORD in .env). The first login asks for a new one."
+else
+  echo "Then open $url. The ADMIN_INITIAL_PASSWORD in .env only works until the first login of admin"
+  echo "changes it, and only on an empty database."
+fi
