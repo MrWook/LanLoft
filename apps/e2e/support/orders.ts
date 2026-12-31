@@ -248,7 +248,7 @@ export const topUp = async (
 }
 
 // Pays out what is left on the user's balance: a user with money on it can't be deleted. Comes after
-// removeOrderLeftovers, since deleting an order paid from the balance gives the money back. Needs the admin session.
+// removeOrderLeftovers, since deleting an open order paid from the balance gives the money back. Needs the admin session.
 export const payOut = async (request: APIRequestContext, userId: number) => {
   const response = await request.get(apiUrl(`${balancePath}/${userId}`))
   expect(response.status()).toBe(200)
