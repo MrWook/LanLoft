@@ -5,6 +5,7 @@ import { removeOrderQuerySchema } from '@repo/shared/src/api/admin/orders/adminO
 import { orderParamsSchema } from '@repo/shared/src/api/general/orders/placeOrder.schema'
 import OrdersRepository from '../../../db/repository/Orders'
 import requireRequestUser from '../../gaming/tournaments/helper/requireRequestUser'
+import { auditRequest } from '../../../services/auditLog/auditContext'
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   const schema = {
@@ -31,6 +32,10 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       // the refund of a charge on the balance is booked by the staff user
       const user = requireRequestUser(fastify, request, 'ordersAdminRemove')
 
+      // A delete has no body, so without this the row would not say that the stock went back as well.
+      if (request.query.restock === true) {
+        auditRequest(request, { change: { restock: true } })
+      }
       const isRemoved = await new OrdersRepository(fastify.db).remove(
         request.params.id,
         new Date(),

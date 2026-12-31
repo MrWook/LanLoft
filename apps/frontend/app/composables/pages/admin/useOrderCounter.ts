@@ -81,12 +81,20 @@ export default function useOrderCounter() {
   }
 
   // A sale undone at once is deleted with the remove of an order, its items back on the shelf
-  const apiUndoSale = async (id: number) => {
+  // onGone hears of a sale that no longer exists (another till or the orders page removed it), so the counter drops an
+  // undo that can never succeed; the toast still says why.
+  const apiUndoSale = async (id: number, onGone?: () => void) => {
     const query: RemoveOrderQuery = { restock: true }
     return await useApiCall<EmptyPayload>(
       `/admin/orders/${id}`,
       { method: 'delete', query },
       `${messagePath}.undoSale`,
+      (code) => {
+        if (code === 'notFound') {
+          onGone?.()
+        }
+        return false
+      },
     )
   }
 

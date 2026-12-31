@@ -16,7 +16,7 @@ Other), describe the problem and click **Send request**. The category is require
 
 1. Open **Party → Help desk** and look at **Open requests**. Each one shows the attendee's seat.
 2. Click **Take it**, so the others know you're on it. **Hand back** if you can't solve it. Handing back or closing a
-   request someone else took asks first and names them.
+   request someone else took asks first and names them, and so does **Close and add to FAQ**.
 3. Click **Close** when it's solved.
 
 If the answer helps others too, click **Close and add to FAQ** instead. Write the question and the answer: they go to

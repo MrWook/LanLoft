@@ -11,9 +11,11 @@
       aria-live="polite"
       data-testid="order-cart-bar-summary"
     >
-      {{ $t('pages.orders.cartBar.summary', { count }) }}
-      ·
-      <strong>{{ $n(cartTotal(rows) / 100, 'currency') }}</strong>
+      <template v-if="isAnnounced">
+        {{ $t('pages.orders.cartBar.summary', { count }) }}
+        ·
+        <strong>{{ $n(cartTotal(rows) / 100, 'currency') }}</strong>
+      </template>
     </span>
     <VBtn
       color="primary"
@@ -38,6 +40,13 @@ defineEmits<{
   // The attendee wants to see the cart, which sits above the offer.
   show: []
 }>()
+
+// The bar appears with the first add, and a screen reader announces only what changes in a live region that is
+// already there, so the region comes up empty and gets its text once it is mounted.
+const isAnnounced = ref(false)
+onMounted(() => {
+  isAnnounced.value = true
+})
 
 // The pieces in the cart, so two colas count as two.
 const count = computed(() =>

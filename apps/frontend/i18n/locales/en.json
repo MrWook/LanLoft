@@ -2436,8 +2436,8 @@
       "loginInvalid": "User or password incorrect.",
       "passwordChangeInvalid": "The passwords do not match.",
       "passwordToWeak": "The password is too weak.",
-      "superUserDelete": "You cannot delete the superuser.",
-      "superUserChange": "You cannot change certain data of the superuser.",
+      "superUserDelete": "You cannot delete a super user.",
+      "superUserChange": "You cannot change certain data of a super user.",
       "routeConfigNotFound": "The route configuration was not found.",
       "userNotFound": "The user was not found.",
       "fileAlreadyExists": "A file with this name already exists.",
@@ -2619,6 +2619,7 @@
   },
   "copiedToClipboard": "Copied to clipboard",
   "copyFailed": "Copying did not work, please select the text and copy it by hand.",
+  "pageNoLongerAllowed": "This page is no longer available to you, so you are back on the home page.",
   "errorPage": {
     "status": "Error {code}",
     "toHome": "Go to the home page",

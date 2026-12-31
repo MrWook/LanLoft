@@ -4,6 +4,7 @@ import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.sc
 import usePermissions from '~/composables/usePermissions'
 import useSettings from '~/composables/useSettings'
 import useUser from '~/composables/useUser'
+import useToast from '~/composables/utils/useToast'
 import settingsAndPermissions from './settingsAndPermissions.client'
 
 vi.mock('~/composables/useSettings', () => ({ default: vi.fn() }))
@@ -17,6 +18,7 @@ describe('settingsAndPermissions plugin', () => {
   const user = ref({ isLoggedIn: true })
   const listeners = new Map<LiveUpdateTopic, () => void>()
   const nuxtApp = {
+    $i18n: { t: (key: string) => key },
     $liveUpdates: {
       subscribe: (topic: LiveUpdateTopic, listener: () => void) => {
         listeners.set(topic, listener)
@@ -78,6 +80,7 @@ describe('settingsAndPermissions plugin', () => {
 
     expect(checkIfRouteIsAllowed).toHaveBeenCalledWith('/admin/games')
     expect(navigateTo).toHaveBeenCalledWith('/')
+    expect(useToast().message.value).toBe('pageNoLongerAllowed')
   })
 
   it('should send the viewer away once the open page is switched off in the settings', async () => {
@@ -95,6 +98,7 @@ describe('settingsAndPermissions plugin', () => {
     await flushPromises()
 
     expect(navigateTo).not.toHaveBeenCalled()
+    expect(useToast().active.value).toBe(false)
   })
 
   it('should check the route only after the reload has finished', async () => {

@@ -791,7 +791,10 @@ describe('AdminOrderCounter', () => {
           await userEvent.click(await screen.findByTestId('counter-sale-undo'))
           await flushPromises()
 
-          expect(apiUndoSale).toHaveBeenCalledExactlyOnceWith(30)
+          expect(apiUndoSale).toHaveBeenCalledExactlyOnceWith(
+            30,
+            expect.any(Function),
+          )
           expect(screen.getAllByTestId('order-cart-row')).toHaveLength(1)
           // for the scan, after the sale and after the sale was undone
           expect(apiAccount).toHaveBeenCalledTimes(3)
@@ -810,6 +813,26 @@ describe('AdminOrderCounter', () => {
           expect(screen.getByTestId('order-cart-row')).toHaveTextContent(
             'Chips',
           )
+        })
+
+        it('should drop the undo of a sale that is already gone', async () => {
+          grantPermissions(...canSell, 'ordersAdminRemove')
+          apiUndoSale.mockImplementation(
+            async (_id: number, onGone?: () => void) => {
+              onGone?.()
+              return null
+            },
+          )
+          await sellCola()
+
+          await userEvent.click(await screen.findByTestId('counter-sale-undo'))
+          await flushPromises()
+
+          // jsdom never ends the snackbar's fade, so its emptied text shows that the sale was dropped
+          expect(screen.getByTestId('counter-sale-sold')).not.toHaveTextContent(
+            `${counter}.sold`,
+          )
+          expect(screen.getByTestId('counter-sale-empty')).toBeInTheDocument()
         })
 
         it('should keep the cart empty when the undo fails', async () => {

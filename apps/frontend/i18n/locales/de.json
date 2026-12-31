@@ -959,9 +959,9 @@
         "none": "Niemand freigegeben: Die Auswahl war schon freigegeben oder entfernt."
       },
       "rejectSelected": "Auswahl ablehnen",
-      "rejectSelectedConfirm": "{count} Anmeldung ablehnen? Das Konto wird gelöscht. | {count} Anmeldungen ablehnen? Die Konten werden gelöscht.",
+      "rejectSelectedConfirm": "{count} Registrierung ablehnen? Das Konto wird gelöscht. | {count} Registrierungen ablehnen? Die Konten werden gelöscht.",
       "rejectMessage": {
-        "rejected": "{count} Anmeldung abgelehnt. | {count} Anmeldungen abgelehnt."
+        "rejected": "{count} Registrierung abgelehnt. | {count} Registrierungen abgelehnt."
       },
       "header": "Benutzer",
       "table": {
@@ -989,7 +989,7 @@
       },
       "superUser": "Superuser",
       "deleteConfirm": "„{name}“ löschen? Sitzplatz, Teamplätze, Gesuche, Stimmen in Abstimmungen, Karte, Beiträge am Schwarzen Brett, Hilfeanfragen und Teilnahmen an Sammelbestellungen gehen mit dem Konto; Bestellungen, Zahlungen und Dienste bleiben ohne Namen. Um die Person nur auszusperren, setze den Status stattdessen auf Gesperrt.",
-      "rejectConfirm": "Die Anmeldung von „{name}“ ablehnen? Das Konto wird gelöscht."
+      "rejectConfirm": "Die Registrierung von „{name}“ ablehnen? Das Konto wird gelöscht."
     },
     "permissionGroups": {
       "header": "Berechtigungsgruppen",
@@ -1001,7 +1001,7 @@
         "content": "Regeln, Seiten, Downloads, Dateien, Spielinformationen und Spiele.",
         "tournaments": "Turniere.",
         "orders": "Bestellungen, Katalog, Guthaben und Sammelbestellungen.",
-        "entrance": "Einlass: Anwesenheit, Anmeldungen freigeben und Plätze zuweisen.",
+        "entrance": "Einlass: Anwesenheit, Registrierungen freigeben und Plätze zuweisen.",
         "servers": "Game-Server und die Meldungen, wenn einer ausfällt."
       },
       "table": {
@@ -1082,8 +1082,8 @@
         "usersCreate": "Benutzer hinzufügen",
         "usersEdit": "Benutzer bearbeiten",
         "usersDelete": "Benutzer löschen",
-        "usersApprove": "Anmeldungen freigeben",
-        "usersPendingCount": "Offene Anmeldungen zählen",
+        "usersApprove": "Registrierungen freigeben",
+        "usersPendingCount": "Offene Registrierungen zählen",
         "attendanceList": "Anwesenheit ansehen",
         "attendanceUpdate": "Bezahlt und eingecheckt setzen",
         "gameInformationCreate": "Spielinformationen hinzufügen",
@@ -1572,7 +1572,7 @@
     "attendees": {
       "header": "Teilnehmer",
       "search": "Nach Name, Clan-Tag, Handle, Platz oder Spiel suchen",
-      "noAttendees": "Noch hat sich niemand angemeldet.",
+      "noAttendees": "Noch hat sich niemand registriert.",
       "noMatch": "Niemand passt zur Suche.",
       "copied": "Handle kopiert.",
       "copyHandle": "{platform}-Handle kopieren",
@@ -1995,7 +1995,7 @@
       "notFound": "Diese Party gibt es nicht.",
       "back": "Zurück zum Rückblick",
       "attendees": "Teilnehmer",
-      "registered": "Angemeldet",
+      "registered": "Registriert",
       "checkedIn": "Eingecheckt",
       "topGames": "Gespielt zum Ende der Party",
       "topGamesLive": "Gerade gespielt",
@@ -2619,6 +2619,7 @@
   },
   "copiedToClipboard": "In die Zwischenablage kopiert",
   "copyFailed": "Das Kopieren hat nicht geklappt, bitte markiere den Text und kopiere ihn von Hand.",
+  "pageNoLongerAllowed": "Diese Seite steht dir nicht mehr zur Verfügung, deshalb bist du wieder auf der Startseite.",
   "errorPage": {
     "status": "Fehler {code}",
     "toHome": "Zur Startseite",

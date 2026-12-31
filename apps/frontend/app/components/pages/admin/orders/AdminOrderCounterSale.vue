@@ -291,7 +291,10 @@ const onUndo = async () => {
   }
   isUndoing.value = true
   try {
-    const isUndone = await $counter.apiUndoSale(sale.id)
+    const isUndone = await $counter.apiUndoSale(sale.id, () => {
+      isUndoOpen.value = false
+      lastSale.value = null
+    })
     if (!isUndone) {
       return
     }

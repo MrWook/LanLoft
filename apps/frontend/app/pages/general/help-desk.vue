@@ -89,6 +89,7 @@
       v-if="faqTicket"
       v-model="isFaqDialogOpen"
       :ticket-text="faqTicket.text"
+      :claimer="otherClaimer(faqTicket)"
       :is-loading="isAddingToFaq"
       @save="onCloseToFaq"
     />

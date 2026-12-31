@@ -204,6 +204,28 @@ describe('DialogTimetableEvent', () => {
     expect(screen.getByLabelText('end')).toHaveValue('2026-10-16T19:00:00.000Z')
   })
 
+  // the picker offers the party days only, so an hour after a late start on the last day would be no choice of it
+  it('should stop the end it fills in at the last time of the last party day', async () => {
+    mockTimetable()
+    renderDialog()
+
+    await userEvent.click(screen.getByLabelText('start'))
+    // 23:30 in Berlin on the last party day, the end an hour later would be past midnight
+    await userEvent.paste('2026-10-18T21:30:00.000Z')
+
+    expect(screen.getByLabelText('end')).toHaveValue('2026-10-18T21:45:00.000Z')
+  })
+
+  it('should leave the end empty for a start at the last time of the party', async () => {
+    mockTimetable()
+    renderDialog()
+
+    await userEvent.click(screen.getByLabelText('start'))
+    await userEvent.paste('2026-10-18T21:45:00.000Z')
+
+    expect(screen.getByLabelText('end')).toHaveValue('')
+  })
+
   it('should keep an end that is set when the start changes', async () => {
     mockTimetable()
     renderDialog(event)

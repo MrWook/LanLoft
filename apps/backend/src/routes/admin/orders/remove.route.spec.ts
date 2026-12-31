@@ -3,6 +3,7 @@ import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.sc
 import OrdersRepository from '../../../db/repository/Orders'
 import {
   ATTENDEE,
+  captureAudits,
   injectAs,
   routeConfigsOf,
 } from '../../../../tests/tournament/routeHarness'
@@ -55,6 +56,36 @@ describe('DELETE /admin/orders/:id', () => {
       ATTENDEE.userId,
       true,
     )
+  })
+
+  it('should audit the restock, since a delete has no body', async () => {
+    vi.spyOn(OrdersRepository.prototype, 'remove').mockResolvedValue(true)
+    const { audits, prepare } = captureAudits()
+
+    await injectAs(
+      removeRoute,
+      { method: 'DELETE', url: '/tournaments/4?restock=true' },
+      ATTENDEE,
+      '/tournaments',
+      prepare,
+    )
+
+    expect(audits[0]?.change).toEqual({ restock: true })
+  })
+
+  it('should add nothing to the audit for a plain remove', async () => {
+    vi.spyOn(OrdersRepository.prototype, 'remove').mockResolvedValue(true)
+    const { audits, prepare } = captureAudits()
+
+    await injectAs(
+      removeRoute,
+      { method: 'DELETE', url: '/tournaments/4' },
+      ATTENDEE,
+      '/tournaments',
+      prepare,
+    )
+
+    expect(audits[0]?.change).toBeUndefined()
   })
 
   it('should reject a restock that is no boolean', async () => {

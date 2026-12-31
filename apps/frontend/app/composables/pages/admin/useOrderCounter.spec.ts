@@ -73,6 +73,7 @@ const requests: [string, (counter: Counter) => unknown, unknown[]][] = [
       '/admin/orders/30',
       { method: 'delete', query: { restock: true } },
       `${messages}.undoSale`,
+      expect.any(Function),
     ],
   ],
 ]
@@ -101,6 +102,19 @@ describe('useOrderCounter', () => {
       expect(await request(useOrderCounter())).toBeNull()
     },
   )
+
+  // a sale another till already removed can never be undone, so the counter drops its undo; the toast still tells why
+  it('should tell of a sale that is gone and keep the toast', async () => {
+    vi.mocked(useApiCall).mockResolvedValue(null)
+    const onGone = vi.fn()
+    await useOrderCounter().apiUndoSale(30, onGone)
+    const onError = vi.mocked(useApiCall).mock.lastCall![3]!
+
+    expect(onError('internalServerError')).toBe(false)
+    expect(onGone).not.toHaveBeenCalled()
+    expect(onError('notFound')).toBe(false)
+    expect(onGone).toHaveBeenCalledOnce()
+  })
 
   // a reader or a person may type the uid with colons, which must not end the path segment
   it('should encode the uid of a card into the path', async () => {

@@ -216,9 +216,15 @@ const isRestoreOpen = ref(false)
 
 const isRetrying = ref(false)
 const retry = async () => {
+  if (isRetrying.value) {
+    return
+  }
   isRetrying.value = true
-  await props.reloadVersion()
-  isRetrying.value = false
+  try {
+    await props.reloadVersion()
+  } finally {
+    isRetrying.value = false
+  }
 }
 
 // The backend answers latest as null when it could not ask for the newest release.

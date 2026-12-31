@@ -96,7 +96,9 @@ describe('DialogRestaurant', () => {
         _body: unknown,
         onError: (code: unknown) => boolean,
       ) => {
-        expect(onError('restaurantChanged')).toBe(false)
+        // the alert says why, so the toast is left out; any other refusal still toasts
+        expect(onError('internalServerError')).toBe(false)
+        expect(onError('restaurantChanged')).toBe(true)
         return false
       },
     )

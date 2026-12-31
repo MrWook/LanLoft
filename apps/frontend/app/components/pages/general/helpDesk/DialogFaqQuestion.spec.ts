@@ -9,9 +9,9 @@ import DialogFaqQuestion from './DialogFaqQuestion.vue'
 
 const labels = 'pages.helpDesk.faqDialog'
 
-const renderDialog = (ticketText: string) =>
+const renderDialog = (ticketText: string, claimer?: string) =>
   renderComponent(DialogFaqQuestion, {
-    props: { modelValue: true, ticketText },
+    props: { modelValue: true, ticketText, claimer },
   })
 
 const getQuestion = () => screen.getByLabelText(`${labels}.question`)
@@ -24,6 +24,21 @@ const submit = async () => {
 }
 
 describe('DialogFaqQuestion', () => {
+  // closing someone else's ticket from here ends their way to the seat as well, as the plain close dialog says
+  it('names another helper who holds the ticket', () => {
+    renderDialog('Beamer flackert', 'Bea')
+
+    expect(screen.getByTestId('faq-question-claimer')).toHaveTextContent(
+      'pages.helpDesk.claimedByOther',
+    )
+  })
+
+  it('names no helper for an own or an open ticket', () => {
+    renderDialog('Beamer flackert')
+
+    expect(screen.queryByTestId('faq-question-claimer')).not.toBeInTheDocument()
+  })
+
   it('prefills the question with the text of the ticket in one line', async () => {
     renderDialog('Kein\nInternet  am Platz')
 

@@ -27,7 +27,11 @@ export default function useLanLoftVersion(): {
     if (!isAllowed) {
       return
     }
-    version.value = { status: 'loading' }
+    // A retry keeps the failed state until the answer arrives, so its button stays where it is, with the focus on it,
+    // as the retry of LoadFailed does.
+    if (version.value.status !== 'error') {
+      version.value = { status: 'loading' }
+    }
     const payload = await useApiCall<VersionPayloadSchema>(
       '/admin/settings/version',
       { method: 'get' },

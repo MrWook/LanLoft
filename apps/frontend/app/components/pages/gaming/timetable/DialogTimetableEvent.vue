@@ -53,6 +53,8 @@ import useFormRules from '~/composables/utils/useFormRules'
 import type { LayoutWidgetFormProps } from '~/components/layout/Widget/layoutWidgetForm.props'
 import useModelWrapper from '~/composables/utils/useModelWrapper'
 import useSettings from '~/composables/useSettings'
+import useTimeZone from '~/composables/useTimeZone'
+import { fromWallClock } from '~/utils/wallClock'
 import useTimetable from '~/composables/pages/gaming/useTimetable'
 import type { TimetableEntry } from '@repo/shared/src/api/gaming/timetable/listTimetable.schema'
 
@@ -101,6 +103,9 @@ const resetForm = () => {
 
 // An entry usually lasts about an hour, so the end follows the first start until it is set, and an end before the start
 // is told at the field rather than by the server's refusal.
+// An hour after a late start on the last party day would fall on a day the picker does not offer, so such an end stops
+// at the last time of that day (23:45 in the party's zone), and a start at that time leaves the end to be chosen.
+const { timeZone } = useTimeZone()
 watch(
   () => model.value.start,
   (newStart) => {
@@ -108,7 +113,13 @@ watch(
     if (model.value.end || Number.isNaN(startTime)) {
       return
     }
-    model.value.end = new Date(startTime + 60 * 60 * 1000).toISOString()
+    const lastDay = end.value.toISOString().slice(0, 10)
+    const latestEnd = fromWallClock(`${lastDay} 23:45`, timeZone.value)
+    const endTime = Math.min(startTime + 60 * 60 * 1000, latestEnd.getTime())
+    if (endTime <= startTime) {
+      return
+    }
+    model.value.end = new Date(endTime).toISOString()
   },
 )
 const ruleEndAfterStart = (endValue: string | undefined) => {

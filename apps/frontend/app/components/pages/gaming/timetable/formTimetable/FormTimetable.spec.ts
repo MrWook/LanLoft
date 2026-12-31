@@ -6,12 +6,13 @@ import userEvent from '@testing-library/user-event'
 import renderComponent from '~~/tests/utils/renderComponent'
 import useSettings from '~/composables/useSettings'
 import { Language } from '~/types'
+import { fromWallClock } from '~/utils/wallClock'
 import type { TimetableEvent } from './formTimetable.props'
 import FormTimetable from './FormTimetable.vue'
 
-// The times in Berlin, the zone of the party, which is two hours ahead of UTC in October
-const berlin = (wallClock: string) =>
-  new Date(Date.parse(`${wallClock.replace(' ', 'T')}Z`) - 2 * 60 * 60 * 1000)
+// The times in Berlin, the zone of the party, with the offset of their own date: two hours ahead of UTC in October,
+// one in December
+const berlin = (wallClock: string) => fromWallClock(wallClock, 'Europe/Berlin')
 
 const events: TimetableEvent[] = [
   {

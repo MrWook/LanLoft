@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest'
+import { nextTick } from 'vue'
 import { screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { OrderLineKind } from '@repo/shared/src/api/general/orders/orderTypes'
@@ -39,8 +40,20 @@ const renderBar = (rows: readonly CartRow[] = [cola, menu]) =>
   })
 
 describe('OrderCartBar', () => {
-  it('should count the pieces and show the total', () => {
+  // the region is there before its text, so the first add is announced as well
+  it('should mount the live region empty and fill it right after', async () => {
     renderBar()
+
+    const summary = screen.getByTestId('order-cart-bar-summary')
+    expect(summary).toHaveAttribute('aria-live', 'polite')
+    expect(summary).toBeEmptyDOMElement()
+    await nextTick()
+    expect(summary).toHaveTextContent('pages.orders.cartBar.summary')
+  })
+
+  it('should count the pieces and show the total', async () => {
+    renderBar()
+    await nextTick()
 
     const summary = screen.getByTestId('order-cart-bar-summary')
     expect(summary).toHaveTextContent(
@@ -52,6 +65,7 @@ describe('OrderCartBar', () => {
 
   it('should follow a changed cart', async () => {
     const view = renderBar([cola])
+    await nextTick()
 
     expect(screen.getByTestId('order-cart-bar-summary')).toHaveTextContent(
       'pages.orders.cartBar.summary {"count":2}',

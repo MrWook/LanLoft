@@ -7,6 +7,17 @@
     @save="onSave"
   >
     <template #default>
+      <!-- The helper who holds the ticket may already be on the way to the seat, as the close dialog says as well -->
+      <VAlert
+        v-if="claimer !== undefined"
+        type="info"
+        variant="tonal"
+        density="compact"
+        class="mb-4"
+        data-testid="faq-question-claimer"
+      >
+        {{ $t('pages.helpDesk.claimedByOther', { name: claimer }) }}
+      </VAlert>
       <VTextField
         v-model="question"
         name="question"
@@ -44,9 +55,14 @@ interface Props {
   modelValue: boolean
   ticketText: string
   isLoading?: boolean
+  // the name of another helper who holds the ticket
+  claimer?: string
 }
 
-const props = withDefaults(defineProps<Props>(), { isLoading: false })
+const props = withDefaults(defineProps<Props>(), {
+  isLoading: false,
+  claimer: undefined,
+})
 const $emit = defineEmits<{
   'update:modelValue': [isOpen: boolean]
   'save': [body: { question: string; answer: string }]

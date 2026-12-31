@@ -204,8 +204,8 @@ const onEdit = async () => {
     },
     (code) => {
       refusal.isChanged = code === 'restaurantChanged'
-      // The toast still says why the edit was refused.
-      return false
+      // The alert above the form says why the edit was refused, so a toast would only repeat it (as on the launcher).
+      return refusal.isChanged
     },
   )
   if (isEdited) {
