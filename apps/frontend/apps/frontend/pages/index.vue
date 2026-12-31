@@ -1,6 +1,9 @@
 <template>
   <div>
-    <template v-for="element in elements" :key="element.props.showMoreLink">
+    <template
+      v-for="(element, index) in elements"
+      :key="element.props.showMoreLink"
+    >
       <VCard
         v-if="checkIsPageActive(element.props.showMoreLink)"
         variant="plain"
@@ -8,9 +11,13 @@
         <component
           :is="element.component"
           v-bind="element.props"
-          class="mb-10"
+          class="mb-2"
         />
-        <VDivider thickness="5" />
+        <VDivider
+          v-if="index !== elements.length - 1"
+          thickness="5"
+          class="mb-2"
+        />
       </VCard>
     </template>
   </div>

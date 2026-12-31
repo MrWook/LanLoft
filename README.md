@@ -21,6 +21,5 @@ docker build -t lanloft-backend -f ./apps/backend/Dockerfile .
 
 run
 ```
-docker run -i --init -p 2999:2999 lanloft-frontend
-docker run -i --init -p 3000:3000 -e APP_ENV=stage lanloft-backend
+docker compose up -d
 ```

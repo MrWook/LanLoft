@@ -15,10 +15,14 @@
       cols="12"
       class="entry-row"
     >
-      <LayoutWidget :enable-header="false">
+      <LayoutWidget
+        :enable-header="false"
+        class="entry clickable"
+        @click="navigateToGame(row.slug)"
+      >
         <template #widget-content>
-          <VRow class="align-center entry clickable">
-            <VCol cols="10" @click="navigateToGame(row.slug)">
+          <VRow class="align-center">
+            <VCol cols="10">
               {{ row.name }}
             </VCol>
             <VCol

@@ -10,9 +10,9 @@
       />
     </VCol>
     <VCol v-for="row in dataFiltered" :key="row.id" cols="12" class="entry-row">
-      <LayoutWidget :enable-header="false">
+      <LayoutWidget :enable-header="false" class="entry">
         <template #widget-content>
-          <VRow class="align-center entry">
+          <VRow class="align-center">
             <VCol cols="10">{{ row.text }}</VCol>
             <VCol
               v-if="$rules.isAllowedToDelete.value"

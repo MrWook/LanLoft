@@ -19,6 +19,9 @@ export default defineNuxtPlugin((nuxtApp) => {
       VAutocomplete: {
         variant: 'underlined',
       },
+      VRow: {
+        dense: 'true',
+      },
     },
   })
 

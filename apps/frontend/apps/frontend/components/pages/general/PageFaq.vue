@@ -1,13 +1,16 @@
 <template>
   <VRow>
     <VCol cols="12" :lg="viewSize">
-      <LayoutWidget :enable-header="isPreview">
-        <template #widget-header-action>
-          <VBtn v-if="isPreview" nuxt :to="showMoreLink">
+      <LayoutWidget :enable-header="false">
+        <template #widget-content>
+          <VBtn
+            v-if="isPreview"
+            nuxt
+            :to="showMoreLink"
+            class="position-absolute right-0 mr-4"
+          >
             {{ $t('showMore') }}
           </VBtn>
-        </template>
-        <template #widget-content>
           <MarkdownView v-model="content" :max-height="useMaxHeight" />
         </template>
       </LayoutWidget>
