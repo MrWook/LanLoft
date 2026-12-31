@@ -8,7 +8,7 @@ export enum PlayingServiceEvent {
 
 // A machine whose ETI client didn't report for this long was switched off, crashed or closed the client, so it is no
 // longer listed as playing. A few report intervals, so a report that is late doesn't take it off the list
-export const PLAYING_STALE_MS = 480 * 60_000
+export const PLAYING_STALE_MS = 10 * 60_000
 
 // the reports since then are listed
 export const playingSeenSince = (now: Date) =>
