@@ -20,8 +20,11 @@ const searchKindTypebox = Type.Unsafe<SearchKind>(
   Type.String({ enum: [...SEARCH_KINDS] }),
 )
 
+// Shorter texts find too much to be of use
+export const SEARCH_TEXT_MIN_LENGTH = 2
+
 export const searchQuerystringSchema = Type.Object({
-  q: Type.String({ minLength: 2, maxLength: 100 }),
+  q: Type.String({ minLength: SEARCH_TEXT_MIN_LENGTH, maxLength: 100 }),
   language: Type.String({ maxLength: 4 }),
 })
 

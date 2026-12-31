@@ -155,6 +155,7 @@ const close = () => {
 }
 
 const open = (hit: SearchHit) => {
+  // The text stays on purpose, so a later focus shows the list again and the user can pick another hit.
   close()
   void navigateTo(hit.path)
 }

@@ -1,15 +1,14 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify'
-import type {
-  SearchPayload,
-  SearchQuerystringSchema,
+import {
+  SEARCH_TEXT_MIN_LENGTH,
+  type SearchPayload,
+  type SearchQuerystringSchema,
 } from '@repo/shared/src/api/search/search.schema'
 import MenuRepository from '../../db/repository/Menu'
 import holdsPermission from '../../fastify/plugins/authenticate/holdsPermission'
 import toLikePattern from './likePattern'
 import SEARCH_SOURCES from './sources'
 import { SEARCH_HITS_PER_SOURCE, type SearchQuery } from './types'
-
-export const SEARCH_TEXT_MIN_LENGTH = 2
 
 // The hits of every source the request may open: its menu entry is active and, for the pages whose routes need a
 // permission (attendees, board), the user holds it; the other pages are open to every visitor, a guest included.

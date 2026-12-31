@@ -1,13 +1,13 @@
 import { onScopeDispose } from 'vue'
-import type {
-  SearchPayload,
-  SearchQuerystringSchema,
+import {
+  SEARCH_TEXT_MIN_LENGTH,
+  type SearchPayload,
+  type SearchQuerystringSchema,
 } from '@repo/shared/src/api/search/search.schema'
 import useApiCall from '~/composables/utils/useApiCall'
 import useNewestRequest from '~/composables/utils/useNewestRequest'
 
 export const SEARCH_DEBOUNCE_MS = 300
-const MIN_LENGTH = 2
 
 // The text of the app bar's search field and what the server found for it. A request goes out once the text rests for
 // the debounce time, and only the answer for the latest text is kept.
@@ -44,7 +44,7 @@ const useGlobalSearch = () => {
   watch(text, (value) => {
     clearTimeout(timer)
     const query = (value ?? '').trim()
-    if (query.length < MIN_LENGTH) {
+    if (query.length < SEARCH_TEXT_MIN_LENGTH) {
       groups.value = []
       isLoading.value = false
       return
