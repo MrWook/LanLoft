@@ -512,6 +512,36 @@ describe('routes', () => {
       })
 
       const { id } = asAdmin.json<{ id: number }>()
+      const listAsAttendeeCookies = await attendeeCookie(2)
+      const listAsAttendee = await app.inject({
+        method: 'GET',
+        url: '/api/admin/screen/panels',
+        cookies: listAsAttendeeCookies,
+      })
+      const listAsAdminCookies = await attendeeCookie(admin)
+      const listAsAdmin = await app.inject({
+        method: 'GET',
+        url: '/api/admin/screen/panels',
+        cookies: listAsAdminCookies,
+      })
+      const publicList = await app.inject({
+        method: 'GET',
+        url: '/api/general/screen/panels',
+      })
+
+      expect(listAsAttendee.statusCode).toBe(403)
+      expect(
+        listAsAdmin
+          .json<{ panels: { id: number }[] }>()
+          .panels.map((entry) => entry.id),
+      ).toContain(id)
+      // the setting does not name the new panel yet, so a guest can't read the draft
+      expect(
+        publicList
+          .json<{ panels: { id: number }[] }>()
+          .panels.map((entry) => entry.id),
+      ).not.toContain(id)
+
       const removed = nextLiveUpdate()
       const removeAsAttendeeCookies = await attendeeCookie(2)
       const removeAsAttendee = await app.inject({

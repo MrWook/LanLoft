@@ -12,8 +12,12 @@ export const screenPanelSchema = Type.Object({
 })
 export type ScreenPanelItem = Static<typeof screenPanelSchema>
 
+// The public list holds only the panels the screenPanels setting names whose window has begun and not ended, so a
+// draft or a reveal still to come stays unread. nextShowFrom is the earliest start of a named panel still to come
+// (null without one), so the screen asks again then.
 export const listScreenPanelsPayloadSchema = Type.Object({
   panels: Type.Array(screenPanelSchema),
+  nextShowFrom: Type.Union([Type.String({ format: 'date-time' }), Type.Null()]),
 })
 export type ListScreenPanelsPayload = Static<
   typeof listScreenPanelsPayloadSchema

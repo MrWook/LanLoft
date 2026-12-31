@@ -124,9 +124,10 @@ A new panel does not show by itself: pick it in **Big screen panels** and save. 
 rotation as well. Archiving the party deletes the custom panels and their images. The panels have no permission of
 their own: whoever may change the settings adds, edits and deletes them.
 
-The panels are public: the big screen is logged out, so anyone who opens LanLoft's address can read every panel, its
-text, image and window, before its window starts and after it ended as well. Keep what only the hall may see, a
-password for instance, off a panel until the party starts, and delete it afterwards.
+The panels on show are public: the big screen is logged out, so anyone who opens LanLoft's address can read a panel
+picked in **Big screen panels**, its text, image and window, from the moment its window starts until it ends. A panel
+that is not picked, one whose window has not started yet and one whose window ended stay hidden; only the settings page
+lists them. Keep what only the hall may see, a password for instance, in a window that starts with the party.
 
 ![A custom panel with an image and a text](../../e2e/visual/__screenshots__/darwin/pages/screenCustomMixed.png)
 

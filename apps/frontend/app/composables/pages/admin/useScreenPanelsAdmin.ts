@@ -4,20 +4,18 @@ import type {
   EditScreenPanelBody,
   ScreenPanelImagePayload,
 } from '@repo/shared/src/api/admin/screen/editScreenPanel.schema'
-import type {
-  ListScreenPanelsPayload,
-  ScreenPanelItem,
-} from '@repo/shared/src/api/general/screen/screenPanels.schema'
+import type { ListAdminScreenPanelsPayload } from '@repo/shared/src/api/admin/screen/listScreenPanels.schema'
+import type { ScreenPanelItem } from '@repo/shared/src/api/general/screen/screenPanels.schema'
 
-// The custom panels of the big screen, edited in the big screen settings. The settings page lists them through the
-// public route the screen reads, as the admin sees nothing more of a panel than the screen does.
+// The custom panels of the big screen, edited in the big screen settings. The settings page lists every panel through
+// the admin route, drafts and ended ones included, while the screen's public route sends only the panels on show.
 export default function useScreenPanelsAdmin() {
   const apiBasePath = '/admin/screen/panels'
 
   // null when the request failed, so the list shown stays (useLastLoaded)
   const apiList = async (): Promise<ScreenPanelItem[] | null> => {
-    const response = await useApiCall<ListScreenPanelsPayload>(
-      '/general/screen/panels',
+    const response = await useApiCall<ListAdminScreenPanelsPayload>(
+      apiBasePath,
       {},
     )
     return response?.panels ?? null

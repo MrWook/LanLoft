@@ -665,6 +665,16 @@ const seedScreenPanels = async (db: MySql2Database) => {
       },
     ])
     .execute()
+  // The public list sends only the panels the setting names, so the rotation names all three after the built-in
+  // panels; the screenshots of the custom panels then pick one of them in the shared state.
+  await db
+    .update(settingsTable)
+    .set({
+      value:
+        'nowNext,announcement,tournaments,playing,custom:1,custom:2,custom:3',
+    })
+    .where(eq(settingsTable.name, 'screenPanels'))
+    .execute()
 }
 
 // A member of an example team: a guest by name or a user by username

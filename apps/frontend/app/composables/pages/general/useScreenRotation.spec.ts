@@ -289,24 +289,9 @@ describe('parseScreenPanels', () => {
     },
   )
 
-  it('should keep the custom panels the list knows', () => {
-    expect(
-      parseScreenPanels('custom:3,playing,custom:4', new Set([3])),
-    ).toEqual(['custom:3', 'playing'])
-  })
-
-  it('should keep every custom panel without a list to check against', () => {
+  it('should keep every custom panel with a whole number as its id', () => {
     expect(parseScreenPanels('custom:3,custom:x,custom:3')).toEqual([
       'custom:3',
-    ])
-  })
-
-  it('should fall back to the default when the list knows none of the custom panels', () => {
-    expect(parseScreenPanels('custom:9', new Set([3]))).toEqual([
-      'nowNext',
-      'announcement',
-      'tournaments',
-      'playing',
     ])
   })
 })
@@ -330,9 +315,7 @@ describe('custom panels in the rotation', () => {
   ) => {
     const known = new Map(list.map((item) => [item.id, item]))
     return useScreenRotation(
-      ref<ScreenPanelEntry[]>(
-        parseScreenPanels(setting, new Set(known.keys())),
-      ),
+      ref<ScreenPanelEntry[]>(parseScreenPanels(setting)),
       ref(10),
       (entry) =>
         isCustomPanel(entry)

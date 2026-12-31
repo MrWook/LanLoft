@@ -1,6 +1,5 @@
 import { onScopeDispose } from 'vue'
 import {
-  customPanelId,
   isCustomPanel,
   SCREEN_INTERVAL_MAX,
   SCREEN_INTERVAL_MIN,
@@ -28,22 +27,17 @@ const MAX_INTERVAL = SCREEN_INTERVAL_MAX
 const isFixedPanel = (id: string): id is ScreenPanel =>
   (SCREEN_PANELS as readonly string[]).includes(id)
 
-// A custom panel is kept when its id is a whole number and, given the loaded list, the list knows it: a screen whose
-// list is older than the setting skips the panel instead of showing an empty one.
+// A custom panel is kept when its id is a whole number. Whether the public list holds it is the screen's question: a
+// panel it lacks (a draft, not started yet or ended) counts as empty there and is skipped like one.
 export const parseScreenPanels = (
   value: string | undefined,
-  knownCustomIds?: ReadonlySet<number>,
 ): ScreenPanelEntry[] => {
   const panels = (value ?? '')
     .split(',')
     .map((id) => id.trim())
     .filter(
       (id): id is ScreenPanelEntry =>
-        isFixedPanel(id) ||
-        (/^custom:\d+$/.test(id) &&
-          isCustomPanel(id) &&
-          (knownCustomIds === undefined ||
-            knownCustomIds.has(customPanelId(id)))),
+        isFixedPanel(id) || (/^custom:\d+$/.test(id) && isCustomPanel(id)),
     )
     .filter((id, index, ids) => ids.indexOf(id) === index)
 

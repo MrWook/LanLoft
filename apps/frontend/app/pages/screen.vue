@@ -147,9 +147,9 @@ import useSeating from '~/composables/pages/general/useSeating'
 import useScreenChime from '~/composables/pages/general/useScreenChime'
 import useSponsors from '~/composables/pages/general/useSponsors'
 import useScreenPanels from '~/composables/pages/general/useScreenPanels'
+import useRefreshWhenPassed from '~/composables/utils/useRefreshWhenPassed'
 import {
   isCustomPanelEmpty,
-  parseScreenPanels,
   useScreenRotation,
   type ScreenPanelEntry,
 } from '~/composables/pages/general/useScreenRotation'
@@ -208,7 +208,11 @@ const dutyNow = await dutyLoading
 const pollList = await pollsLoading
 const seatingList = await seatingLoading
 const { sponsors } = await sponsorsLoading
-const { panels: customPanels } = await screenPanelsLoading
+const {
+  panels: customPanels,
+  nextShowFrom: nextPanelShowFrom,
+  refresh: refreshScreenPanels,
+} = await screenPanelsLoading
 
 const entries = useLastLoaded(timetable.data, [])
 const announcementList = useLastLoaded(announcements.data, null)
@@ -250,9 +254,8 @@ const {
 
 // The server works out which shift runs and which is next when the route is called, so no DUTY push arrives when one
 // ends. The clock therefore refetches once the end of a running shift or the start of the next one has passed.
-// It does so once per change: should the answer still name the same time (the server's clock a little behind, or a
-// failed request), it tries again after a while rather than on every tick.
-const dutyRetryDelay = 60_000
+// the wait before a refetch that brought no change is tried again, for the duty, the custom panels and the poll
+const refreshRetryDelay = 60_000
 const dutyChangeAt = computed(() => {
   const times = [
     ...(duty.value?.running ?? []).map((shift) => shift.end),
@@ -260,23 +263,20 @@ const dutyChangeAt = computed(() => {
   ].map((time) => new Date(time).getTime())
   return times.length ? Math.min(...times) : null
 })
-let dutyRefreshedFor: number | null = null
-let dutyRefreshedAt = 0
-watch(serverNow, (current) => {
-  const changeAt = dutyChangeAt.value
-  if (changeAt === null || current.getTime() < changeAt) {
-    return
-  }
-  if (
-    changeAt === dutyRefreshedFor &&
-    current.getTime() - dutyRefreshedAt < dutyRetryDelay
-  ) {
-    return
-  }
-  dutyRefreshedFor = changeAt
-  dutyRefreshedAt = current.getTime()
-  void dutyNow.refresh()
-})
+useRefreshWhenPassed(
+  dutyChangeAt,
+  serverNow,
+  dutyNow.refresh,
+  refreshRetryDelay,
+)
+// The public list holds back a custom panel until its window begins and names the next start instead, so the screen
+// fetches the panels again then and shows the panel without a reload.
+useRefreshWhenPassed(
+  () => (nextPanelShowFrom.value ? Date.parse(nextPanelShowFrom.value) : null),
+  serverNow,
+  refreshScreenPanels,
+  refreshRetryDelay,
+)
 
 // the entries and the starts of the tournaments, several of which may run side by side
 const nowNext = computed(() =>
@@ -314,7 +314,10 @@ watch(shownPoll, (picked) => {
     return
   }
   const current = serverNow.value.getTime()
-  if (pollRefreshedAt !== null && current - pollRefreshedAt < dutyRetryDelay) {
+  if (
+    pollRefreshedAt !== null &&
+    current - pollRefreshedAt < refreshRetryDelay
+  ) {
     return
   }
   pollRefreshedAt = current
@@ -365,13 +368,10 @@ const isLivestreamKept = computed(
 const customPanelsById = computed(
   () => new Map(customPanels.value.map((panel) => [panel.id, panel])),
 )
-// the setting may name a panel this screen's list doesn't know yet (or no longer), the rotation leaves it out
-const rotationPanels = computed(() =>
-  parseScreenPanels(
-    settings.value.config.screenPanels.join(','),
-    new Set(customPanelsById.value.keys()),
-  ),
-)
+// The setting may name a panel the public list leaves out (a draft, one not started yet or ended, or one this screen's
+// list doesn't know yet). isEmpty skips it like an empty panel, so a setting with only such panels shows the idle
+// screen instead of falling back to the default panels, which the orga did not pick.
+const rotationPanels = computed(() => settings.value.config.screenPanels)
 
 const isEmpty = (panel: ScreenPanelEntry) => {
   if (isCustomPanel(panel)) {

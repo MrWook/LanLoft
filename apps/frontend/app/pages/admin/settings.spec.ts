@@ -762,7 +762,8 @@ describe('settings page', () => {
     const answerPanels = (initial: ScreenPanelItem[]) => {
       const panels = [...initial]
       vi.mocked(useApiCall).mockImplementation((url, options) => {
-        if (url === '/general/screen/panels') {
+        // the admin route, as the public one leaves out the panels the setting doesn't name yet
+        if (url === '/admin/screen/panels' && options.method === undefined) {
           return Promise.resolve({ panels: [...panels] })
         }
         if (url === '/admin/screen/panels' && options.method === 'post') {

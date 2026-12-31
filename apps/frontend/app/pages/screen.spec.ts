@@ -9,7 +9,10 @@ import type {
   PollEntry,
 } from '@repo/shared/src/api/general/poll/listPolls.schema'
 import type { SponsorEntry } from '@repo/shared/src/api/general/sponsors/listSponsors.schema'
-import type { ScreenPanelItem } from '@repo/shared/src/api/general/screen/screenPanels.schema'
+import type {
+  ListScreenPanelsPayload,
+  ScreenPanelItem,
+} from '@repo/shared/src/api/general/screen/screenPanels.schema'
 import type { ScreenPanelEntry } from '@repo/shared/src/api/admin/settings/settingsTypes'
 import type { ListSeatingPayloadSchema } from '@repo/shared/src/api/general/seating/seatingPlan.schema'
 import {
@@ -116,6 +119,11 @@ const LivestreamPlayer = defineComponent({
   render: () => null,
 })
 
+const panelCalls = () =>
+  vi
+    .mocked(useApiCall)
+    .mock.calls.filter(([url]) => url === '/general/screen/panels').length
+
 const dutyCalls = () =>
   vi
     .mocked(useApiCall)
@@ -131,6 +139,8 @@ interface Data {
   seating: ListSeatingPayloadSchema
   sponsors: SponsorEntry[]
   screenPanels: ScreenPanelItem[]
+  // the start of the next panel the public list still holds back
+  screenPanelsNextShowFrom: string | null
 }
 
 const emptyData = (): Data => ({
@@ -143,6 +153,7 @@ const emptyData = (): Data => ({
   seating: { plan: null },
   sponsors: [],
   screenPanels: [],
+  screenPanelsNextShowFrom: null,
 })
 
 let data: Data
@@ -168,7 +179,10 @@ const mockApi = () => {
       } satisfies ListPollsPayloadSchema,
       '/general/seating': data.seating,
       '/general/sponsors': { sponsors: data.sponsors },
-      '/general/screen/panels': { panels: data.screenPanels },
+      '/general/screen/panels': {
+        panels: data.screenPanels,
+        nextShowFrom: data.screenPanelsNextShowFrom,
+      } satisfies ListScreenPanelsPayload,
       '/admin/settings': settingsResponse,
     }
     return responses[url] ?? null
@@ -755,21 +769,45 @@ describe('screen page', () => {
       ).not.toBeInTheDocument()
     })
 
-    it('should show a custom panel once its window starts, without a reload', async () => {
-      data.screenPanels = [
-        customPanel({ showFrom: '2019-11-22T13:01:00.000Z' }),
-      ]
+    it('should idle instead of showing the default panels while the list holds none of the picked ones', async () => {
+      // the server holds back a panel that has not started yet, so the list lacks the only panel the setting names
+      data.timetable = [upcoming, running]
+      configure(['custom:3'])
+
+      await renderPage()
+
+      expect(screen.queryByTestId('screen-now')).not.toBeInTheDocument()
+      expect(screen.getByTestId('screen-clock-time')).toHaveTextContent('14:00')
+    })
+
+    it('should fetch the panels again once the next one starts, without a reload', async () => {
+      // the server holds a panel back until its window begins and names that start instead
+      data.screenPanelsNextShowFrom = '2019-11-22T13:01:00.000Z'
       configure(['custom:3'])
       await renderPage()
       expect(
         screen.queryByTestId('screen-custom-panel'),
       ).not.toBeInTheDocument()
 
+      data.screenPanels = [
+        customPanel({ showFrom: '2019-11-22T13:01:00.000Z' }),
+      ]
+      data.screenPanelsNextShowFrom = null
       await vi.advanceTimersByTimeAsync(60_000)
 
       await waitFor(() => {
         expect(screen.getByTestId('screen-custom-panel')).toBeInTheDocument()
       })
+    })
+
+    it('should not fetch the panels again before the next one starts', async () => {
+      data.screenPanelsNextShowFrom = '2019-11-22T13:10:00.000Z'
+      configure(['custom:3'])
+      await renderPage()
+
+      await vi.advanceTimersByTimeAsync(60_000)
+
+      expect(panelCalls()).toBe(1)
     })
 
     it('should follow the screen panels topic', async () => {
