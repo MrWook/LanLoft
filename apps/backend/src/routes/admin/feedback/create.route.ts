@@ -47,5 +47,3 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
 }
 
 export default routes
-
-// curl  -H "Authorization: asd" localhost:3000/feedback

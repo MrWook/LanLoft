@@ -3,7 +3,7 @@ import { listTournamentsPayloadSchema } from '@repo/shared/src/api/gaming/tourna
 import { resolveTournamentSettings } from '@repo/shared/src/api/gaming/tournaments/tournamentSettings'
 import TournamentRepository from '../../../db/repository/Tournament'
 import canEditTournaments from './helper/canEditTournaments'
-import getRequestUser from './helper/getRequestUser'
+import findRequestUser from '../../../fastify/plugins/authenticate/findRequestUser'
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   const schema = {
@@ -20,7 +20,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     async (request) => {
       const tournamentRepository = new TournamentRepository(fastify.db)
 
-      const user = await getRequestUser(request)
+      const user = await findRequestUser(fastify.db, request)
       const tournaments = await tournamentRepository.findAll(
         await canEditTournaments(fastify.db, user),
       )

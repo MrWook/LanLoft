@@ -158,6 +158,15 @@ describe('DELETE /admin/users/remove/:id', () => {
     ['a super user', 'superUser', 400, 'superUserDelete'],
     // the money on it would belong to nobody, so it is paid out first
     ['a user with a balance', 'hasBalance', 400, 'userHasBalance'],
+    // their lines or the cash they owe the host would go with them
+    [
+      'a user with an open food run share',
+      'hasFoodRunShare',
+      400,
+      'userHasFoodRunShare',
+    ],
+    // the post would go while the borrower still holds the item
+    ['a user with a lent post', 'hasLentPost', 400, 'userHasLentPost'],
   ] as const)(
     'should not remove %s',
     async (_name, result, statusCode, code) => {

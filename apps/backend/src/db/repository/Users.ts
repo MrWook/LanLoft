@@ -11,6 +11,7 @@ import {
   sql,
 } from 'drizzle-orm'
 import { UserStatus } from '@repo/shared/src/api/typeList.schema'
+import { FoodRunStatus } from '@repo/shared/src/api/general/foodRuns/foodRunTypes'
 import type { ProfileFields } from '@repo/shared/src/api/profile/profile.schema'
 import type { UsersTable, UsersTableNew } from '../schema/users'
 import usersTable from '../schema/users'
@@ -18,11 +19,19 @@ import permissionGroupsTable from '../schema/permissionGroups'
 import locksTable, { USER_NAMES_LOCK } from '../schema/independent/locks'
 import seatingOccupantsTable from '../schema/seating/seatingOccupants'
 import helpDeskTicketsTable from '../schema/helpDeskTickets'
+import foodRunsTable from '../schema/foodRuns/foodRuns'
+import foodRunParticipantsTable from '../schema/foodRuns/foodRunParticipants'
+import boardPostsTable from '../schema/boardPosts'
 import BalanceRepository from './Balance'
 import TournamentTeamsRepository from './TournamentTeams'
 
 export type UserRemoveResult =
-  'removed' | 'notFound' | 'superUser' | 'hasBalance'
+  | 'removed'
+  | 'notFound'
+  | 'superUser'
+  | 'hasBalance'
+  | 'hasFoodRunShare'
+  | 'hasLentPost'
 
 // A blank value is no value
 const toNullable = (value: string | null): string | null => {
@@ -332,6 +341,52 @@ class UsersRepository {
         )
         if (balance !== 0) {
           return 'hasBalance'
+        }
+        // The participant rows cascade with the user, so the delete would drop their lines from an open order or what
+        // they still owe the host in cash. Joining and sending lock the user row first, so this check can't be raced.
+        const foodRunShares = await transaction
+          .select({ foodRunId: foodRunParticipantsTable.foodRunId })
+          .from(foodRunParticipantsTable)
+          .innerJoin(
+            foodRunsTable,
+            eq(foodRunsTable.id, foodRunParticipantsTable.foodRunId),
+          )
+          .where(
+            and(
+              eq(foodRunParticipantsTable.userId, id),
+              or(
+                eq(foodRunsTable.status, FoodRunStatus.OPEN),
+                and(
+                  inArray(foodRunsTable.status, [
+                    FoodRunStatus.ORDERED,
+                    FoodRunStatus.DELIVERED,
+                  ]),
+                  isNull(foodRunParticipantsTable.chargedAmount),
+                  isNull(foodRunParticipantsTable.paidAt),
+                  // The host's own lines are never owed to anyone
+                  or(
+                    isNull(foodRunsTable.hostUserId),
+                    ne(foodRunsTable.hostUserId, id),
+                  ),
+                ),
+              ),
+            ),
+          )
+          .limit(1)
+          .execute()
+        if (foodRunShares.length) {
+          return 'hasFoodRunShare'
+        }
+        // The posts cascade with the user as well, so a lent one would vanish while the borrower still holds the item.
+        // All of them are locked, since read committed would skip a row that a lend is just updating.
+        const posts = await transaction
+          .select({ borrowerUserId: boardPostsTable.borrowerUserId })
+          .from(boardPostsTable)
+          .where(eq(boardPostsTable.userId, id))
+          .for('update')
+          .execute()
+        if (posts.some((post) => post.borrowerUserId !== null)) {
+          return 'hasLentPost'
         }
 
         await teams.removeUserFromTeams(transaction, id)

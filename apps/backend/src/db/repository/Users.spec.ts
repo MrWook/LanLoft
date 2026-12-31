@@ -11,6 +11,14 @@ import { BalanceTransactionKind } from '@repo/shared/src/api/general/orders/orde
 import PermissionGroupsTestRepository from '~/tests/db/repositories/PermissionGroupsTest'
 import getDrizzleClient, { DrizzleSetup } from '~/tests/setup/getDrizzleClient'
 import { UserStatus } from '@repo/shared/src/api/typeList.schema'
+import {
+  FoodRunPayment,
+  FoodRunStatus,
+} from '@repo/shared/src/api/general/foodRuns/foodRunTypes'
+import { eq } from 'drizzle-orm'
+import foodRunsTable from '~/src/db/schema/foodRuns/foodRuns'
+import foodRunParticipantsTable from '~/src/db/schema/foodRuns/foodRunParticipants'
+import BoardPostsTestRepository from '~/tests/db/repositories/BoardPostsTest'
 import { randomUUID } from 'node:crypto'
 import { PermissionGroupsTable } from '~/src/db/schema/permissionGroups'
 import {
@@ -377,6 +385,170 @@ describe('UsersRepository', () => {
       await balanceRepository.deleteTransactionsOf([user.id])
       await tournamentRepository.deleteEntry(tournament.id)
       await usersRepository.deleteEntry(user.id)
+    })
+  })
+
+  describe('removing a food run participant', () => {
+    // Food runs have no test repository, so the rows go in directly and the run is deleted afterwards, which cascades
+    const seedRun = async (
+      status: FoodRunStatus,
+      hostUserId: number | null,
+      participant: {
+        userId: number
+        payment: FoodRunPayment
+        paidAt?: Date | null
+        chargedAmount?: number | null
+      },
+    ) => {
+      const result = await drizzleSetup.db
+        .insert(foodRunsTable)
+        .values({
+          title: 'Pizza',
+          description: '',
+          hostUserId,
+          deadline: new Date('2026-11-20T18:00:00.000Z'),
+          status,
+          createdAt: new Date('2026-11-20T10:00:00.000Z'),
+        })
+        .execute()
+      const foodRunId = result[0].insertId
+      await drizzleSetup.db
+        .insert(foodRunParticipantsTable)
+        .values({ foodRunId, ...participant })
+        .execute()
+      return foodRunId
+    }
+
+    const deleteRun = async (id: number) => {
+      await drizzleSetup.db
+        .delete(foodRunsTable)
+        .where(eq(foodRunsTable.id, id))
+        .execute()
+    }
+
+    const seedUser = async () =>
+      await usersRepository.seedEntry({ permissionGroupId: permissionGroup.id })
+
+    it.each([
+      ['an open run', FoodRunStatus.OPEN, FoodRunPayment.BALANCE, null],
+      [
+        'an unpaid cash share of an ordered run',
+        FoodRunStatus.ORDERED,
+        FoodRunPayment.CASH,
+        null,
+      ],
+      [
+        'an unpaid cash share of a delivered run',
+        FoodRunStatus.DELIVERED,
+        FoodRunPayment.CASH,
+        null,
+      ],
+    ])('should keep a user with %s', async (_name, status, payment, paidAt) => {
+      const host = await seedUser()
+      const user = await seedUser()
+      const runId = await seedRun(status, host.id, {
+        userId: user.id,
+        payment,
+        paidAt,
+      })
+
+      expect(await usersRepository.remove(user.id)).toBe('hasFoodRunShare')
+      expect(await usersRepository.findById(user.id)).not.toBeNull()
+
+      await deleteRun(runId)
+      await usersRepository.deleteEntry(user.id)
+      await usersRepository.deleteEntry(host.id)
+    })
+
+    it('should keep a cash payer of a run without a host', async () => {
+      const user = await seedUser()
+      const runId = await seedRun(FoodRunStatus.DELIVERED, null, {
+        userId: user.id,
+        payment: FoodRunPayment.CASH,
+      })
+
+      expect(await usersRepository.remove(user.id)).toBe('hasFoodRunShare')
+
+      await deleteRun(runId)
+      await usersRepository.deleteEntry(user.id)
+    })
+
+    it.each([
+      [
+        'a paid cash share',
+        FoodRunStatus.DELIVERED,
+        { paidAt: new Date('2026-11-20T19:00:00.000Z') },
+      ],
+      [
+        'a share booked from the balance',
+        FoodRunStatus.ORDERED,
+        { payment: FoodRunPayment.BALANCE, chargedAmount: 800 },
+      ],
+      ['a canceled run', FoodRunStatus.CANCELED, {}],
+    ])('should remove a user with %s', async (_name, status, participant) => {
+      const host = await seedUser()
+      const user = await seedUser()
+      const runId = await seedRun(status, host.id, {
+        userId: user.id,
+        payment: FoodRunPayment.CASH,
+        ...participant,
+      })
+
+      expect(await usersRepository.remove(user.id)).toBe('removed')
+
+      await deleteRun(runId)
+      await usersRepository.deleteEntry(host.id)
+    })
+
+    it('should remove the host of a delivered run, whose own lines are never owed', async () => {
+      const host = await seedUser()
+      const runId = await seedRun(FoodRunStatus.DELIVERED, host.id, {
+        userId: host.id,
+        payment: FoodRunPayment.CASH,
+      })
+
+      expect(await usersRepository.remove(host.id)).toBe('removed')
+
+      await deleteRun(runId)
+    })
+  })
+
+  describe('removing a board post owner', () => {
+    let boardPostsRepository: BoardPostsTestRepository
+
+    beforeAll(() => {
+      boardPostsRepository = new BoardPostsTestRepository(drizzleSetup.db)
+    })
+
+    it('should keep a user whose post is lent out', async () => {
+      const user = await usersRepository.seedEntry({
+        permissionGroupId: permissionGroup.id,
+      })
+      const borrower = await usersRepository.seedEntry({
+        permissionGroupId: permissionGroup.id,
+      })
+      await boardPostsRepository.seedEntry(user.id)
+      const lent = await boardPostsRepository.seedEntry(user.id, {
+        borrowerUserId: borrower.id,
+        lentAt: new Date('2026-11-20T12:00:00.000Z'),
+      })
+
+      expect(await usersRepository.remove(user.id)).toBe('hasLentPost')
+      expect(await usersRepository.findById(user.id)).not.toBeNull()
+
+      await usersRepository.deleteEntry(user.id)
+      await usersRepository.deleteEntry(borrower.id)
+      await boardPostsRepository.deleteEntries([lent.id])
+    })
+
+    it('should remove a user whose posts are not lent, together with the posts', async () => {
+      const user = await usersRepository.seedEntry({
+        permissionGroupId: permissionGroup.id,
+      })
+      const post = await boardPostsRepository.seedEntry(user.id)
+
+      expect(await usersRepository.remove(user.id)).toBe('removed')
+      expect(await boardPostsRepository.findById(post.id)).toBeNull()
     })
   })
 

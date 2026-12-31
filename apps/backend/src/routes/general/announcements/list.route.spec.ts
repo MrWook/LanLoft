@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { parseISO } from 'date-fns'
 import AnnouncementsRepository from '../../../db/repository/Announcements'
 import SettingsRepository from '../../../db/repository/Settings'
+import UsersRepository from '../../../db/repository/Users'
+import { UserStatus } from '@repo/shared/src/api/typeList.schema'
 import setupFastify from '../../../../tests/setup/setupFastify'
 import createTestConfig from '../../../../tests/setup/createTestConfig'
 import registerJwt from '../../../../tests/setup/registerJwt'
@@ -15,6 +17,23 @@ const setupApp = async () => {
   await app.ready()
   return app
 }
+
+// The route reads the user again, so the session needs the stored user as well
+const mockSession = (status = UserStatus.ACTIVE) =>
+  vi.spyOn(UsersRepository.prototype, 'findSession').mockResolvedValue({
+    username: 'user1',
+    status,
+    permissionGroupId: 2,
+    isSuper: false,
+    mustChangePassword: false,
+    passwordChangedAt: null,
+  })
+
+const tokenOf = (app: Awaited<ReturnType<typeof setupApp>>) =>
+  app.jwt.sign(
+    { userId: 5, username: 'user1', permissionGroupId: 2, isSuper: false },
+    { expiresIn: '3d' },
+  )
 
 describe('GET /general/announcements', () => {
   beforeEach(() => {
@@ -92,26 +111,35 @@ describe('GET /general/announcements', () => {
     const findNewestMock = vi
       .spyOn(AnnouncementsRepository.prototype, 'findNewest')
       .mockResolvedValue([])
+    mockSession()
     const app = await setupApp()
 
     const response = await app.inject({
       method: 'GET',
       url: '/announcements',
-      cookies: {
-        authorization: app.jwt.sign(
-          {
-            userId: 5,
-            username: 'user1',
-            permissionGroupId: 2,
-            isSuper: false,
-          },
-          { expiresIn: '3d' },
-        ),
-      },
+      cookies: { authorization: tokenOf(app) },
     })
 
     expect(response.statusCode).toBe(200)
     expect(findNewestMock).toHaveBeenCalledWith(null, 10, 5)
+  })
+
+  it('should treat a blocked user like a visitor', async () => {
+    vi.spyOn(SettingsRepository.prototype, 'findAll').mockResolvedValue([])
+    const findNewestMock = vi
+      .spyOn(AnnouncementsRepository.prototype, 'findNewest')
+      .mockResolvedValue([])
+    mockSession(UserStatus.BLOCKED)
+    const app = await setupApp()
+
+    const response = await app.inject({
+      method: 'GET',
+      url: '/announcements',
+      cookies: { authorization: tokenOf(app) },
+    })
+
+    expect(response.statusCode).toBe(200)
+    expect(findNewestMock).toHaveBeenCalledWith(null, 10, null)
   })
 
   it('should list only the public announcements of a logged in user when asked to', async () => {
@@ -124,17 +152,7 @@ describe('GET /general/announcements', () => {
     const response = await app.inject({
       method: 'GET',
       url: '/announcements?publicOnly=true',
-      cookies: {
-        authorization: app.jwt.sign(
-          {
-            userId: 5,
-            username: 'user1',
-            permissionGroupId: 2,
-            isSuper: false,
-          },
-          { expiresIn: '3d' },
-        ),
-      },
+      cookies: { authorization: tokenOf(app) },
     })
 
     expect(response.statusCode).toBe(200)

@@ -79,6 +79,8 @@ export enum ErrorCodes {
   orderCardUnknown = 'orderCardUnknown',
   orderPaidByBalance = 'orderPaidByBalance',
   userHasBalance = 'userHasBalance',
+  userHasFoodRunShare = 'userHasFoodRunShare',
+  userHasLentPost = 'userHasLentPost',
   tooManyRequests = 'tooManyRequests',
   usernameTaken = 'usernameTaken',
   nicknameTaken = 'nicknameTaken',
@@ -358,6 +360,13 @@ export const errors: Record<ErrorCodes, ErrorDefinition> = {
   },
   [ErrorCodes.userHasBalance]: {
     message: 'The user still has a balance',
+  },
+  [ErrorCodes.userHasFoodRunShare]: {
+    message:
+      'The user still takes part in an open food run or owes a cash share',
+  },
+  [ErrorCodes.userHasLentPost]: {
+    message: 'A board post of the user is still lent out',
   },
   [ErrorCodes.tooManyRequests]: {
     message: 'Too many requests, try again later',

@@ -8,6 +8,8 @@ import PermissionsRepository from '../../../db/repository/Permissions'
 import TournamentRepository, {
   type TournamentListRow,
 } from '../../../db/repository/Tournament'
+import UsersRepository from '../../../db/repository/Users'
+import { UserStatus } from '@repo/shared/src/api/typeList.schema'
 import setupFastify from '../../../../tests/setup/setupFastify'
 import createTestConfig from '../../../../tests/setup/createTestConfig'
 import registerJwt from '../../../../tests/setup/registerJwt'
@@ -39,17 +41,28 @@ const row: TournamentListRow = {
 const cookieOf = (
   app: Awaited<ReturnType<typeof setupApp>>,
   isSuper: boolean,
-) => ({
-  authorization: app.jwt.sign(
-    {
-      userId: 5,
-      username: 'user1',
-      permissionGroupId: 2,
-      isSuper,
-    },
-    { expiresIn: '3d' },
-  ),
-})
+) => {
+  // The route reads the user again, so the session needs the stored user as well
+  vi.spyOn(UsersRepository.prototype, 'findSession').mockResolvedValue({
+    username: 'user1',
+    status: UserStatus.ACTIVE,
+    permissionGroupId: 2,
+    isSuper: isSuper,
+    mustChangePassword: false,
+    passwordChangedAt: null,
+  })
+  return {
+    authorization: app.jwt.sign(
+      {
+        userId: 5,
+        username: 'user1',
+        permissionGroupId: 2,
+        isSuper,
+      },
+      { expiresIn: '3d' },
+    ),
+  }
+}
 
 describe('GET /gaming/tournaments', () => {
   it('should be public', async () => {

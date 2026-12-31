@@ -27,7 +27,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         name: 'usersDelete',
         // what refers to the user is deleted with them: their game searches and memberships, tournament team
         // memberships, seat, poll votes, their card and their place among the recipients of targeted announcements;
-        // their orders and balance transactions stay, without a user, and so do their duty shifts; their board posts go, and the loans they hold are returned
+        // their orders and balance transactions stay, without a user, and so do their duty shifts; their board posts go, and the loans they hold are returned; a lent post or an open food run share refuses the delete
         liveUpdateTopics: [
           LiveUpdateTopic.GAME_SEARCH,
           LiveUpdateTopic.TOURNAMENTS,
@@ -70,6 +70,16 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       // the money on the balance would belong to nobody, so it is paid out first
       if (result === 'hasBalance') {
         throw fastify.customErrors.userHasBalance({ origin: 'usersDelete' })
+      }
+      // their lines in an open run or the cash they still owe a host would go with them, so the run is settled first
+      if (result === 'hasFoodRunShare') {
+        throw fastify.customErrors.userHasFoodRunShare({
+          origin: 'usersDelete',
+        })
+      }
+      // the post would go while the borrower still holds the item, so it is returned first
+      if (result === 'hasLentPost') {
+        throw fastify.customErrors.userHasLentPost({ origin: 'usersDelete' })
       }
     },
   )

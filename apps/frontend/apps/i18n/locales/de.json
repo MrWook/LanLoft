@@ -1825,6 +1825,8 @@
       "orderCardUnknown": "Diese Karte gehört niemandem.",
       "orderPaidByBalance": "Mit Guthaben bezahlt, das ändert sich beim Stornieren.",
       "userHasBalance": "Der Nutzer hat noch Guthaben. Zahle es erst aus.",
+      "userHasFoodRunShare": "Der Nutzer nimmt noch an einer offenen Sammelbestellung teil oder schuldet dem Host noch einen Anteil in bar. Kläre das erst.",
+      "userHasLentPost": "Ein Beitrag des Nutzers am Schwarzen Brett ist noch verliehen. Lass ihn erst zurückgeben.",
       "tooManyRequests": "Zu viele Versuche. Warte etwas und versuche es dann noch einmal.",
       "usernameTaken": "Diesen Benutzernamen gibt es schon.",
       "nicknameTaken": "Diesen Spitznamen gibt es schon.",

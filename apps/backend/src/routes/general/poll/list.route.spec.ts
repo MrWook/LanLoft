@@ -3,6 +3,8 @@ import { type RouteOptions } from 'fastify'
 import PollRepository, {
   type PollWithResults,
 } from '../../../db/repository/Poll'
+import UsersRepository from '../../../db/repository/Users'
+import { UserStatus } from '@repo/shared/src/api/typeList.schema'
 import setupFastify from '../../../../tests/setup/setupFastify'
 import createTestConfig from '../../../../tests/setup/createTestConfig'
 import registerJwt from '../../../../tests/setup/registerJwt'
@@ -91,6 +93,15 @@ describe('GET /general/poll', () => {
     const findAllMock = vi
       .spyOn(PollRepository.prototype, 'findAllWithResults')
       .mockResolvedValue([{ ...openPoll, ownVotes: [8] }])
+    // The route reads the user again, so the session needs the stored user as well
+    vi.spyOn(UsersRepository.prototype, 'findSession').mockResolvedValue({
+      username: 'user1',
+      status: UserStatus.ACTIVE,
+      permissionGroupId: 2,
+      isSuper: false,
+      mustChangePassword: false,
+      passwordChangedAt: null,
+    })
     const app = await setupApp()
 
     const response = await app.inject({

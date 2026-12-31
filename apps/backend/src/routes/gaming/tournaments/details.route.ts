@@ -6,7 +6,7 @@ import TournamentRepository from '../../../db/repository/Tournament'
 import TournamentMatchesRepository from '../../../db/repository/TournamentMatches'
 import TournamentTeamsRepository from '../../../db/repository/TournamentTeams'
 import canEditTournaments from './helper/canEditTournaments'
-import getRequestUser from './helper/getRequestUser'
+import findRequestUser from '../../../fastify/plugins/authenticate/findRequestUser'
 import toTournamentDetails from './helper/toTournamentDetails'
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
@@ -31,7 +31,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       const teamsRepository = new TournamentTeamsRepository(fastify.db)
       const matchesRepository = new TournamentMatchesRepository(fastify.db)
 
-      const user = await getRequestUser(request)
+      const user = await findRequestUser(fastify.db, request)
       const tournament = await tournamentRepository.findById(request.params.id)
 
       // A draft does not exist for those who may not edit it

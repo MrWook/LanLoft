@@ -4,7 +4,7 @@ import { TournamentStatus } from '@repo/shared/src/api/gaming/tournaments/tourna
 import TournamentRepository from '../../../db/repository/Tournament'
 import TournamentMatchesRepository from '../../../db/repository/TournamentMatches'
 import TournamentTeamsRepository from '../../../db/repository/TournamentTeams'
-import getRequestUser from './helper/getRequestUser'
+import findRequestUser from '../../../fastify/plugins/authenticate/findRequestUser'
 import {
   findLiveMatches,
   findOwnMatches,
@@ -32,7 +32,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       const teamsRepository = new TournamentTeamsRepository(fastify.db)
       const matchesRepository = new TournamentMatchesRepository(fastify.db)
 
-      const user = await getRequestUser(request)
+      const user = await findRequestUser(fastify.db, request)
       // A draft is never running, so there is no need to ask for the drafts
       const tournaments = await tournamentRepository.findAll(false)
       const entries: CurrentTournamentData[] = await Promise.all(

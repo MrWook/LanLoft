@@ -1,12 +1,12 @@
 import type { MySql2Database } from 'drizzle-orm/mysql2'
 import PermissionsRepository from '../../../../db/repository/Permissions'
-import type { JwtContent } from '../../../../types'
+import type { RequestUser } from '../../../../fastify/plugins/authenticate/findRequestUser'
 
 // Whoever may edit tournaments also sees the drafts: a super user, or a user whose group got the permission of the
-// edit route
+// edit route. The user comes from findRequestUser, so both are read from the database, not from the token
 const canEditTournaments = async (
   db: MySql2Database,
-  user: JwtContent | null,
+  user: RequestUser | null,
 ): Promise<boolean> => {
   if (!user) {
     return false

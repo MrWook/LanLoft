@@ -54,8 +54,8 @@ const setupApp = async () => {
 
 // Captures the temporary dump directory the route creates
 const spyOnDumpDirectory = () => {
-  const mkdtempSpy = vi.spyOn(fs, 'mkdtempSync')
-  return () => mkdtempSpy.mock.results[0].value as string
+  const mkdtempSpy = vi.spyOn(fs.promises, 'mkdtemp')
+  return () => mkdtempSpy.mock.settledResults[0].value as string
 }
 
 describe('GET /admin/settings/export-database', () => {
@@ -171,13 +171,13 @@ describe('GET /admin/settings/export-database', () => {
     )
     const writtenAtRemoval: boolean[] = []
     const getDumpDirectory = spyOnDumpDirectory()
-    const removeForReal = fs.rmSync
-    vi.spyOn(fs, 'rmSync').mockImplementation((target, options) => {
+    const removeForReal = fs.promises.rm
+    vi.spyOn(fs.promises, 'rm').mockImplementation(async (target, options) => {
       // An earlier test's dump stream may still close and remove its own directory.
       if (target === getDumpDirectory()) {
         writtenAtRemoval.push(isWritten)
       }
-      removeForReal(target, options)
+      await removeForReal(target, options)
     })
     const app = await setupApp()
 

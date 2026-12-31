@@ -1825,6 +1825,8 @@
       "orderCardUnknown": "This card isn't linked to anyone.",
       "orderPaidByBalance": "Paid from the balance; canceling refunds it.",
       "userHasBalance": "The user still has a balance. Pay it out first.",
+      "userHasFoodRunShare": "The user still takes part in an open food run or owes a cash share of one. Settle it first.",
+      "userHasLentPost": "A board post of the user is still lent out. Return the item first.",
       "tooManyRequests": "Too many attempts. Wait a little and try again.",
       "usernameTaken": "This username is taken already.",
       "nicknameTaken": "This nickname is taken already.",

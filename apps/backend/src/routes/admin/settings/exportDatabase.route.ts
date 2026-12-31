@@ -101,23 +101,29 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       },
     },
     async (request, reply) => {
-      const dumpDirectory = fs.mkdtempSync(
+      // The async calls keep the event loop free, which the recursive removal of a large dump would block the longest
+      const dumpDirectory = await fs.promises.mkdtemp(
         path.join(os.tmpdir(), 'lanloft-dump-'),
       )
-      const removeDump = () => {
-        fs.rmSync(dumpDirectory, { recursive: true, force: true })
+      const removeDump = async () => {
+        await fs.promises.rm(dumpDirectory, { recursive: true, force: true })
       }
       const filePath = path.join(dumpDirectory, 'dump.sql')
 
       try {
         await dumpDatabase(fastify.config, filePath)
       } catch (error) {
-        removeDump()
+        await removeDump()
         throw error
       }
 
       const dumpStream = fs.createReadStream(filePath)
-      dumpStream.on('close', removeDump)
+      // The response is already sent by then, so nobody waits for the removal and a failure only gets logged
+      dumpStream.on('close', () => {
+        removeDump().catch((error: unknown) => {
+          request.log.error({ err: error }, 'Removing the database dump failed')
+        })
+      })
       return reply
         .type('application/sql')
         .header('content-disposition', 'attachment; filename="dump.sql"')

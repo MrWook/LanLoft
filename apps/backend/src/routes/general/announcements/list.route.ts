@@ -5,7 +5,7 @@ import {
 } from '@repo/shared/src/api/general/announcements/listAnnouncements.schema'
 import AnnouncementsRepository from '../../../db/repository/Announcements'
 import SettingsRepository from '../../../db/repository/Settings'
-import getRequestUser from '../../gaming/tournaments/helper/getRequestUser'
+import findRequestUser from '../../../fastify/plugins/authenticate/findRequestUser'
 import getAnnouncementsSince from './helper/getAnnouncementsSince'
 
 const ANNOUNCEMENTS_LIMIT = 10
@@ -39,7 +39,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       // asked for, so that the limit counts no personal one
       const user = request.query.publicOnly
         ? null
-        : await getRequestUser(request)
+        : await findRequestUser(fastify.db, request)
       const now = new Date()
       const announcements = await announcementsRepository.findNewest(
         getAnnouncementsSince(lanPartyStart, now),
