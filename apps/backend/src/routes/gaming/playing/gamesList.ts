@@ -4,7 +4,6 @@ import {
   Type,
 } from '@fastify/type-provider-typebox'
 import PlayingRepository from '../../../db/repository/Playing'
-import { selectPlayingSchema } from '../../../db/schema/independent/playing'
 
 const responseDataTypeBox = Type.Object({
   name: Type.String(),
@@ -17,7 +16,6 @@ type ResponseDataType = Static<typeof responseDataTypeBox>
 const schema = {
   description: 'List currently played games',
   tags: ['playing'],
-  body: selectPlayingSchema,
   response: {
     200: responseDataTypeBox,
     404: { $ref: 'HttpError' },

@@ -6,7 +6,7 @@ import {
 } from '@fastify/type-provider-typebox'
 import PlayingRepository from '../../../db/repository/Playing'
 
-const BodyType = Type.Object({
+const queryTypeBox = Type.Object({
   macaddr1: Type.String(),
   board_manufacturer: Type.String(),
   baseboard: Type.String(),
@@ -21,7 +21,7 @@ const BodyType = Type.Object({
 const schema = {
   description: 'Save eti games',
   tags: ['playing'],
-  body: BodyType,
+  querystring: queryTypeBox,
   response: {
     200: {
       type: 'null',
@@ -30,7 +30,7 @@ const schema = {
     404: { $ref: 'HttpError' },
   },
 }
-const generateHash = (parameter: Static<typeof BodyType>) => {
+const generateHash = (parameter: Static<typeof queryTypeBox>) => {
   const hashKeys = [
     'macaddr1',
     'board_manufacturer',
@@ -53,16 +53,16 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     { schema, config: { isPermissionNeeded: false, name: 'eti' } },
     async (request) => {
       const playingRepository = new PlayingRepository(fastify.db)
-      const hash = generateHash(request.body)
+      const hash = generateHash(request.query)
       const ip = (request.headers['x-forwarded-for'] ??
         request.connection.remoteAddress) as string
 
       await playingRepository.add({
         hash,
         ip,
-        player: request.body.player_name,
+        player: request.query.player_name,
         // TODO probably rename game to something better
-        game: request.body.current_game ?? '',
+        game: request.query.current_game ?? '',
       })
     },
   )
