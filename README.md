@@ -89,7 +89,8 @@ until an admin removes it with the close button on its chip.
 The newer ETI launcher reports to the ETI lan-server instead. LanLoft reads that server's `players.db` when both run on
 one machine: mount the lan-server's data folder into the backend in `docker-compose.yml` (the commented line under
 `volumes`, writable, as the database needs its `-shm` file) and set `LAN_SERVER_DB_PATH=/data/lan-server/players.db` in
-the `.env`. Both clients can run at the same time. Without the variable the sync stays off.
+the `.env`. Both clients can run at the same time, but they know nothing of each other: a person who runs both on one PC
+counts as two players. Without the variable the sync stays off.
 
 ### Backup and restore
 
