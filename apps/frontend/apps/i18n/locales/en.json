@@ -380,6 +380,12 @@
         "shuffle": "Shuffle",
         "moveUp": "Move up",
         "moveDown": "Move down",
+        "seeded": "Seeded",
+        "unseeded": "Not seeded",
+        "addSeed": "Add to the seeding",
+        "removeSeed": "Remove from the seeding",
+        "noSeeded": "No team is seeded yet.",
+        "noUnseeded": "Every team is seeded.",
         "startDialog": {
           "header": "Start tournament",
           "text": "Start “{name}” now? The complete teams play, after a check-in only the checked in ones. Mode, settings and team sizes can no longer be changed afterwards.",

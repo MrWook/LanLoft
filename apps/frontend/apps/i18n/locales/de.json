@@ -380,6 +380,12 @@
         "shuffle": "Mischen",
         "moveUp": "Nach oben",
         "moveDown": "Nach unten",
+        "seeded": "Gesetzt",
+        "unseeded": "Nicht gesetzt",
+        "addSeed": "Zur Setzliste hinzufügen",
+        "removeSeed": "Aus der Setzliste nehmen",
+        "noSeeded": "Noch kein Team ist gesetzt.",
+        "noUnseeded": "Alle Teams sind gesetzt.",
         "startDialog": {
           "header": "Turnier starten",
           "text": "Soll „{name}“ jetzt starten? Es spielen die vollständigen Teams, nach einem Check-in nur die eingecheckten. Danach lassen sich Modus, Einstellungen und Teamgrößen nicht mehr ändern.",

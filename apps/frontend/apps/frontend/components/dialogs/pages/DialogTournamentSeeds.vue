@@ -11,58 +11,109 @@
       <VBtn
         :prepend-icon="mdiShuffleVariant"
         variant="tonal"
-        class="mb-2"
+        class="mb-4"
         data-testid="seeds-shuffle"
         @click="shuffle"
       >
         {{ $t('pages.tournaments.admin.shuffle') }}
       </VBtn>
-      <ol class="seeds-list">
-        <li
-          v-for="(team, index) in order"
-          :key="team.id"
-          class="seeds-list__row"
-          data-testid="seed-row"
-        >
-          <span class="seeds-list__position" data-testid="seed-position">
-            {{ index + 1 }}
-          </span>
-          <span class="seeds-list__name" data-testid="seed-name">
-            {{ team.name }}
-          </span>
-          <VBtn
-            :icon="mdiArrowUp"
-            :aria-label="$t('pages.tournaments.admin.moveUp')"
-            :title="$t('pages.tournaments.admin.moveUp')"
-            :disabled="index === 0"
-            density="compact"
-            variant="plain"
-            @click="move(index, -1)"
-          />
-          <VBtn
-            :icon="mdiArrowDown"
-            :aria-label="$t('pages.tournaments.admin.moveDown')"
-            :title="$t('pages.tournaments.admin.moveDown')"
-            :disabled="index === order.length - 1"
-            density="compact"
-            variant="plain"
-            @click="move(index, 1)"
-          />
-        </li>
-      </ol>
+      <section class="mb-4" data-testid="seeds-seeded">
+        <h3 class="text-subtitle-2 mb-1">
+          {{ $t('pages.tournaments.admin.seeded') }}
+        </h3>
+        <ol v-if="seeded.length" class="seeds-list">
+          <li
+            v-for="(team, index) in seeded"
+            :key="team.id"
+            class="seeds-list__row"
+            data-testid="seed-row"
+          >
+            <span class="seeds-list__position" data-testid="seed-position">
+              {{ index + 1 }}
+            </span>
+            <span class="seeds-list__name" data-testid="seed-name">
+              {{ team.name }}
+            </span>
+            <VBtn
+              :icon="mdiArrowUp"
+              :aria-label="$t('pages.tournaments.admin.moveUp')"
+              :title="$t('pages.tournaments.admin.moveUp')"
+              :disabled="index === 0"
+              density="compact"
+              variant="plain"
+              @click="move(index, -1)"
+            />
+            <VBtn
+              :icon="mdiArrowDown"
+              :aria-label="$t('pages.tournaments.admin.moveDown')"
+              :title="$t('pages.tournaments.admin.moveDown')"
+              :disabled="index === seeded.length - 1"
+              density="compact"
+              variant="plain"
+              @click="move(index, 1)"
+            />
+            <VBtn
+              :icon="mdiMinus"
+              :aria-label="$t('pages.tournaments.admin.removeSeed')"
+              :title="$t('pages.tournaments.admin.removeSeed')"
+              density="compact"
+              variant="plain"
+              @click="removeSeed(team.id)"
+            />
+          </li>
+        </ol>
+        <p v-else class="text-body-2 text-medium-emphasis">
+          {{ $t('pages.tournaments.admin.noSeeded') }}
+        </p>
+      </section>
+      <section data-testid="seeds-unseeded">
+        <h3 class="text-subtitle-2 mb-1">
+          {{ $t('pages.tournaments.admin.unseeded') }}
+        </h3>
+        <ul v-if="unseeded.length" class="seeds-list">
+          <li
+            v-for="team in unseeded"
+            :key="team.id"
+            class="seeds-list__row"
+            data-testid="seed-row"
+          >
+            <span class="seeds-list__position" />
+            <span class="seeds-list__name" data-testid="seed-name">
+              {{ team.name }}
+            </span>
+            <VBtn
+              :icon="mdiPlus"
+              :aria-label="$t('pages.tournaments.admin.addSeed')"
+              :title="$t('pages.tournaments.admin.addSeed')"
+              density="compact"
+              variant="plain"
+              @click="addSeed(team.id)"
+            />
+          </li>
+        </ul>
+        <p v-else class="text-body-2 text-medium-emphasis">
+          {{ $t('pages.tournaments.admin.noUnseeded') }}
+        </p>
+      </section>
     </template>
   </DialogWrapper>
 </template>
 
 <script lang="ts" setup>
-import { mdiArrowDown, mdiArrowUp, mdiShuffleVariant } from '@mdi/js'
+import {
+  mdiArrowDown,
+  mdiArrowUp,
+  mdiMinus,
+  mdiPlus,
+  mdiShuffleVariant,
+} from '@mdi/js'
 import DialogWrapper from '~/components/dialogs/DialogWrapper.vue'
 import { sortTeamsBySeed } from '~/components/pages/gaming/tournaments/tournamentTeamOrder'
 import useTournaments from '~/composables/pages/gaming/useTournaments'
 import useModelWrapper from '~/composables/utils/useModelWrapper'
 import { type TournamentDetailsTeam } from '@repo/shared/src/api/gaming/tournaments/tournamentDetails.schema'
 
-// An admin puts the teams in the order of their seeds: the strongest on top
+// An admin puts the teams that get a seed in order, the strongest on top. The start draws the others at random.
 interface Props {
   modelValue: boolean
   tournamentId: number
@@ -74,56 +125,78 @@ const $emit = defineEmits(['update:modelValue', 'save'])
 const isDialogOpen = useModelWrapper<boolean>(props)
 const $tournaments = useTournaments()
 
-// The seeded teams by their seeds, then the others by name
-const order = ref<TournamentDetailsTeam[]>(sortTeamsBySeed(props.teams))
+// The ids of the seeded teams by their seeds
+const seededIdsOf = (teams: TournamentDetailsTeam[]) =>
+  sortTeamsBySeed(teams.filter((team) => team.seed !== null)).map(
+    (team) => team.id,
+  )
+
+const seededIds = ref<number[]>(seededIdsOf(props.teams))
+
+const seeded = computed(() => {
+  const teamsById = new Map(props.teams.map((team) => [team.id, team]))
+  return seededIds.value.flatMap((id) => teamsById.get(id) ?? [])
+})
+// Every team without a seed in the dialog, by name
+const unseeded = computed(() =>
+  props.teams
+    .filter((team) => !seededIds.value.includes(team.id))
+    .sort(
+      (first, second) =>
+        first.name.localeCompare(second.name) || first.id - second.id,
+    ),
+)
 
 watch(isDialogOpen, (isOpen) => {
-  // whatever was left in the list when the dialog closed is not what the teams have
+  // whatever was left in the lists when the dialog closed is not what the teams have
   if (isOpen) {
-    order.value = sortTeamsBySeed(props.teams)
+    seededIds.value = seededIdsOf(props.teams)
   }
 })
 watch(
   () => props.teams,
   (teams) => {
     if (!isDialogOpen.value) {
-      order.value = sortTeamsBySeed(teams)
+      seededIds.value = seededIdsOf(teams)
       return
     }
-    // The teams of a page that keeps up to date change under an open dialog, which must not undo the moves: the teams
-    // that are gone leave the list, the ones that joined are added at its end
-    const current = new Map(teams.map((team) => [team.id, team]))
-    const kept = order.value
-      .filter((team) => current.has(team.id))
-      .map((team) => current.get(team.id)!)
-    const added = teams.filter(
-      (team) => !order.value.some((listed) => listed.id === team.id),
+    // The teams of a page that keeps up to date change under an open dialog, which must not undo the changes: the
+    // teams that are gone leave the seeded ones, the ones that joined are among the unseeded ones
+    seededIds.value = seededIds.value.filter((id) =>
+      teams.some((team) => team.id === id),
     )
-    order.value = [...kept, ...sortTeamsBySeed(added)]
   },
 )
 
 const move = (index: number, step: -1 | 1) => {
   const target = index + step
-  const moved = [...order.value]
+  const moved = [...seededIds.value]
   ;[moved[index], moved[target]] = [moved[target], moved[index]]
-  order.value = moved
+  seededIds.value = moved
 }
 
-// Fisher-Yates
+const addSeed = (id: number) => {
+  seededIds.value = [...seededIds.value, id]
+}
+
+const removeSeed = (id: number) => {
+  seededIds.value = seededIds.value.filter((seededId) => seededId !== id)
+}
+
+// A random seed for every team, Fisher-Yates over the seeded ones and then the others
 const shuffle = () => {
-  const shuffled = [...order.value]
+  const shuffled = [...seeded.value, ...unseeded.value].map((team) => team.id)
   for (let index = shuffled.length - 1; index > 0; index -= 1) {
     const other = Math.floor(Math.random() * (index + 1))
     ;[shuffled[index], shuffled[other]] = [shuffled[other], shuffled[index]]
   }
-  order.value = shuffled
+  seededIds.value = shuffled
 }
 
 const onSave = async () => {
   const success = await $tournaments.apiSetSeeds(
     props.tournamentId,
-    order.value.map((team) => team.id),
+    seeded.value.map((team) => team.id),
   )
   if (success) {
     $emit('save')
@@ -134,7 +207,7 @@ const onSave = async () => {
 
 <style lang="scss" scoped>
 .seeds-list {
-  max-height: 50vh;
+  max-height: 30vh;
   margin: 0;
   padding: 0;
   overflow-y: auto;
