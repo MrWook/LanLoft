@@ -29,7 +29,10 @@ import AuditLogTestRepository from '../tests/db/repositories/AuditLogTest'
 
 // The permission routes that write and opt out of the audit log with `config.audit: false`. A new one is added here
 // together with its reason, such as a call that runs often and that no one starts by hand.
-const AUDIT_OPT_OUTS: string[] = []
+const AUDIT_OPT_OUTS: string[] = [
+  // the row would be written after the delete with the real name
+  'profileDelete',
+]
 
 describe('server health', () => {
   // boots the whole server with every migration, which takes its time while the other specs run

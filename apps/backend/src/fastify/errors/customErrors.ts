@@ -82,6 +82,9 @@ export enum ErrorCodes {
   userHasBalance = 'userHasBalance',
   userHasFoodRunShare = 'userHasFoodRunShare',
   userHasLentPost = 'userHasLentPost',
+  accountHasBalance = 'accountHasBalance',
+  accountHasFoodRunShare = 'accountHasFoodRunShare',
+  accountHasLentPost = 'accountHasLentPost',
   tooManyRequests = 'tooManyRequests',
   usernameTaken = 'usernameTaken',
   nicknameTaken = 'nicknameTaken',
@@ -378,6 +381,17 @@ export const errors: Record<ErrorCodes, ErrorDefinition> = {
   },
   [ErrorCodes.userHasLentPost]: {
     message: 'A board post of the user is still lent out',
+  },
+  [ErrorCodes.accountHasBalance]: {
+    message: "Your balance isn't 0 yet. Ask the orga to pay it out.",
+  },
+  [ErrorCodes.accountHasFoodRunShare]: {
+    message:
+      'You still take part in an open food run or owe a cash share. Settle it with the host first.',
+  },
+  [ErrorCodes.accountHasLentPost]: {
+    message:
+      'One of your board posts is still lent out. Get the item back first.',
   },
   [ErrorCodes.tooManyRequests]: {
     message: 'Too many requests, try again later',
