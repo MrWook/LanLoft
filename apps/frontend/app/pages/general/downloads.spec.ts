@@ -160,7 +160,7 @@ describe('downloads page', () => {
     expect(useHead).toHaveBeenCalledWith({ title: 'menu.general.downloads' })
   })
 
-  it('should link the file of every download below the public url', async () => {
+  it('should link an upload through the file route', async () => {
     mockDownloads()
 
     await renderPage()
@@ -170,7 +170,7 @@ describe('downloads page', () => {
     )
     expect(link).toHaveAttribute(
       'href',
-      'http://localhost:3000/public/files/voice.exe',
+      'http://localhost:3000/api/general/downloads/2/file',
     )
     expect(link).toHaveAttribute('download', 'voice.exe')
     expect(screen.getAllByTestId('download-link')).toHaveLength(2)
@@ -186,13 +186,40 @@ describe('downloads page', () => {
     )
     expect(link).toHaveAttribute(
       'href',
-      'http://localhost:3000/public/files/maps.zip',
+      'http://localhost:3000/api/general/downloads/1/file',
     )
     expect(link).toHaveAttribute('download', 'maps.zip')
     expect(link).toHaveAccessibleName(
       'pages.downloads.downloadName {"name":"Map Pack"}',
     )
     expect(within(link).getByTestId('preview-image')).toBeInTheDocument()
+  })
+
+  it('should show the count to an editor', async () => {
+    const $downloads = mockDownloads()
+    $downloads.apiList.mockResolvedValue([
+      { ...downloads[0], fetchCount: 123 },
+      { ...downloads[1], fetchCount: 0 },
+    ])
+
+    await renderPage()
+
+    expect(
+      within(getDownloadWidget('Map Pack')).getByTestId('download-fetch-count'),
+    ).toHaveTextContent('pages.downloads.fetchCount {"count":123}')
+    expect(
+      within(getDownloadWidget('Voice Client')).getByTestId(
+        'download-fetch-count',
+      ),
+    ).toHaveTextContent('pages.downloads.fetchCount {"count":0}')
+  })
+
+  it('should show no count to an attendee', async () => {
+    mockDownloads()
+
+    await renderPage()
+
+    expect(screen.queryByTestId('download-fetch-count')).not.toBeInTheDocument()
   })
 
   it('should show the size read from the disk on the button of a file', async () => {
@@ -269,7 +296,10 @@ describe('downloads page', () => {
     await renderPage()
 
     const link = screen.getByTestId('download-link')
-    expect(link).toHaveAttribute('href', 'https://example.com/map.zip')
+    expect(link).toHaveAttribute(
+      'href',
+      'http://localhost:3000/api/general/downloads/2/go',
+    )
     expect(link).toHaveAttribute('target', '_blank')
     expect(link).toHaveAttribute('rel', 'noopener')
     expect(link).not.toHaveAttribute('download')
@@ -284,7 +314,10 @@ describe('downloads page', () => {
       screen.getByTestId('download-link'),
       screen.getByTestId('download-image-link'),
     ]) {
-      expect(link).toHaveAttribute('href', 'steam://install/730')
+      expect(link).toHaveAttribute(
+        'href',
+        'http://localhost:3000/api/general/downloads/2/go',
+      )
       expect(link).not.toHaveAttribute('target')
       expect(link).not.toHaveAttribute('rel')
     }
@@ -296,7 +329,10 @@ describe('downloads page', () => {
     await renderPage()
 
     const link = screen.getByTestId('download-image-link')
-    expect(link).toHaveAttribute('href', 'steam://install/730')
+    expect(link).toHaveAttribute(
+      'href',
+      'http://localhost:3000/api/general/downloads/2/go',
+    )
     expect(link).toHaveAccessibleName(
       'pages.downloads.openName {"name":"Voice Client"}',
     )

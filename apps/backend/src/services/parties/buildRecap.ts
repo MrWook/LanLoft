@@ -6,6 +6,7 @@ import {
   countDistinct,
   desc,
   eq,
+  gt,
   inArray,
   isNotNull,
   sql,
@@ -34,6 +35,7 @@ import pollItemsTable from '../../db/schema/poll/pollItems'
 import pollVotesTable from '../../db/schema/poll/pollVotes'
 import ordersTable from '../../db/schema/orders/orders'
 import sponsorsTable from '../../db/schema/independent/sponsors'
+import downloadsTable from '../../db/schema/independent/downloads'
 import sponsorClicksTable from '../../db/schema/sponsorClicks'
 import usersTable from '../../db/schema/users'
 import OrdersRepository from '../../db/repository/Orders'
@@ -48,6 +50,7 @@ import type { Transaction } from './wipeParty'
 
 const TOP_GAMES = 10
 const TOP_ITEMS = 5
+const TOP_DOWNLOADS = 10
 const PODIUM_PLACES = 3
 
 // A player counts once per game, however many sessions they had in it, ended or open.
@@ -235,6 +238,21 @@ const readSponsorClicks = async (
     .orderBy(asc(sponsorsTable.position), asc(sponsorsTable.id))
     .execute()
 
+// A download nobody fetched is no top download, and a tie goes by name so the order is stable.
+const readTopDownloads = async (
+  db: MySql2Database | Transaction,
+): Promise<NonNullable<PartyRecap['downloads']>> =>
+  await db
+    .select({
+      name: downloadsTable.name,
+      fetchCount: downloadsTable.fetchCount,
+    })
+    .from(downloadsTable)
+    .where(gt(downloadsTable.fetchCount, 0))
+    .orderBy(desc(downloadsTable.fetchCount), asc(downloadsTable.name))
+    .limit(TOP_DOWNLOADS)
+    .execute()
+
 const countUsers = async (
   db: MySql2Database | Transaction,
   where: SQL | undefined,
@@ -279,6 +297,7 @@ const buildRecap = async (
     polls: await readPolls(db),
     sponsors: await readSponsors(db),
     sponsorClicks: await readSponsorClicks(db),
+    downloads: await readTopDownloads(db),
     orders: { count: doneOrders, topItems },
     money,
     attendees: {

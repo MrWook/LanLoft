@@ -47,6 +47,13 @@ export const partyRecapSchema = Type.Object({
   sponsorClicks: Type.Optional(
     Type.Array(Type.Object({ name: Type.String(), clicks: Type.Integer() })),
   ),
+  // The top 10 downloads by how often they were fetched during the party, with at least one fetch, by name since a
+  // download can be deleted after the party. Optional, since a recap stored before the fetches were counted has none.
+  downloads: Type.Optional(
+    Type.Array(
+      Type.Object({ name: Type.String(), fetchCount: Type.Integer() }),
+    ),
+  ),
   // The orders with the status done count, and the top items are the 5 they hold most.
   orders: Type.Object({
     count: Type.Integer(),

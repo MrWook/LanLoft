@@ -1,9 +1,10 @@
 import type { MySql2Database } from 'drizzle-orm/mysql2'
-import { inArray, isNotNull, or } from 'drizzle-orm'
+import { gt, inArray, isNotNull, or } from 'drizzle-orm'
 import { ChatConversationKind } from '@repo/shared/src/api/general/chat/chat.schema'
 import HelpDeskTicketsRepository from '../../db/repository/HelpDeskTickets'
 import itemsTable from '../../db/schema/orders/items'
 import usersTable from '../../db/schema/users'
+import downloadsTable from '../../db/schema/independent/downloads'
 import etiPlayersTable from '../../db/schema/independent/etiPlayers'
 import etiGameSessionsTable from '../../db/schema/independent/etiGameSessions'
 import ordersTable from '../../db/schema/orders/orders'
@@ -132,6 +133,12 @@ const wipeParty = async (tx: Transaction): Promise<string[]> => {
     .update(itemsTable)
     .set({ restockAlertedAt: null })
     .where(isNotNull(itemsTable.restockAlertedAt))
+    .execute()
+  // The downloads stay, their fetches belong to the party: the recap holds them by now
+  await tx
+    .update(downloadsTable)
+    .set({ fetchCount: 0 })
+    .where(gt(downloadsTable.fetchCount, 0))
     .execute()
   await tx
     .update(usersTable)

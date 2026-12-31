@@ -36,8 +36,8 @@
             </template>
             <template #widget-content>
               <a
-                v-if="imageLinkUrl(download)"
-                :href="imageLinkUrl(download)"
+                v-if="countedUrl(download)"
+                :href="countedUrl(download)"
                 :download="isLink(download) ? undefined : download.filename"
                 :target="linkTarget(download)"
                 :rel="linkRel(download)"
@@ -84,6 +84,22 @@
               >
                 {{ download.url }}
               </code>
+              <!-- only the downloads editors get the count -->
+              <VChip
+                v-if="download.fetchCount !== null"
+                size="small"
+                :prepend-icon="mdiCounter"
+                class="mt-4"
+                data-testid="download-fetch-count"
+              >
+                {{
+                  $t(
+                    'pages.downloads.fetchCount',
+                    { count: download.fetchCount },
+                    download.fetchCount,
+                  )
+                }}
+              </VChip>
               <div
                 v-if="download.checksum"
                 class="d-flex align-center mt-4"
@@ -115,7 +131,7 @@
               <!-- a stored link is never rendered unless it passed isAllowedDownloadUrl -->
               <VBtn
                 v-if="!isLink(download)"
-                :href="fileUrl(download)"
+                :href="countedUrl(download)"
                 :download="download.filename"
                 :prepend-icon="mdiDownload"
                 color="primary"
@@ -137,7 +153,7 @@
               </VBtn>
               <VBtn
                 v-else-if="isOpenable(download)"
-                :href="download.url ?? undefined"
+                :href="countedUrl(download)"
                 :prepend-icon="mdiOpenInNew"
                 color="primary"
                 variant="flat"
@@ -226,6 +242,7 @@
 <script lang="ts" setup>
 import {
   mdiContentCopy,
+  mdiCounter,
   mdiDownload,
   mdiDownloadOff,
   mdiOpenInNew,
@@ -249,6 +266,7 @@ import LoadFailed from '~/components/common/LoadFailed.vue'
 import formatBytes from '~/utils/formatBytes'
 import useCopy from '~/composables/utils/useCopy'
 import {
+  downloadHref,
   isAllowedDownloadUrl,
   isOpenableDownloadUrl,
 } from '@repo/shared/src/api/general/downloads/downloadUrl'
@@ -261,8 +279,11 @@ useHead({
 
 const $config = useRuntimeConfig()
 const $downloads = useDownloads()
-const fileUrl = (download: ListDownloadsEntry) =>
-  $config.public.publicUrl + (download.filePath ?? '')
+// An upload and an openable link go through the backend, which counts the fetch; any other link is only copied.
+const countedUrl = (download: ListDownloadsEntry) => {
+  const { href, isCopied } = downloadHref(download)
+  return isCopied ? undefined : `${$config.public.apiUrl}${href}`
+}
 const $copy = useCopy()
 
 const isLink = (download: ListDownloadsEntry) => download.url !== null
@@ -289,12 +310,6 @@ const linkTarget = (download: ListDownloadsEntry) =>
   opensNewTab(download) ? '_blank' : undefined
 const linkRel = (download: ListDownloadsEntry) =>
   opensNewTab(download) ? 'noopener' : undefined
-const imageLinkUrl = (download: ListDownloadsEntry) => {
-  if (!isLink(download)) {
-    return fileUrl(download)
-  }
-  return isOpenable(download) ? (download.url ?? undefined) : undefined
-}
 const { openAdd, openEdit, isDialogEditAddOpen, editData } =
   useEditAddDialog<ListDownloadsEntry>()
 

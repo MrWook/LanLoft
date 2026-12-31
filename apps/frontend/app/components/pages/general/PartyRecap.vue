@@ -227,6 +227,36 @@
       </template>
     </LayoutWidget>
 
+    <!-- a recap stored before the fetches were counted has none, and a party nobody fetched from has an empty list -->
+    <LayoutWidget
+      v-if="recap.downloads?.length"
+      :title="$t('pages.recap.topDownloads')"
+      wrap-title
+      data-testid="recap-downloads"
+    >
+      <template #widget-content>
+        <ol class="recap-list">
+          <li
+            v-for="(download, index) in recap.downloads"
+            :key="index"
+            class="recap-row"
+            data-testid="recap-download"
+          >
+            <span>{{ index + 1 }}. {{ download.name }}</span>
+            <strong class="recap-count">
+              {{
+                $t(
+                  'pages.recap.fetches',
+                  { count: download.fetchCount },
+                  download.fetchCount,
+                )
+              }}
+            </strong>
+          </li>
+        </ol>
+      </template>
+    </LayoutWidget>
+
     <!-- the tables are wide, so the money gets a row of its own -->
     <LayoutWidget
       v-if="recap.money"

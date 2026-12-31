@@ -90,6 +90,7 @@
       "openName": "Open {name}",
       "checksum": "SHA-256",
       "copyChecksum": "Copy checksum",
+      "fetchCount": "{count} download | {count} downloads",
       "noDownloads": "There are no downloads yet.",
       "dialog": {
         "header": "Add download",
@@ -2154,6 +2155,8 @@
       "pieces": "{count} piece | {count} pieces",
       "sponsors": "Sponsors",
       "sponsorClicks": "Clicks on the sponsors' links",
+      "topDownloads": "Top downloads",
+      "fetches": "{count} time | {count} times",
       "money": "Money"
     },
     "duty": {

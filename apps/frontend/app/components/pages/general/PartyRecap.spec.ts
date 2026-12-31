@@ -320,6 +320,38 @@ describe('PartyRecap', () => {
     expect(screen.queryByTestId('recap-sponsors')).not.toBeInTheDocument()
   })
 
+  it('should show the top downloads', () => {
+    renderComponent(PartyRecapView, {
+      props: {
+        recap: {
+          ...recap,
+          downloads: [
+            { name: 'Map Pack', fetchCount: 12 },
+            { name: 'Voice Client', fetchCount: 3 },
+          ],
+        },
+      },
+    })
+
+    const rows = screen.getAllByTestId('recap-download')
+    expect(
+      rows.map((row) => row.textContent.replace(/\s+/g, ' ').trim()),
+    ).toEqual([
+      '1. Map Packpages.recap.fetches',
+      '2. Voice Clientpages.recap.fetches',
+    ])
+  })
+
+  it('should render a recap without downloads', () => {
+    renderComponent(PartyRecapView, { props: { recap } })
+    expect(screen.queryByTestId('recap-downloads')).not.toBeInTheDocument()
+
+    renderComponent(PartyRecapView, {
+      props: { recap: { ...recap, downloads: [] } },
+    })
+    expect(screen.queryByTestId('recap-downloads')).not.toBeInTheDocument()
+  })
+
   it('should show the sponsors section with the clicks', () => {
     renderComponent(PartyRecapView, {
       props: {

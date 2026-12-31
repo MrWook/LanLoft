@@ -25,6 +25,7 @@ import EtiPlayersTestRepository from '~/tests/db/repositories/EtiPlayersTest'
 import EtiGameSessionsTestRepository from '~/tests/db/repositories/EtiGameSessionsTest'
 import GamesTestRepository from '~/tests/db/repositories/GamesTest'
 import TournamentTestRepository from '~/tests/db/repositories/TournamentTest'
+import DownloadsTestRepository from '~/tests/db/repositories/DownloadsTest'
 import SponsorsTestRepository from '~/tests/db/repositories/SponsorsTest'
 import SponsorClicksRepository from '~/src/db/repository/SponsorClicks'
 import PollTestRepository from '~/tests/db/repositories/PollTest'
@@ -49,6 +50,7 @@ describe('buildRecap', () => {
   let tournaments: TournamentTestRepository
   let polls: PollTestRepository
   let sponsors: SponsorsTestRepository
+  let downloads: DownloadsTestRepository
   let catalog: OrderCatalogTestRepository
   let orders: OrdersTestRepository
   let balances: BalanceTestRepository
@@ -81,6 +83,7 @@ describe('buildRecap', () => {
       'itemGroups',
       'items',
       'paymentMethods',
+      'downloads',
       'sponsorClicks',
       'sponsors',
       'users',
@@ -200,6 +203,7 @@ describe('buildRecap', () => {
     tournaments = new TournamentTestRepository(db)
     polls = new PollTestRepository(db)
     sponsors = new SponsorsTestRepository(db)
+    downloads = new DownloadsTestRepository(db)
     catalog = new OrderCatalogTestRepository(db)
     orders = new OrdersTestRepository(db)
     balances = new BalanceTestRepository(db)
@@ -222,6 +226,7 @@ describe('buildRecap', () => {
       polls: [],
       sponsors: [],
       sponsorClicks: [],
+      downloads: [],
       orders: { count: 0, topItems: [] },
       money: {
         itemTotals: [],
@@ -591,6 +596,31 @@ describe('buildRecap', () => {
       { name: 'Second', clicks: 2 },
       { name: 'Silent', clicks: 0 },
     ])
+  })
+
+  it('lists the top 10 downloads with a count', async () => {
+    // The file and image rows are the shared ones the seed repository points at, so no file row is needed here.
+    await isolated.db.execute(sql`SET FOREIGN_KEY_CHECKS = 0`)
+    for (let index = 1; index <= 12; index++) {
+      await downloads.seedEntry({ name: `Tool ${index}`, fetchCount: index })
+    }
+    await downloads.seedEntry({ name: 'Unfetched', fetchCount: 0 })
+    await downloads.seedEntry({ name: 'Another 12', fetchCount: 12 })
+    await isolated.db.execute(sql`SET FOREIGN_KEY_CHECKS = 1`)
+
+    const recap = await buildRecap(isolated.db)
+
+    // A tie goes by name, a download nobody fetched stays out and only ten remain.
+    expect(recap.downloads).toHaveLength(10)
+    expect(recap.downloads?.slice(0, 3)).toEqual([
+      { name: 'Another 12', fetchCount: 12 },
+      { name: 'Tool 12', fetchCount: 12 },
+      { name: 'Tool 11', fetchCount: 11 },
+    ])
+    expect(recap.downloads?.at(-1)).toEqual({
+      name: 'Tool 4',
+      fetchCount: 4,
+    })
   })
 
   it('archives without a deleted sponsor', async () => {

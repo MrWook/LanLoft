@@ -74,6 +74,7 @@ describe('POST /admin/parties/archive', () => {
             LiveUpdateTopic.ATTENDEES,
             LiveUpdateTopic.SETTINGS,
             LiveUpdateTopic.SPONSORS,
+            LiveUpdateTopic.DOWNLOADS,
           ],
         },
       },

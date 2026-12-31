@@ -27,6 +27,13 @@ For a link you may type the size and the SHA-256 checksum yourself. Both are opt
 check that a big download arrived intact.
 :::
 
+## Download counts
+
+Each download counts how often it was fetched. Whoever may edit downloads sees the count as a chip on the card;
+attendees see none. An upload and a link that the browser opens (`http(s)://`, `steam://`) are counted when someone
+clicks them, a link with a copy button is not. A download manager that fetches a file in several parts counts once.
+The recap keeps the ten most fetched downloads, and the counts start at 0 for the next party.
+
 ## Tips
 
 - Upload large files at home, before the party. Uploading 8 GiB over the hall's Wi-Fi takes a while.

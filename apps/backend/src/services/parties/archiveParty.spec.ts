@@ -17,6 +17,8 @@ import {
 import { ErrorCodes } from '../../fastify/errors/customErrors'
 import archiveParty from './archiveParty'
 import PartyArchiveError from './PartyArchiveError'
+import DownloadsTestRepository from '~/tests/db/repositories/DownloadsTest'
+import downloadsTable from '~/src/db/schema/independent/downloads'
 import SettingsRepository from '~/src/db/repository/Settings'
 import PartiesRepository from '~/src/db/repository/Parties'
 import etiPlayersTable from '~/src/db/schema/independent/etiPlayers'
@@ -146,6 +148,23 @@ describe('archiveParty', () => {
     expect(party!.recap.money).toBeDefined()
     expect(await countRows(etiGameSessionsTable)).toBe(0)
     expect(await countRows(etiPlayersTable)).toBe(0)
+  })
+
+  it('resets the download counts after the recap kept them', async () => {
+    await isolated.db.execute(sql`SET FOREIGN_KEY_CHECKS = 0`)
+    await isolated.db.execute(sql`DELETE FROM downloads`)
+    await new DownloadsTestRepository(isolated.db).seedEntry({
+      name: 'Patch',
+      fetchCount: 7,
+    })
+    await isolated.db.execute(sql`SET FOREIGN_KEY_CHECKS = 1`)
+
+    const id = await archiveParty(isolated.db, NEXT_PARTY)
+
+    const party = await new PartiesRepository(isolated.db).findById(id)
+    expect(party?.recap.downloads).toEqual([{ name: 'Patch', fetchCount: 7 }])
+    const [row] = await isolated.db.select().from(downloadsTable).execute()
+    expect(row).toMatchObject({ name: 'Patch', fetchCount: 0 })
   })
 
   // The settings page saves the days as the ISO time of their midnight UTC.
