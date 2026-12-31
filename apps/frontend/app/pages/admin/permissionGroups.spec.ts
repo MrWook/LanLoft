@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from 'vitest'
 import { computed, defineComponent, h } from 'vue'
+import { flushPromises } from '@vue/test-utils'
 import { screen, within } from '@testing-library/vue'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import { publishLiveUpdate } from '~~/tests/utils/liveUpdates'
@@ -33,13 +34,16 @@ const DialogPermissionGroup = defineComponent({
     grantablePermissions: { type: Array, default: () => [] },
     attendeeRouteNames: { type: Array, default: () => [] },
   },
-  emits: ['save', 'edit'],
+  emits: ['save', 'edit', 'update:modelValue'],
   setup: (props, { emit }) => {
     const save = () => {
       emit('save')
     }
     const edit = () => {
       emit('edit')
+    }
+    const close = () => {
+      emit('update:modelValue', false)
     }
     return () =>
       h('div', [
@@ -55,6 +59,7 @@ const DialogPermissionGroup = defineComponent({
               ),
               h('button', { onClick: save }, 'dialog save'),
               h('button', { onClick: edit }, 'dialog edit'),
+              h('button', { onClick: close }, 'dialog close'),
             ])
           : null,
       ])
@@ -356,6 +361,23 @@ describe('permission groups page', () => {
       expect(await table().findByText('Newcomers')).toBeInTheDocument()
     },
   )
+
+  it('should leave the groups alone while the dialog is open and load them once it closes', async () => {
+    mockPermissionGroups({ isAllowedToUpdate: true })
+    await renderPage()
+    await userEvent.click(within(getRow('Helpers')).getByTestId('button-edit'))
+    await screen.findByTestId('dialog-permission-group')
+    apiList.mockClear()
+
+    publishLiveUpdate(LiveUpdateTopic.PERMISSION_GROUPS)
+    publishLiveUpdate(LiveUpdateTopic.USERS)
+    await flushPromises()
+    expect(apiList).not.toHaveBeenCalled()
+
+    await userEvent.click(screen.getByText('dialog close'))
+    await flushPromises()
+    expect(apiList).toHaveBeenCalledTimes(1)
+  })
 
   it('should delete a group after confirming and reload the groups', async () => {
     mockPermissionGroups({ isAllowedToDelete: true })

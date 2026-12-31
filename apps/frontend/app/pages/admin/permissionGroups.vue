@@ -96,13 +96,6 @@ const data = useLastLoaded(loaded, {
   grantablePermissions: [],
 })
 
-// The user counts change with the users' groups, so the users' topic is followed too. The dialog works on its own copy
-// of a group and sends the version it loaded, so a reload under it loses nothing.
-useLiveUpdates(
-  [LiveUpdateTopic.PERMISSION_GROUPS, LiveUpdateTopic.USERS],
-  refresh,
-)
-
 const $i18n = useI18n()
 useHead({
   title: $i18n.t('menu.system.permissionGroups'),
@@ -136,6 +129,27 @@ const countGrantable = (group: ListPermissionGroupsEntry) => {
 
 const { openAdd, openEdit, isDialogEditAddOpen, editData } =
   useEditAddDialog<ListPermissionGroupsEntry>()
+
+// The user counts change with the users' groups, so the users' topic is followed too. A reload while the dialog is
+// open would hand it new lists, which makes it rebuild its form and drop what the admin typed, so it waits until the
+// dialog closes. The dialog sends the version of the group it was opened with, so a save is refused if it changed.
+const reload = { isMissed: false }
+useLiveUpdates(
+  [LiveUpdateTopic.PERMISSION_GROUPS, LiveUpdateTopic.USERS],
+  async () => {
+    if (isDialogEditAddOpen.value) {
+      reload.isMissed = true
+      return
+    }
+    await refresh()
+  },
+)
+watch(isDialogEditAddOpen, async (isOpen) => {
+  if (!isOpen && reload.isMissed) {
+    reload.isMissed = false
+    await refresh()
+  }
+})
 
 // every group holds the permissions of the attendee group, which holds them itself
 const attendeeRouteNames = computed(() => {
