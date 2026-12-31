@@ -2,9 +2,10 @@ import type { FastifyBaseLogger } from 'fastify'
 import type { AnnouncementTarget } from '@repo/shared/src/api/general/announcements/announcementTargets.schema'
 import type ScheduledAnnouncementsRepository from '../../db/repository/ScheduledAnnouncements'
 import type Notifier from '../notifications/Notifier'
+import type { AnnouncementResult } from '../notifications/Notifier'
 
 interface SendAnnouncementDependencies {
-  notifier: Pick<Notifier, 'announce'>
+  notifier: Pick<Notifier, 'announceWithId'>
   scheduled: Pick<
     ScheduledAnnouncementsRepository,
     'resolveRecipients' | 'remove'
@@ -13,8 +14,9 @@ interface SendAnnouncementDependencies {
 }
 
 // The one path of an announcement to its recipients, for the route of an immediate one and for the scheduler. The
-// recipients are resolved now, so a seat that changed since the entry was written counts. Resolves false when the
-// announcement could not be stored, for a caller that tries again later.
+// recipients are resolved now, so a seat that changed since the entry was written counts. The outcome is
+// announcement could not be stored (`failed`) or a recipient was deleted meanwhile (`recipientGone`), for a caller
+// that tries again later, and `nobody` when the targets have no recipients, which is not an error.
 export default async function sendAnnouncement(
   { notifier, scheduled, log }: SendAnnouncementDependencies,
   entry: {
@@ -22,10 +24,10 @@ export default async function sendAnnouncement(
     targets: AnnouncementTarget[]
     scheduledId?: number
   },
-): Promise<boolean> {
+): Promise<AnnouncementResult> {
   const { message, targets, scheduledId } = entry
   if (targets.length === 0) {
-    return await notifier.announce(message, null, scheduledId)
+    return await notifier.announceWithId(message, null, scheduledId)
   }
 
   const recipients = await scheduled.resolveRecipients(targets)
@@ -38,7 +40,7 @@ export default async function sendAnnouncement(
     if (scheduledId !== undefined) {
       await scheduled.remove(scheduledId)
     }
-    return true
+    return { outcome: 'nobody', id: null }
   }
-  return await notifier.announce(message, recipients, scheduledId)
+  return await notifier.announceWithId(message, recipients, scheduledId)
 }

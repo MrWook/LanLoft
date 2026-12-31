@@ -2,7 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import { AnnouncementTargetKind } from '@repo/shared/src/api/general/announcements/announcementTargets.schema'
 import ScheduledAnnouncementsRepository from '../../../db/repository/ScheduledAnnouncements'
-import Notifier from '../../../services/notifications/Notifier'
+import Notifier, {
+  type AnnouncementResult,
+} from '../../../services/notifications/Notifier'
 import {
   injectAs,
   routeConfigsOf,
@@ -27,10 +29,13 @@ describe('POST /general/announcements', () => {
     vi.useRealTimers()
   })
 
-  const mockSend = (id: number | null = 7) =>
+  const mockSend = (
+    id: number | null = 7,
+    outcome: AnnouncementResult['outcome'] = 'sent',
+  ) =>
     vi
       .spyOn(Notifier.prototype, 'announceWithId')
-      .mockResolvedValue({ isStored: id !== null, id })
+      .mockResolvedValue({ outcome, id })
   const mockResolve = (recipients: number[]) =>
     vi
       .spyOn(ScheduledAnnouncementsRepository.prototype, 'resolveRecipients')
@@ -183,7 +188,7 @@ describe('POST /general/announcements', () => {
   it('should refuse when the recipients are gone by the time it is stored', async () => {
     mockMissing()
     mockResolve([3])
-    mockSend(null)
+    mockSend(null, 'recipientGone')
 
     const response = await post({ message: 'Hallo', userIds: [3] })
 
@@ -191,6 +196,35 @@ describe('POST /general/announcements', () => {
     expect(response.json()).toMatchObject({
       code: 'announcementRecipientNotFound',
     })
+  })
+
+  it('should answer 200 without an id when the targets have nobody', async () => {
+    mockMissing()
+    mockResolve([])
+    const send = mockSend()
+    vi.spyOn(
+      ScheduledAnnouncementsRepository.prototype,
+      'remove',
+    ).mockResolvedValue(true)
+
+    const response = await post({
+      message: 'Leer',
+      targets: [{ kind: AnnouncementTargetKind.PERMISSION_GROUP, id: 2 }],
+    })
+
+    expect(response.statusCode).toBe(200)
+    expect(response.json()).toEqual({ id: null, scheduledId: null })
+    expect(send).not.toHaveBeenCalled()
+  })
+
+  it('should answer 500 when storing the announcement failed', async () => {
+    mockMissing()
+    mockSend(null, 'failed')
+
+    const response = await post({ message: 'Hallo' })
+
+    expect(response.statusCode).toBe(500)
+    expect(response.json()).toMatchObject({ code: 'serverError' })
   })
 
   it('should answer 401 without a user when scheduling', async () => {

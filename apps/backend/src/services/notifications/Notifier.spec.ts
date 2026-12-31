@@ -176,21 +176,31 @@ describe('Notifier', () => {
       create.mockResolvedValue({ id: 42 })
 
       await expect(notifier.announceWithId('x', null)).resolves.toEqual({
-        isStored: true,
+        outcome: 'sent',
         id: 42,
       })
     })
 
-    it('has no id when nothing was created', async () => {
+    it('tells a gone recipient from nobody to send to', async () => {
       const { notifier, create } = setup()
       create.mockResolvedValue(null)
 
       await expect(notifier.announceWithId('x', [1])).resolves.toEqual({
-        isStored: false,
+        outcome: 'recipientGone',
         id: null,
       })
       await expect(notifier.announceWithId('x', [])).resolves.toEqual({
-        isStored: true,
+        outcome: 'nobody',
+        id: null,
+      })
+    })
+
+    it('tells a storage failure from a gone recipient', async () => {
+      const { notifier, create } = setup()
+      create.mockRejectedValue(new Error('db down'))
+
+      await expect(notifier.announceWithId('x', [1])).resolves.toEqual({
+        outcome: 'failed',
         id: null,
       })
     })

@@ -24,6 +24,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       400: { $ref: 'HttpError' },
       401: { $ref: 'HttpError' },
       404: { $ref: 'HttpError' },
+      500: { $ref: 'HttpError' },
     },
   }
 
@@ -85,28 +86,22 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         return { id: null, scheduledId: created.id }
       }
 
-      let id: number | null = null
-      await sendAnnouncement(
-        {
-          notifier: {
-            announce: async (...args) => {
-              const { isStored, id: createdId } =
-                await fastify.notifier.announceWithId(...args)
-              id = createdId
-              return isStored
-            },
-          },
-          scheduled,
-          log: fastify.log,
-        },
+      const { outcome, id } = await sendAnnouncement(
+        { notifier: fastify.notifier, scheduled, log: fastify.log },
         { message, targets: targetList },
       )
-      // Nothing was created because a recipient is gone, or the targets have nobody.
-      if (id === null) {
+      // A recipient deleted since the check is the client's to fix; a storage failure is ours.
+      if (outcome === 'recipientGone') {
         throw fastify.customErrors.announcementRecipientNotFound({
           origin: 'announcementsCreate',
         })
       }
+      if (outcome === 'failed') {
+        throw fastify.customErrors.serverError({
+          origin: 'announcementsCreate',
+        })
+      }
+      // Targets without recipients are sent to nobody, which has no id.
       return { id, scheduledId: null }
     },
   )

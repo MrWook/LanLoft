@@ -1173,8 +1173,8 @@ describe('sending scheduled announcements', () => {
       'findDue',
     ).mockResolvedValue([{ id: 4, message: 'Doors close', targets: [] }])
     const announce = vi
-      .spyOn(Notifier.prototype, 'announce')
-      .mockResolvedValue(true)
+      .spyOn(Notifier.prototype, 'announceWithId')
+      .mockResolvedValue({ outcome: 'sent', id: 1 })
     const app = await createServer({ sendScheduledAnnouncements: true })
     try {
       await app.listen({ port: 0 })

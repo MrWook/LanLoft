@@ -6,12 +6,12 @@ export const ANNOUNCEMENT_SCHEDULER_INTERVAL_MS = 60_000
 
 interface AnnouncementSchedulerOptions {
   repository: Pick<ScheduledAnnouncementsRepository, 'findDue'>
-  // Resolves false when the entry was not stored, so it stays for the next run.
+  // The result is not read: an entry that was not stored stays and is due again at the next run.
   send: (entry: {
     message: string
     targets: DueScheduledAnnouncement['targets']
     scheduledId: number
-  }) => Promise<boolean>
+  }) => Promise<unknown>
   now?: () => Date
   intervalMs?: number
   log?: Pick<FastifyBaseLogger, 'error'>
@@ -52,7 +52,7 @@ export default class AnnouncementScheduler {
     }
   }
 
-  // never rejects, a failure is logged; a run that is still going is awaited instead of started a second time
+  // Never rejects, a failure is logged; a run that is still going is awaited instead of started a second time.
   public async runNow() {
     this.running ??= this.sendDue().finally(() => {
       this.running = undefined

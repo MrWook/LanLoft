@@ -2,20 +2,20 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AnnouncementTargetKind } from '@repo/shared/src/api/general/announcements/announcementTargets.schema'
 import sendAnnouncement from './sendAnnouncement'
 
-const announce = vi.fn()
+const announceWithId = vi.fn()
 const resolveRecipients = vi.fn()
 const remove = vi.fn()
 const log = { warn: vi.fn() }
 
 const deps = () => ({
-  notifier: { announce },
+  notifier: { announceWithId },
   scheduled: { resolveRecipients, remove },
   log,
 })
 
 describe('sendAnnouncement', () => {
   beforeEach(() => {
-    announce.mockReset().mockResolvedValue(true)
+    announceWithId.mockReset().mockResolvedValue({ outcome: 'sent', id: 1 })
     resolveRecipients.mockReset().mockResolvedValue([])
     remove.mockReset().mockResolvedValue(true)
     log.warn.mockReset()
@@ -24,9 +24,9 @@ describe('sendAnnouncement', () => {
   it('should send an announcement without targets to everyone', async () => {
     await expect(
       sendAnnouncement(deps(), { message: 'Doors close', targets: [] }),
-    ).resolves.toBe(true)
+    ).resolves.toEqual({ outcome: 'sent', id: 1 })
 
-    expect(announce).toHaveBeenCalledExactlyOnceWith(
+    expect(announceWithId).toHaveBeenCalledExactlyOnceWith(
       'Doors close',
       null,
       undefined,
@@ -37,7 +37,7 @@ describe('sendAnnouncement', () => {
   it('should send a targeted announcement to the resolved recipients', async () => {
     const targets = [{ kind: AnnouncementTargetKind.TOURNAMENT, id: 2 }]
     resolveRecipients.mockResolvedValue([4, 5])
-    announce.mockResolvedValue(false)
+    announceWithId.mockResolvedValue({ outcome: 'failed', id: null })
 
     await expect(
       sendAnnouncement(deps(), {
@@ -45,10 +45,10 @@ describe('sendAnnouncement', () => {
         targets,
         scheduledId: 7,
       }),
-    ).resolves.toBe(false)
+    ).resolves.toEqual({ outcome: 'failed', id: null })
 
     expect(resolveRecipients).toHaveBeenCalledExactlyOnceWith(targets)
-    expect(announce).toHaveBeenCalledExactlyOnceWith('Finals', [4, 5], 7)
+    expect(announceWithId).toHaveBeenCalledExactlyOnceWith('Finals', [4, 5], 7)
     expect(remove).not.toHaveBeenCalled()
   })
 
@@ -59,10 +59,10 @@ describe('sendAnnouncement', () => {
         targets: [{ kind: AnnouncementTargetKind.PERMISSION_GROUP, id: 3 }],
         scheduledId: 7,
       }),
-    ).resolves.toBe(true)
+    ).resolves.toEqual({ outcome: 'nobody', id: null })
 
     expect(remove).toHaveBeenCalledExactlyOnceWith(7)
-    expect(announce).not.toHaveBeenCalled()
+    expect(announceWithId).not.toHaveBeenCalled()
     expect(log.warn).toHaveBeenCalledOnce()
   })
 
@@ -72,10 +72,10 @@ describe('sendAnnouncement', () => {
         message: 'Finals',
         targets: [{ kind: AnnouncementTargetKind.SEATING_PLAN, id: 3 }],
       }),
-    ).resolves.toBe(true)
+    ).resolves.toEqual({ outcome: 'nobody', id: null })
 
     expect(remove).not.toHaveBeenCalled()
-    expect(announce).not.toHaveBeenCalled()
+    expect(announceWithId).not.toHaveBeenCalled()
     expect(log.warn).toHaveBeenCalledOnce()
   })
 })
