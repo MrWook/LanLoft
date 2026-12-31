@@ -205,6 +205,21 @@ describe('TournamentRepository', () => {
       })
     })
 
+    it('should store nothing when every value compute returns is undefined', async () => {
+      const tournament = await seedTournament()
+
+      const updated = await repository.update(tournament.id, () => ({
+        name: undefined,
+        settings: undefined,
+      }))
+
+      expect(updated).toBe(true)
+      expect(await repository.findById(tournament.id)).toMatchObject({
+        name: 'someTournament',
+        settings: {},
+      })
+    })
+
     it('should change nothing when compute throws', async () => {
       const tournament = await seedTournament()
 
@@ -243,6 +258,20 @@ describe('TournamentRepository', () => {
       expect(await repository.findById(tournament.id)).toMatchObject({
         status: TournamentStatus.CHECK_IN,
       })
+    })
+
+    it('should keep a tournament that is in the new status already', async () => {
+      const tournament = await seedTournament({
+        status: TournamentStatus.REGISTRATION,
+      })
+
+      const changed = await repository.setStatus(
+        tournament.id,
+        [TournamentStatus.DRAFT, TournamentStatus.REGISTRATION],
+        TournamentStatus.REGISTRATION,
+      )
+
+      expect(changed).toBe(true)
     })
 
     it('should change nothing from a status that is not one of the given ones', async () => {

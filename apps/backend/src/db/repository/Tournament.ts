@@ -86,7 +86,8 @@ class TournamentRepository {
         }
 
         const changes = compute(result[0])
-        if (Object.keys(changes).length) {
+        // Drizzle leaves the undefined values out and refuses to update with nothing to set
+        if (Object.values(changes).some((value) => value !== undefined)) {
           await transaction
             .update(tournamentsTable)
             .set(changes)
