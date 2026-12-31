@@ -1,8 +1,8 @@
 # LanLoft
 
 A companion web app for LAN parties: timetable, game information, who is playing what (through
-ETI), game servers, tournaments, game search, seating plan, polls, orders, downloads and a
-livestream, with an admin area for all of it.
+ETI), game servers, tournaments, game search, seating plan, chat, polls, orders, downloads and a
+livestream, with an admin area for all of it. The [list of features](apps/docs/guide/features.md) names them all.
 
 ![The home page of LanLoft](apps/e2e/visual/__screenshots__/darwin/readme/home.png)
 

@@ -1,0 +1,87 @@
+# Features
+
+Everything LanLoft offers, by the area of the menu it sits in. Each entry links to the page of this guide that explains
+it. The **Menu** tab of the [settings](./settings#menu-selection) switches off every page your party doesn't use.
+
+## For everyone
+
+- **Home page:** the newest announcements, what runs now and next, your next tournament match and the sponsors.
+- **Works on any device:** phone, tablet and PC, in German or English, without internet in the hall.
+- **Notifications:** a strip at the top of the page, a sound, and a push to the phone or PC over HTTPS. Every attendee
+  picks the kinds they get and their quiet hours. See [Push notifications](./announcements-screen#push-notifications).
+- **Profile:** password, nickname, clan tag, Steam, Discord, Battle.net and Epic names, the blocks of the chat, a
+  download of one's own data and the deletion of the account. See [Accounts](./accounts).
+- **Sign-up:** attendees create their own account, with or without the approval of an organizer. See
+  [Let attendees sign up](./accounts#let-attendees-sign-up).
+
+## Info
+
+- **[Rules](./rules-faq#rules)** as a numbered list, and a **[FAQ](./rules-faq#faq)** written in Markdown, each in the
+  language of the party.
+- **[Timetable](./timetable)** with a reminder per entry and a calendar subscription for the phone.
+- **[Seating plan](./seating):** attendees pick and change their seat and search for a person or a seat; the organizers
+  draw the hall in an editor.
+- **[Attendees](./check-in#the-attendees-page):** everyone at the party with their seat and the game they play.
+- **[Downloads](./downloads):** uploads of up to 8 GiB with a checksum, or links to a network share or Steam.
+
+## Play
+
+- **[Who's playing what](./eti):** the games running in the hall and who plays them, reported by ETI. LanLoft serves the
+  `launcher.ini` of the ETI clients itself.
+- **[Game servers](./game-servers):** the servers of the LAN with their map, players and the last 24 hours, polled
+  every 30 seconds, with a notification when one goes down. A poll agent in the hall reports them to a LanLoft hosted
+  online.
+- **[Find teammates](./game-search):** a search for players that others join with one click.
+- **[Tournaments](./tournaments):** sign-up, teams, check-in, seeding and the brackets, in seven modes from single
+  elimination to free-for-all by score. Players report and confirm their results themselves.
+- **[Game guides](./games#game-guides):** how to install and set up a game, in Markdown with images.
+- **[Livestream](./livestream):** plays an FLV stream of the LAN in the browser.
+
+## Party
+
+- **[Chat](./chat):** chat rooms for everyone, chat groups and direct messages, with mentions, replies, reactions,
+  emojis and blocking.
+- **[Polls](./polls)** with one or several choices and a deadline.
+- **[Notice board](./board):** lost, found, offers, wanted and things to lend, with the loans tracked.
+- **[Help desk](./help-desk):** requests for the orga in a queue, with suggestions from the FAQ; an answer can go into
+  the FAQ. **[Feedback](./help-desk#feedback)**, also without a login.
+- **[Duty rota](./duty):** the shifts of the helpers, who offer and take shifts among each other.
+- **[Food runs](./food-runs):** group orders from a restaurant outside, paid from the balance or in cash, with saved
+  restaurants for next time.
+- **[Recap](./after-the-party):** this party so far, and the Hall of Fame of the past parties.
+
+## Shop
+
+- **[Order](./orders):** attendees order drinks and snacks from their seat and pick them up when they are ready.
+- **[Counter](./orders#at-the-counter):** the queue of the orders, sales over the counter, items, bundles, stock and a
+  shopping list.
+- **[Balances and cards](./orders#balances-and-cards):** prepaid balances on a card or wristband (NFC, or any ID typed in), topped up and paid out
+  at the counter.
+- **[Report](./orders#the-report):** what sold, the revenue and the open balances.
+
+## Organisation
+
+- **[Check-in](./check-in):** who arrived and who paid, with the waiting sign-ups and the seats.
+- **[Announcements](./announcements-screen#send-an-announcement)** to everyone, a tournament, a permission group or a
+  seating plan, now or at a set time.
+- **[Big screen](./announcements-screen#the-big-screen):** a page for the TV in the hall that rotates through now and
+  next, announcements, tournaments, who plays what, the livestream, the duty rota, the poll, the seating plan and the
+  sponsors.
+- **[Games](./games#the-games-list):** the one list of games that connects ETI, the game servers, the game search and
+  the tournaments.
+- **[Sponsors](./sponsors)** with logo and link, on the home page and the big screen.
+- **[Chat rooms](./chat#chat-rooms)** and **[restaurants](./food-runs#restaurants)**.
+
+## System
+
+- **[Users and permission groups](./accounts):** one group per account, eight groups ready to use, and groups of your
+  own.
+- **[Settings](./settings):** the party's name, dates, time zone and language, the menu, the quiet hours, the big
+  screen and the integrations. Changes of another admin merge into yours.
+- **[Launcher](./eti#the-launcher-ini):** the `launcher.ini` the ETI clients read.
+- **[Audit log](./audit-log):** who changed what, kept for a year.
+- **[Backup and restore](./backup)** in the settings or with the setup script, and **[updates](./update)** with one
+  command.
+- **[Archive](./after-the-party):** stores the recap of the party, empties its data and sets up the next one.
+- **[Party simulation](./settings#maintenance-and-archive):** fake attendees and game servers to try LanLoft out before
+  a party.

@@ -74,8 +74,10 @@ Each has a tab of its own.
 ::: details Party simulation
 The **Simulation** tab only shows while the simulation is switched on, or while one still runs, and once shown
 it stays until you leave the page. On it, a super user can start a simulation that checks in fake attendees who take
-seats, play, order and so on, after confirming the start. It is meant for trying LanLoft out. Every visitor sees what
-it creates, so never run it during a real party. Archiving the party stops it and removes the simulated data.
+seats, play, chat, order and so on, after confirming the start. It also adds up to four fake game servers (at the
+addresses `192.0.2.10` and up) that go up and down and fill with players. It is meant for trying LanLoft out. Every
+visitor sees what it creates, so never run it during a real party. Archiving the party stops it and removes the
+simulated attendees and game servers with the rest of the party's data.
 
 A chip shows whether it runs, and a line below says when the status was last updated, or that it couldn't be updated.
 While it runs, the card counts the actions so far, those the server refused (a normal part of a party, e.g. a seat

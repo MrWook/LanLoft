@@ -29,12 +29,15 @@ database for your records, not a backup: LanLoft can't restore it, so take a ful
 ![The recap](../../e2e/visual/__screenshots__/darwin/pages/recap.png)
 
 ::: details What goes and what stays
-**Deleted:** the tournaments, orders and balances, polls, announcements, game searches, taken seats, who played what,
-the timetable, feedback, the notice board, the duty rota and the history of the game servers. Every account's
-**Checked in** and **Paid** is cleared.
+**Deleted:** the tournaments, orders and balances, food runs, polls, announcements, game searches, taken seats, who
+played what, the timetable and its reminders, feedback, the help desk's requests, the notice board, the duty rota, the
+chat messages, chat groups and direct messages, and the history of the game servers. Every account's **Checked in** and
+**Paid** is cleared. The attendees and game servers of the [party simulation](./settings#maintenance-and-archive) are
+deleted too.
 
 **Kept:** users and permission groups, games and game guides, the rules and the FAQ, downloads, seating plans, game
-servers, the shop's items and payment methods, the cards, restaurants, sponsors and the settings.
+servers, the chat rooms (empty), the shop's items and payment methods, the cards, restaurants, sponsors and the
+settings.
 
 The recap keeps the numbers and the winners. Its money (revenue, open balances) shows only to those who may see the
 orders report.

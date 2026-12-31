@@ -10,12 +10,14 @@ export default defineConfig({
   themeConfig: {
     nav: [
       { text: 'Guide', link: '/guide/getting-started' },
+      { text: 'Features', link: '/guide/features' },
       { text: 'Releases', link: 'https://github.com/MrWook/LanLoft/releases' },
     ],
     sidebar: [
       {
         text: 'Set up',
         items: [
+          { text: 'Features', link: '/guide/features' },
           { text: 'Getting started', link: '/guide/getting-started' },
           { text: 'Before the party', link: '/guide/before-the-party' },
           { text: 'Accounts and staff groups', link: '/guide/accounts' },

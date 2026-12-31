@@ -4,7 +4,7 @@ layout: home
 hero:
   name: LanLoft
   text: A companion web app for LAN parties
-  tagline: Timetable, game information, who is playing what, game servers, tournaments, game search, seating plan, polls, orders, downloads and a livestream, with an admin area for all of it.
+  tagline: Timetable, game information, who is playing what, game servers, tournaments, game search, seating plan, chat, polls, orders, downloads and a livestream, with an admin area for all of it.
   actions:
     - theme: brand
       text: Get started
@@ -12,6 +12,9 @@ hero:
     - theme: alt
       text: Before the party
       link: /guide/before-the-party
+    - theme: alt
+      text: All features
+      link: /guide/features
 
 features:
   - title: One machine, one address
