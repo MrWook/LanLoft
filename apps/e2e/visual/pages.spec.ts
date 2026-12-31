@@ -49,7 +49,16 @@ const pages: {
   { name: 'downloads', path: '/general/downloads' },
   { name: 'faq', path: '/general/faq' },
   // the example venue of seedExampleData.ts with four attendees seated
-  { name: 'seating', path: '/general/seating' },
+  // the admin holds helpDeskClaim, so the rings of the seeded open requests are drawn once the queue has loaded
+  {
+    name: 'seating',
+    path: '/general/seating',
+    prepare: async (page) => {
+      await expect(
+        page.locator('[data-testid^="seat-mark-"]').first(),
+      ).toBeVisible()
+    },
+  },
   // the attendees of seedExampleData.ts, one with a nickname, clan tag and handles, and the seated ones with a seat link
   {
     name: 'attendees',
