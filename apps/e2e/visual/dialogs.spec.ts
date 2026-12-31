@@ -597,7 +597,7 @@ const dialogs: Dialog[] = [
       openDialogLoading(
         page,
         page.getByTestId('dialog-open-add'),
-        '/api/admin/users',
+        '/api/general/duty/users',
       ),
   },
   {
@@ -610,7 +610,7 @@ const dialogs: Dialog[] = [
           .getByTestId('duty-shift')
           .filter({ hasText: dutyShift })
           .getByTestId('button-edit'),
-        '/api/admin/users',
+        '/api/general/duty/users',
       ),
   },
   {
