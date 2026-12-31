@@ -1,0 +1,48 @@
+name: CI
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  # new advisories show up without a push
+  schedule:
+    - cron: '0 6 * * 1'
+  # the release runs it before it builds the images
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: yarn
+      - run: yarn install --frozen-lockfile
+      - run: yarn lint:check
+      - run: yarn typecheck
+      # the backend's repository specs start MariaDB through Testcontainers, ubuntu-latest has Docker
+      - run: yarn test
+
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      # Fails on a critical advisory of a production dependency. The high ones left come from build
+      # tools of the frontend (the PWA build, the i18n compiler), which have no patched release.
+      # yarn's exit code counts every severity whatever --level says, so the summary decides.
+      - run: |
+          yarn audit --groups dependencies --json > audit.jsonl || true
+          node -e '
+            const lines = require("fs").readFileSync("audit.jsonl", "utf8").trim().split("\n")
+            const summary = lines.map((line) => JSON.parse(line)).find((line) => line.type === "auditSummary")
+            console.log(summary.data.vulnerabilities)
+            process.exit(summary.data.vulnerabilities.critical > 0 ? 1 : 0)
+          '

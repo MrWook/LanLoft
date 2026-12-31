@@ -59,8 +59,6 @@ const pluginRegister: FastifyPluginAsync = async (fastify) => {
     secret: fastify.config.APP_JWT_SECRET,
   })
   await fastify.register(pluginAuthentication)
-  // TODO use one of the plugins cookie/session/securedSession
-  // fastify.register(pluginCsrfProtection, { sessionPlugin: '@fastify/cookie' })
   await fastify.register(pluginWebsocket, {
     // the clients of the live updates only ever send a ping
     options: { maxPayload: 1024 },

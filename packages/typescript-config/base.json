@@ -3,9 +3,7 @@
   "extends": "@tsconfig/node24/tsconfig.json",
   "compilerOptions": {
     "jsx": "preserve",
-    "importHelpers": true,
-    "noEmit": false,
-    "declaration": true,
+    "noEmit": true,
     "noImplicitAny": true,
     "allowSyntheticDefaultImports": true,
     "sourceMap": true,

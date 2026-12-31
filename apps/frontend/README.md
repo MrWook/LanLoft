@@ -7,16 +7,16 @@
 - [x] feedback handling
 - [x] Timetable
 - [x] Livestream
-- [ ] Seating
-- [ ] Poll
+- [x] Seating
+- [x] Poll
 - [x] File Download
 - [x] FAQ for games
-- [ ] Player Search for games
+- [x] Player Search for games
 - [x] Overview of games currently played with eti
 - [x] server list
 - [x] i18n
-- [ ] tournament system
-- [ ] ordering system => can be used for a merchandise page too
+- [x] tournament system
+- [x] ordering system => can be used for a merchandise page too
 - [x] admin settings
 - [x] user page
 - [x] different simple pages as markdown or lists => rules, faq

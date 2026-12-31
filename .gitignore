@@ -35,7 +35,8 @@ yarn-error.log*
 .pnpm-debug.log*
 .yarn-integrity
 
-# local env files
+# local env files, the templates are the .env.example files
+.env
 .env.local
 .env.development.local
 .env.test.local
@@ -54,6 +55,9 @@ dump*.sql
 apps/e2e/.env
 apps/e2e/.auth
 apps/e2e/reports
+
+# local-only files that never leave this machine: notes, database dumps, the files of a party
+.local
 
 docs
 .impeccable

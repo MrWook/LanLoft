@@ -8,11 +8,14 @@
 
 # and below those, still nothing local: env files, database dumps, uploads, test output
 **/node_modules
+# except the packages the Nuxt server needs, which nuxt build traces into its output
+!apps/frontend/.output/server/node_modules
 **/.turbo
 **/.env
 **/.env.*
 **/.DS_Store
 **/dump*.sql
+**/.local
 apps/backend/uploads
 apps/backend/tests/coverage
 apps/backend/tests/reports

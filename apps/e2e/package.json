@@ -12,6 +12,7 @@
     "report:visual": "playwright show-report reports/visual/html",
     "install:browsers": "playwright install chromium",
     "lint": "eslint --fix .",
+    "lint:check": "eslint .",
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {

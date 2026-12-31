@@ -1,25 +1,23 @@
-# LanLoft
+# LanLoft backend
 
-## Dev
+Fastify and Drizzle on MariaDB. How to run it is in the root `README.md`.
 
-### Setup datebase
+## Database for development
 
-1. Start docker with `docker compose up -d`
-2. Generate migration files `yarn migrate:generate`
-3. Apply migration files to DB `yarn migrate:apply`
-4. Fill database with seed data `yarn db:seed`
+`docker compose up -d` in this folder starts MariaDB on the port and with the database and
+credentials of `apps/backend/.env`. On its first start the backend migrates the
+empty database and seeds it, so a fresh clone needs no further step.
 
-### Swagger
+- `yarn migrate:generate` writes a migration for a change of the schema in `src/db/schema`;
+- `yarn migrate:apply` applies the migrations without starting the server;
+- `yarn db:seed` seeds a database by hand.
 
-Can be accessed with http://localhost:3000/documentation/
+## Swagger
 
+http://localhost:3000/documentation/, only with `APP_ENV=local`.
 
-Add new menu point:
-- add to table `menu`
-- add in frontend to file getMenu
+## A new menu entry
 
-
-## ETI game images
-- use https://upscayl.org/ to upscale images with x4 and than again with x2
-- use https://tinypng.com/ to reduce image size. Beware you can only use 20 images per ip
-- 
+- add it to `src/db/seeds/seedMenu.ts` and, for the databases that are seeded already, insert it
+  in a migration;
+- add its route and icon to `apps/frontend/apps/frontend/utils/getMenu.ts`.

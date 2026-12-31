@@ -8,6 +8,7 @@
   },
   "scripts": {
     "lint": "eslint --ext .ts --fix .",
+    "lint:check": "eslint --ext .ts .",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

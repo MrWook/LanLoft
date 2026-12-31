@@ -452,7 +452,7 @@ describe('SeatingRepository', () => {
   })
 
   // Only one plan is active at a time, so these tests start from an empty set of plans
-  describe.sequential('the active plan', () => {
+  describe('the active plan', { concurrent: false }, () => {
     beforeEach(async () => {
       await repository.deleteAll()
     })

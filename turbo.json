@@ -3,9 +3,18 @@
   "globalPassThroughEnv": ["AI_AGENT", "CLAUDECODE", "CLAUDE_CODE"],
   "tasks": {
     "build": {
-      "outputs": ["dist/**", ".next/**", "!.next/cache/**", "public/dist/**"],
-      "dependsOn": ["^build"],
-      "env": ["NEXT_PUBLIC_API_HOST"]
+      "outputs": [],
+      "dependsOn": ["^build"]
+    },
+    "@lan-loft/frontend#build": {
+      "inputs": ["$TURBO_DEFAULT$", ".env"],
+      "outputs": [
+        ".output/**",
+        "!.output/visual/**",
+        ".nuxt/**",
+        "!.nuxt/visual/**"
+      ],
+      "dependsOn": ["^build"]
     },
     "test": {
       "outputs": ["tests/coverage/**", "tests/reports/**"],
@@ -21,17 +30,20 @@
       "passThroughEnv": ["PLAYWRIGHT_*", "DOCKER_*", "TESTCONTAINERS_*"]
     },
     "lint": {
-      "outputs": []
+      "outputs": [],
+      "dependsOn": []
+    },
+    "lint:check": {
+      "outputs": [],
+      "dependsOn": []
     },
     "typecheck": {
-      "outputs": []
+      "outputs": [],
+      "dependsOn": []
     },
     "dev": {
       "cache": false,
       "persistent": true
-    },
-    "clean": {
-      "cache": false
     }
   }
 }

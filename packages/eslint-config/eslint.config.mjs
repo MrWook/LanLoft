@@ -21,6 +21,7 @@ export default defineConfig([
     '**/.nuxt',
     '**/.idea',
     '**/.output',
+    '**/.local',
   ]),
   js.configs.recommended,
   tseslint.configs.strictTypeChecked,

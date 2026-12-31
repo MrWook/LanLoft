@@ -3,10 +3,10 @@
   "version": "0.0.1",
   "description": "Lan Party page",
   "license": "MIT",
-  "homepage": "https://github.com",
+  "homepage": "https://github.com/MrWook/LanLoft#readme",
   "repository": {
     "type": "git",
-    "url": "https://github.com"
+    "url": "git+https://github.com/MrWook/LanLoft.git"
   },
   "packageManager": "yarn@1.22.21",
   "private": true,
@@ -16,12 +16,13 @@
     "packages/*"
   ],
   "scripts": {
+    "prepare": "husky || true",
     "build": "turbo run build",
-    "clean": "turbo run clean",
     "dev": "turbo run dev",
     "format": "prettier --write \"**/*.{ts,tsx,md}\"",
-    "lint": "turbo run --parallel lint --continue",
-    "typecheck": "turbo run --parallel typecheck --continue",
+    "lint": "turbo run lint --continue",
+    "lint:check": "turbo run lint:check --continue",
+    "typecheck": "turbo run typecheck --continue",
     "test": "turbo run test",
     "test:e2e": "turbo run test:e2e",
     "test:visual": "turbo run test:visual"
@@ -29,9 +30,13 @@
   "prettier": "@repo/eslint-config/prettier",
   "devDependencies": {
     "@commitlint/cli": "21.2.3",
-    "bun-types": "1.4.3",
+    "@commitlint/config-conventional": "21.2.3",
     "husky": "9.1.7",
+    "lint-staged": "17.6.0",
     "turbo": "2.11.8"
   },
-  "dependencies": {}
+  "dependencies": {},
+  "lint-staged": {
+    "{apps/*,packages/shared}/**/*.{js,mjs,cjs,ts,mts,vue}": "eslint --fix --no-warn-ignored"
+  }
 }

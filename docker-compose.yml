@@ -11,15 +11,14 @@ services:
     image: mariadb:11.4.2
     restart: unless-stopped
     volumes:
-      # Preload files for MySQL data
-      - ./apps/backend/src/db/setup:/docker-entrypoint-initdb.d:z
       # We have to save MySQL volume that will be used in upgrade
       - mariadbdata:/var/lib/mysql
+    # the secrets and urls come from the .env next to this file, see .env.example
     environment:
-      MYSQL_ROOT_PASSWORD: "***REMOVED***"
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?set it in .env, see .env.example}
       MYSQL_DATABASE: "lanloft"
       MYSQL_USER: "lanloft"
-      MYSQL_PASSWORD: "abced12345"
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?set it in .env, see .env.example}
     # only for the host itself, the backend reaches it through the network
     ports:
       - 127.0.0.1:3306:3306
@@ -33,31 +32,32 @@ services:
     networks:
       - lan-loft2
   frontend:
-    image: lanloft-frontend
+    image: ghcr.io/mrwook/lanloft-frontend:${LANLOFT_VERSION:-latest}
     restart: unless-stopped
     environment:
       LAN_LOFT_API_URL: "http://backend:3000"
-      LAN_LOFT_PUBLIC_API_URL: "http://localhost:3000"
-      LAN_LOFT_PUBLIC_BASE_URL: "http://localhost:2999"
+      # the attendees' browsers call the API at this url themselves
+      LAN_LOFT_PUBLIC_API_URL: ${LANLOFT_API_URL:-http://localhost:3000}
+      LAN_LOFT_PUBLIC_BASE_URL: ${LANLOFT_FRONTEND_URL:-http://localhost:2999}
     ports:
       - 2999:2999
     networks:
       - lan-loft2
   backend:
-    image: lanloft-backend
+    image: ghcr.io/mrwook/lanloft-backend:${LANLOFT_VERSION:-latest}
     restart: unless-stopped
     depends_on:
       mysql:
         condition: service_healthy
     environment:
       APP_PORT: "3000"
-      APP_FRONTEND: "http://localhost:2999"
+      APP_FRONTEND: ${LANLOFT_FRONTEND_URL:-http://localhost:2999}
       APP_MYSQL_DATABASE: "lanloft"
       APP_MYSQL_HOST: "mysql"
       APP_MYSQL_USER: "lanloft"
-      APP_MYSQL_PASSWORD: "abced12345"
+      APP_MYSQL_PASSWORD: ${MYSQL_PASSWORD:?set it in .env, see .env.example}
       APP_MYSQL_PORT: "3306"
-      APP_JWT_SECRET: "***REMOVED***Secret"
+      APP_JWT_SECRET: ${JWT_SECRET:?set it in .env, see .env.example}
       APP_ENV: "stage"
       APP_UPLOAD_DIR: "/data/uploads"
     ports:

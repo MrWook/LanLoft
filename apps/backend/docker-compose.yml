@@ -6,8 +6,6 @@ services:
   mysql:
     image: mariadb:11.4.2
     volumes:
-      # Preload files for MySQL data
-      - ./src/db/setup:/docker-entrypoint-initdb.d:z
       # We have to save MySQL volume that will be used in upgrade
       - mariadbdata:/var/lib/mysql
     environment:
