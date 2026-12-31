@@ -1409,7 +1409,7 @@
         "areasHint": "Switched-off areas stay silent: no notification, no push and no chime.",
         "quietTitle": "Quiet hours",
         "quietHint": "In the night, notifications arrive without sound or vibration.",
-        "quietDefault": "Orga's night",
+        "quietDefault": "Orga's night ({hours})",
         "quietDefaultNone": "none set",
         "quietCustom": "My own hours",
         "quietStart": "From",

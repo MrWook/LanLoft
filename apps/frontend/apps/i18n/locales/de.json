@@ -1409,7 +1409,7 @@
         "areasHint": "Ausgeschaltete Bereiche bleiben still: keine Benachrichtigung, kein Push und kein Ton.",
         "quietTitle": "Ruhezeit",
         "quietHint": "In der Nacht kommen Benachrichtigungen ohne Ton und Vibration an.",
-        "quietDefault": "Nacht der Orga",
+        "quietDefault": "Nacht der Orga ({hours})",
         "quietDefaultNone": "keine festgelegt",
         "quietCustom": "Meine eigenen Zeiten",
         "quietStart": "Von",

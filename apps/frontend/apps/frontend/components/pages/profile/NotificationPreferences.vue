@@ -30,13 +30,15 @@
         hide-details
         @update:model-value="pickMode"
       >
-        <VRadio :value="QuietHoursMode.DEFAULT" color="primary">
-          <template #label>
-            {{ $t('pages.profile.notifications.quietDefault') }}&nbsp;(
-            <span>{{ defaultHours }}</span>
-            )
-          </template>
-        </VRadio>
+        <VRadio
+          :value="QuietHoursMode.DEFAULT"
+          :label="
+            $t('pages.profile.notifications.quietDefault', {
+              hours: defaultHours,
+            })
+          "
+          color="primary"
+        />
         <VRadio
           :value="QuietHoursMode.CUSTOM"
           :label="$t('pages.profile.notifications.quietCustom')"

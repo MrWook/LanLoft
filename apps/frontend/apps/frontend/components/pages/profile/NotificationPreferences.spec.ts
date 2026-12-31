@@ -25,7 +25,15 @@ const payload = (
 
 const render = async (loaded = payload()) => {
   vi.mocked(useApiCall).mockResolvedValue(loaded)
-  renderComponent(NotificationPreferences)
+  renderComponent(NotificationPreferences, {
+    global: {
+      // shows the parameters, so a label that builds its text around a part can't pass for a whole one
+      mocks: {
+        $t: (key: string, params?: Record<string, string>) =>
+          params ? `${key} ${JSON.stringify(params)}` : key,
+      },
+    },
+  })
   await screen.findAllByRole('checkbox')
 }
 
@@ -83,14 +91,20 @@ describe('NotificationPreferences', () => {
   it('should name the hours of the orga on the default option', async () => {
     await render()
 
-    expect(screen.getByText(/01:00–09:00/)).toBeInTheDocument()
+    expect(
+      screen.getByText(
+        'pages.profile.notifications.quietDefault {"hours":"01:00–09:00"}',
+      ),
+    ).toBeInTheDocument()
   })
 
   it('should say that no hours are set when the party has no default night', async () => {
     await render(payload({ defaultQuietHours: null }))
 
     expect(
-      screen.getByText('pages.profile.notifications.quietDefaultNone'),
+      screen.getByText(
+        'pages.profile.notifications.quietDefault {"hours":"pages.profile.notifications.quietDefaultNone"}',
+      ),
     ).toBeInTheDocument()
   })
 
