@@ -33,7 +33,7 @@ describe('POST /general/help-desk/:id/release', () => {
     releaseMock = vi
       .spyOn(HelpDeskTicketsRepository.prototype, 'release')
       .mockResolvedValue(true)
-    notifyMock = vi.spyOn(Notifier.prototype, 'notify').mockResolvedValue()
+    notifyMock = vi.spyOn(Notifier.prototype, 'notify').mockResolvedValue(true)
   })
 
   it('should need helpDeskClaim and publish HELP_DESK', async () => {

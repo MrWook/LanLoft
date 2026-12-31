@@ -56,7 +56,7 @@ describe('POST /admin/users/approve', () => {
     vi.spyOn(UsersRepository.prototype, 'approve').mockResolvedValue([2])
     const notifyMock = vi
       .spyOn(Notifier.prototype, 'notify')
-      .mockResolvedValue()
+      .mockResolvedValue(true)
 
     const app = await setupFastify()
     app.addHook('onRequest', async (request) => {

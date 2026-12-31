@@ -24,19 +24,20 @@ export default class Notifier {
     this.now = dependencies.now ?? (() => new Date())
   }
 
-  // A notification must never fail the request that caused it, so every error is only logged.
+  // A notification must never fail the request that caused it, so every error is only logged. Resolves false when
+  // the notification could not be stored, for a caller that tries again later; a push that fails does not count.
   async notify(
     userIds: (number | null)[],
     key: NotificationKey,
     params: Record<string, string | number> = {},
     exceptUserId?: number,
-  ): Promise<void> {
+  ): Promise<boolean> {
     try {
       const recipients = [...new Set(userIds)].filter(
         (id): id is number => id !== null && id !== exceptUserId,
       )
       if (recipients.length === 0) {
-        return
+        return true
       }
 
       const { announcements, settings, publish, push, log } = this.dependencies
@@ -48,7 +49,7 @@ export default class Notifier {
       )
       // The recipients were deleted in the meantime, so there is nothing to show or push.
       if (!created) {
-        return
+        return true
       }
       publish([LiveUpdateTopic.ANNOUNCEMENTS])
 
@@ -59,11 +60,13 @@ export default class Notifier {
       }).catch((error: unknown) => {
         log.warn({ err: error }, 'Sending the push notification failed')
       })
+      return true
     } catch (error) {
       this.dependencies.log.error(
         { err: error },
         'Creating the notification failed',
       )
+      return false
     }
   }
 }

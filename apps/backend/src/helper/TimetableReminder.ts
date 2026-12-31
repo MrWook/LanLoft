@@ -34,12 +34,16 @@ export default class TimetableReminder {
       for (const entry of dueEntries) {
         try {
           // notify never rejects in the app, but a failure of one entry must not keep the others from their reminder
-          await notifier.notify(
+          const isStored = await notifier.notify(
             entry.userIds,
             NotificationKey.TIMETABLE_REMINDER,
             { title: entry.title, time: formatTime(entry.start, timeZone) },
           )
-          // marked only after the notification, so a failed one is tried again at the next poll
+          // marked only after a stored notification, so a failed one is tried again at the next poll; notify has logged
+          // the failure already
+          if (!isStored) {
+            continue
+          }
           await repository.markSent(
             entry.timetableId,
             entry.start,

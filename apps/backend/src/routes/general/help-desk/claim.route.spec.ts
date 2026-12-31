@@ -39,7 +39,7 @@ describe('POST /general/help-desk/:id/claim', () => {
     vi.spyOn(UsersRepository.prototype, 'findById').mockResolvedValue(
       storedUser({ id: 6, username: 'orga', nickname: 'Two' }),
     )
-    notifyMock = vi.spyOn(Notifier.prototype, 'notify').mockResolvedValue()
+    notifyMock = vi.spyOn(Notifier.prototype, 'notify').mockResolvedValue(true)
   })
 
   it('should need helpDeskClaim and publish HELP_DESK', async () => {

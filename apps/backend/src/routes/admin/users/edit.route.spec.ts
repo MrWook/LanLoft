@@ -185,7 +185,7 @@ describe('PUT /admin/users/edit/:id', () => {
     vi.spyOn(UsersRepository.prototype, 'update').mockResolvedValue(null)
     const notifyMock = vi
       .spyOn(Notifier.prototype, 'notify')
-      .mockResolvedValue()
+      .mockResolvedValue(true)
     const app = await setupApp()
 
     const response = await app.inject({
@@ -215,7 +215,7 @@ describe('PUT /admin/users/edit/:id', () => {
     vi.spyOn(UsersRepository.prototype, 'update').mockResolvedValue(null)
     const notifyMock = vi
       .spyOn(Notifier.prototype, 'notify')
-      .mockResolvedValue()
+      .mockResolvedValue(true)
     const app = await setupApp()
 
     const response = await app.inject({

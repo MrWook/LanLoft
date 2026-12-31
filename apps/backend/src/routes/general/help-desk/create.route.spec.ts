@@ -42,7 +42,7 @@ describe('POST /general/help-desk', () => {
       storedUser({ id: 5, username: 'user1', nickname: 'Nick' }),
     )
     vi.spyOn(findHelpDeskRecipients, 'default').mockResolvedValue([7])
-    notifyMock = vi.spyOn(Notifier.prototype, 'notify').mockResolvedValue()
+    notifyMock = vi.spyOn(Notifier.prototype, 'notify').mockResolvedValue(true)
   })
 
   it('should need helpDeskCreate, publish HELP_DESK and limit to 5 in 15 minutes', async () => {

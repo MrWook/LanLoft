@@ -49,7 +49,7 @@ describe('POST /general/board/:id/borrow-request', () => {
     )
     const notifyMock = vi
       .spyOn(Notifier.prototype, 'notify')
-      .mockResolvedValue()
+      .mockResolvedValue(true)
 
     const response = await request()
 
@@ -71,7 +71,7 @@ describe('POST /general/board/:id/borrow-request', () => {
     )
     const notifyMock = vi
       .spyOn(Notifier.prototype, 'notify')
-      .mockResolvedValue()
+      .mockResolvedValue(true)
 
     await request()
 
@@ -130,7 +130,7 @@ describe('POST /general/board/:id/borrow-request', () => {
     )
     const notifyMock = vi
       .spyOn(Notifier.prototype, 'notify')
-      .mockResolvedValue()
+      .mockResolvedValue(true)
     const app = await setupFastify()
     await registerRateLimit(app)
     let user = OTHER_ATTENDEE

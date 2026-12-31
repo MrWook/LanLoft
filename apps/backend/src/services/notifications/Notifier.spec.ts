@@ -54,13 +54,13 @@ describe('Notifier', () => {
     expect(publish).not.toHaveBeenCalled()
   })
 
-  it('logs instead of throwing', async () => {
+  it('logs instead of throwing and resolves false', async () => {
     const { notifier, create, log } = setup()
     create.mockRejectedValue(new Error('db down'))
 
     await expect(
       notifier.notify([3], NotificationKey.ORDER_READY),
-    ).resolves.toBeUndefined()
+    ).resolves.toBe(false)
 
     expect(log.error).toHaveBeenCalledTimes(1)
   })

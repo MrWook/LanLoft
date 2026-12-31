@@ -46,7 +46,7 @@ describe('PUT /admin/orders/:id/status', () => {
       .spyOn(OrdersRepository.prototype, 'updateStatus')
       .mockResolvedValue(OrderStatus.ORDERED)
     vi.spyOn(OrdersRepository.prototype, 'findOwner').mockResolvedValue(9)
-    vi.spyOn(Notifier.prototype, 'notify').mockResolvedValue()
+    vi.spyOn(Notifier.prototype, 'notify').mockResolvedValue(true)
 
     const response = await setStatus(OrderStatus.READY)
 
@@ -64,7 +64,7 @@ describe('PUT /admin/orders/:id/status', () => {
       OrderStatus.ORDERED,
     )
     vi.spyOn(OrdersRepository.prototype, 'findOwner').mockResolvedValue(9)
-    vi.spyOn(Notifier.prototype, 'notify').mockResolvedValue()
+    vi.spyOn(Notifier.prototype, 'notify').mockResolvedValue(true)
     const { audits, prepare } = captureAudits()
 
     const response = await setStatus(OrderStatus.READY, undefined, prepare)
@@ -148,7 +148,7 @@ describe('PUT /admin/orders/:id/status', () => {
         OrderStatus.ORDERED,
       )
       vi.spyOn(OrdersRepository.prototype, 'findOwner').mockResolvedValue(9)
-      return vi.spyOn(Notifier.prototype, 'notify').mockResolvedValue()
+      return vi.spyOn(Notifier.prototype, 'notify').mockResolvedValue(true)
     }
 
     it.each([

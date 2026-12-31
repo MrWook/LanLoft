@@ -9,6 +9,7 @@ import usersTable from './db/schema/users'
 import gamesTable from './db/schema/independent/games'
 import { TournamentMode } from '@repo/shared/src/api/gaming/tournaments/tournamentTypes'
 import GameSearchRepository from './db/repository/GameSearch'
+import AnnouncementsRepository from './db/repository/Announcements'
 import GamedigGameServerPoll from './helper/GamedigGameServerPoll'
 import GameSearchCloser from './helper/GameSearchCloser'
 import AuditLogPruner from './helper/AuditLogPruner'
@@ -158,6 +159,22 @@ describe('routes', () => {
     }
 
     expect(unaudited).toEqual([])
+  })
+
+  // The notifier builds its repositories when it is registered, so it has to come after the database; the specs of the
+  // routes and helpers mock it, so only the real server shows a notifier without one
+  it('stores a notification through the notifier of the server', async () => {
+    const announcements = new AnnouncementsRepository(app.db)
+
+    const isStored = await app.notifier.notify(
+      [1],
+      NotificationKey.SIGN_UP_APPROVED,
+    )
+
+    expect(isStored).toBe(true)
+    const [stored] = await announcements.findNewest(null, 1, 1)
+    expect(stored).toMatchObject({ personal: true })
+    await announcements.remove(stored.id)
   })
 
   describe('audit log', () => {
@@ -441,7 +458,10 @@ describe('routes', () => {
       expect(approve.statusCode).toBe(200)
       expect(approve.json()).toEqual({ approved: [pending[0].insertId] })
       expect(create.statusCode).toBe(403)
-      expect(await liveUpdate).toEqual({ topics: ['attendees', 'users'] })
+      // the announcements for the notification that tells the approved user
+      expect(await liveUpdate).toEqual({
+        topics: ['announcements', 'attendees', 'users'],
+      })
     })
 
     // boardModerate names no route, the board routes list it as a permission their handlers check
@@ -933,7 +953,7 @@ describe('closing stale game searches', () => {
     ])
     const notifyMock = vi
       .spyOn(Notifier.prototype, 'notify')
-      .mockResolvedValue()
+      .mockResolvedValue(true)
     const app = await createServer({ closeStaleGameSearches: true })
     try {
       await app.listen({ port: 0 })
@@ -1046,7 +1066,7 @@ describe('reminding about timetable entries', () => {
       .mockResolvedValue()
     const notifyMock = vi
       .spyOn(Notifier.prototype, 'notify')
-      .mockResolvedValue()
+      .mockResolvedValue(true)
     const app = await createServer({ remindTimetable: true })
     try {
       await app.listen({ port: 0 })

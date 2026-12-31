@@ -37,7 +37,7 @@ describe('TimetableReminder', () => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
     findDue.mockReset().mockResolvedValue([])
     markSent.mockReset().mockResolvedValue()
-    notify.mockReset().mockResolvedValue(undefined)
+    notify.mockReset().mockResolvedValue(true)
     log.error.mockReset()
   })
 
@@ -91,6 +91,20 @@ describe('TimetableReminder', () => {
     await expect(createReminder().runNow()).resolves.toBeUndefined()
 
     expect(log.error).toHaveBeenCalledOnce()
+    expect(notify).toHaveBeenCalledTimes(2)
+    expect(markSent).toHaveBeenCalledExactlyOnceWith(
+      2,
+      expect.any(Date),
+      expect.any(Array),
+    )
+  })
+
+  it('should leave an entry unsent when its notification could not be stored', async () => {
+    findDue.mockResolvedValue([due({}), due({ timetableId: 2 })])
+    notify.mockResolvedValueOnce(false)
+
+    await createReminder().runNow()
+
     expect(notify).toHaveBeenCalledTimes(2)
     expect(markSent).toHaveBeenCalledExactlyOnceWith(
       2,

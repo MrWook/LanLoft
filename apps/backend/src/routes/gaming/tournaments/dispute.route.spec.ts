@@ -142,7 +142,7 @@ describe('POST /gaming/tournaments/:id/matches/:matchId/dispute', () => {
     const mockPlayers = (userIds: number[]) => {
       const notifyMock = vi
         .spyOn(Notifier.prototype, 'notify')
-        .mockResolvedValue()
+        .mockResolvedValue(true)
       vi.spyOn(TournamentRepository.prototype, 'findById').mockResolvedValue({
         name: 'Spring Cup',
       } as never)

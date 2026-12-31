@@ -104,7 +104,7 @@ describe('PUT /general/seating/seats/:seatId/occupant', () => {
       vi.spyOn(SeatingRepository.prototype, 'assignSeat').mockResolvedValue('7')
       const notifyMock = vi
         .spyOn(Notifier.prototype, 'notify')
-        .mockResolvedValue()
+        .mockResolvedValue(true)
 
       const response = await putOccupant(5, { userId: 3 })
 
@@ -123,7 +123,7 @@ describe('PUT /general/seating/seats/:seatId/occupant', () => {
       )
       const notifyMock = vi
         .spyOn(Notifier.prototype, 'notify')
-        .mockResolvedValue()
+        .mockResolvedValue(true)
 
       await putOccupant(5, { userId: null })
 
@@ -137,7 +137,7 @@ describe('PUT /general/seating/seats/:seatId/occupant', () => {
       )
       const notifyMock = vi
         .spyOn(Notifier.prototype, 'notify')
-        .mockResolvedValue()
+        .mockResolvedValue(true)
 
       const response = await putOccupant(5, { userId: 3 })
 
@@ -151,7 +151,7 @@ describe('PUT /general/seating/seats/:seatId/occupant', () => {
       )
       const notifyMock = vi
         .spyOn(Notifier.prototype, 'notify')
-        .mockResolvedValue()
+        .mockResolvedValue(true)
 
       await putOccupant(5, { userId: 3 })
 

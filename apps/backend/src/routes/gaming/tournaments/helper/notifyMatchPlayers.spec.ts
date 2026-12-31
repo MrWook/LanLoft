@@ -9,7 +9,7 @@ const setup = async () => {
   vi.spyOn(TournamentRepository.prototype, 'findById').mockResolvedValue({
     name: 'CS2',
   } as Awaited<ReturnType<TournamentRepository['findById']>>)
-  const notify = vi.spyOn(fastify.notifier, 'notify').mockResolvedValue()
+  const notify = vi.spyOn(fastify.notifier, 'notify').mockResolvedValue(true)
   const logError = vi.spyOn(fastify.log, 'error')
   return { fastify, notify, logError }
 }
