@@ -50,6 +50,10 @@ describe('DialogDutyShift', () => {
 
   // The series of a 4 hour shift from 08:00 on the 22nd, back to back, as the spec sets it up
   const openSeries = async () => {
+    // The fields take the device's time, while the preview and the party's end are in the party's zone: giving the
+    // party the device's zone keeps the specs passing on a machine in any zone
+    useSettings().settings.value.config.timeZone =
+      Intl.DateTimeFormat().resolvedOptions().timeZone
     const view = renderComponent(DialogDutyShift, {
       props: { modelValue: true },
     })
