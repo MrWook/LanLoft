@@ -5,8 +5,8 @@ import GameServersRepository from '../db/repository/GameServers'
 import GamedigGameServerPoll, {
   type GamedigGameServerPollOptions,
   DOWN_NOTIFICATION_MAX_AGE_MS,
-  GAME_SERVER_POLL_INTERVAL_MS,
 } from './GamedigGameServerPoll'
+import { GAME_SERVER_POLL_INTERVAL_MS } from '@repo/shared/src/gameServers/queryGameServer'
 
 const queryMock = vi.hoisted(() =>
   vi.fn<(options: QueryOptions) => Promise<QueryResult>>(),

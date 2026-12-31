@@ -15,6 +15,7 @@
   "dependencies": {
     "@fastify/type-provider-typebox": "6.3.0",
     "drizzle-orm": "1.0.0-rc.6",
+    "gamedig": "5.3.3",
     "marked": "18.4.0",
     "typebox": "1.4.7",
     "typescript": "6.0.3"

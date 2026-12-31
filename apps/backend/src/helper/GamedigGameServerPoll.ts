@@ -1,19 +1,12 @@
 import type { FastifyBaseLogger } from 'fastify'
-import { GameDig, QueryOptions } from 'gamedig'
+import {
+  GAME_SERVER_POLL_INTERVAL_MS,
+  queryGameServer,
+} from '@repo/shared/src/gameServers/queryGameServer'
 import { GameServersTable } from '../db/schema/gameServers'
 import { GameServersInfoTable } from '../db/schema/gameServersInfo'
 import GameServersRepository from '../db/repository/GameServers'
 import type GameServerStatusEventsRepository from '../db/repository/GameServerStatusEvents'
-
-// A server that was just started shows up within this time. A query of an unreachable server gives up after
-// GameDig's attempt timeout of 10 s, and a poll that still runs skips the next one
-export const GAME_SERVER_POLL_INTERVAL_MS = 30_000
-
-// the length of the columns gameServerInfo.name and map; a server's name can be longer (colour codes, a MOTD), and the
-// column counts characters, so a pair of surrogates stays together
-const INFO_TEXT_MAX_LENGTH = 191
-const toColumnLength = (value: string) =>
-  Array.from(value).slice(0, INFO_TEXT_MAX_LENGTH).join('')
 
 const isSameInfo = (
   info: GameServersInfoTable,
@@ -129,25 +122,7 @@ export default class GamedigGameServerPoll {
       bots: '[]',
     }
     if (!gameServer.customServer) {
-      const queryOptions: QueryOptions = {
-        type: gameServer.gamedigId,
-        host: gameServer.ip,
-        // without a port GameDig queries the default port of the game
-        port: gameServer.port ? parseInt(gameServer.port, 10) : undefined,
-      }
-      try {
-        const result = await GameDig.query(queryOptions)
-        // every answer means the server is up, a server without a name set answers with an empty one
-        info = {
-          serverId: gameServer.id,
-          online: true,
-          name: toColumnLength(result.name),
-          map: toColumnLength(result.map),
-          maxPlayers: result.maxplayers,
-          players: JSON.stringify(result.players),
-          bots: JSON.stringify(result.bots),
-        }
-      } catch (error) {
+      const result = await queryGameServer(gameServer, (error) => {
         // a server that isn't started is no news every round, only one that stopped answering is
         const level = previousInfo?.online ? 'info' : 'debug'
         this.options.log[level](
@@ -159,6 +134,11 @@ export default class GamedigGameServerPoll {
           },
           'The game server does not answer',
         )
+      })
+      info = {
+        ...result,
+        players: JSON.stringify(result.players),
+        bots: JSON.stringify(result.bots),
       }
     }
 
