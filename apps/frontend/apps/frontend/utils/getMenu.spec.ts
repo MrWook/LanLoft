@@ -101,6 +101,16 @@ describe('getMenu', () => {
     })
   })
 
+  it('should allow the attendees page with the route that lists them', () => {
+    // the id of the menu row of the backend
+    expect(entries.find((entry) => entry.key === 'attendees')).toMatchObject({
+      id: 31,
+      props: { to: '/general/attendees' },
+      needPermission: true,
+      permissionRouteName: 'attendeesList',
+    })
+  })
+
   it('should only name a permission route for protected entries', () => {
     // usePermissions ignores the route name of entries without needPermission
     const ignoredRouteNames = entries.filter(

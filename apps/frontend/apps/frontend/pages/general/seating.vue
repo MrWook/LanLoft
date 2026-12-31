@@ -140,6 +140,17 @@ const onSearch = (seatKey: string) => {
   }
 }
 
+// the attendee list links to a seat with ?seat=<id of the seat>, which the plan draws under the key `s<id>`
+const $route = useRoute()
+onMounted(() => {
+  const queryValue = $route.query.seat
+  const seatId = Number(Array.isArray(queryValue) ? queryValue[0] : queryValue)
+  const seat = seats.value.find((entry) => entry.id === seatId)
+  if (seat) {
+    onSearch(seat.key)
+  }
+})
+
 const isPopoverOpen = ref(false)
 const popoverTarget = ref<SVGElement | null>(null)
 const popoverSeatKey = ref<string | null>(null)

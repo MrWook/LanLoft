@@ -5,6 +5,7 @@ import {
   mdiAccountSearch,
   mdiBookOpenPageVariant,
   mdiBullhorn,
+  mdiCardAccountDetails,
   mdiCart,
   mdiClipboardList,
   mdiClock,
@@ -59,6 +60,16 @@ export default () => {
           id: 6,
           key: 'seating',
           props: { to: '/general/seating', prependIcon: mdiSeat },
+        },
+        {
+          id: 31,
+          key: 'attendees',
+          props: {
+            to: '/general/attendees',
+            prependIcon: mdiCardAccountDetails,
+          },
+          needPermission: true,
+          permissionRouteName: 'attendeesList',
         },
         {
           id: 7,

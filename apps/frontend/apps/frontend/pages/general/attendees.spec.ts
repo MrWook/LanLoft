@@ -1,0 +1,118 @@
+// @vitest-environment jsdom
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { computed, ref } from 'vue'
+import { screen } from '@testing-library/vue'
+import userEvent from '@testing-library/user-event'
+import { flushPromises } from '@vue/test-utils'
+import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
+import type { AttendeeEntry } from '@repo/shared/src/api/general/attendees/listAttendees.schema'
+import { renderAsyncComponent } from '~~/tests/utils/renderComponent'
+import { publishLiveUpdate } from '~~/tests/utils/liveUpdates'
+import useAttendees from '~/composables/pages/general/useAttendees'
+import Attendees from './attendees.vue'
+
+vi.mock('~/composables/pages/general/useAttendees', () => ({
+  default: vi.fn(),
+}))
+
+const entry = (id: number, displayName: string): AttendeeEntry => ({
+  id,
+  displayName,
+  username: displayName,
+  clanTag: null,
+  steam: null,
+  discord: null,
+  battleNet: null,
+  epic: null,
+  seat: null,
+  playing: [],
+  tournaments: [],
+})
+
+const mockAttendees = (list: AttendeeEntry[]) => {
+  const attendees = ref(list)
+  const search = ref('')
+  const $attendees = {
+    isAllowedToList: computed(() => true),
+    apiList: vi.fn(),
+    load: vi.fn().mockResolvedValue(undefined),
+    attendees,
+    isLoaded: ref(true),
+    search,
+    filtered: computed(() =>
+      attendees.value.filter(({ displayName }) =>
+        displayName.includes(search.value),
+      ),
+    ),
+  }
+  vi.mocked(useAttendees).mockReturnValue($attendees)
+  return $attendees
+}
+
+describe('attendees page', () => {
+  beforeEach(() => {
+    vi.mocked(useAttendees).mockReset()
+  })
+
+  it('should set the page title', async () => {
+    mockAttendees([])
+
+    await renderAsyncComponent(Attendees)
+
+    expect(useHead).toHaveBeenCalledWith({ title: 'menu.general.attendees' })
+  })
+
+  it('should show a card per attendee', async () => {
+    mockAttendees([entry(1, 'anna'), entry(2, 'bernd')])
+
+    await renderAsyncComponent(Attendees)
+
+    expect(screen.getAllByTestId('attendee-card')).toHaveLength(2)
+  })
+
+  it('should not tell that nobody is there before the list loaded', async () => {
+    const $attendees = mockAttendees([])
+    $attendees.isLoaded.value = false
+
+    await renderAsyncComponent(Attendees)
+
+    expect(
+      screen.queryByText('pages.attendees.noAttendees'),
+    ).not.toBeInTheDocument()
+  })
+
+  it('should tell that nobody is there', async () => {
+    mockAttendees([])
+
+    await renderAsyncComponent(Attendees)
+
+    expect(screen.getByText('pages.attendees.noAttendees')).toBeInTheDocument()
+  })
+
+  it('should narrow the cards down with the search', async () => {
+    mockAttendees([entry(1, 'anna'), entry(2, 'bernd')])
+    await renderAsyncComponent(Attendees)
+
+    await userEvent.type(
+      screen.getByLabelText('pages.attendees.search'),
+      'bernd',
+    )
+
+    expect(screen.getAllByTestId('attendee-card')).toHaveLength(1)
+    expect(screen.getByText('bernd')).toBeInTheDocument()
+  })
+
+  it.each([LiveUpdateTopic.ATTENDEES, LiveUpdateTopic.PLAYING])(
+    'should reload on a change of %s',
+    async (topic) => {
+      const $attendees = mockAttendees([entry(1, 'anna')])
+      await renderAsyncComponent(Attendees)
+      $attendees.load.mockClear()
+
+      publishLiveUpdate(topic)
+      await flushPromises()
+
+      expect($attendees.load).toHaveBeenCalledOnce()
+    },
+  )
+})

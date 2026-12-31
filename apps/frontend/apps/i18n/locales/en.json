@@ -1007,6 +1007,22 @@
         }
       }
     },
+    "attendees": {
+      "header": "Attendees",
+      "search": "Search by name, clan tag or handle",
+      "noAttendees": "Nobody has registered yet.",
+      "copy": "Copy {platform} handle",
+      "copied": "Handle copied.",
+      "seat": "Seat {label}",
+      "playing": "Playing",
+      "tournaments": "Tournaments",
+      "platforms": {
+        "steam": "Steam",
+        "discord": "Discord",
+        "battleNet": "Battle.net",
+        "epic": "Epic"
+      }
+    },
     "seating": {
       "seatFree": "Seat {label}, free",
       "seatTaken": "Seat {label}, {name}",
@@ -1275,6 +1291,7 @@
       "poll": "Polls",
       "downloads": "Downloads",
       "seating": "Seating plan",
+      "attendees": "Attendees",
       "orders": "Order"
     },
     "gaming": {

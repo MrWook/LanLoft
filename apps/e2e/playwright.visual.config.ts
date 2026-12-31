@@ -38,7 +38,7 @@ export default defineConfig({
         ...devices['Desktop Chrome'],
         // the width of Lighthouse's desktop preset, which shows the sidebar next to the content, and tall enough for
         // the admin's whole sidebar (see pages.spec.ts)
-        viewport: { width: 1350, height: 1250 },
+        viewport: { width: 1350, height: 1310 },
         storageState: VISUAL_ADMIN_STORAGE_STATE,
       },
       dependencies: ['setup'],

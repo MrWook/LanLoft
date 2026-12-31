@@ -1007,6 +1007,22 @@
         "noGames": "Es gibt noch keine Spielinformationen."
       }
     },
+    "attendees": {
+      "header": "Teilnehmer",
+      "search": "Nach Name, Clan-Tag oder Handle suchen",
+      "noAttendees": "Noch hat sich niemand angemeldet.",
+      "copy": "{platform}-Handle kopieren",
+      "copied": "Handle kopiert.",
+      "seat": "Platz {label}",
+      "playing": "Spielt gerade",
+      "tournaments": "Turniere",
+      "platforms": {
+        "steam": "Steam",
+        "discord": "Discord",
+        "battleNet": "Battle.net",
+        "epic": "Epic"
+      }
+    },
     "seating": {
       "seatFree": "Platz {label}, frei",
       "seatTaken": "Platz {label}, {name}",
@@ -1275,6 +1291,7 @@
       "poll": "Abstimmungen",
       "downloads": "Downloads",
       "seating": "Sitzplan",
+      "attendees": "Teilnehmer",
       "orders": "Bestellen"
     },
     "gaming": {

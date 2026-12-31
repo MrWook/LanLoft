@@ -41,6 +41,12 @@ const pages: {
   { name: 'faq', path: '/general/faq' },
   // the example venue of seedExampleData.ts with four attendees seated
   { name: 'seating', path: '/general/seating' },
+  // the attendees of seedExampleData.ts, one with a nickname, clan tag and handles, and the seated ones with a seat link
+  {
+    name: 'attendees',
+    path: '/general/attendees',
+    readyTestId: 'attendees-search',
+  },
   // the shop of seedExampleData.ts with a sold out item and bundle, and the admin's own orders
   { name: 'orders', path: '/general/orders' },
   { name: 'admin-settings', path: '/admin/settings' },

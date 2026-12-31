@@ -1,0 +1,61 @@
+import useApiCall from '~/composables/utils/useApiCall'
+import usePermissions from '~/composables/usePermissions'
+import type {
+  AttendeeEntry,
+  ListAttendeesPayloadSchema,
+} from '@repo/shared/src/api/general/attendees/listAttendees.schema'
+
+export default function useAttendees() {
+  const apiBasePath = '/general/attendees'
+  const $permissions = usePermissions()
+
+  const isAllowedToList = computed(() => {
+    return $permissions.checkPermissionByRouteName('attendeesList')
+  })
+
+  const apiList = async () => {
+    return await useApiCall<ListAttendeesPayloadSchema>(apiBasePath, {})
+  }
+
+  const attendees = ref<AttendeeEntry[]>([])
+  const search = ref('')
+  // tells the empty list of the first load from a list nobody is on
+  const isLoaded = ref(false)
+
+  const load = async () => {
+    const payload = await apiList()
+    // a failed reload keeps the list that is shown
+    if (payload) {
+      attendees.value = payload.attendees
+      isLoaded.value = true
+    }
+  }
+
+  const filtered = computed(() => {
+    const needle = search.value.trim().toLowerCase()
+    if (!needle) {
+      return attendees.value
+    }
+    return attendees.value.filter((attendee) =>
+      [
+        attendee.displayName,
+        attendee.username,
+        attendee.clanTag,
+        attendee.steam,
+        attendee.discord,
+        attendee.battleNet,
+        attendee.epic,
+      ].some((value) => value?.toLowerCase().includes(needle)),
+    )
+  })
+
+  return {
+    isAllowedToList,
+    apiList,
+    load,
+    attendees,
+    isLoaded,
+    search,
+    filtered,
+  }
+}

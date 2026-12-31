@@ -109,6 +109,11 @@ export default async function seedExampleData(
         status: UserStatus.ACTIVE,
         isSuper: false,
         permissionGroupId: 1,
+        // the attendee list shows a nickname with a clan tag and the handles
+        nickname: 'Orga Olli',
+        clanTag: 'LAN',
+        discord: 'olli#4711',
+        steam: 'orga_olli',
       },
       {
         username: 'anna',
@@ -118,6 +123,7 @@ export default async function seedExampleData(
         permissionGroupId: 2,
         // the user dialog shows the flag ticked, and the profile its warning once anna logs in
         mustChangePassword: true,
+        battleNet: 'Anna#2026',
       },
       {
         username: 'ben',

@@ -181,6 +181,25 @@ describe('seating page', () => {
     expect(screen.getByTestId('seat-1')).toHaveClass('seat--highlighted')
   })
 
+  it('should highlight the seat from the query', async () => {
+    mockSeating({ plan })
+    useRoute().query.seat = '10'
+
+    await renderPage()
+
+    expect(screen.getByTestId('seat-1')).toHaveClass('seat--highlighted')
+    expect(screen.getByTestId('seat-2')).not.toHaveClass('seat--highlighted')
+  })
+
+  it('should highlight nothing for a seat the plan does not have', async () => {
+    mockSeating({ plan })
+    useRoute().query.seat = '999'
+
+    await renderPage()
+
+    expect(screen.getByTestId('seat-1')).not.toHaveClass('seat--highlighted')
+  })
+
   it('should reload the plan when it changed', async () => {
     const $seating = mockSeating({ plan })
     await renderPage()
