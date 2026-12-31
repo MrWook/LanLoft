@@ -30,7 +30,8 @@
               />
             </VCol>
             <VCol>
-              <div class="game-title">
+              <!-- always two lines high, see .game-title -->
+              <div class="game-title" :title="game.gameName">
                 {{ game.gameName }}
               </div>
               <!-- above the bar instead of on it, where the edge of its fill cut through the text -->
@@ -146,7 +147,20 @@ const calculatePercentage = (playerAmount: number): number => {
 }
 </script>
 
-<style scoped>
+<style lang="scss" scoped>
+// Barlow is narrower than the system font that stands in for it until it is loaded, so a name like "Unreal Tournament
+// 2004" takes two lines first and one line after. Two lines kept free for every name, and none more, give the card
+// the same height in either font, so the cards below it do not jump once the font arrives.
+.game-title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  line-height: 1.5rem;
+  min-height: 3rem;
+}
+
 .player-share {
   display: flex;
   align-items: center;
