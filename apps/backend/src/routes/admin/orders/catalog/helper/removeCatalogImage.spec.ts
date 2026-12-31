@@ -30,7 +30,7 @@ describe('removeCatalogImage', () => {
     expect(removeRowMock).not.toHaveBeenCalled()
   })
 
-  // The row can't go while an item or bundle still references it, so the file goes first
+  // The file goes first, so a failed delete leaves a row that still points at it rather than a file nothing knows about
   it('should delete the file and then its row', async () => {
     const removeRowMock = vi
       .spyOn(FilesRepository.prototype, 'remove')
