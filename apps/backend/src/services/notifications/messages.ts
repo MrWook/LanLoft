@@ -1,28 +1,11 @@
 import { ANNOUNCEMENT_MAX_LENGTH } from '@repo/shared/src/api/general/announcements/createAnnouncement.schema'
+import {
+  NOTIFICATION_PATHS,
+  NotificationKey,
+} from '@repo/shared/src/api/notificationPaths'
 
-export enum NotificationKey {
-  ORDER_READY = 'orderReady',
-  ORDER_REJECTED = 'orderRejected',
-  MATCH_READY = 'matchReady',
-  RESULT_REPORTED = 'resultReported',
-  RESULT_SETTLED = 'resultSettled',
-  GAME_SEARCH_CLOSED = 'gameSearchClosed',
-  SEAT_ASSIGNED = 'seatAssigned',
-  BOARD_BORROW_REQUEST = 'boardBorrowRequest',
-  SERVER_DOWN = 'serverDown',
-  SIGN_UP_APPROVED = 'signUpApproved',
-  TIMETABLE_REMINDER = 'timetableReminder',
-  HELP_DESK_REQUEST = 'helpDeskRequest',
-  HELP_DESK_REQUEST_NO_SEAT = 'helpDeskRequestNoSeat',
-  HELP_DESK_CLAIMED = 'helpDeskClaimed',
-  HELP_DESK_CLOSED = 'helpDeskClosed',
-  HELP_DESK_WITHDRAWN = 'helpDeskWithdrawn',
-  HELP_DESK_HANDED_BACK = 'helpDeskHandedBack',
-  FOOD_RUN_ARRIVED = 'foodRunArrived',
-  FOOD_RUN_CANCELED = 'foodRunCanceled',
-  FOOD_RUN_PAY_CASH = 'foodRunPayCash',
-  FOOD_RUN_REPRICED = 'foodRunRepriced',
-}
+// The routes and services name the notifications from here, the key itself lives in the shared paths of the pages
+export { NotificationKey }
 
 type Language = 'de' | 'en'
 
@@ -103,44 +86,23 @@ const texts: Record<Language, Record<NotificationKey, string>> = {
   },
 }
 
-// The page a click on the push notification opens, filled like the texts. A path whose placeholder is not among the
-// params falls back to the home page, so a caller that forgot the id never sends the attendee to a broken route.
-const paths: Record<NotificationKey, string> = {
-  [NotificationKey.ORDER_READY]: '/general/orders',
-  [NotificationKey.ORDER_REJECTED]: '/general/orders',
-  [NotificationKey.MATCH_READY]: '/gaming/tournaments/{tournamentId}',
-  [NotificationKey.RESULT_REPORTED]: '/gaming/tournaments/{tournamentId}',
-  [NotificationKey.RESULT_SETTLED]: '/gaming/tournaments/{tournamentId}',
-  [NotificationKey.GAME_SEARCH_CLOSED]: '/gaming/gameSearch',
-  [NotificationKey.SEAT_ASSIGNED]: '/general/seating',
-  [NotificationKey.BOARD_BORROW_REQUEST]: '/general/board',
-  [NotificationKey.SERVER_DOWN]: '/gaming/server',
-  [NotificationKey.SIGN_UP_APPROVED]: '/',
-  [NotificationKey.TIMETABLE_REMINDER]: '/gaming/timetable',
-  [NotificationKey.HELP_DESK_REQUEST]: '/general/help-desk',
-  [NotificationKey.HELP_DESK_REQUEST_NO_SEAT]: '/general/help-desk',
-  [NotificationKey.HELP_DESK_CLAIMED]: '/general/help-desk',
-  [NotificationKey.HELP_DESK_CLOSED]: '/general/help-desk',
-  [NotificationKey.HELP_DESK_WITHDRAWN]: '/general/help-desk',
-  [NotificationKey.HELP_DESK_HANDED_BACK]: '/general/help-desk',
-  [NotificationKey.FOOD_RUN_ARRIVED]: '/general/food-runs/{foodRunId}',
-  [NotificationKey.FOOD_RUN_CANCELED]: '/general/food-runs/{foodRunId}',
-  [NotificationKey.FOOD_RUN_PAY_CASH]: '/general/food-runs/{foodRunId}',
-  [NotificationKey.FOOD_RUN_REPRICED]: '/general/food-runs/{foodRunId}',
-}
-
+// A path whose placeholder is not among the params falls back to the home page, so a caller that forgot the id never
+// sends the attendee to a broken route.
 export function notificationPath(
   key: NotificationKey,
   params: Record<string, string | number>,
 ): string {
   let isComplete = true
-  const path = paths[key].replace(/\{(\w+)\}/g, (placeholder, name: string) => {
-    if (!(name in params)) {
-      isComplete = false
-      return placeholder
-    }
-    return encodeURIComponent(String(params[name]))
-  })
+  const path = NOTIFICATION_PATHS[key].replace(
+    /\{(\w+)\}/g,
+    (placeholder, name: string) => {
+      if (!(name in params)) {
+        isComplete = false
+        return placeholder
+      }
+      return encodeURIComponent(String(params[name]))
+    },
+  )
   return isComplete ? path : '/'
 }
 
