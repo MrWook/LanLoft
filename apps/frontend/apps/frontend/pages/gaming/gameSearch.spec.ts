@@ -57,7 +57,7 @@ const searches = [
   createSearch(4, 'Factorio', { status: GameSearchStatus.RUNNING }),
 ]
 
-// Shows that the page opens the dialog and lets a test emit its event
+// Shows that the page mounts the dialog, closed as well, and opens it, and lets a test emit its event
 const DialogGameSearch = defineComponent({
   props: {
     modelValue: { type: Boolean, default: false },
@@ -66,19 +66,25 @@ const DialogGameSearch = defineComponent({
   setup:
     (props, { emit }) =>
     () =>
-      props.modelValue
-        ? h('div', { 'data-testid': 'dialog-game-search' }, [
-            h(
-              'button',
-              {
-                onClick: () => {
-                  emit('created')
-                },
-              },
-              'dialog created',
-            ),
-          ])
-        : null,
+      h(
+        'div',
+        { 'data-testid': 'dialog-game-search-mounted' },
+        props.modelValue
+          ? [
+              h('div', { 'data-testid': 'dialog-game-search' }, [
+                h(
+                  'button',
+                  {
+                    onClick: () => {
+                      emit('created')
+                    },
+                  },
+                  'dialog created',
+                ),
+              ]),
+            ]
+          : [],
+      ),
 })
 
 const renderPage = () =>
@@ -164,7 +170,9 @@ describe('game search page', () => {
       expect(
         screen.queryByRole('button', { name: 'pages.gameSearch.post' }),
       ).not.toBeInTheDocument()
-      expect(screen.queryByTestId('dialog-game-search')).not.toBeInTheDocument()
+      expect(
+        screen.queryByTestId('dialog-game-search-mounted'),
+      ).not.toBeInTheDocument()
     })
 
     it('should offer it with permission', async () => {
@@ -174,6 +182,9 @@ describe('game search page', () => {
 
       expect(
         screen.getByRole('button', { name: 'pages.gameSearch.post' }),
+      ).toBeInTheDocument()
+      expect(
+        screen.getByTestId('dialog-game-search-mounted'),
       ).toBeInTheDocument()
     })
 

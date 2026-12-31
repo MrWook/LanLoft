@@ -44,15 +44,22 @@ describe('GameSearchCloser', () => {
       )
     })
 
-    it('should report the closed searches', async () => {
-      closeStaleMock.mockResolvedValue(2)
+    it('should report the closed searches once they are closed', async () => {
+      // an expect inside a callback would only reach onError, so the order is recorded and checked afterwards
+      const calls: string[] = []
+      closeStaleMock.mockImplementation(async () => {
+        await Promise.resolve()
+        calls.push('closed')
+        return 2
+      })
       onClosed.mockImplementation(() => {
-        expect(closeStaleMock).toHaveBeenCalledOnce()
+        calls.push('onClosed')
       })
 
       await createCloser().closeNow()
 
-      expect(onClosed).toHaveBeenCalledOnce()
+      expect(calls).toEqual(['closed', 'onClosed'])
+      expect(onError).not.toHaveBeenCalled()
     })
 
     it('should not report when no search was closed', async () => {
