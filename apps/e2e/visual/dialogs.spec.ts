@@ -566,4 +566,29 @@ test.describe('logged out', () => {
 
     await expect(dialog).toHaveScreenshot('dialog-login.png', dialogOnly)
   })
+
+  // reached from the login dialog, as the seed for the screenshots turns the sign-up on
+  test('the register dialog looks as before', async ({ page }) => {
+    await page.goto('/')
+    await waitForHydration(page)
+    await openDialog(
+      page,
+      page
+        .getByTestId('layout-header')
+        .getByRole('button', { name: de.login.login }),
+    )
+
+    await page.getByTestId('register-link').click()
+    // the login dialog fades out meanwhile and names the sign-up on its button, so the sign-up is found by a field
+    // the login lacks
+    const dialog = page
+      .getByRole('dialog')
+      .locator('.v-overlay__content')
+      .filter({ has: page.getByLabel(de.register.confirmPassword) })
+    await expect(dialog).toBeVisible()
+    await waitForOpenAnimation(dialog)
+    await expect(page.getByText(de.login.title, { exact: true })).toBeHidden()
+
+    await expect(dialog).toHaveScreenshot('dialog-register.png', dialogOnly)
+  })
 })

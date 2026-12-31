@@ -93,6 +93,13 @@ export default async function seedExampleData(
     .where(eq(settingsTable.name, 'livestreamUrl'))
     .execute()
 
+  // the login dialog offers the sign-up only while it is on, the approval stays on as seeded
+  await db
+    .update(settingsTable)
+    .set({ value: 'true' })
+    .where(eq(settingsTable.name, 'selfRegistration'))
+    .execute()
+
   await db
     .insert(usersTable)
     .values([
