@@ -68,6 +68,7 @@ describe('POST /admin/announcements/scheduled/:id/send', () => {
         id: 4,
         message: 'Doors open',
         targets: [],
+        takeoverSeconds: null,
         dueBy: undefined,
       },
       null,
@@ -104,6 +105,7 @@ describe('POST /admin/announcements/scheduled/:id/send', () => {
       id: 4,
       message: 'Doors open',
       targets: [{ kind: AnnouncementTargetKind.TOURNAMENT, id: 2 }],
+      takeoverSeconds: null,
       dueBy: undefined,
     })
   })
@@ -127,6 +129,7 @@ describe('POST /admin/announcements/scheduled/:id/send', () => {
       id: 4,
       message: 'Doors open',
       targets: [{ kind: AnnouncementTargetKind.TOURNAMENT, id: 2 }],
+      takeoverSeconds: null,
       dueBy: undefined,
     })
     expect(announce).not.toHaveBeenCalled()
@@ -186,6 +189,7 @@ describe('POST /admin/announcements/scheduled/:id/send', () => {
         id: 4,
         message: 'Doors at nine',
         targets: [],
+        takeoverSeconds: 90,
         dueBy: undefined,
       },
       90,

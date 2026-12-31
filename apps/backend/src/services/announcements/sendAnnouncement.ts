@@ -37,7 +37,13 @@ export default async function sendAnnouncement(
   const scheduledEntry =
     scheduledId === undefined
       ? undefined
-      : { id: scheduledId, message, targets, dueBy }
+      : {
+          id: scheduledId,
+          message,
+          targets,
+          takeoverSeconds: takeoverSeconds ?? null,
+          dueBy,
+        }
   if (targets.length === 0) {
     return await notifier.announceWithId(
       message,

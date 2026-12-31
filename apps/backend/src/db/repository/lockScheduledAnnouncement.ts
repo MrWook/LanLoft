@@ -13,20 +13,25 @@ export interface ScheduledAnnouncementClaim {
   id: number
   message: string
   targets: AnnouncementTarget[]
+  // how long it takes over the big screen, none is the same as null
+  takeoverSeconds?: number | null
   dueBy?: Date
 }
 
 const keyOf = (target: AnnouncementTarget) => `${target.kind}:${target.id}`
 
 // Locks the pending entry and tells whether it is still what the caller read: there, due when asked, with the same
-// message and targets. An edit saved while a send was on its way makes it false, so the send leaves the entry alone and
+// message, targets and takeover. An edit saved while a send was on its way makes it false, so the send leaves the entry alone and
 // the next run sends what is stored now. The lock makes an edit wait until the send is done.
 export default async function lockUnchangedScheduledAnnouncement(
   transaction: Transaction,
   claim: ScheduledAnnouncementClaim,
 ): Promise<boolean> {
   const rows = await transaction
-    .select({ message: scheduledAnnouncementsTable.message })
+    .select({
+      message: scheduledAnnouncementsTable.message,
+      takeoverSeconds: scheduledAnnouncementsTable.takeoverSeconds,
+    })
     .from(scheduledAnnouncementsTable)
     .where(
       and(
@@ -39,7 +44,10 @@ export default async function lockUnchangedScheduledAnnouncement(
     .for('update')
     .execute()
   const stored = rows.at(0)
-  if (stored?.message !== claim.message) {
+  if (
+    stored?.message !== claim.message ||
+    stored.takeoverSeconds !== (claim.takeoverSeconds ?? null)
+  ) {
     return false
   }
 

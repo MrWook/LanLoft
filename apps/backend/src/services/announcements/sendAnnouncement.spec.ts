@@ -57,6 +57,7 @@ describe('sendAnnouncement', () => {
       id: 7,
       message: 'Finals',
       targets,
+      takeoverSeconds: null,
       dueBy: undefined,
     })
     expect(removeUnchanged).not.toHaveBeenCalled()
@@ -75,6 +76,7 @@ describe('sendAnnouncement', () => {
       id: 7,
       message: 'Finals',
       targets: [{ kind: AnnouncementTargetKind.PERMISSION_GROUP, id: 3 }],
+      takeoverSeconds: null,
       dueBy: undefined,
     })
     // the pending list of the admin page lost an entry

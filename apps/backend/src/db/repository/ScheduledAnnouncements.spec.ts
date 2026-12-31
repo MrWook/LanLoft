@@ -339,6 +339,24 @@ describe('ScheduledAnnouncementsRepository', () => {
       expect(await repository.findById(id)).not.toBeNull()
     })
 
+    it('should keep an entry whose takeover was edited since', async () => {
+      const { id } = await repository.seedEntry({
+        message: 'Doors',
+        takeoverSeconds: null,
+      })
+
+      await expect(
+        repository.removeUnchanged({
+          id,
+          message: 'Doors',
+          targets: [],
+          takeoverSeconds: 60,
+        }),
+      ).resolves.toBe(false)
+
+      expect(await repository.findById(id)).not.toBeNull()
+    })
+
     it('should keep an entry that is not due by the given time', async () => {
       const { id } = await repository.seedEntry({
         message: 'Doors',
