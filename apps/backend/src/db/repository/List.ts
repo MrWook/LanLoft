@@ -5,6 +5,7 @@ import listsTable, {
   ListsTableNew,
   ListTypes,
 } from '../schema/independent/list'
+import retryOnDeadlock from '../retryOnDeadlock'
 
 export type ListReorderResult = 'reordered' | 'mismatch'
 
@@ -46,13 +47,15 @@ class ListsRepository {
 
   // A new entry goes to the end of the list.
   async create(listEntry: Omit<ListsTableNew, 'position'>) {
-    const result = await this.db
-      .insert(listsTable)
-      .values({
-        ...listEntry,
-        position: sql`(SELECT COALESCE(MAX(\`position\`), 0) + 1 FROM (SELECT \`position\` FROM \`lists\`) AS \`positions\`)`,
-      })
-      .$returningId()
+    const result = await retryOnDeadlock(() =>
+      this.db
+        .insert(listsTable)
+        .values({
+          ...listEntry,
+          position: sql`(SELECT COALESCE(MAX(\`position\`), 0) + 1 FROM (SELECT \`position\` FROM \`lists\`) AS \`positions\`)`,
+        })
+        .$returningId(),
+    )
     return result[0]
   }
 

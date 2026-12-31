@@ -4,6 +4,7 @@ import type { SponsorBody } from '@repo/shared/src/api/admin/sponsors/sponsorsAd
 import type { SponsorEntry } from '@repo/shared/src/api/general/sponsors/listSponsors.schema'
 import filesTable from '../schema/independent/files'
 import sponsorsTable from '../schema/independent/sponsors'
+import retryOnDeadlock from '../retryOnDeadlock'
 
 // The file a sponsor's logo is stored in
 export interface SponsorLogo {
@@ -40,14 +41,16 @@ class SponsorsRepository {
 
   // A new sponsor goes to the end of the list
   async create({ name, link }: SponsorBody): Promise<SponsorEntry> {
-    const [{ id }] = await this.db
-      .insert(sponsorsTable)
-      .values({
-        name,
-        link,
-        position: sql`(SELECT COALESCE(MAX(\`position\`), 0) + 1 FROM (SELECT \`position\` FROM \`sponsors\`) AS \`positions\`)`,
-      })
-      .$returningId()
+    const [{ id }] = await retryOnDeadlock(() =>
+      this.db
+        .insert(sponsorsTable)
+        .values({
+          name,
+          link,
+          position: sql`(SELECT COALESCE(MAX(\`position\`), 0) + 1 FROM (SELECT \`position\` FROM \`sponsors\`) AS \`positions\`)`,
+        })
+        .$returningId(),
+    )
     return { id, name, link, logoUrl: null }
   }
 
