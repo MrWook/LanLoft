@@ -15,7 +15,7 @@ Other), describe the problem and click **Send request**. The category is require
 A picture helps, say of a dark monitor or a tangled cable. Attendees pick one (PNG, JPEG or WebP, up to 8 MiB) under
 **Picture**, on a phone from the camera or the gallery, and remove it again before sending. Only the attendee and your
 team can open it: it is stored privately, never under the public files, and deleted with the request when the party is
-archived or wiped.
+archived, or when the attendee's account is deleted.
 
 ## Working the queue
 

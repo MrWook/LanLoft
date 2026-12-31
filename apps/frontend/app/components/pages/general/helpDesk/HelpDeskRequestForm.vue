@@ -54,6 +54,14 @@
         data-testid="help-desk-image-input"
         @change="onPickImage"
       />
+      <p
+        v-if="imageError"
+        class="text-error text-body-2 mt-1"
+        role="alert"
+        data-testid="help-desk-image-error"
+      >
+        {{ imageError }}
+      </p>
       <div v-if="previewUrl" class="d-flex align-center ga-3 mt-2">
         <img
           :src="previewUrl"
@@ -88,6 +96,7 @@ import { mdiClose, mdiSend } from '@mdi/js'
 import { watchDebounced } from '@vueuse/core'
 import type { SubmitEventPromise } from 'vuetify'
 import {
+  HELP_DESK_IMAGE_MAX_BYTES,
   HELP_DESK_TEXT_MAX_LENGTH,
   type HelpDeskCategory,
 } from '@repo/shared/src/api/general/helpDesk/helpDeskFields.schema'
@@ -131,13 +140,33 @@ const setImage = (file: File | null) => {
   previewUrl.value = file ? URL.createObjectURL(file) : null
 }
 
+const IMAGE_TYPES: readonly string[] = ['image/png', 'image/jpeg', 'image/webp']
+
+const imageError = ref<string | null>(null)
+
+// A picture the backend would refuse is not sent, since a phone photo goes over the party Wi-Fi first and the refusal
+// would use up one of the few requests per quarter of an hour.
 const onPickImage = (event: Event) => {
-  if (event.target instanceof HTMLInputElement) {
-    setImage(event.target.files?.item(0) ?? null)
+  if (!(event.target instanceof HTMLInputElement)) {
+    return
   }
+  const file = event.target.files?.item(0) ?? null
+  if (file !== null && !IMAGE_TYPES.includes(file.type)) {
+    removeImage()
+    imageError.value = $i18n.t('fetch.errors.orderImageType')
+    return
+  }
+  if (file !== null && file.size > HELP_DESK_IMAGE_MAX_BYTES) {
+    removeImage()
+    imageError.value = $i18n.t('fetch.errors.helpDeskImageTooLarge')
+    return
+  }
+  imageError.value = null
+  setImage(file)
 }
 
 const removeImage = () => {
+  imageError.value = null
   setImage(null)
   if (imageInput.value) {
     imageInput.value.value = ''

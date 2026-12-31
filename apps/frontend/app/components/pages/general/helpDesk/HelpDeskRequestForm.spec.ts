@@ -2,7 +2,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { screen, waitFor } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
-import { HelpDeskCategory } from '@repo/shared/src/api/general/helpDesk/helpDeskFields.schema'
+import {
+  HELP_DESK_IMAGE_MAX_BYTES,
+  HelpDeskCategory,
+} from '@repo/shared/src/api/general/helpDesk/helpDeskFields.schema'
 import renderComponent from '~~/tests/utils/renderComponent'
 import useMarkup from '~/composables/pages/general/useMarkup'
 import HelpDeskRequestForm from './HelpDeskRequestForm.vue'
@@ -104,6 +107,47 @@ describe('HelpDeskRequestForm', () => {
         picture,
       )
     })
+  })
+
+  it('refuses a picture of another type without sending it', async () => {
+    const onSend = renderForm()
+    const picture = new File(['x'], 'seat.gif', { type: 'image/gif' })
+
+    await userEvent.upload(screen.getByTestId('help-desk-image-input'), picture)
+
+    expect(
+      await screen.findByTestId('help-desk-image-error'),
+    ).toHaveTextContent('fetch.errors.orderImageType')
+    expect(screen.queryByTestId('help-desk-image-preview')).toBeNull()
+    await pickCategory(HelpDeskCategory.HARDWARE)
+    await userEvent.type(screen.getByLabelText(/form\.text/), 'Dark')
+    await userEvent.click(screen.getByTestId('help-desk-submit'))
+    await waitFor(() => {
+      expect(onSend).toHaveBeenCalledOnce()
+    })
+    expect(onSend.mock.calls[0]?.[1]).toBeNull()
+  })
+
+  it('refuses a picture over the limit without sending it', async () => {
+    const onSend = renderForm()
+    const picture = new File(['x'], 'seat.png', { type: 'image/png' })
+    Object.defineProperty(picture, 'size', {
+      value: HELP_DESK_IMAGE_MAX_BYTES + 1,
+    })
+
+    await userEvent.upload(screen.getByTestId('help-desk-image-input'), picture)
+
+    expect(
+      await screen.findByTestId('help-desk-image-error'),
+    ).toHaveTextContent('fetch.errors.helpDeskImageTooLarge')
+    expect(screen.queryByTestId('help-desk-image-preview')).toBeNull()
+    await pickCategory(HelpDeskCategory.HARDWARE)
+    await userEvent.type(screen.getByLabelText(/form\.text/), 'Dark')
+    await userEvent.click(screen.getByTestId('help-desk-submit'))
+    await waitFor(() => {
+      expect(onSend).toHaveBeenCalledOnce()
+    })
+    expect(onSend.mock.calls[0]?.[1]).toBeNull()
   })
 
   it('previews and removes the picture', async () => {
