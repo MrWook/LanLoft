@@ -111,6 +111,28 @@ describe('PUT /admin/settings/edit', () => {
     expect(updateSettingMock).not.toHaveBeenCalled()
   })
 
+  it('should keep the settings page and its section active when the body leaves them out', async () => {
+    vi.spyOn(MenuRepository.prototype, 'findAll').mockResolvedValue([
+      { id: 1, titleKey: 'general', isActive: true },
+      { id: 21, titleKey: 'settings', isActive: true },
+      { id: 41, titleKey: 'system', isActive: true },
+    ])
+    const activateMenuMock = vi
+      .spyOn(MenuRepository.prototype, 'activateEntry')
+      .mockResolvedValue(undefined)
+    const deactivateMenuMock = vi
+      .spyOn(MenuRepository.prototype, 'deactivateEntry')
+      .mockResolvedValue(undefined)
+
+    const response = await edit({}, [])
+
+    expect(response.statusCode).toBe(200)
+    expect(activateMenuMock).toHaveBeenCalledTimes(2)
+    expect(activateMenuMock).toHaveBeenCalledWith(21)
+    expect(activateMenuMock).toHaveBeenCalledWith(41)
+    expect(deactivateMenuMock).toHaveBeenCalledExactlyOnceWith(1)
+  })
+
   it.each(['Europe/Berlin', 'America/New_York', 'UTC'])(
     'should save the time zone %s',
     async (timeZone) => {

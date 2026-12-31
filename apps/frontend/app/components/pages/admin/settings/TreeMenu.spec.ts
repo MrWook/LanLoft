@@ -56,7 +56,7 @@ const renderTreeMenu = async (menuRoutes = menu) => {
   return { onChange }
 }
 
-const getCheckbox = (title: string) => {
+const getCheckbox = (title: string | RegExp) => {
   return within(screen.getByRole('treeitem', { name: title })).getByRole(
     'checkbox',
     { hidden: true },
@@ -219,6 +219,41 @@ describe('TreeMenu', () => {
     await userEvent.click(getCheckbox('menu.general.title'))
 
     expect(onChange).toHaveBeenLastCalledWith(['rules', 'faq'])
+  })
+
+  describe('the settings page', () => {
+    const systemMenu: MenuRoutes[] = [
+      {
+        id: 41,
+        key: 'system',
+        isActive: true,
+        children: [
+          { id: 21, key: 'settings', isActive: true },
+          { id: 22, key: 'users', isActive: true },
+        ],
+      },
+    ]
+
+    it('should lock the box of the settings page with a hint', async () => {
+      await renderTreeMenu(systemMenu)
+      await userEvent.click(screen.getByText('menu.system.title'))
+
+      expect(getCheckbox(/menu\.system\.settings/)).toBeDisabled()
+      expect(
+        screen.getByRole('treeitem', { name: /menu\.system\.settings/ }),
+      ).toHaveTextContent('pages.settings.menuAlwaysOn')
+      expect(getCheckbox('menu.system.users')).toBeEnabled()
+      expect(getCheckbox('menu.system.title')).toBeEnabled()
+    })
+
+    it('should keep the settings page selected when its section is unticked', async () => {
+      const { onChange } = await renderTreeMenu(systemMenu)
+      await userEvent.click(screen.getByText('menu.system.title'))
+
+      await userEvent.click(getCheckbox('menu.system.title'))
+
+      expect(onChange).toHaveBeenLastCalledWith(['settings'])
+    })
   })
 
   it('should emit the key of a checked entry with empty children', async () => {

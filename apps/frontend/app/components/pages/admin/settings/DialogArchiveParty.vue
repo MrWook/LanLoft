@@ -9,6 +9,15 @@
         </VAlert>
 
         <VAlert
+          v-if="!canExport"
+          type="error"
+          class="mb-4"
+          data-testid="archive-export-needed"
+        >
+          {{ $t('pages.settings.archive.exportNeeded') }}
+        </VAlert>
+
+        <VAlert
           v-if="hasOpenMoney"
           type="error"
           class="mb-4"
@@ -125,6 +134,7 @@
 <script lang="ts" setup>
 import useDatabaseExport from '~/composables/admin/useDatabaseExport'
 import useParties from '~/composables/pages/general/useParties'
+import usePermissions from '~/composables/usePermissions'
 import useSettings from '~/composables/useSettings'
 import useApiCall from '~/composables/utils/useApiCall'
 import useLiveUpdates from '~/composables/utils/useLiveUpdates'
@@ -143,6 +153,13 @@ const isOpen = defineModel<boolean>()
 const { settings, getSettings } = useSettings()
 const { live, load } = useParties()
 const { exportDatabase } = useDatabaseExport()
+const { checkPermissionByRouteName } = usePermissions()
+
+// The archive downloads the dump before the wipe, and the export route refuses a group without its permission, so
+// the dialog says so up front instead of failing with a toast after the admin filled it in.
+const canExport = computed(() =>
+  checkPermissionByRouteName('settingsExportDatabase'),
+)
 
 const isLoading = ref(false)
 const typedName = ref('')
@@ -190,6 +207,7 @@ const isEndValid = computed(() => {
 const canSubmit = computed(() => {
   return (
     !isLoading.value &&
+    canExport.value &&
     // The open money comes with the recap, so the warning about it must have had its chance to show.
     live.value !== null &&
     currentName.value !== '' &&

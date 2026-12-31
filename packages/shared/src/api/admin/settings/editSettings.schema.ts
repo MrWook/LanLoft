@@ -80,6 +80,10 @@ export const editableSettingsTypebox = Type.Object(
   { additionalProperties: Type.Never() },
 )
 
+// The settings page and the section it sits in stay switched on whatever the body sends: a page switched off is refused
+// to everyone, super users included, so unticking them would lock everyone out of the page that switches them on.
+export const ALWAYS_ACTIVE_MENU_KEYS: readonly string[] = ['system', 'settings']
+
 export const editSettingsBodySchema = Type.Object({
   settings: editableSettingsTypebox,
   menu: Type.Array(Type.Integer()),

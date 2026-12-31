@@ -811,6 +811,9 @@
       },
       "menuSelection": "Menu selection",
       "menuSelectionHint": "Only the selected pages appear in the menu and on the home page.",
+      "changedMeanwhile": "The settings were changed meanwhile. The fields you did not edit now show the stored values, and a save keeps your edits.",
+      "changedMeanwhileDiscard": "Discard my edits",
+      "menuAlwaysOn": "Always on, so the settings stay reachable",
       "maintenance": {
         "header": "Maintenance",
         "running": "LanLoft {version}",
@@ -820,8 +823,6 @@
         "commandUnix": "Linux and macOS",
         "commandWindows": "Windows (PowerShell)",
         "copy": "Copy command",
-        "copied": "The command was copied.",
-        "copyFailed": "The command could not be copied, select it by hand.",
         "backupDescription": "Downloads the database and the uploads as one archive. Keep it somewhere safe before an update.",
         "backup": "Download backup",
         "restore": "Restore backup",
@@ -847,6 +848,7 @@
       "archive": {
         "title": "Archive party",
         "warning": "Archiving deletes what is being played now, the tournaments, polls, orders, balances, seat occupants, announcements, timetable, player search, board, duty rota, feedback and the server status history. Paid and checked in are reset for every attendee. The database is downloaded as an SQL dump first.",
+        "exportNeeded": "Archiving downloads the database as an SQL dump first, which needs the permission to export the database. Ask an admin who holds it to archive the party, or to grant the permission.",
         "openMoneyTitle": "Open money",
         "outstanding": "Balances of the attendees",
         "debt": "Debts of the attendees",
@@ -893,7 +895,11 @@
           "helpDesk": "Help desk",
           "board": "Notice board",
           "poll": "Polls",
-          "announcement": "Announcements"
+          "announcement": "Announcements",
+          "timetable": "Timetable entries",
+          "duty": "Duty shifts",
+          "dutySwap": "Shift swaps",
+          "feedback": "Feedback"
         }
       },
       "quietHoursStart": "Default night from",

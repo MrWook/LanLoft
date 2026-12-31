@@ -753,6 +753,9 @@
       },
       "menuSelection": "Menüauswahl",
       "menuSelectionHint": "Nur ausgewählte Seiten erscheinen im Menü und auf der Startseite.",
+      "changedMeanwhile": "Die Einstellungen wurden inzwischen geändert. Die Felder, die du nicht bearbeitet hast, zeigen jetzt die gespeicherten Werte, und Speichern übernimmt deine Änderungen.",
+      "changedMeanwhileDiscard": "Meine Änderungen verwerfen",
+      "menuAlwaysOn": "Immer an, damit die Einstellungen erreichbar bleiben",
       "maintenance": {
         "header": "Wartung",
         "running": "LanLoft {version}",
@@ -762,8 +765,6 @@
         "commandUnix": "Linux und macOS",
         "commandWindows": "Windows (PowerShell)",
         "copy": "Befehl kopieren",
-        "copied": "Der Befehl wurde kopiert.",
-        "copyFailed": "Der Befehl konnte nicht kopiert werden, markiere ihn von Hand.",
         "backupDescription": "Lädt die Datenbank und die Uploads als ein Archiv herunter. Bewahre es vor einem Update sicher auf.",
         "backup": "Backup herunterladen",
         "restore": "Backup wiederherstellen",
@@ -789,6 +790,7 @@
       "archive": {
         "title": "Party archivieren",
         "warning": "Das Archivieren löscht, was gerade gespielt wird, Turniere, Umfragen, Bestellungen, Guthaben, die Belegung der Sitzplätze, Ansagen, Zeitplan, Mitspielersuche, Schwarzes Brett, Dienstplan, Feedback und den Verlauf des Server-Status. Bei allen Teilnehmern wird bezahlt und eingecheckt zurückgesetzt. Vorher wird die Datenbank als SQL-Dump heruntergeladen.",
+        "exportNeeded": "Archivieren lädt zuerst die Datenbank als SQL-Dump herunter, was die Berechtigung zum Datenbankexport braucht. Bitte einen Admin, der sie hat, die Party zu archivieren oder dir die Berechtigung zu geben.",
         "openMoneyTitle": "Offenes Geld",
         "outstanding": "Guthaben der Teilnehmer",
         "debt": "Schulden der Teilnehmer",
@@ -835,7 +837,11 @@
           "helpDesk": "Hilfe-Anfragen",
           "board": "Schwarzes Brett",
           "poll": "Umfragen",
-          "announcement": "Ansagen"
+          "announcement": "Ansagen",
+          "timetable": "Zeitplaneinträge",
+          "duty": "Dienstschichten",
+          "dutySwap": "Schichttausche",
+          "feedback": "Feedback"
         }
       },
       "quietHoursStart": "Standard-Nacht von",

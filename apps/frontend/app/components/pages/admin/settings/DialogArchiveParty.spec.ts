@@ -9,6 +9,7 @@ import download from '~/utils/download'
 import { publishLiveUpdate } from '~~/tests/utils/liveUpdates'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import { Language } from '~/types'
+import grantPermissions from '~~/tests/utils/grantPermissions'
 import DialogArchiveParty from './DialogArchiveParty.vue'
 
 vi.mock('~/composables/utils/useApiCall')
@@ -110,6 +111,26 @@ const typeName = async () => {
 describe('DialogArchiveParty', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    grantPermissions('partiesArchive', 'settingsExportDatabase')
+  })
+
+  it('says the archive needs the permission to export and keeps it locked without it', async () => {
+    grantPermissions('partiesArchive')
+    mockApi()
+    await renderDialog()
+    await typeName()
+
+    expect(screen.getByTestId('archive-export-needed')).toHaveTextContent(
+      'pages.settings.archive.exportNeeded',
+    )
+    expect(submit()).toBeDisabled()
+  })
+
+  it('shows no export hint with the permission to export', async () => {
+    mockApi()
+    await renderDialog()
+
+    expect(screen.queryByTestId('archive-export-needed')).toBeNull()
   })
 
   it('prefills the next name and dates from the current settings', async () => {

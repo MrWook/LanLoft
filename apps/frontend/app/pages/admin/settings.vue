@@ -49,6 +49,21 @@
           </VBtn>
         </template>
       </VAlert>
+      <!-- the edits are kept, so the admin decides whether to save them over the newer values or to drop them -->
+      <VAlert
+        v-if="isChangedMeanwhile && isGeneralUnsaved"
+        type="warning"
+        variant="tonal"
+        class="mb-4"
+        data-testid="settings-changed-meanwhile"
+      >
+        {{ $t('pages.settings.changedMeanwhile') }}
+        <template #append>
+          <VBtn variant="text" @click="loadForm">
+            {{ $t('pages.settings.changedMeanwhileDiscard') }}
+          </VBtn>
+        </template>
+      </VAlert>
       <LayoutWidgetForm
         :title="$t(`pages.settings.general`)"
         :btn-secondary-show="false"
@@ -375,6 +390,10 @@ const { settings, menu, getSettings } = useSettings()
 const { checkPermissionByRouteName } = usePermissions()
 const { user } = useUser()
 const canArchive = computed(() => checkPermissionByRouteName('partiesArchive'))
+// The export route needs a permission of its own, which the settings don't bring along.
+const canExportDatabase = computed(() =>
+  checkPermissionByRouteName('settingsExportDatabase'),
+)
 // The maintenance tab shows with any of the three rights: the version and the backup each have their own permission,
 // the restore is for super users.
 const canMaintain = computed(
@@ -414,8 +433,7 @@ const isSimulationShown = computed(
       simulation.value.status?.running === true),
 )
 
-// The tabs, each shown with the permission its card needs. The general settings, the menu and the export come with the
-// page.
+// The tabs, each shown with the permission its card needs. The general settings and the menu come with the page.
 const tabNames = [
   'general',
   'menu',
@@ -430,8 +448,9 @@ const isAllowed = (tab: TabName) => {
   switch (tab) {
     case 'general':
     case 'menu':
-    case 'database':
       return true
+    case 'database':
+      return canExportDatabase.value
     case 'maintenance':
       return canMaintain.value
     case 'archive':
@@ -511,18 +530,28 @@ const copySettings = () => ({
   lanPartyStart: toPartyDay(settings.value.config.lanPartyStart),
   lanPartyEnd: toPartyDay(settings.value.config.lanPartyEnd),
 })
-const form = ref<
-  Omit<Config, 'lanPartyStart' | 'lanPartyEnd'> & {
-    lanPartyStart: string
-    lanPartyEnd: string
-  }
->(copySettings())
+type SettingsForm = Omit<Config, 'lanPartyStart' | 'lanPartyEnd'> & {
+  lanPartyStart: string
+  lanPartyEnd: string
+}
+const form = ref<SettingsForm>(copySettings())
+// The stored values the form started from. The unsaved marker compares the form with them rather than with the stored
+// settings, which an archive or another admin may change meanwhile: that change is no edit of this admin's.
+const loadedSettings = ref<SettingsForm>(copySettings())
+// Set when the stored settings changed while the form held an edit, until the form is loaded again. The notice shows
+// only while an edit is left, so undoing it by hand drops the notice too.
+const isChangedMeanwhile = ref(false)
+const loadForm = () => {
+  form.value = copySettings()
+  loadedSettings.value = copySettings()
+  isChangedMeanwhile.value = false
+}
 // The default night is no public setting, so settings loaded before this admin logged in (as a guest, in the login
 // dialog) lack it, and saving the form would send it empty and erase it. The page therefore loads the settings with
 // the rights of the admin before the form is used.
 onMounted(async () => {
   await getSettings()
-  form.value = copySettings()
+  loadForm()
 })
 const generateToken = () => {
   form.value.gameServerPollAgentToken = generateAgentToken()
@@ -577,8 +606,32 @@ const isSameRecord = (record: object, other: object) => {
   )
 }
 const isGeneralUnsaved = computed(
-  () => !isSameRecord(form.value, copySettings()),
+  () => !isSameRecord(form.value, loadedSettings.value),
 )
+// The stored settings change after an archive (it renames the party and moves its days) and with every live reload. A
+// form without an edit takes them over. A form with one keeps the edited fields and takes the new values into the
+// others, so a save sends only what this admin changed instead of the values the form was loaded with.
+const storedSettings = computed(copySettings)
+watch(storedSettings, (stored) => {
+  if (isSameRecord(stored, loadedSettings.value)) {
+    return
+  }
+  if (!isGeneralUnsaved.value) {
+    loadForm()
+    return
+  }
+  const loaded = new Map(Object.entries(loadedSettings.value))
+  const edits = Object.fromEntries(
+    Object.entries(form.value).filter(
+      ([key, value]) =>
+        JSON.stringify(value) !== JSON.stringify(loaded.get(key)),
+    ),
+  )
+  form.value = Object.assign(copySettings(), edits)
+  loadedSettings.value = copySettings()
+  // A save of this admin's that is reloaded live leaves no edit behind, so there is nothing to tell.
+  isChangedMeanwhile.value = isGeneralUnsaved.value
+})
 const isMenuUnsaved = computed(() =>
   isMenuSelectionChanged(selectedMenuEntries.value, menu.value),
 )
@@ -631,7 +684,7 @@ const save = async () => {
   // the stored settings, menu activations included, so the next save starts from them
   if (response) {
     await getSettings()
-    form.value = copySettings()
+    loadForm()
   }
 
   isLoading.value = false

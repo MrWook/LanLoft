@@ -25,7 +25,8 @@ saved there.
 ## Menu selection
 
 On the **Menu** tab, under **Menu selection**, tick the pages your party uses. Only these show up in the menu and on
-the home page. A party without a shop simply unticks **Order** and **Food runs**.
+the home page. A party without a shop simply unticks **Order** and **Food runs**. **Settings** stays on, so the page
+that switches the others on can always be reached.
 
 ## Accounts
 

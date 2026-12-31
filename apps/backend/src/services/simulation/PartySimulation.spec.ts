@@ -25,7 +25,8 @@ const fastify = {
 
 const createAction = (
   run: SimulationAction['run'],
-  name = 'test',
+  // The name is one of the real actions, since the type lists them.
+  name: SimulationAction['name'] = 'poll',
 ): SimulationAction => ({ name, weight: 1, run })
 
 const create = (actions: SimulationAction[]) =>
@@ -60,7 +61,7 @@ describe('PartySimulation', () => {
 
     const status = simulation.status()
     expect(status.running).toBe(true)
-    expect(status.counts).toEqual({ test: 2 })
+    expect(status.counts).toEqual({ poll: 2 })
     expect(status.startedAt).toBe(startedAt)
     await simulation.stop()
   })
@@ -99,7 +100,7 @@ describe('PartySimulation', () => {
     await vi.advanceTimersByTimeAsync(9000)
 
     expect(simulation.status().errors).toBe(2)
-    expect(simulation.status().counts).toEqual({ test: 1 })
+    expect(simulation.status().counts).toEqual({ poll: 1 })
     expect(log.warn).toHaveBeenCalledTimes(2)
     expect(simulation.status().running).toBe(true)
     await simulation.stop()

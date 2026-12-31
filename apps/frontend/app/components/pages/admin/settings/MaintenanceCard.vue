@@ -40,7 +40,11 @@
           <div v-for="command in commands" :key="command.label" class="mt-2">
             <div class="text-caption">{{ command.label }}</div>
             <div class="d-flex align-center">
-              <code class="flex-grow-1" :data-testid="command.testId">
+              <!-- one click selects the whole command, for copying it by hand where the copy is refused -->
+              <code
+                class="maintenance-command flex-grow-1"
+                :data-testid="command.testId"
+              >
                 {{ command.text }}
               </code>
               <VBtn
@@ -96,13 +100,13 @@ import DialogRestoreBackup from '~/components/pages/admin/settings/DialogRestore
 import useBackup from '~/composables/admin/useBackup'
 import usePermissions from '~/composables/usePermissions'
 import useUser from '~/composables/useUser'
-import useToast from '~/composables/utils/useToast'
+import useCopy from '~/composables/utils/useCopy'
 
 // the page loads the version once, the general tab shows its notice from the same answer
 const props = defineProps<{ version: VersionPayloadSchema | null }>()
 
 const $i18n = useI18n()
-const toast = useToast()
+const { copy } = useCopy()
 const { user } = useUser()
 const { checkPermissionByRouteName } = usePermissions()
 const { downloadBackup } = useBackup()
@@ -128,14 +132,10 @@ const commands = computed(() => {
     },
   ]
 })
-
-// Over plain http (the usual LAN) the browser has no clipboard api, the admin then selects the text by hand.
-const copy = async (text: string) => {
-  try {
-    await navigator.clipboard.writeText(text)
-    toast.success($i18n.t('pages.settings.maintenance.copied'))
-  } catch {
-    toast.error($i18n.t('pages.settings.maintenance.copyFailed'))
-  }
-}
 </script>
+
+<style scoped>
+.maintenance-command {
+  user-select: all;
+}
+</style>

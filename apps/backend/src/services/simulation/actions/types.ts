@@ -1,4 +1,5 @@
 import type { FastifyInstance } from 'fastify'
+import type { SimulationActionName } from '@repo/shared/src/api/admin/simulation/simulation.schema'
 import type SimulationClient from '../SimulationClient'
 import type { SimUser } from '../simulatedUsers'
 
@@ -14,7 +15,7 @@ export interface ActionContext {
 }
 
 export interface SimulationAction {
-  name: string
+  name: SimulationActionName
   // how often the runner picks the action, relative to the others
   weight: number
   run(context: ActionContext): Promise<ActionResult>

@@ -595,6 +595,17 @@ describe('settings page', () => {
     expect(tabNames()).toEqual([
       'pages.settings.tabs.general',
       'pages.settings.tabs.menu',
+    ])
+  })
+
+  // the export route refuses an admin without its own permission
+  it('should show the database tab with the permission to export', async () => {
+    grantPermissions('settingsEdit', 'settingsExportDatabase')
+    await renderPage()
+
+    expect(tabNames()).toEqual([
+      'pages.settings.tabs.general',
+      'pages.settings.tabs.menu',
       'pages.settings.tabs.database',
     ])
   })
@@ -602,6 +613,7 @@ describe('settings page', () => {
   it('should show every tab with all the permissions', async () => {
     grantPermissions(
       'settingsEdit',
+      'settingsExportDatabase',
       'settingsVersion',
       'partiesArchive',
       'simulationStatus',
@@ -838,6 +850,139 @@ describe('settings page', () => {
       )
     })
 
+    describe('when the stored settings change meanwhile', () => {
+      // as an archive does, which renames the party and moves its days
+      const archive = (settings: Awaited<ReturnType<typeof renderPage>>) => {
+        settings.value.config = {
+          ...settings.value.config,
+          name: 'Next party',
+          lanPartyStart: new Date('2027-04-02T00:00:00Z'),
+        }
+      }
+
+      it('should show the new values in a form without an edit', async () => {
+        const settings = await renderPage(menu)
+
+        archive(settings)
+
+        await waitFor(() => {
+          expect(screen.getByLabelText('pages.settings.name')).toHaveValue(
+            'Next party',
+          )
+        })
+        expect(
+          screen.getByLabelText('pages.settings.lanPartyStart'),
+        ).toHaveValue('2027-04-02')
+        expect(
+          screen.queryByTestId('settings-tab-unsaved-general'),
+        ).not.toBeInTheDocument()
+        expect(
+          screen.queryByTestId('settings-changed-meanwhile'),
+        ).not.toBeInTheDocument()
+      })
+
+      it('should keep the edits, take the new values into the other fields and say so', async () => {
+        const settings = await renderPage(menu)
+        await userEvent.clear(screen.getByLabelText('pages.settings.name'))
+        await userEvent.type(
+          screen.getByLabelText('pages.settings.name'),
+          'Frag',
+        )
+
+        archive(settings)
+
+        expect(
+          await screen.findByTestId('settings-changed-meanwhile'),
+        ).toHaveTextContent('pages.settings.changedMeanwhile')
+        expect(screen.getByLabelText('pages.settings.name')).toHaveValue('Frag')
+        expect(
+          screen.getByLabelText('pages.settings.lanPartyStart'),
+        ).toHaveValue('2027-04-02')
+        expect(
+          screen.getByTestId('settings-tab-unsaved-general'),
+        ).toBeInTheDocument()
+      })
+
+      it('should save the edits with the new values of the other fields', async () => {
+        const settings = await renderPage(menu)
+        await userEvent.clear(
+          screen.getByLabelText('pages.settings.livestreamUrl'),
+        )
+        archive(settings)
+        await screen.findByTestId('settings-changed-meanwhile')
+
+        await save()
+
+        expect(sentBody().settings).toMatchObject({
+          name: 'Next party',
+          lanPartyStart: '2027-04-02',
+          livestreamUrl: '',
+        })
+      })
+
+      it('should load the stored values when the edits are discarded', async () => {
+        const settings = await renderPage(menu)
+        await userEvent.type(screen.getByLabelText('pages.settings.name'), '!')
+        archive(settings)
+
+        await userEvent.click(
+          await screen.findByRole('button', {
+            name: 'pages.settings.changedMeanwhileDiscard',
+          }),
+        )
+
+        expect(screen.getByLabelText('pages.settings.name')).toHaveValue(
+          'Next party',
+        )
+        expect(
+          screen.queryByTestId('settings-changed-meanwhile'),
+        ).not.toBeInTheDocument()
+        expect(
+          screen.queryByTestId('settings-tab-unsaved-general'),
+        ).not.toBeInTheDocument()
+      })
+
+      it('should drop the notice once the admin undoes the edit', async () => {
+        const settings = await renderPage(menu)
+        await userEvent.type(screen.getByLabelText('pages.settings.name'), '!')
+        archive(settings)
+        await screen.findByTestId('settings-changed-meanwhile')
+
+        await userEvent.clear(screen.getByLabelText('pages.settings.name'))
+        await userEvent.type(
+          screen.getByLabelText('pages.settings.name'),
+          'Next party',
+        )
+
+        expect(
+          screen.queryByTestId('settings-changed-meanwhile'),
+        ).not.toBeInTheDocument()
+        expect(
+          screen.queryByTestId('settings-tab-unsaved-general'),
+        ).not.toBeInTheDocument()
+      })
+
+      it('should say nothing when the reload brings what the form holds', async () => {
+        const settings = await renderPage(menu)
+        await userEvent.clear(screen.getByLabelText('pages.settings.name'))
+        await userEvent.type(
+          screen.getByLabelText('pages.settings.name'),
+          'Frag',
+        )
+
+        settings.value.config = { ...settings.value.config, name: 'Frag' }
+
+        await waitFor(() => {
+          expect(
+            screen.queryByTestId('settings-tab-unsaved-general'),
+          ).not.toBeInTheDocument()
+        })
+        expect(
+          screen.queryByTestId('settings-changed-meanwhile'),
+        ).not.toBeInTheDocument()
+      })
+    })
+
     it('should mark the menu tab after an edit', async () => {
       await renderPage(menu)
       await openTab('menu')
@@ -991,10 +1136,22 @@ describe('settings page', () => {
 
   it('should open the tab of the address', async () => {
     useRoute().query.tab = 'database'
+    grantPermissions('settingsEdit', 'settingsExportDatabase')
     await renderPage()
 
     expect(screen.getByTestId('settings-export-database')).toBeVisible()
     expect(screen.getByLabelText('pages.settings.name')).not.toBeVisible()
+  })
+
+  it('should open the general settings for the database tab of the address without the permission to export', async () => {
+    useRoute().query.tab = 'database'
+    grantPermissions('settingsEdit')
+    await renderPage()
+
+    expect(
+      screen.queryByTestId('settings-export-database'),
+    ).not.toBeInTheDocument()
+    expect(screen.getByLabelText('pages.settings.name')).toBeVisible()
   })
 
   it('should save the menu from its own tab without the settings', async () => {
@@ -1059,6 +1216,7 @@ describe('settings page', () => {
   })
 
   it('should offer the database export in a section of its own, outside of the settings form', async () => {
+    grantPermissions('settingsEdit', 'settingsExportDatabase')
     await renderPage()
     await openTab('database')
 
@@ -1075,6 +1233,7 @@ describe('settings page', () => {
 
   it('should download the exported database', async () => {
     const dump = new Blob(['CREATE TABLE users;'])
+    grantPermissions('settingsEdit', 'settingsExportDatabase')
     await renderPage()
     // the dump is mocked after the render, so the settings loaded on mount don't receive it
     vi.mocked(useApiCall).mockResolvedValue(dump)
@@ -1093,6 +1252,7 @@ describe('settings page', () => {
 
   it('should not download anything when the export fails', async () => {
     vi.mocked(useApiCall).mockResolvedValue(null)
+    grantPermissions('settingsEdit', 'settingsExportDatabase')
     await renderPage()
     await openTab('database')
 

@@ -2,7 +2,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
-import type { SimulationStatusPayload } from '@repo/shared/src/api/admin/simulation/simulation.schema'
+import {
+  SIMULATION_ACTION_NAMES,
+  type SimulationStatusPayload,
+} from '@repo/shared/src/api/admin/simulation/simulation.schema'
+import de from '~~/i18n/locales/de.json'
+import en from '~~/i18n/locales/en.json'
 import renderComponent from '~~/tests/utils/renderComponent'
 import useApiCall from '~/composables/utils/useApiCall'
 import useUser from '~/composables/useUser'
@@ -36,6 +41,19 @@ describe('SimulationCard', () => {
     vi.useRealTimers()
     useUser().user.value.isSuper = false
   })
+
+  // Without a label the card shows the action's key, which the organizers can't read.
+  it.each(SIMULATION_ACTION_NAMES)(
+    'labels the action %s in both languages',
+    (name) => {
+      const labels = [
+        new Map(Object.entries(en.pages.settings.simulation.actions)).get(name),
+        new Map(Object.entries(de.pages.settings.simulation.actions)).get(name),
+      ]
+
+      expect(labels).toEqual([expect.any(String), expect.any(String)])
+    },
+  )
 
   it('renders nothing when unavailable', async () => {
     vi.mocked(useApiCall).mockResolvedValue({ ...stopped, available: false })

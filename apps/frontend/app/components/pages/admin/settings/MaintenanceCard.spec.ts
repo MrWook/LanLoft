@@ -7,9 +7,11 @@ import renderComponent from '~~/tests/utils/renderComponent'
 import grantPermissions from '~~/tests/utils/grantPermissions'
 import useApiCall from '~/composables/utils/useApiCall'
 import useUser from '~/composables/useUser'
+import useCopy from '~/composables/utils/useCopy'
 import MaintenanceCard from './MaintenanceCard.vue'
 
 vi.mock('~/composables/utils/useApiCall')
+vi.mock('~/composables/utils/useCopy')
 
 const upToDate: VersionPayloadSchema = {
   current: '1.4.0',
@@ -33,6 +35,7 @@ describe('MaintenanceCard', () => {
   beforeEach(() => {
     vi.mocked(useApiCall).mockReset()
     grantPermissions('settingsVersion')
+    vi.mocked(useCopy).mockReturnValue({ copy: vi.fn() })
   })
   afterEach(() => {
     useUser().user.value.isSuper = false
@@ -93,18 +96,27 @@ describe('MaintenanceCard', () => {
     ).toBeInTheDocument()
   })
 
-  it('copies a command', async () => {
-    const writeText = vi.fn().mockResolvedValue(undefined)
-    const user = userEvent.setup({ writeToClipboard: false })
+  // useCopy falls back to execCommand over plain http, where the browser has no clipboard api
+  it('copies a command through the copy that works without the clipboard api', async () => {
+    const copy = vi.fn().mockResolvedValue(true)
+    vi.mocked(useCopy).mockReturnValue({ copy })
     await renderCard(outdated)
-    Object.defineProperty(navigator, 'clipboard', {
-      value: { writeText },
-      configurable: true,
-    })
 
-    await user.click(await screen.findByTestId('maintenance-command-unix-copy'))
+    await userEvent.click(
+      await screen.findByTestId('maintenance-command-windows-copy'),
+    )
 
-    expect(writeText).toHaveBeenCalledWith('sh setup.sh update 1.5.0')
+    expect(copy).toHaveBeenCalledWith(
+      'powershell -ExecutionPolicy Bypass -File setup.ps1 update 1.5.0',
+    )
+  })
+
+  it('lets a click select the whole command for copying it by hand', async () => {
+    await renderCard(outdated)
+
+    expect(screen.getByTestId('maintenance-command-unix')).toHaveClass(
+      'maintenance-command',
+    )
   })
 
   it('offers the backup only with the permission', async () => {
