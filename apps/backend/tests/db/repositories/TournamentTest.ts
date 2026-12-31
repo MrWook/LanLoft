@@ -7,8 +7,14 @@ import tournamentTeamsTable, {
   TournamentTeamsTable,
 } from '../../../src/db/schema/tournament/tournamentTeams'
 import tournamentTeamMembersTable from '../../../src/db/schema/tournament/tournamentTeamMembers'
-import { eq } from 'drizzle-orm'
+import tournamentMatchesTable, {
+  TournamentMatchesTableNew,
+} from '../../../src/db/schema/tournament/tournamentMatches'
+import tournamentMatchTeamsTable from '../../../src/db/schema/tournament/tournamentMatchTeams'
+import { asc, eq, inArray } from 'drizzle-orm'
 import {
+  TournamentMatchStage,
+  TournamentMatchStatus,
   TournamentMode,
   TournamentStatus,
   TournamentTeamStatus,
@@ -78,7 +84,90 @@ class TournamentTestRepository extends TournamentRepository {
     return { ...values, id }
   }
 
-  // The teams and members go with it (onDelete cascade)
+  // A match without links unless overwritten, the teams take the slots in the given order unless they name one
+  async seedMatch(
+    tournamentId: number,
+    overwriteEntry?: Partial<TournamentMatchesTableNew>,
+    teams: {
+      teamId: number
+      slot?: number
+      score?: number | null
+      rank?: number | null
+    }[] = [],
+  ) {
+    const values = {
+      tournamentId,
+      stage: TournamentMatchStage.BRACKET,
+      group: null,
+      round: 1,
+      position: 0,
+      status: TournamentMatchStatus.PENDING,
+      isBye: false,
+      ...overwriteEntry,
+    }
+    const result = await this.db
+      .insert(tournamentMatchesTable)
+      .values(values)
+      .execute()
+    const id = result[0].insertId
+
+    if (teams.length) {
+      await this.db
+        .insert(tournamentMatchTeamsTable)
+        .values(
+          teams.map((team, index) => ({
+            matchId: id,
+            teamId: team.teamId,
+            slot: team.slot ?? index,
+            score: team.score ?? null,
+            rank: team.rank ?? null,
+          })),
+        )
+        .execute()
+    }
+
+    return { ...values, id }
+  }
+
+  async findTeamRows(tournamentId: number) {
+    return await this.db
+      .select()
+      .from(tournamentTeamsTable)
+      .where(eq(tournamentTeamsTable.tournamentId, tournamentId))
+      .orderBy(asc(tournamentTeamsTable.id))
+      .execute()
+  }
+
+  async findMemberRows(tournamentId: number) {
+    return await this.db
+      .select()
+      .from(tournamentTeamMembersTable)
+      .where(eq(tournamentTeamMembersTable.tournamentId, tournamentId))
+      .execute()
+  }
+
+  async findMatchRows(tournamentId: number) {
+    return await this.db
+      .select()
+      .from(tournamentMatchesTable)
+      .where(eq(tournamentMatchesTable.tournamentId, tournamentId))
+      .orderBy(asc(tournamentMatchesTable.id))
+      .execute()
+  }
+
+  async findMatchTeamRows(matchIds: number[]) {
+    if (!matchIds.length) {
+      return []
+    }
+
+    return await this.db
+      .select()
+      .from(tournamentMatchTeamsTable)
+      .where(inArray(tournamentMatchTeamsTable.matchId, matchIds))
+      .execute()
+  }
+
+  // The teams, members and matches go with it (onDelete cascade)
   async deleteEntry(id: number) {
     await this.db
       .delete(tournamentsTable)

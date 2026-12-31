@@ -1,0 +1,500 @@
+import type { MySql2Database } from 'drizzle-orm/mysql2'
+import { and, asc, eq, inArray } from 'drizzle-orm'
+import tournamentsTable from '../schema/tournament/tournaments'
+import tournamentTeamsTable from '../schema/tournament/tournamentTeams'
+import tournamentTeamMembersTable from '../schema/tournament/tournamentTeamMembers'
+import tournamentMatchesTable, {
+  type TournamentMatchesTableNew,
+} from '../schema/tournament/tournamentMatches'
+import tournamentMatchTeamsTable from '../schema/tournament/tournamentMatchTeams'
+import gameServersTable from '../schema/gameServers'
+import TournamentError from '../../services/tournament/TournamentError'
+import { diffMatches } from '../../services/tournament/diffMatches'
+import { ErrorCodes } from '../../fastify/errors/customErrors'
+import type {
+  EngineMatch,
+  EngineMatchTeam,
+  StateChange,
+  StateTeam,
+  TournamentState,
+} from '../../services/tournament/types'
+import { resolveTournamentSettings } from '@repo/shared/src/api/gaming/tournaments/tournamentSettings'
+import { TournamentMatchStatus } from '@repo/shared/src/api/gaming/tournaments/tournamentTypes'
+
+const { PENDING, READY, REPORTED, DONE } = TournamentMatchStatus
+
+// key = String(id), nextKey = String(nextMatchId)
+export interface StoredMatch extends EngineMatch {
+  id: number
+  reportedAt: Date | null
+  finishedAt: Date | null
+  server: { id: number; ip: string; port: string; gamedigId: string } | null
+}
+
+type Transaction = Parameters<Parameters<MySql2Database['transaction']>[0]>[0]
+
+// What the loading queries need, so that they run on the database as well as in a transaction
+type Reader = Pick<MySql2Database, 'select'>
+
+// The keys of the matches a state change creates start with this, a stored match has String(id)
+const NEW_KEY_PREFIX = 'new:'
+
+// Rows per statement, which keeps the statements of a big round robin below the packet limit
+const BATCH_SIZE = 500
+
+const batches = <T>(items: T[]): T[][] =>
+  Array.from({ length: Math.ceil(items.length / BATCH_SIZE) }, (_, index) =>
+    items.slice(index * BATCH_SIZE, (index + 1) * BATCH_SIZE),
+  )
+
+const keyOf = (id: number | null): string | null =>
+  id === null ? null : String(id)
+
+// A match is told apart from the others of its tournament by where it is in the stages, which is how the ids of the
+// matches just inserted are found again
+const placeOf = (match: {
+  stage: string
+  group: number | null
+  round: number
+  position: number
+}) => `${match.stage}:${match.group ?? 'none'}:${match.round}:${match.position}`
+
+const loadMatches = async (
+  reader: Reader,
+  tournamentId: number,
+): Promise<StoredMatch[]> => {
+  const rows = await reader
+    .select({ match: tournamentMatchesTable, server: gameServersTable })
+    .from(tournamentMatchesTable)
+    .leftJoin(
+      gameServersTable,
+      eq(gameServersTable.id, tournamentMatchesTable.gameServerId),
+    )
+    .where(eq(tournamentMatchesTable.tournamentId, tournamentId))
+    .orderBy(
+      asc(tournamentMatchesTable.stage),
+      asc(tournamentMatchesTable.group),
+      asc(tournamentMatchesTable.round),
+      asc(tournamentMatchesTable.position),
+      asc(tournamentMatchesTable.id),
+    )
+    .execute()
+  const teamRows = await reader
+    .select({
+      matchId: tournamentMatchTeamsTable.matchId,
+      teamId: tournamentMatchTeamsTable.teamId,
+      slot: tournamentMatchTeamsTable.slot,
+      score: tournamentMatchTeamsTable.score,
+      rank: tournamentMatchTeamsTable.rank,
+    })
+    .from(tournamentMatchTeamsTable)
+    .innerJoin(
+      tournamentMatchesTable,
+      eq(tournamentMatchesTable.id, tournamentMatchTeamsTable.matchId),
+    )
+    .where(eq(tournamentMatchesTable.tournamentId, tournamentId))
+    .orderBy(
+      asc(tournamentMatchTeamsTable.slot),
+      asc(tournamentMatchTeamsTable.teamId),
+    )
+    .execute()
+
+  const teamsByMatch = new Map<number, EngineMatchTeam[]>()
+  for (const { matchId, ...team } of teamRows) {
+    teamsByMatch.set(matchId, [...(teamsByMatch.get(matchId) ?? []), team])
+  }
+
+  return rows.map(({ match, server }) => ({
+    id: match.id,
+    key: String(match.id),
+    stage: match.stage,
+    group: match.group,
+    round: match.round,
+    position: match.position,
+    status: match.status,
+    isBye: match.isBye,
+    nextKey: keyOf(match.nextMatchId),
+    nextSlot: match.nextSlot,
+    loserNextKey: keyOf(match.loserNextMatchId),
+    loserNextSlot: match.loserNextSlot,
+    placeFrom: match.placeFrom,
+    reportedByTeamId: match.reportedByTeamId,
+    reportedAt: match.reportedAt,
+    finishedAt: match.finishedAt,
+    server: server
+      ? {
+          id: server.id,
+          ip: server.ip,
+          port: server.port,
+          gamedigId: server.gamedigId,
+        }
+      : null,
+    teams: teamsByMatch.get(match.id) ?? [],
+  }))
+}
+
+const loadTeams = async (
+  reader: Reader,
+  tournamentId: number,
+): Promise<StateTeam[]> => {
+  const teams = await reader
+    .select({
+      id: tournamentTeamsTable.id,
+      status: tournamentTeamsTable.status,
+      seed: tournamentTeamsTable.seed,
+    })
+    .from(tournamentTeamsTable)
+    .where(eq(tournamentTeamsTable.tournamentId, tournamentId))
+    .orderBy(asc(tournamentTeamsTable.id))
+    .execute()
+  const members = await reader
+    .select({
+      teamId: tournamentTeamMembersTable.teamId,
+      userId: tournamentTeamMembersTable.userId,
+    })
+    .from(tournamentTeamMembersTable)
+    .where(eq(tournamentTeamMembersTable.tournamentId, tournamentId))
+    .orderBy(
+      asc(tournamentTeamMembersTable.joinedAt),
+      asc(tournamentTeamMembersTable.id),
+    )
+    .execute()
+
+  return teams.map((team) => ({
+    ...team,
+    // null for a guest
+    memberUserIds: members
+      .filter((member) => member.teamId === team.id)
+      .map((member) => member.userId),
+  }))
+}
+
+// The match times follow from the status the match gets: a report is stamped when it is made (the reporting team can
+// report again), a match that is not reported any more has no report time, and a match is finished when it becomes
+// done and not any more when it leaves done.
+const timestampsOf = (
+  before: Pick<StoredMatch, 'status' | 'reportedAt' | 'finishedAt'> | undefined,
+  after: EngineMatch,
+  now: Date,
+): { reportedAt: Date | null; finishedAt: Date | null } => {
+  let reportedAt = before?.reportedAt ?? null
+  if (after.status === REPORTED) {
+    reportedAt = now
+  } else if (after.status === PENDING || after.status === READY) {
+    reportedAt = null
+  }
+
+  let finishedAt = before?.finishedAt ?? null
+  if (after.status !== DONE) {
+    finishedAt = null
+  } else if (before?.status !== DONE) {
+    finishedAt = now
+  }
+
+  return { reportedAt, finishedAt }
+}
+
+// The change gets the matches as the engine knows them, without what only the repository stores
+const toEngineMatch = ({
+  id: _id,
+  reportedAt: _reportedAt,
+  finishedAt: _finishedAt,
+  server: _server,
+  ...match
+}: StoredMatch): EngineMatch => match
+
+const isSameTime = (a: Date | null, b: Date | null) =>
+  a === null || b === null ? a === b : a.getTime() === b.getTime()
+
+const teamRowsOf = (matchId: number, match: EngineMatch) =>
+  match.teams.map((team) => ({
+    matchId,
+    teamId: team.teamId,
+    slot: team.slot,
+    score: team.score,
+    rank: team.rank,
+  }))
+
+class TournamentMatchesRepository {
+  constructor(protected db: MySql2Database) {
+    this.db = db
+  }
+
+  // By stage, group, round and position, the teams of a match by slot
+  async findByTournament(tournamentId: number): Promise<StoredMatch[]> {
+    return await loadMatches(this.db, tournamentId)
+  }
+
+  // Every change of a tournament's state runs through here. The tournament stays locked from loading its state until
+  // the difference is stored, so two changes at the same moment (two confirmations, a confirmation and an admin's
+  // result) run one after the other and the second one sees what the first stored. Read committed lets it see that,
+  // and a change that throws, a TournamentError of the engine included, rolls everything back and is rethrown as it is.
+  async applyChange(
+    tournamentId: number,
+    change: (state: TournamentState) => StateChange,
+    now: Date,
+  ): Promise<void> {
+    await this.db.transaction(
+      async (transaction) => {
+        const tournaments = await transaction
+          .select({
+            mode: tournamentsTable.mode,
+            status: tournamentsTable.status,
+            minTeamSize: tournamentsTable.minTeamSize,
+            settings: tournamentsTable.settings,
+          })
+          .from(tournamentsTable)
+          .where(eq(tournamentsTable.id, tournamentId))
+          .for('update')
+          .execute()
+        if (!tournaments.length) {
+          throw new TournamentError(ErrorCodes.notFound)
+        }
+        const { settings, ...tournament } = tournaments[0]
+
+        const stored = await loadMatches(transaction, tournamentId)
+        const state: TournamentState = {
+          ...tournament,
+          settings: resolveTournamentSettings(tournament.mode, settings),
+          teams: await loadTeams(transaction, tournamentId),
+          matches: stored.map(toEngineMatch),
+        }
+
+        await this.store(
+          transaction,
+          tournamentId,
+          state,
+          stored,
+          change(state),
+          now,
+        )
+      },
+      { isolationLevel: 'read committed' },
+    )
+  }
+
+  // False when the match is not one of the tournament's
+  async setGameServer(
+    tournamentId: number,
+    matchId: number,
+    gameServerId: number | null,
+  ): Promise<boolean> {
+    const result = await this.db
+      .update(tournamentMatchesTable)
+      .set({ gameServerId })
+      .where(
+        and(
+          eq(tournamentMatchesTable.id, matchId),
+          eq(tournamentMatchesTable.tournamentId, tournamentId),
+        ),
+      )
+      .execute()
+    return result[0].affectedRows > 0
+  }
+
+  // Writes what the change differs from the loaded state in
+  private async store(
+    transaction: Transaction,
+    tournamentId: number,
+    state: TournamentState,
+    stored: StoredMatch[],
+    change: StateChange,
+    now: Date,
+  ): Promise<void> {
+    if (change.status !== undefined && change.status !== state.status) {
+      await transaction
+        .update(tournamentsTable)
+        .set({ status: change.status })
+        .where(eq(tournamentsTable.id, tournamentId))
+        .execute()
+    }
+
+    for (const team of change.teams ?? []) {
+      const current = state.teams.find((candidate) => candidate.id === team.id)
+      if (current?.status === team.status && current.seed === team.seed) {
+        continue
+      }
+
+      await transaction
+        .update(tournamentTeamsTable)
+        .set({ status: team.status, seed: team.seed })
+        .where(
+          and(
+            eq(tournamentTeamsTable.id, team.id),
+            eq(tournamentTeamsTable.tournamentId, tournamentId),
+          ),
+        )
+        .execute()
+    }
+
+    if (change.matches !== undefined) {
+      await this.storeMatches(
+        transaction,
+        tournamentId,
+        state.matches,
+        stored,
+        change.matches,
+        now,
+      )
+    }
+  }
+
+  private async storeMatches(
+    transaction: Transaction,
+    tournamentId: number,
+    before: EngineMatch[],
+    stored: StoredMatch[],
+    after: EngineMatch[],
+    now: Date,
+  ): Promise<void> {
+    const { created, updated, removedKeys } = diffMatches(before, after)
+    const storedByKey = new Map(stored.map((match) => [match.key, match]))
+
+    // The matches they fed lose their link on their own (onDelete set null), their teams go with them
+    for (const keys of batches(removedKeys)) {
+      await transaction
+        .delete(tournamentMatchesTable)
+        .where(
+          and(
+            eq(tournamentMatchesTable.tournamentId, tournamentId),
+            inArray(tournamentMatchesTable.id, keys.map(Number)),
+          ),
+        )
+        .execute()
+    }
+
+    // The new matches are inserted without their links, which can point to each other
+    for (const batch of batches(created)) {
+      await transaction
+        .insert(tournamentMatchesTable)
+        .values(
+          batch.map((match) => ({
+            tournamentId,
+            stage: match.stage,
+            group: match.group,
+            round: match.round,
+            position: match.position,
+            status: match.status,
+            isBye: match.isBye,
+            nextSlot: match.nextSlot,
+            loserNextSlot: match.loserNextSlot,
+            placeFrom: match.placeFrom,
+            reportedByTeamId: match.reportedByTeamId,
+            ...timestampsOf(undefined, match, now),
+          })),
+        )
+        .execute()
+    }
+
+    // Which id each new key got
+    const createdIds = new Map<string, number>()
+    if (created.length) {
+      const placed = await transaction
+        .select({
+          id: tournamentMatchesTable.id,
+          stage: tournamentMatchesTable.stage,
+          group: tournamentMatchesTable.group,
+          round: tournamentMatchesTable.round,
+          position: tournamentMatchesTable.position,
+        })
+        .from(tournamentMatchesTable)
+        .where(eq(tournamentMatchesTable.tournamentId, tournamentId))
+        .execute()
+      const idsByPlace = new Map(placed.map((row) => [placeOf(row), row.id]))
+
+      for (const match of created) {
+        const id = idsByPlace.get(placeOf(match))
+        if (id === undefined) {
+          throw new Error(`Match ${match.key} was not stored`)
+        }
+        createdIds.set(match.key, id)
+      }
+    }
+
+    const idOf = (key: string): number => {
+      const id = createdIds.get(key)
+      if (id !== undefined) {
+        return id
+      }
+      if (key.startsWith(NEW_KEY_PREFIX)) {
+        throw new Error(`Match ${key} is not part of the change`)
+      }
+      return Number(key)
+    }
+    const linkOf = (key: string | null) => (key === null ? null : idOf(key))
+
+    for (const match of created) {
+      if (match.nextKey === null && match.loserNextKey === null) {
+        continue
+      }
+
+      await transaction
+        .update(tournamentMatchesTable)
+        .set({
+          nextMatchId: linkOf(match.nextKey),
+          loserNextMatchId: linkOf(match.loserNextKey),
+        })
+        .where(eq(tournamentMatchesTable.id, idOf(match.key)))
+        .execute()
+    }
+
+    for (const match of updated) {
+      const old = storedByKey.get(match.key)!
+      const times = timestampsOf(old, match, now)
+      const changes: Partial<TournamentMatchesTableNew> = {
+        nextMatchId: linkOf(match.nextKey),
+        loserNextMatchId: linkOf(match.loserNextKey),
+      }
+      if (old.status !== match.status) {
+        changes.status = match.status
+      }
+      if (old.isBye !== match.isBye) {
+        changes.isBye = match.isBye
+      }
+      if (old.nextSlot !== match.nextSlot) {
+        changes.nextSlot = match.nextSlot
+      }
+      if (old.loserNextSlot !== match.loserNextSlot) {
+        changes.loserNextSlot = match.loserNextSlot
+      }
+      if (old.placeFrom !== match.placeFrom) {
+        changes.placeFrom = match.placeFrom
+      }
+      if (old.reportedByTeamId !== match.reportedByTeamId) {
+        changes.reportedByTeamId = match.reportedByTeamId
+      }
+      if (!isSameTime(old.reportedAt, times.reportedAt)) {
+        changes.reportedAt = times.reportedAt
+      }
+      if (!isSameTime(old.finishedAt, times.finishedAt)) {
+        changes.finishedAt = times.finishedAt
+      }
+
+      await transaction
+        .update(tournamentMatchesTable)
+        .set(changes)
+        .where(eq(tournamentMatchesTable.id, idOf(match.key)))
+        .execute()
+    }
+
+    const updatedIds = updated.map((match) => idOf(match.key))
+    for (const ids of batches(updatedIds)) {
+      await transaction
+        .delete(tournamentMatchTeamsTable)
+        .where(inArray(tournamentMatchTeamsTable.matchId, ids))
+        .execute()
+    }
+
+    const teamRows = [...created, ...updated].flatMap((match) =>
+      teamRowsOf(idOf(match.key), match),
+    )
+    for (const batch of batches(teamRows)) {
+      await transaction
+        .insert(tournamentMatchTeamsTable)
+        .values(batch)
+        .execute()
+    }
+  }
+}
+
+export default TournamentMatchesRepository

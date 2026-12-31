@@ -1,0 +1,1136 @@
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
+import mysql, { type Pool } from 'mysql2/promise'
+import { drizzle } from 'drizzle-orm/mysql2'
+import TournamentMatchesRepository, {
+  type StoredMatch,
+} from './TournamentMatches'
+import TournamentTestRepository from '~/tests/db/repositories/TournamentTest'
+import UsersTestRepository from '~/tests/db/repositories/UsersTest'
+import PermissionGroupsTestRepository from '~/tests/db/repositories/PermissionGroupsTest'
+import GameServersTestRepository from '~/tests/db/repositories/GameServersTest'
+import getDrizzleClient, { DrizzleSetup } from '~/tests/setup/getDrizzleClient'
+import type { TournamentsTable } from '~/src/db/schema/tournament/tournaments'
+import TournamentError from '~/src/services/tournament/TournamentError'
+import { ErrorCodes } from '~/src/fastify/errors/customErrors'
+import {
+  confirmResult,
+  disputeResult,
+  reportResult,
+  resetTournament,
+  setResult,
+  startTournament,
+} from '~/src/services/tournament/stateChanges'
+import { cloneMatches } from '~/src/services/tournament/settle'
+import type { TournamentState } from '~/src/services/tournament/types'
+import { resolveTournamentSettings } from '@repo/shared/src/api/gaming/tournaments/tournamentSettings'
+import {
+  TournamentMatchStage,
+  TournamentMatchStatus,
+  TournamentMode,
+  TournamentStatus,
+  TournamentTeamStatus,
+} from '@repo/shared/src/api/gaming/tournaments/tournamentTypes'
+
+const { BRACKET, GROUP, PLAYOFFS } = TournamentMatchStage
+const { PENDING, READY, REPORTED, DISPUTED, DONE } = TournamentMatchStatus
+
+const never = () => 0
+
+// The times the changes happen at, so that a stored timestamp shows which change wrote it
+const at = (minute: number) => new Date(Date.UTC(2025, 9, 10, 17, minute, 0))
+const START = at(0)
+const REPORT = at(10)
+const CONFIRM = at(20)
+
+describe('TournamentMatchesRepository', () => {
+  let drizzleSetup: DrizzleSetup
+  let repository: TournamentMatchesRepository
+  let tournamentRepository: TournamentTestRepository
+  let usersRepository: UsersTestRepository
+  let gameServersRepository: GameServersTestRepository
+  let permissionGroupsRepository: PermissionGroupsTestRepository
+  let permissionGroupId: number
+
+  // The specs share one database and run in parallel, so every test works with the rows it created and removes
+  // them again
+  let createdTournamentIds: number[] = []
+  let createdUserIds: number[] = []
+  let createdGameServerIds: number[] = []
+
+  const seedTournament = async (overwrite?: Partial<TournamentsTable>) => {
+    const tournament = await tournamentRepository.seedEntry(overwrite)
+    createdTournamentIds.push(tournament.id)
+    return tournament
+  }
+
+  const seedUser = async () => {
+    const user = await usersRepository.seedEntry({ permissionGroupId })
+    createdUserIds.push(user.id)
+    return user
+  }
+
+  const seedGameServer = async () => {
+    const server = await gameServersRepository.seedEntry()
+    createdGameServerIds.push(server.id)
+    return server
+  }
+
+  interface SeededTeam {
+    id: number
+    seed: number
+    userIds: number[]
+  }
+
+  // A tournament in registration with teams of the given number of users, seeded 1 to teamCount
+  const seedTeams = async (
+    teamCount: number,
+    memberCount = 1,
+    overwrite?: Partial<TournamentsTable>,
+  ) => {
+    const tournament = await seedTournament({
+      teamSize: memberCount,
+      minTeamSize: memberCount,
+      ...overwrite,
+    })
+    const teams: SeededTeam[] = []
+
+    for (let seed = 1; seed <= teamCount; seed += 1) {
+      const users = []
+      for (let member = 0; member < memberCount; member += 1) {
+        users.push(await seedUser())
+      }
+      const team = await tournamentRepository.seedTeam(
+        tournament.id,
+        { name: `team ${seed}`, seed },
+        users.map((user) => ({ userId: user.id })),
+      )
+      teams.push({ id: team.id, seed, userIds: users.map((user) => user.id) })
+    }
+
+    return { tournament, teams }
+  }
+
+  // A started tournament
+  const seedRunning = async (
+    teamCount: number,
+    memberCount = 1,
+    overwrite?: Partial<TournamentsTable>,
+  ) => {
+    const seeded = await seedTeams(teamCount, memberCount, overwrite)
+
+    await repository.applyChange(
+      seeded.tournament.id,
+      (state) => startTournament(state, never),
+      START,
+    )
+
+    return seeded
+  }
+
+  const bySlot = (match: StoredMatch) =>
+    [...match.teams].sort((a, b) => a.slot - b.slot)
+
+  const userOf = (teams: SeededTeam[], teamId: number, member = 0) =>
+    teams.find((team) => team.id === teamId)!.userIds[member]
+
+  // The first team of the match reports 2:1 for itself
+  const reportFirstWins = (
+    teams: SeededTeam[],
+    match: StoredMatch,
+    now: Date,
+    tournamentId: number,
+  ) => {
+    const [first, second] = bySlot(match)
+
+    return repository.applyChange(
+      tournamentId,
+      (state) =>
+        reportResult(state, match.key, userOf(teams, first.teamId), [
+          { teamId: first.teamId, score: 2, rank: null },
+          { teamId: second.teamId, score: 1, rank: null },
+        ]),
+      now,
+    )
+  }
+
+  const findMatch = async (tournamentId: number, id: number) => {
+    const match = (await repository.findByTournament(tournamentId)).find(
+      (candidate) => candidate.id === id,
+    )
+    expect(match).toBeDefined()
+    return match!
+  }
+
+  const expectTournamentError = async (
+    promise: Promise<unknown>,
+    code: ErrorCodes,
+  ) => {
+    const error = await promise.then(
+      () => null,
+      (reason: unknown) => reason,
+    )
+    expect(error).toBeInstanceOf(TournamentError)
+    expect((error as TournamentError).code).toBe(code)
+  }
+
+  beforeAll(async () => {
+    drizzleSetup = await getDrizzleClient()
+    repository = new TournamentMatchesRepository(drizzleSetup.db)
+    tournamentRepository = new TournamentTestRepository(drizzleSetup.db)
+    usersRepository = new UsersTestRepository(drizzleSetup.db)
+    gameServersRepository = new GameServersTestRepository(drizzleSetup.db)
+    permissionGroupsRepository = new PermissionGroupsTestRepository(
+      drizzleSetup.db,
+    )
+    permissionGroupId = (await permissionGroupsRepository.seedEntry()).id
+  })
+
+  afterEach(async () => {
+    for (const id of createdTournamentIds) {
+      await tournamentRepository.deleteEntry(id)
+    }
+    for (const id of createdUserIds) {
+      await usersRepository.deleteEntry(id)
+    }
+    for (const id of createdGameServerIds) {
+      await gameServersRepository.deleteEntry(id)
+    }
+    createdTournamentIds = []
+    createdUserIds = []
+    createdGameServerIds = []
+  })
+
+  afterAll(async () => {
+    await permissionGroupsRepository.deleteEntry(permissionGroupId)
+    await drizzleSetup.stop()
+  })
+
+  describe('findByTournament', () => {
+    it('should list the matches by stage, group, round and position with their teams by slot', async () => {
+      const tournament = await seedTournament()
+      const other = await seedTournament()
+      const teamB = await tournamentRepository.seedTeam(tournament.id, {
+        name: 'b',
+      })
+      const teamA = await tournamentRepository.seedTeam(tournament.id, {
+        name: 'a',
+      })
+      const playoffs = await tournamentRepository.seedMatch(tournament.id, {
+        stage: PLAYOFFS,
+        round: 1,
+      })
+      const groupTwo = await tournamentRepository.seedMatch(tournament.id, {
+        stage: GROUP,
+        group: 2,
+      })
+      const groupOneLate = await tournamentRepository.seedMatch(tournament.id, {
+        stage: GROUP,
+        group: 1,
+        round: 2,
+      })
+      const groupOneSecond = await tournamentRepository.seedMatch(
+        tournament.id,
+        { stage: GROUP, group: 1, round: 1, position: 1 },
+      )
+      const groupOneFirst = await tournamentRepository.seedMatch(
+        tournament.id,
+        { stage: GROUP, group: 1, round: 1, position: 0 },
+        [
+          { teamId: teamA.id, slot: 1, score: 1, rank: 2 },
+          { teamId: teamB.id, slot: 0, score: 3, rank: 1 },
+        ],
+      )
+      const bracket = await tournamentRepository.seedMatch(tournament.id)
+      await tournamentRepository.seedMatch(other.id)
+
+      const matches = await repository.findByTournament(tournament.id)
+
+      expect(matches.map((match) => match.id)).toEqual([
+        bracket.id,
+        groupOneFirst.id,
+        groupOneSecond.id,
+        groupOneLate.id,
+        groupTwo.id,
+        playoffs.id,
+      ])
+      expect(matches[1].teams).toEqual([
+        { teamId: teamB.id, slot: 0, score: 3, rank: 1 },
+        { teamId: teamA.id, slot: 1, score: 1, rank: 2 },
+      ])
+      expect(matches[0].teams).toEqual([])
+    })
+
+    it('should give a match its key, links, timestamps and server', async () => {
+      const tournament = await seedTournament()
+      const team = await tournamentRepository.seedTeam(tournament.id)
+      const server = await seedGameServer()
+      const final = await tournamentRepository.seedMatch(tournament.id, {
+        round: 2,
+      })
+      const loserMatch = await tournamentRepository.seedMatch(tournament.id, {
+        round: 2,
+        position: 1,
+      })
+      const semi = await tournamentRepository.seedMatch(
+        tournament.id,
+        {
+          status: REPORTED,
+          isBye: false,
+          nextMatchId: final.id,
+          nextSlot: 1,
+          loserNextMatchId: loserMatch.id,
+          loserNextSlot: 0,
+          placeFrom: 3,
+          reportedByTeamId: team.id,
+          reportedAt: REPORT,
+          finishedAt: CONFIRM,
+          gameServerId: server.id,
+        },
+        [{ teamId: team.id }],
+      )
+
+      const stored = await findMatch(tournament.id, semi.id)
+
+      expect(stored).toEqual({
+        id: semi.id,
+        key: String(semi.id),
+        stage: BRACKET,
+        group: null,
+        round: 1,
+        position: 0,
+        status: REPORTED,
+        isBye: false,
+        nextKey: String(final.id),
+        nextSlot: 1,
+        loserNextKey: String(loserMatch.id),
+        loserNextSlot: 0,
+        placeFrom: 3,
+        reportedByTeamId: team.id,
+        reportedAt: REPORT,
+        finishedAt: CONFIRM,
+        server: {
+          id: server.id,
+          ip: server.ip,
+          port: server.port,
+          gamedigId: server.gamedigId,
+        },
+        teams: [{ teamId: team.id, slot: 0, score: null, rank: null }],
+      })
+      const storedFinal = await findMatch(tournament.id, final.id)
+      expect(storedFinal.nextKey).toBeNull()
+      expect(storedFinal.server).toBeNull()
+    })
+
+    it('should list no matches for a tournament without any', async () => {
+      const tournament = await seedTournament()
+
+      expect(await repository.findByTournament(tournament.id)).toEqual([])
+    })
+  })
+
+  describe('applyChange', () => {
+    it('should store a started single elimination tournament with its links, seeds and status', async () => {
+      const { tournament, teams } = await seedTeams(4)
+
+      await repository.applyChange(
+        tournament.id,
+        (state) => startTournament(state, never),
+        START,
+      )
+
+      const matches = await repository.findByTournament(tournament.id)
+      expect(matches).toHaveLength(3)
+      const [firstSemi, secondSemi, final] = matches
+      expect(
+        [firstSemi, secondSemi, final].map((match) => match.round),
+      ).toEqual([1, 1, 2])
+      expect(matches.map((match) => match.key)).toEqual(
+        matches.map((match) => String(match.id)),
+      )
+      for (const semi of [firstSemi, secondSemi]) {
+        expect(semi.status).toBe(READY)
+        expect(semi.nextKey).toBe(String(final.id))
+        expect(semi.reportedAt).toBeNull()
+        expect(semi.finishedAt).toBeNull()
+        expect(semi.teams).toHaveLength(2)
+      }
+      expect(firstSemi.nextSlot).not.toBe(secondSemi.nextSlot)
+      expect(
+        [...firstSemi.teams, ...secondSemi.teams]
+          .map((team) => team.teamId)
+          .sort((a, b) => a - b),
+      ).toEqual(teams.map((team) => team.id).sort((a, b) => a - b))
+      expect(final.status).toBe(PENDING)
+      expect(final.nextKey).toBeNull()
+      expect(final.teams).toEqual([])
+
+      expect(await tournamentRepository.findById(tournament.id)).toMatchObject({
+        status: TournamentStatus.RUNNING,
+      })
+      expect(
+        (await tournamentRepository.findTeamRows(tournament.id)).map((team) => [
+          team.id,
+          team.status,
+          team.seed,
+        ]),
+      ).toEqual(
+        teams.map((team) => [team.id, TournamentTeamStatus.PLAYING, team.seed]),
+      )
+    })
+
+    it('should store a bye as a finished match from the time of the change', async () => {
+      const { tournament } = await seedTeams(3)
+
+      await repository.applyChange(
+        tournament.id,
+        (state) => startTournament(state, never),
+        START,
+      )
+
+      const matches = await repository.findByTournament(tournament.id)
+      const byes = matches.filter((match) => match.isBye)
+      expect(byes).toHaveLength(1)
+      expect(byes[0]).toMatchObject({ status: DONE, finishedAt: START })
+      for (const match of matches.filter((candidate) => !candidate.isBye)) {
+        expect(match.finishedAt).toBeNull()
+      }
+    })
+
+    it('should give the change the state as it is stored', async () => {
+      const tournament = await seedTournament({
+        mode: TournamentMode.GROUPS_PLAYOFFS,
+        status: TournamentStatus.CHECK_IN,
+        teamSize: 2,
+        minTeamSize: 2,
+        settings: { groupCount: 3 },
+      })
+      const user = await seedUser()
+      const team = await tournamentRepository.seedTeam(
+        tournament.id,
+        { seed: 4, status: TournamentTeamStatus.CHECKED_IN },
+        [{ userId: user.id }, { guestName: 'someGuest' }],
+      )
+      const match = await tournamentRepository.seedMatch(
+        tournament.id,
+        { status: READY },
+        [{ teamId: team.id }],
+      )
+      let seen: unknown
+
+      await repository.applyChange(
+        tournament.id,
+        (state) => {
+          seen = state
+          return {}
+        },
+        START,
+      )
+
+      expect(seen).toEqual({
+        mode: TournamentMode.GROUPS_PLAYOFFS,
+        status: TournamentStatus.CHECK_IN,
+        settings: resolveTournamentSettings(TournamentMode.GROUPS_PLAYOFFS, {
+          groupCount: 3,
+        }),
+        minTeamSize: 2,
+        teams: [
+          {
+            id: team.id,
+            status: TournamentTeamStatus.CHECKED_IN,
+            seed: 4,
+            memberUserIds: [user.id, null],
+          },
+        ],
+        matches: [
+          {
+            key: String(match.id),
+            stage: BRACKET,
+            group: null,
+            round: 1,
+            position: 0,
+            status: READY,
+            isBye: false,
+            nextKey: null,
+            nextSlot: null,
+            loserNextKey: null,
+            loserNextSlot: null,
+            placeFrom: null,
+            reportedByTeamId: null,
+            teams: [{ teamId: team.id, slot: 0, score: null, rank: null }],
+          },
+        ],
+      })
+      expect(await tournamentRepository.findMatchRows(tournament.id)).toEqual([
+        expect.objectContaining({ id: match.id, status: READY }),
+      ])
+    })
+
+    it('should reject with the error of the change and store nothing', async () => {
+      const { tournament } = await seedTeams(4)
+      const error = new TournamentError(ErrorCodes.tournamentNotOpen)
+
+      await expect(
+        repository.applyChange(
+          tournament.id,
+          () => {
+            throw error
+          },
+          START,
+        ),
+      ).rejects.toBe(error)
+
+      expect(await tournamentRepository.findById(tournament.id)).toMatchObject({
+        status: TournamentStatus.REGISTRATION,
+      })
+      expect(await repository.findByTournament(tournament.id)).toEqual([])
+    })
+
+    it('should refuse a change of the engine that is not allowed and store nothing', async () => {
+      const { tournament } = await seedTeams(1)
+
+      await expectTournamentError(
+        repository.applyChange(
+          tournament.id,
+          (state) => startTournament(state, never),
+          START,
+        ),
+        ErrorCodes.tournamentNotEnoughTeams,
+      )
+
+      expect(await tournamentRepository.findById(tournament.id)).toMatchObject({
+        status: TournamentStatus.REGISTRATION,
+      })
+      expect(
+        (await tournamentRepository.findTeamRows(tournament.id)).map(
+          (team) => team.status,
+        ),
+      ).toEqual([TournamentTeamStatus.REGISTERED])
+    })
+
+    it('should roll everything back and rethrow when storing fails', async () => {
+      const { tournament, teams } = await seedRunning(4)
+      const [semi] = await repository.findByTournament(tournament.id)
+      const failure = new Error('someFailure')
+
+      // The status is written first, the unknown team that reported fails the foreign key afterwards
+      const error = await repository
+        .applyChange(
+          tournament.id,
+          (state) => ({
+            status: TournamentStatus.DONE,
+            teams: [
+              {
+                id: teams[0].id,
+                status: TournamentTeamStatus.NOT_STARTED,
+                seed: null,
+              },
+            ],
+            matches: state.matches.map((match) =>
+              match.key === semi.key
+                ? {
+                    ...match,
+                    status: REPORTED,
+                    reportedByTeamId: 2_000_000_000,
+                  }
+                : match,
+            ),
+          }),
+          REPORT,
+        )
+        .then(
+          () => null,
+          (reason: unknown) => reason,
+        )
+      expect(error).toBeInstanceOf(Error)
+      expect(error).not.toBeInstanceOf(TournamentError)
+
+      expect(await tournamentRepository.findById(tournament.id)).toMatchObject({
+        status: TournamentStatus.RUNNING,
+      })
+      expect(
+        (await tournamentRepository.findTeamRows(tournament.id)).map(
+          (team) => team.status,
+        ),
+      ).toEqual(Array(4).fill(TournamentTeamStatus.PLAYING))
+      expect(await findMatch(tournament.id, semi.id)).toMatchObject({
+        status: READY,
+        reportedByTeamId: null,
+      })
+
+      await expect(
+        repository.applyChange(
+          tournament.id,
+          () => {
+            throw failure
+          },
+          REPORT,
+        ),
+      ).rejects.toBe(failure)
+    })
+
+    it('should reject with notFound for a tournament that does not exist', async () => {
+      const tournament = await seedTournament()
+      await tournamentRepository.deleteEntry(tournament.id)
+
+      await expectTournamentError(
+        repository.applyChange(tournament.id, () => ({}), START),
+        ErrorCodes.notFound,
+      )
+    })
+
+    it('should store a reported result at the time of the report and a confirmed one at the time of the confirmation', async () => {
+      const { tournament, teams } = await seedRunning(4)
+      const semi = (await repository.findByTournament(tournament.id))[0]
+      const [first, second] = bySlot(semi)
+
+      await reportFirstWins(teams, semi, REPORT, tournament.id)
+
+      expect(await findMatch(tournament.id, semi.id)).toMatchObject({
+        status: REPORTED,
+        reportedByTeamId: first.teamId,
+        reportedAt: REPORT,
+        finishedAt: null,
+        teams: [
+          { teamId: first.teamId, slot: first.slot, score: 2, rank: 1 },
+          { teamId: second.teamId, slot: second.slot, score: 1, rank: 2 },
+        ],
+      })
+
+      await repository.applyChange(
+        tournament.id,
+        (state) => confirmResult(state, semi.key, userOf(teams, second.teamId)),
+        CONFIRM,
+      )
+
+      const matches = await repository.findByTournament(tournament.id)
+      expect(matches.find((match) => match.id === semi.id)).toMatchObject({
+        status: DONE,
+        reportedAt: REPORT,
+        finishedAt: CONFIRM,
+        teams: [
+          { teamId: first.teamId, slot: first.slot, score: 2, rank: 1 },
+          { teamId: second.teamId, slot: second.slot, score: 1, rank: 2 },
+        ],
+      })
+      const final = matches.find((match) => match.round === 2)!
+      expect(final.teams).toEqual([
+        {
+          teamId: first.teamId,
+          slot: semi.nextSlot,
+          score: null,
+          rank: null,
+        },
+      ])
+      expect(final.status).toBe(PENDING)
+    })
+
+    it('should store a new report of the reporting team at the time of the new report', async () => {
+      const { tournament, teams } = await seedRunning(4)
+      const semi = (await repository.findByTournament(tournament.id))[0]
+      const [first, second] = bySlot(semi)
+
+      await reportFirstWins(teams, semi, REPORT, tournament.id)
+      await repository.applyChange(
+        tournament.id,
+        (state) =>
+          reportResult(state, semi.key, userOf(teams, first.teamId), [
+            { teamId: first.teamId, score: 5, rank: null },
+            { teamId: second.teamId, score: 4, rank: null },
+          ]),
+        CONFIRM,
+      )
+
+      expect(await findMatch(tournament.id, semi.id)).toMatchObject({
+        status: REPORTED,
+        reportedAt: CONFIRM,
+        teams: [
+          { teamId: first.teamId, score: 5, rank: 1 },
+          { teamId: second.teamId, score: 4, rank: 2 },
+        ],
+      })
+    })
+
+    it('should keep the time of the report through a dispute and clear it when the match is ready again', async () => {
+      const { tournament, teams } = await seedRunning(4)
+      const semi = (await repository.findByTournament(tournament.id))[0]
+      const [, second] = bySlot(semi)
+
+      await reportFirstWins(teams, semi, REPORT, tournament.id)
+      await repository.applyChange(
+        tournament.id,
+        (state) => disputeResult(state, semi.key, userOf(teams, second.teamId)),
+        CONFIRM,
+      )
+
+      expect(await findMatch(tournament.id, semi.id)).toMatchObject({
+        status: DISPUTED,
+        reportedAt: REPORT,
+        finishedAt: null,
+      })
+
+      await repository.applyChange(
+        tournament.id,
+        (state) => ({
+          matches: state.matches.map((match) =>
+            match.key === semi.key
+              ? { ...match, status: READY, reportedByTeamId: null }
+              : match,
+          ),
+        }),
+        at(30),
+      )
+
+      expect(await findMatch(tournament.id, semi.id)).toMatchObject({
+        status: READY,
+        reportedAt: null,
+        finishedAt: null,
+      })
+    })
+
+    it('should clear the finish time when a match leaves done', async () => {
+      const { tournament, teams } = await seedRunning(4)
+      const semi = (await repository.findByTournament(tournament.id))[0]
+      const [, second] = bySlot(semi)
+      await reportFirstWins(teams, semi, REPORT, tournament.id)
+      await repository.applyChange(
+        tournament.id,
+        (state) => confirmResult(state, semi.key, userOf(teams, second.teamId)),
+        CONFIRM,
+      )
+
+      await repository.applyChange(
+        tournament.id,
+        (state) => ({
+          matches: cloneMatches(state.matches).map((match) =>
+            match.key === semi.key
+              ? { ...match, status: PENDING, teams: [] }
+              : match,
+          ),
+        }),
+        at(30),
+      )
+
+      expect(await findMatch(tournament.id, semi.id)).toMatchObject({
+        status: PENDING,
+        reportedAt: null,
+        finishedAt: null,
+        teams: [],
+      })
+    })
+
+    it('should store the result an admin sets as finished without a report', async () => {
+      const { tournament } = await seedRunning(4)
+      const semi = (await repository.findByTournament(tournament.id))[0]
+      const [first, second] = bySlot(semi)
+
+      await repository.applyChange(
+        tournament.id,
+        (state) =>
+          setResult(state, semi.key, [
+            { teamId: first.teamId, score: 0, rank: null },
+            { teamId: second.teamId, score: 3, rank: null },
+          ]),
+        CONFIRM,
+      )
+
+      expect(await findMatch(tournament.id, semi.id)).toMatchObject({
+        status: DONE,
+        reportedAt: null,
+        finishedAt: CONFIRM,
+      })
+      const final = (await repository.findByTournament(tournament.id)).find(
+        (match) => match.round === 2,
+      )!
+      expect(final.teams.map((team) => team.teamId)).toEqual([second.teamId])
+    })
+
+    it('should delete all matches and their teams on a reset and keep the seeds', async () => {
+      const { tournament, teams } = await seedRunning(4)
+      const matchIds = (await repository.findByTournament(tournament.id)).map(
+        (match) => match.id,
+      )
+
+      await repository.applyChange(tournament.id, resetTournament, CONFIRM)
+
+      expect(await repository.findByTournament(tournament.id)).toEqual([])
+      expect(await tournamentRepository.findMatchRows(tournament.id)).toEqual(
+        [],
+      )
+      expect(await tournamentRepository.findMatchTeamRows(matchIds)).toEqual([])
+      expect(await tournamentRepository.findById(tournament.id)).toMatchObject({
+        status: TournamentStatus.CHECK_IN,
+      })
+      expect(
+        (await tournamentRepository.findTeamRows(tournament.id)).map((team) => [
+          team.status,
+          team.seed,
+        ]),
+      ).toEqual(
+        teams.map((team) => [TournamentTeamStatus.CHECKED_IN, team.seed]),
+      )
+    })
+
+    it('should draw the playoffs again after a correction of a group result and link the new matches', async () => {
+      const { tournament } = await seedRunning(6, 1, {
+        mode: TournamentMode.GROUPS_PLAYOFFS,
+        settings: { groupCount: 2 },
+      })
+      const groupMatches = (
+        await repository.findByTournament(tournament.id)
+      ).filter((match) => match.stage === GROUP)
+      expect(groupMatches).toHaveLength(6)
+      const winFirst = (match: StoredMatch) => {
+        const [first, second] = bySlot(match)
+
+        return (state: TournamentState) =>
+          setResult(state, match.key, [
+            { teamId: first.teamId, score: 2, rank: null },
+            { teamId: second.teamId, score: 1, rank: null },
+          ])
+      }
+      for (const match of groupMatches) {
+        await repository.applyChange(tournament.id, winFirst(match), CONFIRM)
+      }
+
+      const drawn = await repository.findByTournament(tournament.id)
+      const playoffs = drawn.filter((match) => match.stage === PLAYOFFS)
+      expect(playoffs).toHaveLength(3)
+      const playoffIds = playoffs.map((match) => match.id)
+      const playoffFinal = playoffs.find((match) => match.round === 2)!
+      for (const semi of playoffs.filter((match) => match.round === 1)) {
+        expect(semi.nextKey).toBe(String(playoffFinal.id))
+        expect(semi.teams).toHaveLength(2)
+      }
+
+      // The loser of the first group now wins it: the semi finals are drawn again
+      const [first, second] = bySlot(groupMatches[0])
+      await repository.applyChange(
+        tournament.id,
+        (state) =>
+          setResult(state, groupMatches[0].key, [
+            { teamId: first.teamId, score: 0, rank: null },
+            { teamId: second.teamId, score: 5, rank: null },
+          ]),
+        at(30),
+      )
+
+      const corrected = await repository.findByTournament(tournament.id)
+      const redrawn = corrected.filter((match) => match.stage === PLAYOFFS)
+      expect(redrawn).toHaveLength(3)
+      expect(redrawn.filter((match) => playoffIds.includes(match.id))).toEqual(
+        [],
+      )
+      const redrawnFinal = redrawn.find((match) => match.round === 2)!
+      for (const semi of redrawn.filter((match) => match.round === 1)) {
+        expect(semi.nextKey).toBe(String(redrawnFinal.id))
+        expect(semi.status).toBe(READY)
+        expect(semi.teams).toHaveLength(2)
+      }
+      expect(
+        corrected
+          .filter((match) => match.stage === GROUP)
+          .map((match) => match.id),
+      ).toEqual(groupMatches.map((match) => match.id))
+      expect(
+        corrected.find((match) => match.id === groupMatches[0].id)!.teams,
+      ).toEqual([
+        { teamId: first.teamId, slot: first.slot, score: 0, rank: 2 },
+        { teamId: second.teamId, slot: second.slot, score: 5, rank: 1 },
+      ])
+      // Nothing of the old playoffs is left, neither the matches nor their teams
+      const stored = await tournamentRepository.findMatchRows(tournament.id)
+      expect(stored.map((match) => match.id).sort((a, b) => a - b)).toEqual(
+        corrected.map((match) => match.id).sort((a, b) => a - b),
+      )
+      expect(await tournamentRepository.findMatchTeamRows(playoffIds)).toEqual(
+        [],
+      )
+    })
+
+    it('should set the links of created matches to each other, new ones and stored ones', async () => {
+      const { tournament } = await seedRunning(4)
+      const [firstSemi, secondSemi, final] = await repository.findByTournament(
+        tournament.id,
+      )
+
+      // A third place match is created, fed by the losers of both semi finals, and the final is kept
+      await repository.applyChange(
+        tournament.id,
+        (state) => ({
+          matches: [
+            ...state.matches.map((match) =>
+              match.round === 1
+                ? {
+                    ...match,
+                    loserNextKey: 'new:thirdPlace:0:1:0',
+                    loserNextSlot: 0,
+                  }
+                : match,
+            ),
+            {
+              key: 'new:thirdPlace:0:1:0',
+              stage: TournamentMatchStage.THIRD_PLACE,
+              group: null,
+              round: 1,
+              position: 0,
+              status: PENDING,
+              isBye: false,
+              nextKey: final.key,
+              nextSlot: 1,
+              loserNextKey: null,
+              loserNextSlot: null,
+              placeFrom: 3,
+              reportedByTeamId: null,
+              teams: [],
+            },
+          ],
+        }),
+        START,
+      )
+
+      const matches = await repository.findByTournament(tournament.id)
+      const thirdPlace = matches.find(
+        (match) => match.stage === TournamentMatchStage.THIRD_PLACE,
+      )!
+      expect(thirdPlace).toMatchObject({
+        status: PENDING,
+        nextKey: final.key,
+        nextSlot: 1,
+        placeFrom: 3,
+        loserNextKey: null,
+      })
+      for (const semi of [firstSemi, secondSemi]) {
+        expect(matches.find((match) => match.id === semi.id)).toMatchObject({
+          nextKey: final.key,
+          loserNextKey: thirdPlace.key,
+          loserNextSlot: 0,
+        })
+      }
+    })
+  })
+
+  describe('setGameServer', () => {
+    it('should set and clear the server of a match of the tournament', async () => {
+      const tournament = await seedTournament()
+      const server = await seedGameServer()
+      const match = await tournamentRepository.seedMatch(tournament.id)
+
+      expect(
+        await repository.setGameServer(tournament.id, match.id, server.id),
+      ).toBe(true)
+      expect((await findMatch(tournament.id, match.id)).server).toEqual({
+        id: server.id,
+        ip: server.ip,
+        port: server.port,
+        gamedigId: server.gamedigId,
+      })
+
+      // Setting the same server again still finds the match
+      expect(
+        await repository.setGameServer(tournament.id, match.id, server.id),
+      ).toBe(true)
+
+      expect(
+        await repository.setGameServer(tournament.id, match.id, null),
+      ).toBe(true)
+      expect((await findMatch(tournament.id, match.id)).server).toBeNull()
+    })
+
+    it('should not touch a match of another tournament', async () => {
+      const tournament = await seedTournament()
+      const other = await seedTournament()
+      const server = await seedGameServer()
+      const foreign = await tournamentRepository.seedMatch(other.id)
+
+      expect(
+        await repository.setGameServer(tournament.id, foreign.id, server.id),
+      ).toBe(false)
+
+      expect((await findMatch(other.id, foreign.id)).server).toBeNull()
+    })
+
+    it('should return false for a match that does not exist', async () => {
+      const tournament = await seedTournament()
+      const match = await tournamentRepository.seedMatch(tournament.id)
+      await tournamentRepository.deleteEntry(tournament.id)
+
+      expect(
+        await repository.setGameServer(tournament.id, match.id, null),
+      ).toBe(false)
+    })
+  })
+
+  describe('removing a tournament', () => {
+    it('should leave nothing of its teams, members, matches and match teams', async () => {
+      const tournament = await seedTournament()
+      const other = await seedTournament()
+      const user = await seedUser()
+      const teamA = await tournamentRepository.seedTeam(
+        tournament.id,
+        { name: 'a' },
+        [{ userId: user.id }, { guestName: 'someGuest' }],
+      )
+      const teamB = await tournamentRepository.seedTeam(tournament.id, {
+        name: 'b',
+      })
+      const final = await tournamentRepository.seedMatch(tournament.id, {
+        round: 2,
+      })
+      const semi = await tournamentRepository.seedMatch(
+        tournament.id,
+        {
+          status: REPORTED,
+          nextMatchId: final.id,
+          nextSlot: 0,
+          loserNextMatchId: final.id,
+          loserNextSlot: 1,
+          reportedByTeamId: teamA.id,
+          reportedAt: REPORT,
+        },
+        [
+          { teamId: teamA.id, score: 2, rank: 1 },
+          { teamId: teamB.id, score: 1, rank: 2 },
+        ],
+      )
+      const otherTeam = await tournamentRepository.seedTeam(other.id, {
+        name: 'a',
+      })
+      const otherMatch = await tournamentRepository.seedMatch(
+        other.id,
+        { reportedByTeamId: otherTeam.id },
+        [{ teamId: otherTeam.id }],
+      )
+      const matchIds = [final.id, semi.id]
+
+      expect(await tournamentRepository.remove(tournament.id)).toBe(true)
+
+      expect(await tournamentRepository.findById(tournament.id)).toBeNull()
+      expect(await tournamentRepository.findTeamRows(tournament.id)).toEqual([])
+      expect(await tournamentRepository.findMemberRows(tournament.id)).toEqual(
+        [],
+      )
+      expect(await tournamentRepository.findMatchRows(tournament.id)).toEqual(
+        [],
+      )
+      expect(await tournamentRepository.findMatchTeamRows(matchIds)).toEqual([])
+      expect(await tournamentRepository.findMatchRows(other.id)).toEqual([
+        expect.objectContaining({
+          id: otherMatch.id,
+          reportedByTeamId: otherTeam.id,
+        }),
+      ])
+      expect(
+        await tournamentRepository.findMatchTeamRows([otherMatch.id]),
+      ).toHaveLength(1)
+    })
+  })
+
+  describe('at the same time', () => {
+    // transactions on their own connections, the shared client has a single one
+    let pool: Pool
+    let poolRepository: TournamentMatchesRepository
+
+    beforeAll(() => {
+      pool = mysql.createPool({
+        host: process.env.TEST_DB_HOST!,
+        port: Number(process.env.TEST_DB_PORT),
+        user: process.env.TEST_DB_USER!,
+        password: process.env.TEST_DB_PASSWORD!,
+        database: process.env.TEST_DB_NAME!,
+        connectionLimit: 4,
+      })
+      poolRepository = new TournamentMatchesRepository(
+        drizzle({ client: pool }),
+      )
+    })
+
+    afterAll(async () => {
+      await pool.end()
+    })
+
+    it('should apply a result once when two members of the other team confirm it at the same time', async () => {
+      const { tournament, teams } = await seedRunning(4, 2)
+      const semi = (await repository.findByTournament(tournament.id))[0]
+      const [first, second] = bySlot(semi)
+      await reportFirstWins(teams, semi, REPORT, tournament.id)
+
+      const results = await Promise.allSettled([
+        poolRepository.applyChange(
+          tournament.id,
+          (state) =>
+            confirmResult(state, semi.key, userOf(teams, second.teamId, 0)),
+          CONFIRM,
+        ),
+        poolRepository.applyChange(
+          tournament.id,
+          (state) =>
+            confirmResult(state, semi.key, userOf(teams, second.teamId, 1)),
+          CONFIRM,
+        ),
+      ])
+
+      expect(
+        results.filter((result) => result.status === 'fulfilled'),
+      ).toHaveLength(1)
+      const rejected = results.filter((result) => result.status === 'rejected')
+      expect(rejected).toHaveLength(1)
+      expect(rejected[0].reason).toBeInstanceOf(TournamentError)
+      expect((rejected[0].reason as TournamentError).code).toBe(
+        ErrorCodes.tournamentMatchNotReady,
+      )
+      const matches = await repository.findByTournament(tournament.id)
+      expect(matches.find((match) => match.id === semi.id)).toMatchObject({
+        status: DONE,
+        finishedAt: CONFIRM,
+      })
+      const final = matches.find((match) => match.round === 2)!
+      expect(final.teams).toEqual([
+        {
+          teamId: first.teamId,
+          slot: semi.nextSlot,
+          score: null,
+          rank: null,
+        },
+      ])
+    })
+
+    it('should let an admin result and a confirmation of the same match at the same moment run one after the other', async () => {
+      const { tournament, teams } = await seedRunning(4, 2)
+      const semi = (await repository.findByTournament(tournament.id))[0]
+      const [first, second] = bySlot(semi)
+      await reportFirstWins(teams, semi, REPORT, tournament.id)
+
+      const results = await Promise.allSettled([
+        poolRepository.applyChange(
+          tournament.id,
+          (state) =>
+            confirmResult(state, semi.key, userOf(teams, second.teamId)),
+          CONFIRM,
+        ),
+        poolRepository.applyChange(
+          tournament.id,
+          (state) =>
+            setResult(state, semi.key, [
+              { teamId: first.teamId, score: 1, rank: null },
+              { teamId: second.teamId, score: 2, rank: null },
+            ]),
+          CONFIRM,
+        ),
+      ])
+
+      // Whichever came first, the other saw its result: the confirmation was refused or the admin corrected it. The
+      // admin's result stands and the final holds only its winner, never the winner of the reported result as well.
+      expect(
+        results.filter((result) => result.status === 'fulfilled').length,
+      ).toBeGreaterThanOrEqual(1)
+      const matches = await repository.findByTournament(tournament.id)
+      const stored = matches.find((match) => match.id === semi.id)!
+      expect(stored.status).toBe(DONE)
+      expect(stored.teams.find((team) => team.rank === 1)!.teamId).toBe(
+        second.teamId,
+      )
+      const final = matches.find((match) => match.round === 2)!
+      expect(final.teams.map((team) => team.teamId)).toEqual([second.teamId])
+    })
+  })
+})
