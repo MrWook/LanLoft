@@ -1200,6 +1200,13 @@
       "passwordMismatch": "Die Passwörter stimmen nicht überein.",
       "changePassword": {
         "success": "Passwort geändert"
+      },
+      "notifications": {
+        "title": "Benachrichtigungen",
+        "label": "Benachrichtigungen aktivieren",
+        "hint": "Neue Ansagen für dich erscheinen als Hinweis, solange dieser Tab im Hintergrund ist.",
+        "push": "Du bekommst Hinweise zu deinen Bestellungen, Spielen, Plätzen und Ansagen auch bei geschlossenem Browser.",
+        "unsupported": "Dein Browser unterstützt keine Benachrichtigungen."
       }
     }
   },

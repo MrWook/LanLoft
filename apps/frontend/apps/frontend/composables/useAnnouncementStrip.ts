@@ -3,6 +3,7 @@ import { type AnnouncementEntry } from '@repo/shared/src/api/general/announcemen
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import useAnnouncements from '~/composables/pages/general/useAnnouncements'
 import useAnnouncementSound from '~/composables/utils/useAnnouncementSound'
+import useNotificationOptIn from '~/composables/utils/useNotificationOptIn'
 import useLiveUpdates from '~/composables/utils/useLiveUpdates'
 import useUser from '~/composables/useUser'
 
@@ -19,6 +20,7 @@ export const ANNOUNCEMENT_TICK_MS = 100
 export default function useAnnouncementStrip() {
   const { apiList } = useAnnouncements()
   const { announce } = useAnnouncementSound()
+  const { notify } = useNotificationOptIn()
   const { $liveUpdates } = useNuxtApp()
   const { user } = useUser()
   const visibility = useDocumentVisibility()
@@ -129,6 +131,11 @@ export default function useAnnouncementStrip() {
     const freshOnes = newOnes.filter(isFresh)
     if (freshOnes.length > 0) {
       void announce(freshOnes.at(-1)!.id)
+    }
+    // The ones targeted at the user also reach them as system notification while the tab is hidden, since the
+    // strip waits for them to come back. The public ones stay with the strip and the chime.
+    for (const { message } of freshOnes.filter(({ personal }) => personal)) {
+      notify(message)
     }
     if (current.value === null) {
       showNext()

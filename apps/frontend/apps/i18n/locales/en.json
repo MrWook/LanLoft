@@ -1200,6 +1200,13 @@
       "passwordMismatch": "The passwords do not match.",
       "changePassword": {
         "success": "Password changed"
+      },
+      "notifications": {
+        "title": "Notifications",
+        "label": "Turn on notifications",
+        "hint": "New announcements for you show up as a notification while this tab is in the background.",
+        "push": "You also get notifications about your orders, matches, seats and announcements while the browser is closed.",
+        "unsupported": "Your browser does not support notifications."
       }
     }
   },

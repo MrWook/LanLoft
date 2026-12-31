@@ -66,6 +66,9 @@
         </VRow>
       </LayoutWidgetForm>
     </VCol>
+    <VCol cols="12">
+      <NotificationCard />
+    </VCol>
   </VRow>
 </template>
 
@@ -74,6 +77,7 @@ import { useI18n } from 'vue-i18n'
 import LayoutWidgetForm from '~/components/layout/Widget/LayoutWidgetForm.vue'
 import LayoutWidgetPageHeader from '~/components/layout/Widget/LayoutWidgetPageHeader.vue'
 import { ruleMinLength, ruleRequire } from '~/utils/formRules'
+import NotificationCard from '~/components/pages/profile/NotificationCard.vue'
 import useUser from '~/composables/useUser'
 import { PASSWORD_MIN_LENGTH } from '@repo/shared/src/api/admin/users/createUser.schema'
 

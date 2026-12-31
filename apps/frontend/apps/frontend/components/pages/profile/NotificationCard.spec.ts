@@ -1,0 +1,80 @@
+// @vitest-environment jsdom
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { computed, ref } from 'vue'
+import { screen } from '@testing-library/vue'
+import userEvent from '@testing-library/user-event'
+import renderComponent from '~~/tests/utils/renderComponent'
+import NotificationCard from './NotificationCard.vue'
+
+// Subscribing has its own spec, here the state is set by hand
+const supported = ref(true)
+const optIn = {
+  supported: computed(() => supported.value),
+  enabled: ref(false),
+  pushAvailable: ref(false),
+  enable: vi.fn(),
+  disable: vi.fn(),
+  notify: vi.fn(),
+}
+vi.mock('~/composables/utils/useNotificationOptIn', () => ({
+  default: () => optIn,
+}))
+
+describe('NotificationCard', () => {
+  beforeEach(() => {
+    supported.value = true
+    optIn.enabled.value = false
+    optIn.pushAvailable.value = false
+    optIn.enable.mockReset()
+    optIn.disable.mockReset()
+  })
+
+  it('should show a switch that is off', () => {
+    renderComponent(NotificationCard)
+
+    expect(
+      screen.getByRole('checkbox', {
+        name: 'pages.profile.notifications.label',
+      }),
+    ).not.toBeChecked()
+  })
+
+  it('should enable the notifications when the switch is turned on', async () => {
+    renderComponent(NotificationCard)
+
+    await userEvent.click(screen.getByRole('checkbox'))
+
+    expect(optIn.enable).toHaveBeenCalledOnce()
+    expect(optIn.disable).not.toHaveBeenCalled()
+  })
+
+  it('should disable the notifications when the switch is turned off', async () => {
+    optIn.enabled.value = true
+    renderComponent(NotificationCard)
+
+    await userEvent.click(screen.getByRole('checkbox'))
+
+    expect(optIn.disable).toHaveBeenCalledOnce()
+    expect(optIn.enable).not.toHaveBeenCalled()
+  })
+
+  it('should hide the switch where Notification is unsupported', () => {
+    supported.value = false
+    renderComponent(NotificationCard)
+
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
+    expect(
+      screen.getByText('pages.profile.notifications.unsupported'),
+    ).toBeInTheDocument()
+  })
+
+  it('should say that notifications arrive in the closed tab when push is available', () => {
+    optIn.enabled.value = true
+    optIn.pushAvailable.value = true
+    renderComponent(NotificationCard)
+
+    expect(
+      screen.getByText('pages.profile.notifications.push'),
+    ).toBeInTheDocument()
+  })
+})

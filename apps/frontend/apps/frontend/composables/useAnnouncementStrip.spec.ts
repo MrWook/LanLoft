@@ -6,6 +6,7 @@ import { type AnnouncementEntry } from '@repo/shared/src/api/general/announcemen
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import useAnnouncementSound from '~/composables/utils/useAnnouncementSound'
 import useApiCall from '~/composables/utils/useApiCall'
+import useNotificationOptIn from '~/composables/utils/useNotificationOptIn'
 import useUser from '~/composables/useUser'
 import {
   publishLiveUpdate,
@@ -17,9 +18,13 @@ import useAnnouncementStrip, {
 
 vi.mock('~/composables/utils/useApiCall')
 vi.mock('~/composables/utils/useAnnouncementSound')
+vi.mock('~/composables/utils/useNotificationOptIn')
 
 // plays the chime for new announcements, newest first
 const announce = vi.fn<(newestId: number) => Promise<void>>()
+
+// shows the system notification while the tab is hidden
+const notify = vi.fn<(text: string) => void>()
 
 let scope: EffectScope
 // How far the server's clock is ahead of the browser's
@@ -40,6 +45,13 @@ const entryAt = (id: number, createdAt: number): AnnouncementEntry => ({
   id,
   message: `Ansage ${id}`,
   createdAt: new Date(createdAt).toISOString(),
+  personal: false,
+})
+
+// Targeted at the logged in user
+const personalEntry = (id: number, minutesAgo: number): AnnouncementEntry => ({
+  ...entry(id, minutesAgo),
+  personal: true,
 })
 
 const entry = (id: number, minutesAgo: number): AnnouncementEntry => {
@@ -150,6 +162,14 @@ describe('useAnnouncementStrip', () => {
       isEnabled: ref(true),
       toggle: vi.fn(),
       announce,
+    })
+    vi.mocked(useNotificationOptIn).mockReturnValue({
+      supported: computed(() => true),
+      enabled: ref(true),
+      pushAvailable: ref(false),
+      enable: vi.fn(),
+      disable: vi.fn(),
+      notify,
     })
     scope = effectScope()
   })
@@ -637,6 +657,58 @@ describe('useAnnouncementStrip', () => {
       await mountAgain()
 
       expect(announce).toHaveBeenCalledOnce()
+    })
+  })
+
+  describe('system notification', () => {
+    it('should notify for a new announcement targeted at the user', async () => {
+      respond(entry(1, 1))
+      await setup()
+
+      respond(personalEntry(2, 0), entry(1, 1))
+      await publish()
+
+      expect(notify).toHaveBeenCalledExactlyOnceWith('Ansage 2')
+    })
+
+    it('should not notify for a new public announcement', async () => {
+      respond(entry(1, 1))
+      await setup()
+
+      respond(entry(2, 0), entry(1, 1))
+      await publish()
+
+      expect(notify).not.toHaveBeenCalled()
+    })
+
+    it('should not notify for the targeted announcements that existed when the page loaded', async () => {
+      respond(personalEntry(1, 1))
+      await setup()
+
+      await publish()
+
+      expect(notify).not.toHaveBeenCalled()
+    })
+
+    it('should notify only once for an announcement', async () => {
+      respond(entry(1, 1))
+      await setup()
+      respond(personalEntry(2, 0), entry(1, 1))
+      await publish()
+
+      await publish()
+
+      expect(notify).toHaveBeenCalledOnce()
+    })
+
+    it('should not notify for one that is too old to show', async () => {
+      respond(entry(1, 1))
+      await setup()
+
+      respond(personalEntry(2, 11), entry(1, 1))
+      await publish()
+
+      expect(notify).not.toHaveBeenCalled()
     })
   })
 })
