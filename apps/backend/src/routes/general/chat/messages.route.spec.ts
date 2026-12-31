@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { ChatConversationKind } from '@repo/shared/src/api/general/chat/chat.schema'
 import ChatMessagesRepository from '../../../db/repository/chat/ChatMessages'
+import ChatPinsRepository from '../../../db/repository/chat/ChatPins'
 import { ErrorCodes } from '../../../fastify/errors/customErrors'
 import { ATTENDEE, injectAs } from '../../../../tests/tournament/routeHarness'
 import {
@@ -11,6 +12,14 @@ import {
 } from '../../../../tests/chat/chatRoutes'
 import messagesRoute from './messages.route'
 import type { ErrorBody } from '~/tests/utils/errorBody'
+
+const PIN = {
+  messageId: 4,
+  body: 'pinned text',
+  authorName: 'user1',
+  pinnedAt: '2026-12-25T10:00:00.000Z',
+  pinnedByName: 'orga',
+}
 
 const get = (url: string) =>
   injectAs(messagesRoute, { method: 'GET', url }, ATTENDEE, '/chat')
@@ -40,6 +49,10 @@ describe('GET /general/chat/:id/messages', () => {
     const readable = mockReadable(
       conversationRow(ChatConversationKind.GROUP, 7),
     )
+    vi.spyOn(
+      ChatPinsRepository.prototype,
+      'findForConversation',
+    ).mockResolvedValue([])
     const messages = [chatMessage({ id: 4 }), chatMessage({ id: 5 })]
     const findMock = vi
       .spyOn(ChatMessagesRepository.prototype, 'findPage')
@@ -49,7 +62,10 @@ describe('GET /general/chat/:id/messages', () => {
     const newer = await get('/chat/7/messages?after=3')
 
     expect(older.statusCode).toBe(200)
-    expect(older.json<{ messages: unknown }>()).toEqual({ messages })
+    expect(older.json<{ messages: unknown }>()).toEqual({
+      messages,
+      pins: [],
+    })
     expect(readable).toHaveBeenCalledWith(7, ATTENDEE.userId)
     expect(findMock).toHaveBeenNthCalledWith(
       1,
@@ -64,6 +80,22 @@ describe('GET /general/chat/:id/messages', () => {
       { before: undefined, after: 3, limit: 50 },
       ATTENDEE.userId,
     )
+  })
+
+  it('returns the pins of the conversation', async () => {
+    mockReadable(conversationRow(ChatConversationKind.GROUP, 7))
+    vi.spyOn(ChatMessagesRepository.prototype, 'findPage').mockResolvedValue([
+      chatMessage({ id: 4 }),
+    ])
+    const pinsMock = vi
+      .spyOn(ChatPinsRepository.prototype, 'findForConversation')
+      .mockResolvedValue([PIN])
+
+    const response = await get('/chat/7/messages')
+
+    expect(response.statusCode).toBe(200)
+    expect(response.json<{ pins: unknown }>().pins).toEqual([PIN])
+    expect(pinsMock).toHaveBeenCalledWith(7)
   })
 
   it('refuses before and after together', async () => {

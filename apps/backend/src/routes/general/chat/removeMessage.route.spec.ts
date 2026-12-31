@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { ChatConversationKind } from '@repo/shared/src/api/general/chat/chat.schema'
 import ChatConversationsRepository from '../../../db/repository/chat/ChatConversations'
 import ChatMessagesRepository from '../../../db/repository/chat/ChatMessages'
+import ChatPinsRepository from '../../../db/repository/chat/ChatPins'
 import PermissionsRepository from '../../../db/repository/Permissions'
 import { ErrorCodes } from '../../../fastify/errors/customErrors'
 import {
@@ -33,6 +34,7 @@ const setup = (
   vi.spyOn(ChatMessagesRepository.prototype, 'findById').mockResolvedValue(
     stored,
   )
+  vi.spyOn(ChatPinsRepository.prototype, 'unpin').mockResolvedValue(false)
   return vi
     .spyOn(ChatMessagesRepository.prototype, 'softDelete')
     .mockResolvedValue()
@@ -171,5 +173,33 @@ describe('DELETE /general/chat/:id/messages/:messageId', () => {
       conversationId: 7,
       messageId: 9,
     })
+  })
+
+  it('unpins a deleted message and publishes message.unpinned', async () => {
+    setup()
+    const unpinMock = vi
+      .spyOn(ChatPinsRepository.prototype, 'unpin')
+      .mockResolvedValue(true)
+    const { liveUpdates, prepare } = chatLiveUpdates()
+    const usersMock = vi.spyOn(liveUpdates, 'sendToUsers')
+
+    await remove(ATTENDEE, prepare)
+
+    expect(unpinMock).toHaveBeenCalledWith(9)
+    expect(usersMock).toHaveBeenCalledWith([5, 6], {
+      kind: 'message.unpinned',
+      conversationId: 7,
+      messageId: 9,
+    })
+  })
+
+  it('publishes no message.unpinned for a message without a pin', async () => {
+    setup()
+    const { liveUpdates, prepare } = chatLiveUpdates()
+    const usersMock = vi.spyOn(liveUpdates, 'sendToUsers')
+
+    await remove(ATTENDEE, prepare)
+
+    expect(usersMock).toHaveBeenCalledTimes(1)
   })
 })

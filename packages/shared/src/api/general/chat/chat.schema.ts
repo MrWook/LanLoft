@@ -12,6 +12,8 @@ export const CHAT_PUSH_TEXT_LENGTH = 100
 // A user whose last socket closed stays online this long, so a reload doesn't flicker the presence
 export const CHAT_PRESENCE_GRACE_MS = 30_000
 export const CHAT_NAME_MAX_LENGTH = 64
+// Pinned messages in one conversation
+export const CHAT_PIN_LIMIT = 5
 // The members one request may name for a chat group, so a single call can't add every attendee
 export const CHAT_GROUP_MEMBER_LIMIT = 50
 // A mention is stored as <@userId> in the body, so a rename of the user changes nothing in old messages
@@ -101,6 +103,7 @@ export const chatUserTypebox = Type.Object({
 export type ChatUser = Static<typeof chatUserTypebox>
 
 export const chatConversationParamsTypebox = Type.Object({ id: idTypebox })
+export const chatPinParamsTypebox = Type.Object({ id: idTypebox })
 export const chatMessageParamsTypebox = Type.Object({
   id: idTypebox,
   messageId: idTypebox,
@@ -216,9 +219,22 @@ export type ChatConversationsPayload = Static<
   typeof chatConversationsPayloadTypebox
 >
 
-// Oldest first. A page shorter than the limit is the last one.
+// The body stays as it was when the pin was read; a deleted message has no pin.
+export const chatPinTypebox = Type.Object({
+  messageId: Type.Number(),
+  body: Type.String(),
+  authorName: Type.String(),
+  pinnedAt: Type.String({ format: 'date-time' }),
+  // null once the user who pinned it is deleted
+  pinnedByName: Type.Union([Type.String(), Type.Null()]),
+})
+export type ChatPin = Static<typeof chatPinTypebox>
+
+// Oldest first. A page shorter than the limit is the last one. The pins of the conversation, newest first, come with
+// every page, as there are at most CHAT_PIN_LIMIT of them.
 export const chatMessagesPayloadTypebox = Type.Object({
   messages: Type.Array(chatMessageTypebox),
+  pins: Type.Array(chatPinTypebox),
 })
 export type ChatMessagesPayload = Static<typeof chatMessagesPayloadTypebox>
 

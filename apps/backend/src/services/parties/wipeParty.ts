@@ -46,6 +46,7 @@ import chatMembersTable from '../../db/schema/chat/chatMembers'
 import chatMessagesTable from '../../db/schema/chat/chatMessages'
 import chatReactionsTable from '../../db/schema/chat/chatReactions'
 import chatMentionsTable from '../../db/schema/chat/chatMentions'
+import chatPinsTable from '../../db/schema/chat/chatPins'
 import gameFollowsTable from '../../db/schema/gameFollows'
 
 export type Transaction = Parameters<
@@ -91,6 +92,7 @@ const WIPED_TABLES = [
   gameServerStatusEventsTable,
   chatReactionsTable,
   chatMentionsTable,
+  chatPinsTable,
   chatMessagesTable,
   chatMembersTable,
   gameFollowsTable,

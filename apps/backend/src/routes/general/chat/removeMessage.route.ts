@@ -5,6 +5,7 @@ import {
   chatMessageParamsTypebox,
 } from '@repo/shared/src/api/general/chat/chat.schema'
 import ChatMessagesRepository from '../../../db/repository/chat/ChatMessages'
+import ChatPinsRepository from '../../../db/repository/chat/ChatPins'
 import { auditRequest } from '../../../services/auditLog/auditContext'
 import publishChatEvent from '../../../services/chat/publishChatEvent'
 import requireRequestUser from '../../gaming/tournaments/helper/requireRequestUser'
@@ -71,6 +72,18 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         conversationId: conversation.id,
         messageId: message.id,
       })
+
+      // Soft delete keeps the row, so the cascade of the foreign key doesn't remove the pin of a placeholder
+      const wasPinned = await new ChatPinsRepository(fastify.db).unpin(
+        message.id,
+      )
+      if (wasPinned) {
+        await publishChatEvent(fastify, conversation, {
+          kind: 'message.unpinned',
+          conversationId: conversation.id,
+          messageId: message.id,
+        })
+      }
     },
   )
 }

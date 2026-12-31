@@ -6,6 +6,7 @@ import {
   chatMessagesQuery,
 } from '@repo/shared/src/api/general/chat/chat.schema'
 import ChatMessagesRepository from '../../../db/repository/chat/ChatMessages'
+import ChatPinsRepository from '../../../db/repository/chat/ChatPins'
 import requireRequestUser from '../../gaming/tournaments/helper/requireRequestUser'
 import loadReadableConversation from './helper/loadReadableConversation'
 
@@ -42,7 +43,10 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         { before, after, limit },
         userId,
       )
-      return { messages }
+      const pins = await new ChatPinsRepository(fastify.db).findForConversation(
+        conversation.id,
+      )
+      return { messages, pins }
     },
   )
 }

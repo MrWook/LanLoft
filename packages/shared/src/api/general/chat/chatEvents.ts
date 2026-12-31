@@ -1,4 +1,4 @@
-import type { ChatMessage, ChatReaction } from './chat.schema'
+import type { ChatMessage, ChatPin, ChatReaction } from './chat.schema'
 
 // What the backend pushes to the sockets of the users who may see a conversation. Unlike the topics, an event carries
 // its data, since a chat message can't be refetched by a topic without a request per message.
@@ -9,6 +9,8 @@ export type ChatEvent =
       message: ChatMessage
     }
   | { kind: 'message.deleted'; conversationId: number; messageId: number }
+  | { kind: 'message.pinned'; conversationId: number; pin: ChatPin }
+  | { kind: 'message.unpinned'; conversationId: number; messageId: number }
   | { kind: 'conversation.changed'; conversationId: number }
   // Goes only to the reader's own sockets, so reading on one device or tab clears the badge on the others.
   | { kind: 'conversation.read'; conversationId: number; messageId: number }

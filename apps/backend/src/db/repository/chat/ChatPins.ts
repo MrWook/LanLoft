@@ -1,0 +1,94 @@
+import type { MySql2Database } from 'drizzle-orm/mysql2'
+import { desc, eq, sql } from 'drizzle-orm'
+import { alias } from 'drizzle-orm/mysql-core'
+import {
+  CHAT_PIN_LIMIT,
+  type ChatPin,
+} from '@repo/shared/src/api/general/chat/chat.schema'
+import chatConversationsTable from '../../schema/chat/chatConversations'
+import chatMessagesTable from '../../schema/chat/chatMessages'
+import chatPinsTable from '../../schema/chat/chatPins'
+import usersTable from '../../schema/users'
+
+export type ChatPinResult = 'pinned' | 'already' | 'limit'
+
+class ChatPinsRepository {
+  constructor(protected db: MySql2Database) {}
+
+  async pin(
+    conversationId: number,
+    messageId: number,
+    userId: number,
+  ): Promise<ChatPinResult> {
+    return await this.db.transaction(async (transaction) => {
+      // The lock makes two pins of one conversation run one after the other, so both can't see room for the last one.
+      await transaction
+        .select({ id: chatConversationsTable.id })
+        .from(chatConversationsTable)
+        .where(eq(chatConversationsTable.id, conversationId))
+        .for('update')
+        .execute()
+      const pins = await transaction
+        .select({ messageId: chatPinsTable.messageId })
+        .from(chatPinsTable)
+        .where(eq(chatPinsTable.conversationId, conversationId))
+        .execute()
+      if (pins.some((pin) => pin.messageId === messageId)) {
+        return 'already'
+      }
+      if (pins.length >= CHAT_PIN_LIMIT) {
+        return 'limit'
+      }
+      await transaction
+        .insert(chatPinsTable)
+        .values({
+          conversationId,
+          messageId,
+          pinnedBy: userId,
+          pinnedAt: new Date(),
+        })
+        .execute()
+      return 'pinned'
+    })
+  }
+
+  async unpin(messageId: number): Promise<boolean> {
+    const [result] = await this.db
+      .delete(chatPinsTable)
+      .where(eq(chatPinsTable.messageId, messageId))
+      .execute()
+    return result.affectedRows > 0
+  }
+
+  // Newest pin first.
+  async findForConversation(conversationId: number): Promise<ChatPin[]> {
+    const author = alias(usersTable, 'author')
+    const pinner = alias(usersTable, 'pinner')
+    const rows = await this.db
+      .select({
+        messageId: chatPinsTable.messageId,
+        body: chatMessagesTable.body,
+        authorName: sql<string>`coalesce(${author.nickname}, ${author.username})`,
+        pinnedAt: chatPinsTable.pinnedAt,
+        pinnedByName: sql<
+          string | null
+        >`coalesce(${pinner.nickname}, ${pinner.username})`,
+      })
+      .from(chatPinsTable)
+      .innerJoin(
+        chatMessagesTable,
+        eq(chatMessagesTable.id, chatPinsTable.messageId),
+      )
+      .innerJoin(author, eq(author.id, chatMessagesTable.authorId))
+      .leftJoin(pinner, eq(pinner.id, chatPinsTable.pinnedBy))
+      .where(eq(chatPinsTable.conversationId, conversationId))
+      .orderBy(desc(chatPinsTable.pinnedAt), desc(chatPinsTable.id))
+      .execute()
+    return rows.map((row) => ({
+      ...row,
+      pinnedAt: row.pinnedAt.toISOString(),
+    }))
+  }
+}
+
+export default ChatPinsRepository

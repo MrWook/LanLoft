@@ -130,6 +130,7 @@ export enum ErrorCodes {
   helpDeskTooManyOpen = 'helpDeskTooManyOpen',
   chatReactionLimit = 'chatReactionLimit',
   chatFeatureGroup = 'chatFeatureGroup',
+  chatPinLimit = 'chatPinLimit',
   helpDeskTicketTaken = 'helpDeskTicketTaken',
   helpDeskTicketClosed = 'helpDeskTicketClosed',
   helpDeskNotClaimed = 'helpDeskNotClaimed',
@@ -596,6 +597,10 @@ export const errors: Record<ErrorCodes, ErrorDefinition> = {
   },
   [ErrorCodes.chatReactionLimit]: {
     message: 'A chat message has too many different reactions already',
+    httpCode: 409,
+  },
+  [ErrorCodes.chatPinLimit]: {
+    message: 'This conversation has too many pinned messages already',
     httpCode: 409,
   },
   [ErrorCodes.chatFeatureGroup]: {
