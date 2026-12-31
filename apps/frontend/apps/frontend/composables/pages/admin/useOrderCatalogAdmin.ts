@@ -6,6 +6,7 @@ import {
   type CatalogImageKind,
   type OrderBundleBody,
   type OrderItemBody,
+  type OrderItemEditBody,
   type PaymentMethodBody,
 } from '@repo/shared/src/api/admin/orders/orderCatalogAdmin.schema'
 
@@ -27,7 +28,8 @@ export default function useOrderCatalogAdmin() {
   // which answers with an empty body, so the given id is the result.
   const apiSave = async (
     path: 'items' | 'bundles' | 'payment-methods',
-    body: OrderItemBody | OrderBundleBody | PaymentMethodBody,
+    body:
+      OrderItemBody | OrderItemEditBody | OrderBundleBody | PaymentMethodBody,
     id?: number,
   ): Promise<{ id: number } | null> => {
     if (id === undefined) {
@@ -56,7 +58,11 @@ export default function useOrderCatalogAdmin() {
     )
   }
 
-  const apiSaveItem = async (body: OrderItemBody, id?: number) => {
+  // an edit names the stock its form was loaded with, see OrderCatalogRepository.updateItem
+  const apiSaveItem = async (
+    body: OrderItemBody | OrderItemEditBody,
+    id?: number,
+  ) => {
     return await apiSave('items', body, id)
   }
 

@@ -16,6 +16,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     response: {
       200: updateContentPayloadSchema,
       404: { $ref: 'HttpError' },
+      409: { $ref: 'HttpError' },
     },
   }
 
@@ -34,17 +35,24 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         fastify.db,
       )
 
-      const updated = await gameInformationRepository.updateContent(
+      const { content, version } = request.body
+      const result = await gameInformationRepository.updateContent(
         request.params.id,
-        request.body.content,
+        content,
+        version,
       )
-      if (!updated) {
+      if (result === 'notFound') {
         throw fastify.customErrors.notFound({
           origin: 'gameInformationUpdateContent',
         })
       }
+      if (result === 'changed') {
+        throw fastify.customErrors.gameInformationChanged({
+          origin: 'gameInformationUpdateContent',
+        })
+      }
 
-      return { id: request.params.id }
+      return { id: request.params.id, version: version + 1 }
     },
   )
 }

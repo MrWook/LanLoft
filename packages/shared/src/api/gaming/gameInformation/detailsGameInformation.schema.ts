@@ -12,6 +12,7 @@ export const detailsGameInformationPayloadSchema = Type.Object({
   content: Type.String(),
   language: Type.String(),
   etiId: Type.Union([Type.String(), Type.Null()]),
+  version: Type.Number(),
 })
 
 export type DetailsGameInformationParamsSchema = Static<

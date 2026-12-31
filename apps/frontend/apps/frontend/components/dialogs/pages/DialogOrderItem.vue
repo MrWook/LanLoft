@@ -172,11 +172,15 @@ const createForm = (): ItemForm =>
         removeImage: false,
       }
 const model = ref<ItemForm>(createForm())
+// The stock the form was filled with: orders and restocks change it while the dialog is open, and a live update may
+// refresh the item, so the edit sends this one for the server to tell a stock left alone from a changed one
+const loadedStock = ref(props.data?.stock ?? null)
 
 // The form shows the item whenever the dialog opens, not what was left in it when it closed
 watch(isDialogOpen, (isOpen) => {
   if (isOpen) {
     model.value = createForm()
+    loadedStock.value = props.data?.stock ?? null
   }
 })
 
@@ -245,7 +249,10 @@ const onSubmit = async () => {
   }
   isSaving.value = true
   try {
-    const response = await $catalog.apiSaveItem(body, props.data?.id)
+    const response = await $catalog.apiSaveItem(
+      props.data ? { ...body, loadedStock: loadedStock.value } : body,
+      props.data?.id,
+    )
     if (!response) {
       return
     }

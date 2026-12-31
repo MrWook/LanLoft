@@ -403,7 +403,7 @@ describe('OrderCatalogRepository', () => {
         isActive: false,
       }
 
-      expect(await repository.updateItem(id, changed)).toBe(true)
+      expect(await repository.updateItem(id, changed, 10)).toBe(true)
 
       const { items } = await repository.findAll()
       expect(ownOf(items, [id])).toEqual([
@@ -420,7 +420,11 @@ describe('OrderCatalogRepository', () => {
       it('should clear the flag when the stock reaches the minimum', async () => {
         const id = await flagged(5, 10)
 
-        await repository.updateItem(id, itemBody({ stock: 10, minStock: 10 }))
+        await repository.updateItem(
+          id,
+          itemBody({ stock: 10, minStock: 10 }),
+          5,
+        )
 
         expect(await repository.findRestockAlertedAt(id)).toBeNull()
       })
@@ -428,7 +432,7 @@ describe('OrderCatalogRepository', () => {
       it('should keep the flag while the stock stays below the same minimum', async () => {
         const id = await flagged(5, 10)
 
-        await repository.updateItem(id, itemBody({ stock: 7, minStock: 10 }))
+        await repository.updateItem(id, itemBody({ stock: 7, minStock: 10 }), 5)
 
         expect(await repository.findRestockAlertedAt(id)).toEqual(alertedAt)
       })
@@ -440,10 +444,12 @@ describe('OrderCatalogRepository', () => {
         await repository.updateItem(
           changedId,
           itemBody({ stock: 5, minStock: 8 }),
+          5,
         )
         await repository.updateItem(
           removedId,
           itemBody({ stock: 5, minStock: null }),
+          5,
         )
 
         expect(await repository.findRestockAlertedAt(changedId)).toBeNull()
@@ -453,14 +459,79 @@ describe('OrderCatalogRepository', () => {
       it('should clear the flag when the stock becomes unlimited', async () => {
         const id = await flagged(5, 10)
 
-        await repository.updateItem(id, itemBody({ stock: null, minStock: 10 }))
+        await repository.updateItem(
+          id,
+          itemBody({ stock: null, minStock: 10 }),
+          5,
+        )
 
         expect(await repository.findRestockAlertedAt(id)).toBeNull()
       })
     })
 
+    describe('the stock the form was loaded with', () => {
+      it('should keep the current stock when the stock is left as loaded', async () => {
+        const id = await seedItem({ stock: 10, minStock: 5 })
+        await repository.restock(id, 4)
+
+        await repository.updateItem(
+          id,
+          itemBody({ price: 300, stock: 10, minStock: 5 }),
+          10,
+        )
+
+        expect(await repository.findItemStock(id)).toBe(14)
+        const { items } = await repository.findAll()
+        expect(ownOf(items, [id])[0].price).toBe(300)
+      })
+
+      it('should refuse a changed stock once the stock moved and change nothing', async () => {
+        const id = await seedItem({ stock: 10, minStock: 5 })
+        await repository.restock(id, 4)
+
+        await expectOrderError(
+          repository.updateItem(
+            id,
+            itemBody({ price: 300, stock: 20, minStock: 5 }),
+            10,
+          ),
+          ErrorCodes.orderItemStockChanged,
+        )
+
+        expect(await repository.findItemStock(id)).toBe(14)
+        const { items } = await repository.findAll()
+        expect(ownOf(items, [id])[0].price).toBe(250)
+      })
+
+      it('should write a changed stock while the stock is still the loaded one', async () => {
+        const id = await seedItem({ stock: 10, minStock: 5 })
+
+        await repository.updateItem(
+          id,
+          itemBody({ stock: 20, minStock: 5 }),
+          10,
+        )
+
+        expect(await repository.findItemStock(id)).toBe(20)
+      })
+
+      it('should keep the flag while the kept stock is still short of the same minimum', async () => {
+        const alertedAt = new Date('2026-11-21T12:00:00.000Z')
+        const id = await seedItem({
+          stock: 2,
+          minStock: 5,
+          restockAlertedAt: alertedAt,
+        })
+
+        await repository.updateItem(id, itemBody({ stock: 8, minStock: 5 }), 8)
+
+        expect(await repository.findItemStock(id)).toBe(2)
+        expect(await repository.findRestockAlertedAt(id)).toEqual(alertedAt)
+      })
+    })
+
     it('should resolve false for an item that does not exist', async () => {
-      expect(await repository.updateItem(999999, itemBody())).toBe(false)
+      expect(await repository.updateItem(999999, itemBody(), 10)).toBe(false)
     })
   })
 
@@ -802,10 +873,14 @@ describe('OrderCatalogRepository', () => {
       })
 
       expect(
-        await repository.updateItem(id, {
-          ...itemBody(),
-          ...extra,
-        }),
+        await repository.updateItem(
+          id,
+          {
+            ...itemBody(),
+            ...extra,
+          },
+          10,
+        ),
       ).toBe(true)
       expect(await repository.findImage('items', id)).toEqual({
         imageId: null,

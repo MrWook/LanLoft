@@ -183,14 +183,22 @@ class OrderCatalogRepository {
     return { id }
   }
 
-  // The restock flag stays only while the item is still short of the same minimum: a stock at the minimum or above,
-  // a stock that is unlimited by now and a changed or removed minimum all start the next shortage afresh. Reads the
-  // row under its lock first, since a single UPDATE would see its own new values and not the old minimum.
-  async updateItem(id: number, item: OrderItemBody): Promise<boolean> {
+  // Orders and restocks change the stock while the admin's form is open, so the form's loadedStock decides: a stock
+  // left as loaded keeps the current one, a changed one is written only while the current one is still the loaded
+  // one, and refused otherwise (orderItemStockChanged). The restock flag stays only while the item is still short of
+  // the same minimum: a stock at the minimum or above, a stock that is unlimited by now and a changed or removed
+  // minimum all start the next shortage afresh. Reads the row under its lock first, since a single UPDATE would see
+  // its own new values and not the old minimum.
+  async updateItem(
+    id: number,
+    item: OrderItemBody,
+    loadedStock: number | null,
+  ): Promise<boolean> {
     return await this.db.transaction(
       async (transaction) => {
         const rows = await transaction
           .select({
+            stock: itemsTable.stock,
             minStock: itemsTable.minStock,
             restockAlertedAt: itemsTable.restockAlertedAt,
           })
@@ -202,16 +210,22 @@ class OrderCatalogRepository {
           return false
         }
 
-        const [{ minStock, restockAlertedAt }] = rows
+        const [{ stock: currentStock, minStock, restockAlertedAt }] = rows
+        const isStockKept = item.stock === loadedStock
+        if (!isStockKept && currentStock !== loadedStock) {
+          throw new OrderError(ErrorCodes.orderItemStockChanged)
+        }
+        const stock = isStockKept ? currentStock : item.stock
         const isStillShort =
-          item.stock !== null &&
+          stock !== null &&
           item.minStock !== null &&
-          item.stock < item.minStock &&
+          stock < item.minStock &&
           item.minStock === minStock
         await transaction
           .update(itemsTable)
           .set({
             ...itemFields(item),
+            stock,
             restockAlertedAt: isStillShort ? restockAlertedAt : null,
           })
           .where(eq(itemsTable.id, id))

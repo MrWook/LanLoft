@@ -7,7 +7,7 @@ describe('PUT /gaming/game-information/:id/content', () => {
   it('should update the content and return the id from the params', async () => {
     const updateContentMock = vi
       .spyOn(GameInformationRepository.prototype, 'updateContent')
-      .mockResolvedValue(true)
+      .mockResolvedValue('updated')
 
     const app = await setupFastify()
     app.register(updateContentRoute, { prefix: '/game-information' })
@@ -16,15 +16,17 @@ describe('PUT /gaming/game-information/:id/content', () => {
       url: '/game-information/5/content',
       payload: {
         content: '# Age of Empires II\n\nBring your own mouse.',
+        version: 2,
       },
     })
 
     expect(response.statusCode).toBe(200)
-    expect(response.json()).toEqual({ id: 5 })
+    expect(response.json()).toEqual({ id: 5, version: 3 })
     expect(updateContentMock).toHaveBeenCalledOnce()
     expect(updateContentMock).toHaveBeenCalledWith(
       5,
       '# Age of Empires II\n\nBring your own mouse.',
+      2,
     )
   })
 
@@ -39,7 +41,7 @@ describe('PUT /gaming/game-information/:id/content', () => {
     const response = await app.inject({
       method: 'PUT',
       url: '/game-information/5/content',
-      payload: {},
+      payload: { version: 2 },
     })
 
     expect(response.statusCode).toBe(400)
@@ -59,6 +61,7 @@ describe('PUT /gaming/game-information/:id/content', () => {
       url: '/game-information/abc/content',
       payload: {
         content: '# Age of Empires II',
+        version: 2,
       },
     })
 
@@ -70,16 +73,52 @@ describe('PUT /gaming/game-information/:id/content', () => {
     vi.spyOn(
       GameInformationRepository.prototype,
       'updateContent',
-    ).mockResolvedValue(false)
+    ).mockResolvedValue('notFound')
 
     const app = await setupFastify()
     app.register(updateContentRoute, { prefix: '/game-information' })
     const response = await app.inject({
       method: 'PUT',
       url: '/game-information/99/content',
-      payload: { content: '# Age of Empires II' },
+      payload: { content: '# Age of Empires II', version: 2 },
     })
 
     expect(response.statusCode).toBe(404)
+  })
+
+  it('should answer 409 when the content changed since the editor loaded it', async () => {
+    vi.spyOn(
+      GameInformationRepository.prototype,
+      'updateContent',
+    ).mockResolvedValue('changed')
+
+    const app = await setupFastify()
+    app.register(updateContentRoute, { prefix: '/game-information' })
+    const response = await app.inject({
+      method: 'PUT',
+      url: '/game-information/5/content',
+      payload: { content: '# Age of Empires II', version: 2 },
+    })
+
+    expect(response.statusCode).toBe(409)
+    expect(response.json().code).toBe('gameInformationChanged')
+  })
+
+  it('should reject a body without the version', async () => {
+    const updateContentMock = vi.spyOn(
+      GameInformationRepository.prototype,
+      'updateContent',
+    )
+
+    const app = await setupFastify()
+    app.register(updateContentRoute, { prefix: '/game-information' })
+    const response = await app.inject({
+      method: 'PUT',
+      url: '/game-information/5/content',
+      payload: { content: '# Age of Empires II' },
+    })
+
+    expect(response.statusCode).toBe(400)
+    expect(updateContentMock).not.toHaveBeenCalled()
   })
 })

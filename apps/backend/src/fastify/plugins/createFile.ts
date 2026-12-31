@@ -16,11 +16,18 @@ export interface StoredFile {
   filePath: string
 }
 
+// A taken name is refused, as a download is offered under its name, or with renameTaken stored under the name with a
+// random suffix, which images always are, since nobody sees their names
+export interface CreateFileOptions {
+  renameTaken?: boolean
+}
+
 // Only a file gets its size and checksum, a download offers both; an image is never hashed, as nothing shows them.
 export interface CreateFile {
   (
     part: MultipartFile,
     isFile?: true,
+    options?: CreateFileOptions,
   ): Promise<StoredFile & { size: number; checksum: string }>
   (part: MultipartFile, isFile: false): Promise<StoredFile>
 }
@@ -59,8 +66,8 @@ const cutFilename = (filename: string, maxLength: number) => {
   return `${base}${extension}`
 }
 
-// How often an image tries another suffix, a clash of 8 random hex characters is already unlikely
-const IMAGE_NAME_ATTEMPTS = 5
+// How often a renamed upload tries another suffix, a clash of 8 random hex characters is already unlikely
+const NAME_ATTEMPTS = 5
 
 // The name with a random suffix before its extension, cut so that the suffix fits
 const withRandomSuffix = (filename: string, maxLength: number) => {
@@ -132,6 +139,7 @@ const createFilePlugin: FastifyPluginAsync = async (fastify) => {
   async function createFile(
     part: MultipartFile,
     isFile?: true,
+    options?: CreateFileOptions,
   ): Promise<StoredFile & { size: number; checksum: string }>
   async function createFile(
     part: MultipartFile,
@@ -140,6 +148,7 @@ const createFilePlugin: FastifyPluginAsync = async (fastify) => {
   async function createFile(
     part: MultipartFile,
     isFile = true,
+    { renameTaken = !isFile }: CreateFileOptions = {},
   ): Promise<StoredFile & Partial<{ size: number; checksum: string }>> {
     const receivedFile = receivedFiles.get(part)
     if (!receivedFile) {
@@ -191,11 +200,12 @@ const createFilePlugin: FastifyPluginAsync = async (fastify) => {
     }
 
     // The name of a download file is what attendees download, so a taken one is refused. An image's name is never
-    // shown, so a taken one gets a random suffix, e.g. a sponsor's new logo.png while the old one is still stored
+    // shown, so a taken one gets a random suffix, e.g. a sponsor's new logo.png while the old one is still stored,
+    // and so does a pasted screenshot, which every browser names image.png
     let claimed = await claimName(uploadedName)
     for (
       let attempt = 0;
-      !claimed && !isFile && attempt < IMAGE_NAME_ATTEMPTS;
+      !claimed && renameTaken && attempt < NAME_ATTEMPTS;
       attempt++
     ) {
       claimed = await claimName(

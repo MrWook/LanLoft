@@ -97,6 +97,8 @@ const viewSize = computed(() => {
 
 const content = ref('')
 const id = ref<number | null>(null)
+// the version the editor's text is based on; the server refuses a save over a content that changed since
+const version = ref(0)
 
 watch(
   data,
@@ -104,14 +106,23 @@ watch(
     if (newValue) {
       content.value = newValue.content
       id.value = newValue.id
+      version.value = newValue.version
     }
   },
   { immediate: true },
 )
 
+// The editor skips the live refresh, so the next save goes on from the version this one answers. A refused save
+// keeps the typed text, the toast asks to reload.
 const onSave = async () => {
   if (id.value) {
-    await $gameInformation.apiUpdateContent(id.value, content.value)
+    const saved = await $gameInformation.apiUpdateContent(id.value, {
+      content: content.value,
+      version: version.value,
+    })
+    if (saved) {
+      version.value = saved.version
+    }
   }
 }
 </script>

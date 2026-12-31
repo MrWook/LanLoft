@@ -422,6 +422,7 @@ describe('DialogOrderItem', () => {
           stock: null,
           minStock: null,
           isActive: true,
+          loadedStock: 12,
         },
         3,
       )
@@ -429,6 +430,35 @@ describe('DialogOrderItem', () => {
       expect(apiRemoveImage).not.toHaveBeenCalled()
       expect(view.emitted('saved')).toHaveLength(1)
       expect(view.emitted('update:modelValue')).toEqual([[false]])
+    })
+
+    // orders and restocks change the stock while the dialog is open, the server keeps theirs for a stock left alone
+    it('should send the stock the form was loaded with, not the one of a refreshed item', async () => {
+      const view = renderDialog(item)
+      await screen.findByText(`${labels}.editHeader`)
+
+      await view.rerender({ data: { ...item, stock: 9 } })
+      await type('price', '3')
+      await submit('form.edit')
+
+      expect(apiSaveItem).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ stock: 12, loadedStock: 12 }),
+        3,
+      )
+    })
+
+    it('should load the stock again when the dialog opens again', async () => {
+      const view = renderDialog(item, false)
+      await view.rerender({ data: { ...item, stock: 9 } })
+      await view.rerender({ modelValue: true })
+      await screen.findByText(`${labels}.editHeader`)
+
+      await submit('form.edit')
+
+      expect(apiSaveItem).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ stock: 9, loadedStock: 9 }),
+        3,
+      )
     })
 
     it('should send the minimum stock of the field', async () => {

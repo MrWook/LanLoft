@@ -17,6 +17,8 @@ export const gameInformationTable = mysqlTable(
     language: varchar('language', { length: 4 }).default('').notNull(),
     // the game in the games table, to show its box art from the eti images
     etiId: varchar('etiId', { length: 191 }),
+    // Raised by every content save, so a save can tell that the content changed since its editor loaded it
+    version: int('version').default(0).notNull(),
   },
   // a game has one entry per language, all sharing the same slug
   (table) => [uniqueIndex('uniqueSlugLanguage').on(table.slug, table.language)],

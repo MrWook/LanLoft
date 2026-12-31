@@ -34,6 +34,13 @@ export const orderItemBodySchema = Type.Object({
   isActive: Type.Boolean(),
 })
 
+// An edit names the stock its form was loaded with: orders and restocks change the stock while the form is open, so a
+// stock left as loaded keeps the current one, and a changed one is refused once the stock moved meanwhile
+export const orderItemEditBodySchema = Type.Object({
+  ...orderItemBodySchema.properties,
+  loadedStock: nullableStockTypebox,
+})
+
 export const orderBundleBodySchema = Type.Object({
   name: nameTypebox,
   description: descriptionTypebox,
@@ -96,6 +103,7 @@ export const adminOrderCatalogPayloadSchema = Type.Object({
 })
 
 export type OrderItemBody = Static<typeof orderItemBodySchema>
+export type OrderItemEditBody = Static<typeof orderItemEditBodySchema>
 export type OrderBundleBody = Static<typeof orderBundleBodySchema>
 export type PaymentMethodBody = Static<typeof paymentMethodBodySchema>
 export type CatalogImageKind = Static<typeof catalogImageParamsSchema>['kind']

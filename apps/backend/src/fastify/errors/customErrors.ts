@@ -31,6 +31,7 @@ export enum ErrorCodes {
   faqAnswerInvalid = 'faqAnswerInvalid',
   gameInformationAlreadyExists = 'gameInformationAlreadyExists',
   gameInformationNameInvalid = 'gameInformationNameInvalid',
+  gameInformationChanged = 'gameInformationChanged',
   tournamentNotOpen = 'tournamentNotOpen',
   tournamentNotRunning = 'tournamentNotRunning',
   tournamentFull = 'tournamentFull',
@@ -74,6 +75,7 @@ export enum ErrorCodes {
   orderNotCancelable = 'orderNotCancelable',
   orderStatusInvalid = 'orderStatusInvalid',
   orderItemInBundle = 'orderItemInBundle',
+  orderItemStockChanged = 'orderItemStockChanged',
   orderPaymentMethodInUse = 'orderPaymentMethodInUse',
   orderImageType = 'orderImageType',
   sponsorLogoType = 'sponsorLogoType',
@@ -235,6 +237,11 @@ export const errors: Record<ErrorCodes, ErrorDefinition> = {
     message:
       'The name of the game needs a Latin letter or a digit for the address of its page',
   },
+  // The content changed since the editor loaded it, by another editor's save
+  [ErrorCodes.gameInformationChanged]: {
+    message: 'The game information changed since it was loaded',
+    httpCode: 409,
+  },
   [ErrorCodes.tournamentNotOpen]: {
     message: 'The tournament is not open for sign-ups',
   },
@@ -369,6 +376,10 @@ export const errors: Record<ErrorCodes, ErrorDefinition> = {
   },
   [ErrorCodes.orderItemInBundle]: {
     message: 'The item is part of a bundle',
+  },
+  [ErrorCodes.orderItemStockChanged]: {
+    message: 'The stock of the item changed since it was loaded',
+    httpCode: 409,
   },
   [ErrorCodes.orderPaymentMethodInUse]: {
     message: 'Orders use the payment method',

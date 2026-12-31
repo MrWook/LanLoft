@@ -24,6 +24,7 @@ const details: DetailsGameInformationPayloadSchema = {
   content: 'Rip and tear',
   language: Language.EN,
   etiId: null,
+  version: 2,
 }
 
 const mockGameInformation = (
@@ -33,7 +34,7 @@ const mockGameInformation = (
   const $gameInformation = {
     apiList: vi.fn(),
     apiDetail: vi.fn().mockResolvedValue(response),
-    apiUpdateContent: vi.fn(),
+    apiUpdateContent: vi.fn().mockResolvedValue({ id: 7, version: 3 }),
     apiCreate: vi.fn(),
     apiUpdate: vi.fn(),
     apiDelete: vi.fn(),
@@ -191,8 +192,37 @@ describe('game information details page', () => {
 
     expect($gameInformation.apiUpdateContent).toHaveBeenCalledExactlyOnceWith(
       7,
-      'Knee deep in the dead',
+      { content: 'Knee deep in the dead', version: 2 },
     )
+  })
+
+  it('should send the version of its last save with the next one', async () => {
+    const $gameInformation = mockGameInformation(true)
+    await renderAsyncComponent(GameInformationDetails)
+
+    await userEvent.click(screen.getByRole('button', { name: 'form.save' }))
+    await userEvent.click(screen.getByRole('button', { name: 'form.save' }))
+
+    expect($gameInformation.apiUpdateContent).toHaveBeenLastCalledWith(
+      7,
+      expect.objectContaining({ version: 3 }),
+    )
+  })
+
+  it('should keep the typed text and its version when the save is refused', async () => {
+    const $gameInformation = mockGameInformation(true)
+    $gameInformation.apiUpdateContent.mockResolvedValue(null)
+    await renderAsyncComponent(GameInformationDetails)
+
+    await userEvent.type(screen.getByRole('textbox'), ' now')
+    await userEvent.click(screen.getByRole('button', { name: 'form.save' }))
+    await userEvent.click(screen.getByRole('button', { name: 'form.save' }))
+
+    expect(screen.getByRole('textbox')).toHaveValue('Rip and tear now')
+    expect($gameInformation.apiUpdateContent).toHaveBeenLastCalledWith(7, {
+      content: 'Rip and tear now',
+      version: 2,
+    })
   })
 
   it('should show the changed content on a live update', async () => {

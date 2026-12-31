@@ -2,7 +2,10 @@ import useApiCall from '~/composables/utils/useApiCall'
 import usePermissions from '~/composables/usePermissions'
 import { type ListGameInformationPayloadSchema } from '@repo/shared/src/api/gaming/gameInformation/listGameInformation.schema'
 import { type DetailsGameInformationPayloadSchema } from '@repo/shared/src/api/gaming/gameInformation/detailsGameInformation.schema'
-import { type UpdateContentPayloadSchema } from '@repo/shared/src/api/gaming/gameInformation/updateContent.schema'
+import {
+  type UpdateContentBodySchema,
+  type UpdateContentPayloadSchema,
+} from '@repo/shared/src/api/gaming/gameInformation/updateContent.schema'
 import { type CreateGameInformationBodySchema } from '@repo/shared/src/api/gaming/gameInformation/createGameInformation.schema'
 import { type EditGameInformationBodySchema } from '@repo/shared/src/api/gaming/gameInformation/editGameInformation.schema'
 import useSettings from '~/composables/useSettings'
@@ -39,12 +42,15 @@ export default function useGameInformation() {
     return response
   }
 
-  const apiUpdateContent = async (id: number, content: string) => {
+  const apiUpdateContent = async (
+    id: number,
+    body: UpdateContentBodySchema,
+  ) => {
     return await useApiCall<UpdateContentPayloadSchema>(
       `${apiBasePath}/${id}/content`,
       {
         method: 'put',
-        body: { content },
+        body,
       },
     )
   }

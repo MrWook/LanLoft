@@ -86,9 +86,9 @@ describe('useGameInformation', () => {
     [
       'update the content of a game',
       (gameInformation: GameInformation) =>
-        gameInformation.apiUpdateContent(3, '# Quake'),
+        gameInformation.apiUpdateContent(3, { content: '# Quake', version: 2 }),
       '/gaming/game-information/3/content',
-      { method: 'put', body: { content: '# Quake' } },
+      { method: 'put', body: { content: '# Quake', version: 2 } },
     ],
     [
       'delete a game in the language of the settings',

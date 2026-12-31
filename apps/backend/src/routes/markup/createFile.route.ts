@@ -22,7 +22,10 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     { schema, config: { isPermissionNeeded: true, name: 'markupCreateFile' } },
     async (request) => {
       const file = request.body.file as MultipartFile
-      const { id: fileId, filename } = await fastify.createFile(file)
+      // the browser names every pasted screenshot image.png, and the markup links whatever name it gets back
+      const { id: fileId, filename } = await fastify.createFile(file, true, {
+        renameTaken: true,
+      })
       return {
         filename,
         fileId,

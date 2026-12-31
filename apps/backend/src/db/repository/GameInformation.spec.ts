@@ -134,18 +134,61 @@ describe('GameInformationRepository', () => {
     expect(listed).toEqual({ name, slug, etiId: 'cod2' })
   })
 
-  it('should update content', async () => {
+  it('should update content and raise its version', async () => {
     const seeded = await gameInformationRepository.seedEntry()
     const updated = await gameInformationRepository.updateContent(
       seeded.id,
       'new-content',
+      0,
     )
-    expect(updated).toBe(true)
+    expect(updated).toBe('updated')
     const entry = await gameInformationRepository.findBySlugAndLanguage(
       seeded.slug,
       seeded.language,
     )
-    expect(entry?.content).toBe('new-content')
+    expect(entry).toMatchObject({ content: 'new-content', version: 1 })
+    // a save without a change still finds the entry
+    expect(
+      await gameInformationRepository.updateContent(
+        seeded.id,
+        'new-content',
+        1,
+      ),
+    ).toBe('updated')
+  })
+
+  it('should not save over a content that changed since it was loaded', async () => {
+    const seeded = await gameInformationRepository.seedEntry()
+    await gameInformationRepository.updateContent(seeded.id, 'first', 0)
+
+    expect(
+      await gameInformationRepository.updateContent(seeded.id, 'second', 0),
+    ).toBe('changed')
+    const entry = await gameInformationRepository.findById(seeded.id)
+    expect(entry).toMatchObject({ content: 'first', version: 1 })
+  })
+
+  it('should let exactly one of two saves over the same version through', async () => {
+    const seeded = await gameInformationRepository.seedEntry()
+
+    const results = await Promise.all([
+      gameInformationRepository.updateContent(seeded.id, 'one', 0),
+      gameInformationRepository.updateContent(seeded.id, 'two', 0),
+    ])
+
+    expect([...results].sort()).toEqual(['changed', 'updated'])
+  })
+
+  it('should keep the version when the name is edited', async () => {
+    const seeded = await gameInformationRepository.seedEntry()
+    await gameInformationRepository.update(seeded.id, {
+      name: `renamed-${randomUUID()}`,
+      slug: `renamed-${randomUUID()}`,
+    })
+
+    expect(
+      await gameInformationRepository.updateContent(seeded.id, 'new', 0),
+    ).toBe('updated')
   })
 
   it('should report that no entry was updated for an unknown id', async () => {
@@ -156,8 +199,8 @@ describe('GameInformationRepository', () => {
       }),
     ).toBe(false)
     expect(
-      await gameInformationRepository.updateContent(999999, 'new-content'),
-    ).toBe(false)
+      await gameInformationRepository.updateContent(999999, 'new-content', 0),
+    ).toBe('notFound')
   })
 
   it('should remove a game information entry', async () => {
