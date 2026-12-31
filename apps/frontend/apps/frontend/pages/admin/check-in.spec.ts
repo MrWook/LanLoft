@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, ref } from 'vue'
 import { screen, within } from '@testing-library/vue'
 import { flushPromises } from '@vue/test-utils'
@@ -10,11 +10,13 @@ import type { AttendanceEntry } from '@repo/shared/src/api/admin/attendance/list
 import { renderAsyncComponent } from '~~/tests/utils/renderComponent'
 import { publishLiveUpdate } from '~~/tests/utils/liveUpdates'
 import useAttendance from '~/composables/pages/admin/useAttendance'
+import useApiCall from '~/composables/utils/useApiCall'
 import CheckIn from './check-in.vue'
 
 vi.mock('~/composables/pages/admin/useAttendance', () => ({
   default: vi.fn(),
 }))
+vi.mock('~/composables/utils/useApiCall')
 
 const entry = (
   id: number,
@@ -35,14 +37,21 @@ const mockAttendance = (
   isAllowedToUpdate = true,
 ) => {
   const entries = ref(list)
+  const switchVersions = ref<Record<string, number>>({})
+  const pending = ref(new Set<string>())
   const $attendance = {
+    switchVersions,
+    pending,
     isAllowedToList: computed(() => true),
     isAllowedToUpdate: computed(() => isAllowedToUpdate),
     load: vi.fn().mockResolvedValue(undefined),
     entries,
-    counts: ref(counts),
+    counts: computed(() => counts),
     isLoaded: ref(true),
-    switchVersion: ref(0),
+    getSwitchVersion: (id: number, toggle: string) =>
+      switchVersions.value[`${id}-${toggle}`] ?? 0,
+    isPending: (id: number, toggle: string) =>
+      pending.value.has(`${id}-${toggle}`),
     search: ref(''),
     filtered: computed(() => entries.value),
     setPaid: vi.fn().mockResolvedValue(undefined),
@@ -55,6 +64,10 @@ const mockAttendance = (
 describe('check-in page', () => {
   beforeEach(() => {
     vi.mocked(useAttendance).mockReset()
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
   })
 
   it('should show the head count as checked in of active and the paid count', async () => {
@@ -72,13 +85,55 @@ describe('check-in page', () => {
   })
 
   it('should focus the search field', async () => {
+    // Vuetify focuses an autofocus field once it scrolls into view, which the stub of the setup never reports.
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        unobserve = vi.fn()
+        disconnect = vi.fn()
+        constructor(
+          private readonly callback: (
+            entries: Partial<IntersectionObserverEntry>[],
+          ) => void,
+        ) {}
+
+        observe(target: Element) {
+          this.callback([{ isIntersecting: true, target }])
+        }
+      },
+    )
     mockAttendance([])
 
     await renderAsyncComponent(CheckIn)
 
-    expect(
-      screen.getByTestId('check-in-search').querySelector('input'),
-    ).toHaveAttribute('autofocus')
+    const input = screen.getByTestId('check-in-search').querySelector('input')
+    await vi.waitFor(() => {
+      expect(document.activeElement).toBe(input)
+    })
+  })
+
+  it('should show only the entries that match the search', async () => {
+    // The real composable filters, so the search field is checked to reach it.
+    const actual = await vi.importActual<
+      typeof import('~/composables/pages/admin/useAttendance')
+    >('~/composables/pages/admin/useAttendance')
+    vi.mocked(useAttendance).mockImplementation(actual.default)
+    vi.mocked(useApiCall).mockResolvedValue({
+      users: [entry(1, 'Jürgen'), entry(2, 'anna')],
+      counts: { active: 2, paid: 0, checkedIn: 0 },
+    })
+
+    await renderAsyncComponent(CheckIn)
+    await flushPromises()
+    expect(screen.getAllByTestId('check-in-entry')).toHaveLength(2)
+    await userEvent.type(
+      within(screen.getByTestId('check-in-search')).getByRole('textbox'),
+      'jurg',
+    )
+
+    const cards = screen.getAllByTestId('check-in-entry')
+    expect(cards).toHaveLength(1)
+    expect(cards[0]).toHaveTextContent('Jürgen')
   })
 
   it('should keep the paid toggle first and accent it for an entry that has not paid', async () => {
@@ -179,9 +234,9 @@ describe('check-in page', () => {
 
   it('should snap a switch back when its toggle failed', async () => {
     const $attendance = mockAttendance([entry(4, 'anna')])
-    // the request failed, the list is unchanged and only the version tells the page to redraw
+    // The request failed, the list is unchanged and only the version of that switch tells the page to redraw it.
     $attendance.setPaid.mockImplementation(() => {
-      $attendance.switchVersion.value += 1
+      $attendance.switchVersions.value = { '4-paid': 1 }
       return undefined
     })
 
@@ -195,6 +250,45 @@ describe('check-in page', () => {
     expect(
       within(screen.getByTestId('check-in-paid')).getByRole('checkbox'),
     ).not.toBeChecked()
+  })
+
+  it('should ignore a tap on a switch whose save is on its way', async () => {
+    const $attendance = mockAttendance([entry(4, 'anna')])
+    $attendance.pending.value = new Set(['4-paid'])
+
+    await renderAsyncComponent(CheckIn)
+    const paid = within(screen.getByTestId('check-in-paid')).getByRole(
+      'checkbox',
+    )
+    await userEvent.click(paid)
+
+    expect($attendance.setPaid).not.toHaveBeenCalled()
+    expect(paid).not.toBeDisabled()
+    await userEvent.click(
+      within(screen.getByTestId('check-in-checked-in')).getByRole('checkbox'),
+    )
+    expect($attendance.setCheckedIn).toHaveBeenCalledWith(4, true)
+  })
+
+  it('should keep the focus on the other switches when a toggle failed', async () => {
+    const $attendance = mockAttendance([entry(4, 'anna'), entry(5, 'bert')])
+    $attendance.setPaid.mockImplementation(() => {
+      $attendance.switchVersions.value = { '4-paid': 1 }
+      return undefined
+    })
+
+    await renderAsyncComponent(CheckIn)
+    const [, otherPaid] = screen.getAllByTestId('check-in-paid')
+    const otherInput = within(otherPaid).getByRole('checkbox')
+    await userEvent.click(
+      within(screen.getAllByTestId('check-in-paid')[0]).getByRole('checkbox'),
+    )
+    await flushPromises()
+
+    // The switch of the other entry is the same element, so it was not mounted again.
+    expect(
+      within(screen.getAllByTestId('check-in-paid')[1]).getByRole('checkbox'),
+    ).toBe(otherInput)
   })
 
   it('should tell when nobody matches', async () => {

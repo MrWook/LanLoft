@@ -19,23 +19,24 @@ export default function usePendingSignUps() {
       '/admin/users/pending-count',
       {},
     )
-    // a failed request keeps the last count instead of claiming that nothing is waiting
+    // A failed request keeps the last count instead of claiming that nothing is waiting.
     if (response) {
       count.value = response.count
     }
   }
 
   // The first count loads in the browser only, as the server would throw the answer away. The permissions arrive after
-  // the layout is set up on a fresh login, so a later grant loads it too.
+  // the layout is set up on a fresh login, so a later grant loads it too. The watch starts on mount, as the first load
+  // already covers a grant that arrived before, which a watch from the setup would load a second time.
   onMounted(() => {
     void refresh()
+    watch(
+      () => $permissions.checkPermissionByRouteName('usersPendingCount'),
+      () => {
+        void refresh()
+      },
+    )
   })
-  watch(
-    () => $permissions.checkPermissionByRouteName('usersPendingCount'),
-    () => {
-      void refresh()
-    },
-  )
   useLiveUpdates(LiveUpdateTopic.USERS, refresh)
 
   return { count: readonly(count) }

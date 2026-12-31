@@ -4,7 +4,7 @@
       <LayoutWidgetPageHeader name="checkIn" />
     </VCol>
 
-    <!-- stays in view while the list scrolls, so the desk always sees the count and the search -->
+    <!-- It stays in view while the list scrolls, so the desk always sees the count and the search. -->
     <VCol cols="12" class="check-in-sticky">
       <div class="check-in-count" data-testid="check-in-count">
         <VChip size="large" data-testid="check-in-count-checked-in">
@@ -35,15 +35,18 @@
         >
           <VCardTitle>{{ entry.username }}</VCardTitle>
           <VCardText class="check-in-toggles">
-            <!-- the order is fixed, as the list reloads after a tap and a swap would put the next tap on the other switch -->
+            <!-- The order is fixed, as the entry changes after a tap and a swap would put the next tap on the other switch. -->
+            <!-- A saving switch is read-only, which ignores a second tap without the dimming of a disabled one. -->
             <VSwitch
               v-for="toggle in getToggles(entry)"
-              :key="`${toggle.key}-${switchVersion}`"
+              :key="`${toggle.key}-${getSwitchVersion(entry.id, toggle.key)}`"
               :model-value="toggle.isOn"
               :label="$t(`pages.checkIn.${toggle.key}`)"
               :data-testid="toggle.testId"
               :class="{ 'check-in-next': toggle.isNext }"
               :disabled="!$attendance.isAllowedToUpdate.value"
+              :readonly="isPending(entry.id, toggle.key)"
+              :loading="isPending(entry.id, toggle.key)"
               color="success"
               density="comfortable"
               hide-details
@@ -84,7 +87,8 @@ const {
   load,
   counts,
   isLoaded,
-  switchVersion,
+  getSwitchVersion,
+  isPending,
   search,
   filtered,
   setPaid,
@@ -93,15 +97,15 @@ const {
 
 const getToggles = (entry: AttendanceEntry) => {
   const paid = {
-    key: 'paid',
+    key: 'paid' as const,
     testId: 'check-in-paid',
     isOn: entry.paidAt !== null,
-    // the entry pays first, so the paid switch is the next step until it is on
+    // The entry pays first, so the paid switch is the next step until it is on.
     isNext: entry.paidAt === null,
     set: setPaid,
   }
   const checkedIn = {
-    key: 'checkedIn',
+    key: 'checkedIn' as const,
     testId: 'check-in-checked-in',
     isOn: entry.checkedInAt !== null,
     isNext: entry.paidAt !== null && entry.checkedInAt === null,
@@ -110,16 +114,16 @@ const getToggles = (entry: AttendanceEntry) => {
   return [paid, checkedIn]
 }
 
-// the desk phone loads in the browser like the attendee list, whose request needs the login
+// The desk phone loads in the browser like the attendee list, whose request needs the login.
 onMounted(load)
-// another desk phone, an approval or a sign-up changes the list and the counts
+// Another desk phone, an approval or a sign-up changes the list and the counts.
 useLiveUpdates(LiveUpdateTopic.USERS, load)
 </script>
 
 <style scoped>
 .check-in-sticky {
   position: sticky;
-  /* below the fixed app bar of the layout, which would cover the block */
+  /* It sits below the fixed app bar of the layout, which would cover the block. */
   top: var(--v-layout-top, 64px);
   z-index: 2;
   background: rgb(var(--v-theme-background));
@@ -137,8 +141,9 @@ useLiveUpdates(LiveUpdateTopic.USERS, load)
   flex-direction: column;
 }
 
-/* marks the open step by weight and color, as the position of a switch must not change under the finger */
-.check-in-next :deep(.v-label) {
+/* It marks the open step by weight and color, as the position of a switch must not change under the finger. A disabled
+   switch keeps the dimming of its label. */
+.check-in-next:not(.v-input--disabled) :deep(.v-label) {
   font-weight: 700;
   opacity: 1;
   color: rgb(var(--v-theme-primary));

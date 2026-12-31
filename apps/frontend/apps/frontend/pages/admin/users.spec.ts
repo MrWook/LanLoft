@@ -73,7 +73,11 @@ const mockUsers = (permissions: Permissions = {}) => {
     apiCreate: vi.fn(),
     apiUpdate: vi.fn(),
     apiDelete: vi.fn().mockResolvedValue({}),
-    approve: vi.fn().mockResolvedValue(undefined),
+    // Approves every id it gets, like the backend with nobody else at work.
+    approve: vi.fn(async (ids: number[]): Promise<number[] | null> => {
+      // eslint-disable-next-line compat/compat
+      return await Promise.resolve(ids)
+    }),
     statusFilter: ref<UserStatus | null>(null),
     isAllowedToApprove: computed(() => permissions.isAllowedToApprove ?? false),
     isAllowedToList: computed(() => true),
@@ -85,9 +89,9 @@ const mockUsers = (permissions: Permissions = {}) => {
   return $users
 }
 
-const renderPage = () =>
+const renderPage = (mocks: Record<string, unknown> = {}) =>
   renderAsyncComponent(Users, {
-    global: { stubs: { DialogUser } },
+    global: { stubs: { DialogUser }, mocks },
   })
 
 const getRow = (username: string) => {
@@ -343,7 +347,7 @@ describe('users page', () => {
       ).not.toBeInTheDocument()
     })
 
-    it('approve sends the row id', async () => {
+    it('approve sends the row id and shows the user as active without a reload of its own', async () => {
       const $users = mockWithSignUp({ isAllowedToApprove: true })
       await renderPage()
 
@@ -352,7 +356,53 @@ describe('users page', () => {
       )
 
       expect($users.approve).toHaveBeenCalledExactlyOnceWith([3])
+      expect(
+        within(getRow('newbie')).getByTestId('user-status'),
+      ).toHaveTextContent(`pages.users.status.${UserStatus.ACTIVE}`)
+      // The live update of the same request reloads the list.
+      expect($users.apiList).toHaveBeenCalledOnce()
+    })
+
+    it('reloads at once when another admin handled a sign-up first', async () => {
+      const $users = mockWithSignUp({ isAllowedToApprove: true })
+      $users.approve.mockResolvedValue([])
+      await renderPage()
+
+      await userEvent.click(
+        within(getRow('newbie')).getByTestId('button-approve'),
+      )
+
       expect($users.apiList).toHaveBeenCalledTimes(2)
+    })
+
+    it('select all approves every visible sign-up and clears the selection', async () => {
+      const $users = mockWithSignUp({ isAllowedToApprove: true })
+      await renderPage()
+
+      // The checkbox in the head of the table selects every row.
+      await userEvent.click(table().getAllByRole('checkbox')[0])
+      await userEvent.click(screen.getByTestId('users-approve-selected'))
+
+      expect($users.approve).toHaveBeenCalledExactlyOnceWith([3, 4])
+      expect(within(getRow('gamer')).getByRole('checkbox')).not.toBeChecked()
+    })
+
+    it('keeps the selection when approving fails', async () => {
+      const $users = mockWithSignUp({ isAllowedToApprove: true })
+      $users.approve.mockResolvedValue(null)
+      await renderPage()
+      await userEvent.click(within(getRow('newbie')).getByRole('checkbox'))
+      await userEvent.click(within(getRow('newer')).getByRole('checkbox'))
+
+      await userEvent.click(screen.getByTestId('users-approve-selected'))
+
+      expect($users.approve).toHaveBeenCalledExactlyOnceWith([3, 4])
+      expect(within(getRow('newbie')).getByRole('checkbox')).toBeChecked()
+      expect(within(getRow('newer')).getByRole('checkbox')).toBeChecked()
+      expect(screen.getByTestId('users-approve-selected')).toBeEnabled()
+      expect(getRow('newbie')).toHaveTextContent(
+        `pages.users.status.${UserStatus.REGISTERED}`,
+      )
     })
 
     it('bulk approve sends the selected registered ids and is disabled with none selected', async () => {
@@ -400,9 +450,15 @@ describe('users page', () => {
 
     it('the pending chip filters to registered', async () => {
       const $users = mockWithSignUp({ isAllowedToApprove: true })
-      await renderPage()
+      const t = vi.fn((key: string) => key)
+      await renderPage({ $t: t })
       expect(screen.getByTestId('users-pending-chip')).toHaveTextContent(
-        '2 pages.users.pending',
+        'pages.users.pendingCount',
+      )
+      expect(t).toHaveBeenCalledWith(
+        'pages.users.pendingCount',
+        { count: 2 },
+        2,
       )
 
       await userEvent.click(screen.getByTestId('users-pending-chip'))

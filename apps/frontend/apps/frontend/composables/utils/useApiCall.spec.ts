@@ -83,11 +83,27 @@ describe('useApiCall', () => {
   )
 
   it('should show the success toast of the message path', async () => {
+    vi.spyOn(useNuxtApp().$i18n, 'te').mockImplementation(
+      (key) => key === 'login.success',
+    )
     fetchMock().mockResolvedValue({ id: 1 })
 
     await useApiCall('/authenticate/login', { method: 'post' }, 'login')
 
     expect(useToast().message.value).toBe('login.success')
+  })
+
+  it('should leave out the toast when the message path has no success text', async () => {
+    fetchMock().mockResolvedValue({ id: 3 })
+
+    expect(
+      await useApiCall(
+        '/admin/attendance/3',
+        { method: 'put' },
+        'pages.checkIn',
+      ),
+    ).toEqual({ id: 3 })
+    expect(useToast().active.value).toBe(false)
   })
 
   it('should return null and show the error toast of the message path', async () => {

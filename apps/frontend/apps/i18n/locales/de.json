@@ -649,10 +649,14 @@
       "openScreenHint": "Über http kann der Browser den Bildschirm nicht wachhalten: Schalte den Ruhezustand des Anzeigegeräts im Betriebssystem oder Kiosk-Browser aus. Mit https oder localhost bleibt der Bildschirm von selbst an."
     },
     "users": {
-      "pending": "warten auf Freigabe",
+      "pendingCount": "{count} wartet auf Freigabe | {count} warten auf Freigabe",
       "approve": "Freigeben",
       "reject": "Ablehnen",
       "approveSelected": "Ausgewählte freigeben",
+      "approveMessage": {
+        "approved": "{count} Konto freigegeben. | {count} Konten freigegeben.",
+        "none": "Niemand freigegeben: Die Auswahl war schon freigegeben oder entfernt."
+      },
       "header": "Benutzer",
       "table": {
         "username": "Benutzername",
@@ -1093,7 +1097,6 @@
       "checkedIn": "Eingecheckt",
       "paid": "Bezahlt",
       "noEntries": "Niemand gefunden.",
-      "success": "Gespeichert.",
       "error": "Das Speichern ist fehlgeschlagen."
     },
     "attendees": {

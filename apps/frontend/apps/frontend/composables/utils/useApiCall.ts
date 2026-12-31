@@ -15,9 +15,12 @@ const useApiCall = async <Response>(
   const { $i18n } = useNuxtApp()
   const toast = useToast()
 
+  // A message path without a success text (e.g. the check-in switches, which show the saved state themselves) leaves
+  // out the toast, so a desk that toggles all evening is not covered by one.
   const getSuccessMessage = () => {
     if (messagePath) {
-      return $i18n.t(`${messagePath}.success`)
+      const successPath = `${messagePath}.success`
+      return $i18n.te(successPath) ? $i18n.t(successPath) : null
     }
     return $i18n.t(`server.API_${options.method!.toUpperCase()}_SUCCEED`)
   }
@@ -54,8 +57,12 @@ const useApiCall = async <Response>(
     headers,
   })
     .then((response) => {
-      if (options.method && options.method.toLocaleLowerCase() !== 'get') {
-        toast.success(getSuccessMessage())
+      const successMessage =
+        options.method && options.method.toLocaleLowerCase() !== 'get'
+          ? getSuccessMessage()
+          : null
+      if (successMessage) {
+        toast.success(successMessage)
       }
       // want the || explicit
       // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing

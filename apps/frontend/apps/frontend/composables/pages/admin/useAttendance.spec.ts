@@ -15,9 +15,15 @@ const entry = (id: number, username: string) => ({
   checkedInAt: null,
 })
 
+const paidAt = '2019-11-22T10:00:00.000Z'
+
 const payload: ListAttendancePayloadSchema = {
-  users: [entry(1, 'Jürgen'), entry(2, 'anna'), entry(3, 'Zoë')],
-  counts: { active: 3, paid: 1, checkedIn: 0 },
+  users: [
+    entry(1, 'Jürgen'),
+    entry(2, 'anna'),
+    { ...entry(3, 'Zoë'), paidAt, checkedInAt: paidAt },
+  ],
+  counts: { active: 3, paid: 1, checkedIn: 1 },
 }
 
 describe('useAttendance', () => {
@@ -25,7 +31,7 @@ describe('useAttendance', () => {
     vi.mocked(useApiCall).mockReset()
   })
 
-  it('should load the entries and the counts', async () => {
+  it('should load the entries and count them like the backend', async () => {
     vi.mocked(useApiCall).mockResolvedValue(payload)
     const $attendance = useAttendance()
 
@@ -33,7 +39,11 @@ describe('useAttendance', () => {
 
     expect(useApiCall).toHaveBeenCalledWith('/admin/attendance', {})
     expect($attendance.entries.value).toEqual(payload.users)
-    expect($attendance.counts.value).toEqual(payload.counts)
+    expect($attendance.counts.value).toEqual({
+      active: 3,
+      paid: 1,
+      checkedIn: 1,
+    })
   })
 
   it('should keep the entries when a reload fails', async () => {
@@ -108,45 +118,77 @@ describe('useAttendance', () => {
     )
   })
 
-  it('should reload the list after a toggle', async () => {
+  it('should show the saved entry and its counts without loading the list again', async () => {
     vi.mocked(useApiCall).mockResolvedValueOnce(payload)
     const $attendance = useAttendance()
     await $attendance.load()
+    const saved = { ...entry(2, 'anna'), paidAt }
+    vi.mocked(useApiCall).mockResolvedValueOnce(saved)
 
-    const changed = {
-      users: [{ ...entry(2, 'anna'), paidAt: '2019-11-22T10:00:00.000Z' }],
-      counts: { active: 1, paid: 1, checkedIn: 0 },
-    }
-    vi.mocked(useApiCall).mockResolvedValueOnce({ id: 2 })
-    vi.mocked(useApiCall).mockResolvedValueOnce(changed)
     await $attendance.setPaid(2, true)
 
-    expect($attendance.entries.value).toEqual(changed.users)
-    expect($attendance.counts.value.paid).toBe(1)
+    expect(useApiCall).toHaveBeenCalledTimes(2)
+    expect($attendance.entries.value[1]).toEqual(saved)
+    expect($attendance.counts.value.paid).toBe(2)
   })
 
-  it('should tell the page to redraw its switches after a failed toggle', async () => {
+  it('should reload the list after a failed toggle and redraw only its switch', async () => {
     vi.mocked(useApiCall).mockResolvedValueOnce(payload)
     const $attendance = useAttendance()
     await $attendance.load()
-    const before = $attendance.switchVersion.value
 
     vi.mocked(useApiCall).mockResolvedValueOnce(null)
     vi.mocked(useApiCall).mockResolvedValueOnce(payload)
     await $attendance.setPaid(2, true)
 
-    expect($attendance.switchVersion.value).toBeGreaterThan(before)
+    expect(useApiCall).toHaveBeenCalledTimes(3)
+    expect($attendance.getSwitchVersion(2, 'paid')).toBe(1)
+    expect($attendance.getSwitchVersion(2, 'checkedIn')).toBe(0)
+    expect($attendance.getSwitchVersion(1, 'paid')).toBe(0)
     expect($attendance.entries.value).toEqual(payload.users)
   })
 
   it('should keep the switches when a toggle succeeds', async () => {
-    vi.mocked(useApiCall).mockResolvedValue(payload)
+    vi.mocked(useApiCall).mockResolvedValue(entry(2, 'anna'))
     const $attendance = useAttendance()
-    const before = $attendance.switchVersion.value
 
     await $attendance.setPaid(2, true)
 
-    expect($attendance.switchVersion.value).toBe(before)
+    expect($attendance.getSwitchVersion(2, 'paid')).toBe(0)
+  })
+
+  it('should ignore a second tap on a toggle while its request is on its way', async () => {
+    let answer: (value: unknown) => void = vi.fn()
+    vi.mocked(useApiCall).mockReturnValueOnce(
+      // eslint-disable-next-line compat/compat
+      new Promise((resolve) => {
+        answer = resolve
+      }),
+    )
+    const $attendance = useAttendance()
+
+    const first = $attendance.setPaid(2, true)
+    expect($attendance.isPending(2, 'paid')).toBe(true)
+    expect($attendance.isPending(2, 'checkedIn')).toBe(false)
+    await $attendance.setPaid(2, true)
+    answer(entry(2, 'anna'))
+    await first
+
+    expect(useApiCall).toHaveBeenCalledOnce()
+    expect($attendance.isPending(2, 'paid')).toBe(false)
+  })
+
+  it('should let the other toggle of an entry through while one is on its way', async () => {
+    // The request of the paid toggle never answers.
+    // eslint-disable-next-line compat/compat
+    vi.mocked(useApiCall).mockReturnValueOnce(new Promise(vi.fn()))
+    vi.mocked(useApiCall).mockResolvedValueOnce(entry(2, 'anna'))
+    const $attendance = useAttendance()
+
+    void $attendance.setPaid(2, true)
+    await $attendance.setCheckedIn(2, true)
+
+    expect(useApiCall).toHaveBeenCalledTimes(2)
   })
 
   it('should tell whether the user may list the attendance', () => {

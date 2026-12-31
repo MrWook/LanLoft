@@ -27,7 +27,13 @@
               data-testid="users-pending-chip"
               @click="togglePendingFilter"
             >
-              {{ pendingCount }} {{ $t('pages.users.pending') }}
+              {{
+                $t(
+                  'pages.users.pendingCount',
+                  { count: pendingCount },
+                  pendingCount,
+                )
+              }}
             </VChip>
             <VSpacer />
             <VBtn
@@ -67,7 +73,7 @@
             v-if="$users.isAllowedToUpdate.value"
             @click.stop="openEdit(item)"
           />
-          <!-- rejecting a sign-up deletes the account, so it asks like a delete -->
+          <!-- Rejecting a sign-up deletes the account, so it asks like a delete. -->
           <VBtn
             v-if="isPending(item) && $users.isAllowedToDelete.value"
             :icon="mdiClose"
@@ -146,10 +152,11 @@ const { data, refresh, status } = await useAsyncData(
   },
 )
 
-// another admin may approve or reject while this page is open
+// Another admin may approve or reject while this page is open.
 useLiveUpdates(LiveUpdateTopic.USERS, refresh)
 
 const isPending = (item: ListUserEntry) => item.status === UserStatus.REGISTERED
+// The list holds every user and follows the live updates, so it counts the sign-ups without a request of its own.
 const pendingCount = computed(
   () => data.value.filter((user) => isPending(user)).length,
 )
@@ -177,9 +184,20 @@ const selectedPendingIds = computed(() =>
     .map((user) => user.id),
 )
 const onApprove = async (ids: number[]) => {
-  await $users.approve(ids)
+  const approved = await $users.approve(ids)
+  // A failed request keeps the selection, so the admin can try again.
+  if (approved === null) {
+    return
+  }
   selectedIds.value = []
-  await refresh()
+  // The approved users turn active right here, and the live update of the same request reloads the list. Only when
+  // some were not approved, because another admin handled them first, does the page ask at once.
+  data.value = data.value.map((user) =>
+    approved.includes(user.id) ? { ...user, status: UserStatus.ACTIVE } : user,
+  )
+  if (approved.length < ids.length) {
+    await refresh()
+  }
 }
 
 const $i18n = useI18n()

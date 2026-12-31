@@ -706,10 +706,14 @@
       "openScreenHint": "Over plain http the browser cannot keep the screen awake: turn off the sleep of the display in the operating system or the kiosk browser. With https or localhost the screen stays awake on its own."
     },
     "users": {
-      "pending": "waiting for approval",
+      "pendingCount": "{count} waiting for approval",
       "approve": "Approve",
       "reject": "Reject",
       "approveSelected": "Approve selected",
+      "approveMessage": {
+        "approved": "{count} account approved. | {count} accounts approved.",
+        "none": "Nobody approved: the selection was already approved or removed."
+      },
       "header": "Users",
       "table": {
         "username": "Username",
@@ -1093,7 +1097,6 @@
       "checkedIn": "Checked in",
       "paid": "Paid",
       "noEntries": "Nobody found.",
-      "success": "Saved.",
       "error": "Saving failed."
     },
     "attendees": {

@@ -13,7 +13,7 @@ vi.mock('~/composables/utils/useApiCall')
 
 type PendingSignUps = ReturnType<typeof usePendingSignUps>
 
-// the first count loads once the component mounts, so the host is the unit that runs it
+// The first count loads once the component mounts, so the host is the unit that runs it.
 const host = (onSetup: (result: PendingSignUps) => void = () => undefined) =>
   defineComponent({
     setup() {
@@ -74,6 +74,17 @@ describe('usePendingSignUps', () => {
     await flushPromises()
 
     expect(count.value).toBe(4)
+  })
+
+  it('should load once when the permissions arrive between setup and mount', async () => {
+    mount(
+      host(() => {
+        grantPermissions('usersPendingCount')
+      }),
+    )
+    await flushPromises()
+
+    expect(useApiCall).toHaveBeenCalledTimes(1)
   })
 
   it('should refresh when the users change', async () => {

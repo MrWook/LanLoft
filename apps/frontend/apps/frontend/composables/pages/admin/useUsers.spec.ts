@@ -1,6 +1,8 @@
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { UserStatus } from '@repo/shared/src/api/typeList.schema'
+import { APPROVE_USERS_MAX } from '@repo/shared/src/api/admin/users/approveUsers.schema'
 import useApiCall from '~/composables/utils/useApiCall'
+import useToast, { ToastType } from '~/composables/utils/useToast'
 import grantPermissions from '~~/tests/utils/grantPermissions'
 import useUsers from './useUsers'
 
@@ -17,6 +19,10 @@ const body = {
 }
 
 describe('useUsers', () => {
+  beforeEach(() => {
+    useToast().dismiss()
+  })
+
   it('should list the users', async () => {
     const users = [{ id: 1, username: 'gamer' }]
     vi.mocked(useApiCall).mockResolvedValue(users)
@@ -57,21 +63,60 @@ describe('useUsers', () => {
     expect(useApiCall).toHaveBeenCalledWith(url, options)
   })
 
-  it('should approve users in one request', async () => {
+  it('should approve users in one request and tell how many', async () => {
     vi.mocked(useApiCall).mockResolvedValue({ approved: [3, 4] })
 
-    await useUsers().approve([3, 4])
+    expect(await useUsers().approve([3, 4])).toEqual([3, 4])
 
-    expect(useApiCall).toHaveBeenCalledWith('/admin/users/approve', {
-      method: 'post',
-      body: { userIds: [3, 4] },
-    })
+    expect(useApiCall).toHaveBeenCalledExactlyOnceWith(
+      '/admin/users/approve',
+      { method: 'post', body: { userIds: [3, 4] } },
+      'pages.users.approveMessage',
+    )
+    expect(useToast().type.value).toBe(ToastType.SUCCESS)
+    expect(useNuxtApp().$i18n.t).toHaveBeenCalledWith(
+      'pages.users.approveMessage.approved',
+      { count: 2 },
+      2,
+    )
+  })
+
+  it('should not report a success when nobody was left to approve', async () => {
+    vi.mocked(useApiCall).mockResolvedValue({ approved: [] })
+
+    expect(await useUsers().approve([3])).toEqual([])
+
+    expect(useToast().type.value).toBe(ToastType.INFO)
+    expect(useToast().message.value).toBe('pages.users.approveMessage.none')
+  })
+
+  it('should send more sign-ups than one request takes in batches', async () => {
+    const ids = Array.from({ length: APPROVE_USERS_MAX + 1 }, (_, i) => i + 1)
+    vi.mocked(useApiCall)
+      .mockResolvedValueOnce({ approved: ids.slice(0, APPROVE_USERS_MAX) })
+      .mockResolvedValueOnce({ approved: [APPROVE_USERS_MAX + 1] })
+
+    expect(await useUsers().approve(ids)).toEqual(ids)
+
+    expect(useApiCall).toHaveBeenCalledTimes(2)
+    expect(
+      vi.mocked(useApiCall).mock.calls.map(([, options]) => options.body),
+    ).toEqual([
+      { userIds: ids.slice(0, APPROVE_USERS_MAX) },
+      { userIds: [APPROVE_USERS_MAX + 1] },
+    ])
+  })
+
+  it('should answer null without a toast of its own when a request fails', async () => {
+    vi.mocked(useApiCall).mockResolvedValue(null)
+
+    expect(await useUsers().approve([3])).toBeNull()
+
+    expect(useToast().active.value).toBe(false)
   })
 
   it('should send nothing when no user is to be approved', async () => {
-    vi.mocked(useApiCall).mockClear()
-
-    await useUsers().approve([])
+    expect(await useUsers().approve([])).toEqual([])
 
     expect(useApiCall).not.toHaveBeenCalled()
   })

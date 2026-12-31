@@ -1,5 +1,6 @@
 import { ref } from 'vue'
 import useApiCall from '~/composables/utils/useApiCall'
+import useToast from '~/composables/utils/useToast'
 import usePermissions from '~/composables/usePermissions'
 import { type ListUserPayloadSchema } from '@repo/shared/src/api/admin/users/listUser.schema'
 import {
@@ -11,7 +12,10 @@ import {
   type EditUserPayloadSchema,
 } from '@repo/shared/src/api/admin/users/editUser.schema'
 import { type RemoveUserPayloadSchema } from '@repo/shared/src/api/admin/users/removeUser.schema'
-import { type ApproveUsersPayloadSchema } from '@repo/shared/src/api/admin/users/approveUsers.schema'
+import {
+  APPROVE_USERS_MAX,
+  type ApproveUsersPayloadSchema,
+} from '@repo/shared/src/api/admin/users/approveUsers.schema'
 import { type UserStatus } from '@repo/shared/src/api/typeList.schema'
 
 export default function useUsers() {
@@ -44,17 +48,45 @@ export default function useUsers() {
     })
   }
 
+  // Resolves the ids that were approved, or null when a request failed. A selection longer than the schema allows is
+  // sent in batches, one after the other.
   const approve = async (ids: number[]) => {
     if (ids.length === 0) {
-      return
+      return []
     }
-    await useApiCall<ApproveUsersPayloadSchema>(`${apiBasePath}/approve`, {
-      method: 'post',
-      body: { userIds: ids },
-    })
+    const approved: number[] = []
+    for (let start = 0; start < ids.length; start += APPROVE_USERS_MAX) {
+      // The message path has no success text, as only the answer tells whether anyone was approved.
+      const result = await useApiCall<ApproveUsersPayloadSchema>(
+        `${apiBasePath}/approve`,
+        {
+          method: 'post',
+          body: { userIds: ids.slice(start, start + APPROVE_USERS_MAX) },
+        },
+        'pages.users.approveMessage',
+      )
+      if (!result) {
+        return null
+      }
+      approved.push(...result.approved)
+    }
+    // Another admin may have approved or rejected the selection first, which a success would misreport.
+    const { $i18n } = useNuxtApp()
+    if (approved.length > 0) {
+      useToast().success(
+        $i18n.t(
+          'pages.users.approveMessage.approved',
+          { count: approved.length },
+          approved.length,
+        ),
+      )
+    } else {
+      useToast().info($i18n.t('pages.users.approveMessage.none'))
+    }
+    return approved
   }
 
-  // lives in the composable so the chip of the page and its table agree
+  // It lives in the composable, so the chip of the page and its table agree.
   const statusFilter = ref<UserStatus | null>(null)
 
   const $permissions = usePermissions()
