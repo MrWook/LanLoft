@@ -133,6 +133,11 @@ describe('GamesRepository', () => {
     expect(newlyAddedGames).toHaveLength(2)
   })
 
+  it('should ignore an empty list when adding many games', async () => {
+    // drizzle throws on an insert without values
+    await expect(repository.addMany([])).resolves.toBeUndefined()
+  })
+
   it('should merge game data', async () => {
     const seeded = await repository.seedEntry({ name: 'target', etiId: 'old' })
 

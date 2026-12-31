@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { MySql2Database } from 'drizzle-orm/mysql2'
 import type { QueryOptions, QueryResult } from 'gamedig'
 import GameServersRepository from '../db/repository/GameServers'
@@ -134,5 +134,33 @@ describe('GamedigGameServerPoll', () => {
 
     await poll.handlePolling()
     expect(findAllWithInfoMock).toHaveBeenCalledTimes(2)
+  })
+
+  // stopPoll() and the double-start guard are not covered: startPoll() never
+  // stores the interval id (see REVIEW.md, "Lower severity")
+  describe('startPoll', () => {
+    beforeEach(() => {
+      vi.useFakeTimers()
+    })
+
+    afterEach(() => {
+      vi.clearAllTimers()
+      vi.useRealTimers()
+    })
+
+    it('should poll every five minutes', async () => {
+      const handlePollingMock = vi
+        .spyOn(GamedigGameServerPoll.prototype, 'handlePolling')
+        .mockResolvedValue(undefined)
+
+      await createPoll().startPoll()
+      expect(handlePollingMock).not.toHaveBeenCalled()
+
+      await vi.advanceTimersByTimeAsync(5 * 60 * 1000)
+      expect(handlePollingMock).toHaveBeenCalledTimes(1)
+
+      await vi.advanceTimersByTimeAsync(5 * 60 * 1000)
+      expect(handlePollingMock).toHaveBeenCalledTimes(2)
+    })
   })
 })

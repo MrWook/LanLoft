@@ -31,4 +31,34 @@ describe('PUT /admin/settings/edit', () => {
     expect(updateSettingMock).toHaveBeenCalledWith('site_name', 'New Name')
     expect(activateMenuMock).toHaveBeenCalledWith(1)
   })
+
+  it('should deactivate every menu entry that is not sent', async () => {
+    vi.spyOn(MenuRepository.prototype, 'findAll').mockResolvedValue([
+      { id: 1, titleKey: 'general', isActive: true },
+      { id: 2, titleKey: 'rules', isActive: true },
+      { id: 3, titleKey: 'gaming', isActive: false },
+    ])
+    const activateMenuMock = vi
+      .spyOn(MenuRepository.prototype, 'activateEntry')
+      .mockResolvedValue(undefined)
+    const deactivateMenuMock = vi
+      .spyOn(MenuRepository.prototype, 'deactivateEntry')
+      .mockResolvedValue(undefined)
+    const updateSettingMock = vi.spyOn(SettingsRepository.prototype, 'update')
+
+    const app = await setupFastify()
+    app.register(editSettingsRoute, { prefix: '/edit' })
+    const response = await app.inject({
+      method: 'PUT',
+      url: '/edit',
+      payload: { settings: {}, menu: [3] },
+    })
+
+    expect(response.statusCode).toBe(200)
+    expect(activateMenuMock).toHaveBeenCalledExactlyOnceWith(3)
+    expect(deactivateMenuMock).toHaveBeenCalledTimes(2)
+    expect(deactivateMenuMock).toHaveBeenCalledWith(1)
+    expect(deactivateMenuMock).toHaveBeenCalledWith(2)
+    expect(updateSettingMock).not.toHaveBeenCalled()
+  })
 })

@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import MarkupContentTestRepository from '~/tests/db/repositories/MarkupContentTest'
 import getDrizzleClient, { DrizzleSetup } from '~/tests/setup/getDrizzleClient'
+import { randomUUID } from 'node:crypto'
 
 describe('MarkupContentRepository', () => {
   let drizzleSetup: DrizzleSetup
@@ -29,6 +30,15 @@ describe('MarkupContentRepository', () => {
     )
     expect(entry).toBeDefined()
     expect(entry?.name).toBe(seeded.name)
+  })
+
+  it('should not find an entry in another language', async () => {
+    const seeded = await repository.seedEntry({
+      name: randomUUID(),
+      language: 'de',
+    })
+    const entry = await repository.findByNameAndLanguage(seeded.name, 'en')
+    expect(entry).toBeNull()
   })
 
   it('should create a markup content entry', async () => {

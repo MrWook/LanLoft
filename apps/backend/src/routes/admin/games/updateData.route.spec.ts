@@ -74,14 +74,15 @@ const createEtiDatabase = async () => {
   return database
 }
 
-const stubSources = async () => {
-  const etiDatabase = await createEtiDatabase()
+const stubSources = async ({
+  gamedig = gamedigSource,
+  etiDatabase,
+}: { gamedig?: string; etiDatabase?: Uint8Array } = {}) => {
+  const database = etiDatabase ?? new Uint8Array(await createEtiDatabase())
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: string) =>
-      url.endsWith('games.js')
-        ? new Response(gamedigSource)
-        : new Response(new Uint8Array(etiDatabase)),
+      url.endsWith('games.js') ? new Response(gamedig) : new Response(database),
     ),
   )
 }
@@ -184,6 +185,37 @@ describe('POST /admin/games/update-data', () => {
       skipped: 0,
       errors: ['Failed to fetch or process external data: offline'],
       summary: { gamedigEntries: 0, etiEntries: 0, mergedEntries: 0 },
+    })
+    expect(addManyMock).not.toHaveBeenCalled()
+  })
+
+  it('should report a download that is not a database and remove it', async () => {
+    await stubSources({
+      etiDatabase: new TextEncoder().encode('404: Not Found'),
+    })
+    const addManyMock = mockExistingGames({})
+
+    const response = await updateData()
+
+    expect(response.json()).toMatchObject({
+      imported: 0,
+      errors: [expect.stringContaining('file is not a database')],
+    })
+    expect(addManyMock).not.toHaveBeenCalled()
+    expect(fs.existsSync('./game.db')).toBe(false)
+  })
+
+  it('should report gamedig data that cannot be parsed', async () => {
+    await stubSources({ gamedig: '404: Not Found' })
+    const addManyMock = mockExistingGames({})
+
+    const response = await updateData()
+
+    expect(response.json()).toMatchObject({
+      imported: 0,
+      errors: [
+        expect.stringMatching(/^Failed to fetch or process external data: /),
+      ],
     })
     expect(addManyMock).not.toHaveBeenCalled()
   })

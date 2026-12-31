@@ -29,6 +29,13 @@ describe('PermissionsRepository', () => {
     expect(permissions).toHaveLength(2)
   })
 
+  it('should return null for a group without permissions', async () => {
+    const pg = await permissionGroupsRepository.seedEntry()
+
+    const permissions = await repository.findByGroupId(pg.id)
+    expect(permissions).toBeNull()
+  })
+
   it('should find route permission', async () => {
     const pg = await permissionGroupsRepository.seedEntry()
     const seeded = await repository.seedEntry({

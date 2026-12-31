@@ -1,19 +1,34 @@
 import { describe, expect, it, vi } from 'vitest'
+import type PlayingService from '../../../services/Playing'
 import setupFastify from '../../../../tests/setup/setupFastify'
 import etiRoute from './eti.route'
 
+const hardware = {
+  macaddr1: 'mac',
+  board_manufacturer: 'manufacturer',
+  baseboard: 'baseboard',
+  system_product_name: 'product',
+  bios_release: 'bios',
+  cpu: 'cpu',
+  windows_edition: 'windows',
+}
+
+const setupApp = async () => {
+  const app = await setupFastify()
+
+  const add = vi.fn<PlayingService['add']>().mockResolvedValue(undefined)
+
+  app.decorate('playingService', { add } as unknown as PlayingService)
+
+  await app.register(etiRoute)
+  await app.ready()
+
+  return { app, add }
+}
+
 describe('GET /eti', () => {
   it('saves eti playing data', async () => {
-    const app = await setupFastify()
-
-    const add = vi.fn().mockResolvedValue(undefined)
-
-    app.decorate('playingService', {
-      add,
-    } as any)
-
-    await app.register(etiRoute)
-    await app.ready()
+    const { app, add } = await setupApp()
 
     const response = await app.inject({
       method: 'GET',
@@ -24,13 +39,7 @@ describe('GET /eti', () => {
       query: {
         player_name: 'PlayerOne',
         current_game: 'game-123',
-        macaddr1: 'mac',
-        board_manufacturer: 'manufacturer',
-        baseboard: 'baseboard',
-        system_product_name: 'product',
-        bios_release: 'bios',
-        cpu: 'cpu',
-        windows_edition: 'windows',
+        ...hardware,
       },
     })
 
@@ -43,6 +52,57 @@ describe('GET /eti', () => {
       player: 'PlayerOne',
       etiGameId: 'game-123',
     })
+
+    await app.close()
+  })
+
+  it('uses the request ip and an empty game when not provided', async () => {
+    const { app, add } = await setupApp()
+
+    const response = await app.inject({
+      method: 'GET',
+      url: '/eti',
+      remoteAddress: '10.0.0.5',
+      query: { player_name: 'PlayerOne', ...hardware },
+    })
+
+    expect(response.statusCode).toBe(200)
+    expect(add).toHaveBeenCalledWith(
+      expect.objectContaining({ ip: '10.0.0.5', etiGameId: '' }),
+    )
+
+    await app.close()
+  })
+
+  it('identifies a machine by its hardware only', async () => {
+    const { app, add } = await setupApp()
+    const report = (query: Record<string, string>) =>
+      app.inject({ method: 'GET', url: '/eti', query })
+
+    await report({ player_name: 'PlayerOne', current_game: 'a', ...hardware })
+    await report({ player_name: 'Renamed', current_game: 'b', ...hardware })
+    await report({ player_name: 'PlayerOne', ...hardware, cpu: 'other-cpu' })
+
+    const [first, renamed, otherMachine] = add.mock.calls.map(
+      ([entry]) => entry.hash,
+    )
+    expect(renamed).toBe(first)
+    expect(otherMachine).not.toBe(first)
+
+    await app.close()
+  })
+
+  it('rejects a report without hardware information', async () => {
+    const { app, add } = await setupApp()
+
+    const response = await app.inject({
+      method: 'GET',
+      url: '/eti',
+      query: { player_name: 'PlayerOne', current_game: 'game-123' },
+    })
+
+    expect(response.statusCode).toBe(400)
+    expect(add).not.toHaveBeenCalled()
 
     await app.close()
   })

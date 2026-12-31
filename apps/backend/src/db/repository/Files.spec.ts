@@ -39,6 +39,11 @@ describe('FilesRepository', () => {
     expect(file?.name).toBe(seeded.name)
   })
 
+  it('should return null for an unknown name', async () => {
+    const file = await repository.findByName(randomUUID())
+    expect(file).toBeNull()
+  })
+
   it('should create a file', async () => {
     await repository.create({ name: 'new', filePath: 'path' })
     const file = await repository.findByName('new')

@@ -49,6 +49,11 @@ describe('UsersRepository', () => {
     expect(user?.username).toBe(seeded.username)
   })
 
+  it('should return null for an unknown username', async () => {
+    const user = await usersRepository.findByUsername(randomUUID())
+    expect(user).toBeNull()
+  })
+
   it('should find by id', async () => {
     const seeded = await usersRepository.seedEntry({
       username: 'u1',

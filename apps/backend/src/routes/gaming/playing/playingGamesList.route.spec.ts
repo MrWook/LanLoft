@@ -44,4 +44,68 @@ describe('GET /gaming/playing/games', () => {
     expect(payload[0].players).toContain('Player2')
     expect(findAllWithGameInfoMock).toHaveBeenCalledTimes(1)
   })
+
+  it('should group players per game and sort by player amount', async () => {
+    const entry = (player: string, gameName: string, etiGameId: string) => ({
+      hash: `hash-${player}`,
+      ip: '127.0.0.1',
+      player,
+      etiGameId,
+      gameName,
+      gamedigId: etiGameId,
+    })
+    vi.spyOn(
+      PlayingRepository.prototype,
+      'findAllWithGameInfo',
+    ).mockResolvedValue([
+      entry('Player1', 'Minecraft', 'mc'),
+      entry('Player2', 'Counter-Strike 2', 'cs2'),
+      entry('Player3', 'Counter-Strike 2', 'cs2'),
+      entry('Player4', 'Warcraft III', 'wc3'),
+      entry('Player5', 'Counter-Strike 2', 'cs2'),
+      entry('Player6', 'Warcraft III', 'wc3'),
+    ])
+
+    const app = await setupFastify()
+    app.register(playingGamesListRoute)
+    const response = await app.inject({ method: 'GET', url: '/games' })
+
+    expect(response.json()).toEqual([
+      {
+        gameName: 'Counter-Strike 2',
+        gamedigId: 'cs2',
+        etiGameId: 'cs2',
+        playerAmount: 3,
+        players: ['Player2', 'Player3', 'Player5'],
+      },
+      {
+        gameName: 'Warcraft III',
+        gamedigId: 'wc3',
+        etiGameId: 'wc3',
+        playerAmount: 2,
+        players: ['Player4', 'Player6'],
+      },
+      {
+        gameName: 'Minecraft',
+        gamedigId: 'mc',
+        etiGameId: 'mc',
+        playerAmount: 1,
+        players: ['Player1'],
+      },
+    ])
+  })
+
+  it('should return an empty list when nobody is playing', async () => {
+    vi.spyOn(
+      PlayingRepository.prototype,
+      'findAllWithGameInfo',
+    ).mockResolvedValue([])
+
+    const app = await setupFastify()
+    app.register(playingGamesListRoute)
+    const response = await app.inject({ method: 'GET', url: '/games' })
+
+    expect(response.statusCode).toBe(200)
+    expect(response.json()).toEqual([])
+  })
 })
