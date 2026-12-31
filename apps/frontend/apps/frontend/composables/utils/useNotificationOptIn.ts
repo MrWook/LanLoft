@@ -23,8 +23,14 @@ const findStorage = () => {
   }
 }
 
+// Notifications and push need a secure context, a page over plain HTTP gets no Notification permission nor service
+// worker. Only an explicit false counts, the browsers without the property are not told they are insecure.
+const isInsecure = () => {
+  return typeof window !== 'undefined' && !window.isSecureContext
+}
+
 const isSupported = () => {
-  return typeof Notification !== 'undefined'
+  return typeof Notification !== 'undefined' && !isInsecure()
 }
 
 // The registration of the service worker, undefined where there is none. Unlike `ready` it doesn't wait for one
@@ -52,6 +58,31 @@ const findPushManager = async () => {
   return registration?.pushManager
 }
 
+// Called by the logout while the session still exists: the server must not keep pushing to this browser for the
+// next person who uses it, and the switch starts off again. Never throws, the logout has to go on.
+export const forgetNotifications = async () => {
+  try {
+    const subscription = await (
+      await findRegistration()
+    )?.pushManager.getSubscription()
+    if (subscription) {
+      const { endpoint } = subscription
+      await useApiCall<unknown>(apiPath, {
+        method: 'delete',
+        body: { endpoint } satisfies PushUnsubscribeBodySchema,
+      })
+      await subscription.unsubscribe()
+    }
+  } catch (error) {
+    console.warn('Removing the web push subscription failed', error)
+  }
+  try {
+    findStorage()?.removeItem(STORAGE_KEY)
+  } catch (error) {
+    console.warn('Clearing the notification setting failed', error)
+  }
+}
+
 // Opt-in to system notifications: shown by the tab while it is hidden, and as web push once the party has VAPID
 // keys, which reaches the attendee with the browser closed. The switch is stored per browser.
 export default function useNotificationOptIn() {
@@ -64,6 +95,7 @@ export default function useNotificationOptIn() {
   // route needs a login the announcement strip may not have
   const pushAvailable = ref(false)
   const supported = computed(isSupported)
+  const insecure = computed(isInsecure)
   // the user refused the permission, which only the browser's site settings can undo
   const blocked = ref(isSupported() && Notification.permission === 'denied')
 
@@ -185,6 +217,7 @@ export default function useNotificationOptIn() {
 
   return {
     supported,
+    insecure,
     enabled,
     pushAvailable,
     blocked,

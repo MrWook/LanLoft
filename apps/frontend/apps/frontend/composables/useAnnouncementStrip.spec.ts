@@ -165,6 +165,7 @@ describe('useAnnouncementStrip', () => {
     })
     vi.mocked(useNotificationOptIn).mockReturnValue({
       supported: computed(() => true),
+      insecure: computed(() => false),
       enabled: ref(true),
       pushAvailable: ref(false),
       blocked: ref(false),

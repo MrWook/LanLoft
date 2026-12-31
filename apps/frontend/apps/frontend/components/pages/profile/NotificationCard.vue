@@ -20,6 +20,9 @@
           {{ hint }}
         </p>
       </template>
+      <p v-else-if="$optIn.insecure.value">
+        {{ $t('pages.profile.notifications.insecure') }}
+      </p>
       <p v-else>{{ $t('pages.profile.notifications.unsupported') }}</p>
     </template>
   </LayoutWidget>

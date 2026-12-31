@@ -4,7 +4,9 @@ import { effectScope, type EffectScope } from 'vue'
 import { flushPromises } from '@vue/test-utils'
 import useApiCall from '~/composables/utils/useApiCall'
 import useSettings from '~/composables/useSettings'
-import useNotificationOptIn from './useNotificationOptIn'
+import useNotificationOptIn, {
+  forgetNotifications,
+} from './useNotificationOptIn'
 
 vi.mock('~/composables/utils/useApiCall')
 
@@ -73,6 +75,11 @@ const start = () => scope.run(() => useNotificationOptIn())!
 describe('useNotificationOptIn', () => {
   beforeEach(() => {
     localStorage.clear()
+    // jsdom does not count its page as secure, the browsers do for HTTPS and localhost
+    Object.defineProperty(window, 'isSecureContext', {
+      configurable: true,
+      value: true,
+    })
     scope = effectScope()
     setVisibility('hidden')
     stubNotification('granted')
@@ -370,6 +377,71 @@ describe('useNotificationOptIn', () => {
       await optIn.enable()
 
       expect(optIn.blocked.value).toBe(true)
+    })
+  })
+
+  describe('secure context', () => {
+    it('should be unsupported and insecure when the page is not served over HTTPS', () => {
+      Object.defineProperty(window, 'isSecureContext', {
+        configurable: true,
+        value: false,
+      })
+      const optIn = start()
+
+      expect(optIn.supported.value).toBe(false)
+      expect(optIn.insecure.value).toBe(true)
+    })
+
+    it('should be supported in a secure context', () => {
+      Object.defineProperty(window, 'isSecureContext', {
+        configurable: true,
+        value: true,
+      })
+      const optIn = start()
+
+      expect(optIn.supported.value).toBe(true)
+      expect(optIn.insecure.value).toBe(false)
+    })
+  })
+
+  describe('forgetNotifications', () => {
+    it('should delete the subscription on the server, unsubscribe and clear the flag', async () => {
+      stubServiceWorker()
+      localStorage.setItem(STORAGE_KEY, 'true')
+      getSubscription.mockResolvedValue(subscription)
+      vi.mocked(useApiCall).mockResolvedValue({})
+
+      await forgetNotifications()
+
+      expect(useApiCall).toHaveBeenCalledExactlyOnceWith('/profile/push', {
+        method: 'delete',
+        body: { endpoint: 'https://push.example/abc' },
+      })
+      expect(unsubscribe).toHaveBeenCalledOnce()
+      expect(localStorage.getItem(STORAGE_KEY)).toBeNull()
+    })
+
+    it('should only clear the flag without a subscription', async () => {
+      stubServiceWorker()
+      localStorage.setItem(STORAGE_KEY, 'true')
+
+      await forgetNotifications()
+
+      expect(useApiCall).not.toHaveBeenCalled()
+      expect(localStorage.getItem(STORAGE_KEY)).toBeNull()
+    })
+
+    it('should not throw and still clear the flag when unsubscribing fails', async () => {
+      stubServiceWorker()
+      localStorage.setItem(STORAGE_KEY, 'true')
+      getSubscription.mockResolvedValue(subscription)
+      unsubscribe.mockRejectedValue(new Error('gone'))
+      vi.mocked(useApiCall).mockResolvedValue({})
+
+      await expect(forgetNotifications()).resolves.toBeUndefined()
+
+      expect(console.warn).toHaveBeenCalledOnce()
+      expect(localStorage.getItem(STORAGE_KEY)).toBeNull()
     })
   })
 

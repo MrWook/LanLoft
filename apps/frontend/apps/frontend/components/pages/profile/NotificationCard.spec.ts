@@ -8,8 +8,10 @@ import NotificationCard from './NotificationCard.vue'
 
 // Subscribing has its own spec, here the state is set by hand
 const supported = ref(true)
+const insecure = ref(false)
 const optIn = {
   supported: computed(() => supported.value),
+  insecure: computed(() => insecure.value),
   enabled: ref(false),
   pushAvailable: ref(false),
   blocked: ref(false),
@@ -24,6 +26,7 @@ vi.mock('~/composables/utils/useNotificationOptIn', () => ({
 describe('NotificationCard', () => {
   beforeEach(() => {
     supported.value = true
+    insecure.value = false
     optIn.enabled.value = false
     optIn.pushAvailable.value = false
     optIn.blocked.value = false
@@ -88,5 +91,19 @@ describe('NotificationCard', () => {
     expect(
       screen.getByText('pages.profile.notifications.push'),
     ).toBeInTheDocument()
+  })
+
+  it('should tell that notifications need HTTPS instead of calling the browser unsupported', () => {
+    supported.value = false
+    insecure.value = true
+    renderComponent(NotificationCard)
+
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
+    expect(
+      screen.getByText('pages.profile.notifications.insecure'),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByText('pages.profile.notifications.unsupported'),
+    ).not.toBeInTheDocument()
   })
 })
