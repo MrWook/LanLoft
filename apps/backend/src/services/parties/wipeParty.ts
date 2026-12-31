@@ -58,6 +58,16 @@ export type Transaction = Parameters<
   Parameters<MySql2Database['transaction']>[0]
 >[0]
 
+// The wipe runs in a repeatable-read transaction. There a delete or update without an index to narrow it locks every
+// row it scans and the gap after the last one until the commit, so a write into a table the wipe already emptied (a
+// chat message in a kept room, a game search on a kept game, a report of the lan-server) waits for the commit and then
+// lands in the next party, or fails on a foreign key the wipe removed. Read committed takes no gap locks, so such a row
+// would commit behind the delete and survive into the next party. The cost: every write into a party table waits the
+// seconds of the archive, and one that holds a row the wipe needs is rolled back as a deadlock.
+export const WIPE_TRANSACTION_CONFIG = {
+  isolationLevel: 'repeatable read',
+} as const
+
 // The children of each group come before their parents, so no delete waits on a cascade or trips a restrict
 const WIPED_TABLES = [
   tournamentMatchTeamsTable,

@@ -221,6 +221,9 @@ class HelpDeskTicketsRepository {
         eq(helpDeskTicketsTable.imageFileId, filesTable.id),
       )
       .where(and(isNotNull(helpDeskTicketsTable.imageFileId), condition))
+      // A locking read sees the tickets committed after the snapshot of a repeatable-read transaction (the archive of
+      // a party) too, so no picture is left behind without its ticket
+      .for('update')
       .execute()
     if (images.length === 0) {
       return []

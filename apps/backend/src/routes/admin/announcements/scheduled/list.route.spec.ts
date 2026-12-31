@@ -15,7 +15,7 @@ describe('GET /admin/announcements/scheduled', () => {
     })
   })
 
-  it('should list the pending announcements with their targets and return the repeat fields', async () => {
+  it('should list the pending announcements with their targets and return the repeat fields and the missed time', async () => {
     vi.spyOn(
       ScheduledAnnouncementsRepository.prototype,
       'findPending',
@@ -27,6 +27,7 @@ describe('GET /admin/announcements/scheduled', () => {
         takeoverSeconds: 120,
         repeatEveryHours: 6,
         repeatUntil: new Date('2019-11-24T12:00:00.000Z'),
+        missedAt: new Date('2019-11-22T19:30:00.000Z'),
         createdBy: 'anna',
         isTargeted: true,
         targets: [
@@ -51,6 +52,7 @@ describe('GET /admin/announcements/scheduled', () => {
         takeoverSeconds: 120,
         repeatEveryHours: 6,
         repeatUntil: '2019-11-24T12:00:00.000Z',
+        missedAt: '2019-11-22T19:30:00.000Z',
         createdBy: 'anna',
         isTargeted: true,
         targets: [{ kind: 'tournament', id: 2, name: 'CS2' }],

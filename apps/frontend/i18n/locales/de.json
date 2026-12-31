@@ -279,6 +279,7 @@
         "recipients": "Empfänger",
         "actions": "Aktionen"
       },
+      "missed": "Verpasst, nicht gesendet",
       "repeatDaily": "täglich",
       "repeatHours": "alle {n} h",
       "everyone": "Alle",

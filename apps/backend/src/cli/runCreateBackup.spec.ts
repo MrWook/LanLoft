@@ -1,14 +1,25 @@
 import { describe, expect, it, vi } from 'vitest'
 import createTestConfig from '../../tests/setup/createTestConfig'
+import type { DatabaseLockResult } from '../services/backup/databaseLock'
 import { StorageFullError } from '../services/storage/assertBackupFits'
 import { runCreateBackup } from './runCreateBackup'
 
-const setup = (assertFits: () => Promise<void>) => {
+const setup = (
+  assertFits: () => Promise<void>,
+  lockResult?: DatabaseLockResult,
+) => {
   const create = vi.fn(async () => undefined)
   const log = vi.fn<(message: string) => void>()
+  const release = vi.fn(async () => undefined)
+  const lock = vi.fn(
+    async (): Promise<DatabaseLockResult> =>
+      lockResult ?? { status: 'held', release },
+  )
   return {
     create,
     log,
+    lock,
+    release,
     run: () =>
       runCreateBackup('/mnt/stick/backup.tar.gz', {
         config: createTestConfig({ uploadPath: '/uploads' }),
@@ -16,6 +27,7 @@ const setup = (assertFits: () => Promise<void>) => {
         log,
         assertFits,
         create,
+        lock,
       }),
   }
 }
@@ -52,5 +64,37 @@ describe('runCreateBackup', () => {
 
     await expect(run()).rejects.toThrow('database down')
     expect(create).not.toHaveBeenCalled()
+  })
+
+  it('holds the lock of the database while it writes the archive and releases it after', async () => {
+    const { run, create, lock, release } = setup(async () => undefined)
+    create.mockImplementation(async () => {
+      expect(release).not.toHaveBeenCalled()
+    })
+
+    expect(await run()).toBe(0)
+    expect(lock).toHaveBeenCalledWith(
+      expect.objectContaining({ database: expect.any(String) as string }),
+    )
+    expect(release).toHaveBeenCalledTimes(1)
+  })
+
+  it('releases the lock when the backup fails', async () => {
+    const { run, create, release } = setup(async () => undefined)
+    create.mockRejectedValue(new Error('dump failed'))
+
+    await expect(run()).rejects.toThrow('dump failed')
+    expect(release).toHaveBeenCalledTimes(1)
+  })
+
+  it('exits 1 without writing anything while a restore runs', async () => {
+    const { run, create, log } = setup(async () => undefined, {
+      status: 'refused',
+      reason: 'restoreRunning',
+    })
+
+    expect(await run()).toBe(1)
+    expect(create).not.toHaveBeenCalled()
+    expect(log).toHaveBeenCalledWith(expect.stringContaining('being restored'))
   })
 })

@@ -8,7 +8,8 @@ import {
   it,
   vi,
 } from 'vitest'
-import { asc, count, eq, inArray, sql } from 'drizzle-orm'
+import { asc, count, eq, inArray, sql, type SQL } from 'drizzle-orm'
+import type { MySql2Database } from 'drizzle-orm/mysql2'
 import {
   BalanceTransactionKind,
   OrderLineKind,
@@ -51,6 +52,10 @@ import BalanceTestRepository from '~/tests/db/repositories/BalanceTest'
 import SettingsTestRepository from '~/tests/db/repositories/SettingsTest'
 import OrderCatalogTestRepository from '~/tests/db/repositories/OrderCatalogTest'
 import OrdersTestRepository from '~/tests/db/repositories/OrdersTest'
+import saveSettings from '~/src/services/settings/saveSettings'
+import ScreenPanelsTestRepository from '~/tests/db/repositories/ScreenPanelsTest'
+import SponsorsTestRepository from '~/tests/db/repositories/SponsorsTest'
+import SponsorClicksRepository from '~/src/db/repository/SponsorClicks'
 import createIsolatedDatabase, {
   ISOLATED_DATABASE_TIMEOUT,
   type IsolatedDatabase,
@@ -1010,6 +1015,171 @@ describe('archiveParty', () => {
       expect(await settings.findValue('name')).toBe('LanLoft 2026')
       expect(await settings.findValue('lanPartyStart')).toBe('2026-11-20')
       expect(await readTimetable()).toMatchObject([{ title: 'Opening' }])
+    })
+  })
+
+  const readFirstRow = async (
+    db: MySql2Database,
+    query: SQL,
+  ): Promise<Record<string, unknown> | undefined> => {
+    const [rows] = await db.execute(query)
+    const first: unknown = Array.isArray(rows) ? rows.at(0) : undefined
+    return typeof first === 'object' && first !== null
+      ? Object.fromEntries(Object.entries(first))
+      : undefined
+  }
+
+  // Waits until the transaction of the connection with this thread id waits for a lock. InnoDB refreshes the table
+  // only when nobody read it for 0.1 s, so it is read more rarely than that.
+  const waitForLockWait = async (threadId: number) => {
+    const watcher = await isolated.connect()
+    const deadline = Date.now() + 3000
+    while (Date.now() < deadline) {
+      const row = await readFirstRow(
+        watcher,
+        sql`SELECT trx_state FROM information_schema.INNODB_TRX WHERE trx_mysql_thread_id = ${threadId}`,
+      )
+      if (row?.trx_state === 'LOCK WAIT') {
+        return
+      }
+      await new Promise((resolve) => setTimeout(resolve, 200))
+    }
+    throw new Error(
+      `The transaction of thread ${threadId} never waited for a lock`,
+    )
+  }
+
+  // A connection of its own for a write next to the archive, as the archive's transaction holds the spec's one
+  const connectSaver = async () => {
+    const db = await isolated.connect()
+    const row = await readFirstRow(db, sql`SELECT CONNECTION_ID() AS id`)
+    return { db, threadId: Number(row?.id) }
+  }
+
+  describe('next to a write into a wiped table', () => {
+    // Runs write on a connection of its own once the archive has wiped the party and before it commits, and resolves
+    // with the archive, whether the write was still waiting when the archive committed, and the write's own result
+    const archiveDuringWrite = async <T>(
+      write: (db: MySql2Database) => Promise<T>,
+    ) => {
+      const writer = await connectSaver()
+      const original = carryOver.writeCarryOver
+      const pending: { result?: Promise<T> } = {}
+      const state = { isWritten: false }
+      vi.spyOn(carryOver, 'writeCarryOver').mockImplementation(
+        async (...args) => {
+          pending.result = write(writer.db).finally(() => {
+            state.isWritten = true
+          })
+          await waitForLockWait(writer.threadId)
+          return await original(...args)
+        },
+      )
+      const archive = await archiveParty(isolated.db, NEXT_PARTY)
+      const wasWaiting = !state.isWritten
+      const written = await pending.result
+      return { archive, wasWaiting, written }
+    }
+
+    // Under read committed the click would commit behind the wipe's delete and outlive the archive as a click of the
+    // party just archived; the wipe's locks keep it waiting until the commit, so it counts for the next party.
+    it('makes a write into a table the wipe emptied wait for the commit', async () => {
+      const sponsor = await new SponsorsTestRepository(isolated.db).seedEntry({
+        name: 'Clicked during the archive',
+      })
+      const clicks = new SponsorClicksRepository(isolated.db)
+      await clicks.count(sponsor.id)
+      await clicks.count(sponsor.id)
+
+      const { archive, wasWaiting, written } = await archiveDuringWrite(
+        async (db) => await new SponsorClicksRepository(db).count(sponsor.id),
+      )
+
+      expect(wasWaiting).toBe(true)
+      expect(written).toBe(true)
+      const party = await new PartiesRepository(isolated.db).findById(
+        archive.id,
+      )
+      expect(party?.recap.sponsorClicks).toContainEqual({
+        name: 'Clicked during the archive',
+        clicks: 2,
+      })
+      expect(await clicks.list()).toEqual([{ sponsorId: sponsor.id, count: 1 }])
+    })
+
+    // The wipe reads the custom panels and the setting that names them after the snapshot of the recap was taken. A
+    // plain read there would see the snapshot and write an older setting over a save committed meanwhile.
+    it('keeps a screen setting saved after the recap was read', async () => {
+      const panels = new ScreenPanelsTestRepository(isolated.db)
+      await panels.deleteAll()
+      const panel = await panels.seedEntry()
+      await settings.seedEntry({
+        name: 'screenPanels',
+        value: `clock,custom:${panel.id}`,
+      })
+      const other = await isolated.connect()
+
+      await archiveParty(isolated.db, NEXT_PARTY, async () => {
+        await new SettingsRepository(other).update(
+          'screenPanels',
+          `poll,custom:${panel.id},clock`,
+        )
+      })
+
+      expect(await settings.findValue('screenPanels')).toBe('poll,clock')
+      expect(await panels.list()).toEqual([])
+    })
+  })
+
+  describe('next to a settings save', () => {
+    // Starts the save while the archive holds the lock of name and waits until the save waits for a lock too
+    const archiveDuringSave = async (body: Record<string, string>) => {
+      const saver = await connectSaver()
+      const saved: { result?: Promise<string> } = {}
+      const archived = archiveParty(isolated.db, NEXT_PARTY, async () => {
+        saved.result = saveSettings(saver.db, body, [])
+        await waitForLockWait(saver.threadId)
+      })
+      const archive = await archived
+      const savedResult = await saved.result
+      return { archive, saved: savedResult }
+    }
+
+    // The archive locks name, then screenPanels (the wipe drops the custom panels from it), then lanPartyStart. A
+    // save whose body names lanPartyStart and screenPanels before name would hold those two while it waits for name,
+    // and the archive would wait for them: a deadlock that rolls one of them back. The save takes name first instead.
+    it('lets a save that arrives during the archive wait for it instead of deadlocking', async () => {
+      const panels = new ScreenPanelsTestRepository(isolated.db)
+      await panels.deleteAll()
+      const panel = await panels.seedEntry()
+      await settings.seedEntry({
+        name: 'screenPanels',
+        value: `clock,custom:${panel.id}`,
+      })
+
+      const { archive, saved } = await archiveDuringSave({
+        lanPartyStart: '2027-01-01',
+        screenPanels: `custom:${panel.id}`,
+        name: 'Saved meanwhile',
+      })
+
+      expect(archive.id).toEqual(expect.any(Number))
+      // The save ran after the archive committed, which had deleted the panel it names, so it saved nothing
+      expect(saved).toBe('screenPanelUnknown')
+      expect(await settings.findValue('name')).toBe(NEXT_PARTY.name)
+      expect(await settings.findValue('lanPartyStart')).toBe(NEXT_PARTY.start)
+      expect(await settings.findValue('screenPanels')).toBe('clock')
+    })
+
+    it('saves once the archive committed when nothing refuses the save', async () => {
+      const { saved } = await archiveDuringSave({
+        lanPartyEnd: '2027-03-15',
+        name: 'Saved meanwhile',
+      })
+
+      expect(saved).toBe('saved')
+      expect(await settings.findValue('name')).toBe('Saved meanwhile')
+      expect(await settings.findValue('lanPartyEnd')).toBe('2027-03-15')
     })
   })
 })

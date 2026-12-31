@@ -13,6 +13,9 @@ const scheduledAnnouncementEntry = Type.Object({
   repeatEveryHours: Type.Union([Type.Integer(), Type.Null()]),
   // the last time a repeat may go out, null for the end of the party
   repeatUntil: Type.Union([Type.String({ format: 'date-time' }), Type.Null()]),
+  // when the scheduler found it too late to go out and kept it instead of sending it, null while it waits; a missed
+  // entry goes out only by "send now" or after an edit gives it a new time
+  missedAt: Type.Union([Type.String({ format: 'date-time' }), Type.Null()]),
   // the username of the orga member who wrote it, null once that account is deleted
   createdBy: Type.Union([Type.String(), Type.Null()]),
   // false: it goes to everyone. true with no targets listed: all of them were deleted, so it goes to nobody.

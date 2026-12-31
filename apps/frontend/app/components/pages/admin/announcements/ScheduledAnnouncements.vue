@@ -28,6 +28,16 @@
                 })
           }}
         </div>
+        <!-- The scheduler kept it rather than send it this late: an edit sets a new time, send now sends it, delete
+          dismisses it -->
+        <div
+          v-if="item.missedAt !== null"
+          class="d-flex align-center ga-1 text-caption text-error"
+          data-testid="scheduled-missed"
+        >
+          <VIcon :icon="mdiAlertCircleOutline" size="x-small" />
+          {{ $t('pages.announcementsAdmin.missed') }}
+        </div>
       </template>
       <template #[`item.message`]="{ item }">
         <!-- typed into a textarea, so it keeps its line breaks -->
@@ -111,7 +121,7 @@
 
 <script lang="ts" setup>
 import DataTableCards from '~/components/common/DataTableCards.vue'
-import { mdiRepeat, mdiSend } from '@mdi/js'
+import { mdiAlertCircleOutline, mdiRepeat, mdiSend } from '@mdi/js'
 import { REPEAT_MAX_HOURS } from '@repo/shared/src/api/general/announcements/createAnnouncement.schema'
 import ButtonDelete from '~/components/common/buttons/ButtonDelete.vue'
 import ButtonEdit from '~/components/common/buttons/ButtonEdit.vue'

@@ -11,10 +11,16 @@ import {
   isBackupRunning,
   releaseRestoreLock,
 } from '../../../services/backup/restoreLock'
+import { holdBackupLock } from '../../../services/backup/databaseLock'
 import backupRoute from './backup.route'
 import type { ErrorBody } from '~/tests/utils/errorBody'
 
 vi.mock('../../../services/backup/createBackup')
+// The real lock is a user lock of the test server's MariaDB, which another spec could hold meanwhile
+vi.mock('../../../services/backup/databaseLock', () => ({
+  holdBackupLock: vi.fn(),
+  holdRestoreLock: vi.fn(),
+}))
 
 const mockBackup = (output: string) => {
   vi.mocked(createBackup).mockImplementation(async ({ target }) => {
@@ -35,8 +41,15 @@ const spyOnDirectory = () => {
   return () => mkdtempSpy.mock.settledResults[0].value as string
 }
 
+const releaseDatabaseLock = vi.fn(async () => undefined)
+
 describe('GET /admin/settings/backup', () => {
   beforeEach(() => {
+    releaseDatabaseLock.mockClear()
+    vi.mocked(holdBackupLock).mockResolvedValue({
+      status: 'held',
+      release: releaseDatabaseLock,
+    })
     // the free space of the machine that runs the spec must not decide the outcome
     vi.spyOn(assertBackupFitsModule, 'assertBackupFits').mockResolvedValue(
       undefined,
@@ -139,6 +152,39 @@ describe('GET /admin/settings/backup', () => {
     const response = await app.inject({ method: 'GET', url: '/backup' })
 
     expect(response.statusCode).toBe(500)
+    expect(fs.existsSync(getDirectory())).toBe(false)
+    expect(isBackupRunning()).toBe(false)
+  })
+
+  it('should hold the lock of the database while the archive is written and release it after', async () => {
+    const released: boolean[] = []
+    vi.mocked(createBackup).mockImplementation(async ({ target }) => {
+      released.push(releaseDatabaseLock.mock.calls.length > 0)
+      await fs.promises.writeFile(target, 'archive-bytes')
+    })
+    const app = await setupApp()
+
+    const response = await app.inject({ method: 'GET', url: '/backup' })
+
+    expect(response.statusCode).toBe(200)
+    expect(holdBackupLock).toHaveBeenCalledTimes(1)
+    expect(released).toEqual([false])
+    expect(releaseDatabaseLock).toHaveBeenCalledTimes(1)
+  })
+
+  it('should refuse a backup while a restore of the command line runs and leave nothing behind', async () => {
+    vi.mocked(holdBackupLock).mockResolvedValue({
+      status: 'refused',
+      reason: 'restoreRunning',
+    })
+    const getDirectory = spyOnDirectory()
+    const app = await setupApp()
+
+    const response = await app.inject({ method: 'GET', url: '/backup' })
+
+    expect(response.statusCode).toBe(409)
+    expect(response.json<ErrorBody>().code).toBe(ErrorCodes.restoreRunning)
+    expect(createBackup).not.toHaveBeenCalled()
     expect(fs.existsSync(getDirectory())).toBe(false)
     expect(isBackupRunning()).toBe(false)
   })

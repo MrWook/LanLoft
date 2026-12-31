@@ -22,8 +22,8 @@ interface AnnouncementSchedulerOptions {
   repository: Pick<ScheduledAnnouncementsRepository, 'findDue'>
   // The result is not read: an entry that was not stored stays and is due again at the next run.
   send: (entry: SchedulerEntry) => Promise<unknown>
-  // Deletes a one-off entry that is too late, or moves a repeating one on, without a send; its result is not read
-  // either.
+  // Keeps a one-off entry that is too late as missed, or moves a repeating one on, without a send; its result is not
+  // read either.
   skipLate: (entry: SchedulerEntry & { sendAt: Date }) => Promise<unknown>
   now?: () => Date
   intervalMs?: number

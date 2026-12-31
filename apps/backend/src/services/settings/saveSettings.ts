@@ -48,10 +48,12 @@ const saveSettings = async (
       const settingsRepository = new SettingsRepository(tx)
       const menuRepository = new MenuRepository(tx)
 
+      // The archive of a party locks name first and then screenPanels, lanPartyStart and lanPartyEnd, while the body
+      // names its settings in any order. Taking name first, before any other setting row, makes a save wait for a
+      // running archive while it holds nothing the archive needs, so the two can't deadlock whatever the order of
+      // the body, and two saves run one after the other too.
+      await settingsRepository.lock('name')
       for (const [name, value] of Object.entries(settings)) {
-        // Checked at its own place among the writes, not first: the setting rows are then locked in the order of the
-        // body as before, while a lock of screenPanels ahead of the others would cross the archive of a party, which
-        // locks name before screenPanels, and deadlock both
         if (name === 'screenPanels') {
           const isKnown = await areScreenPanelsKnown(tx, value)
           if (!isKnown) {

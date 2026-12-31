@@ -90,11 +90,12 @@ export default async function lockUnchangedScheduledAnnouncement(
   )
 }
 
-// Ends the send of a locked entry: a repeating one with a next time moves there, any other is deleted. False when no
-// row changed.
+// Ends the send of a locked entry: a repeating one with a next time moves there, any other is deleted, or, with
+// `missedAt`, kept as missed, so the orga sees what never went out. False when no row changed.
 export const settleScheduledAnnouncement = async (
   transaction: Transaction,
   claim: ScheduledAnnouncementClaim,
+  missedAt?: Date,
 ): Promise<boolean> => {
   const nextSendAt = claim.repeat?.nextSendAt ?? null
   if (nextSendAt !== null) {
@@ -104,6 +105,14 @@ export const settleScheduledAnnouncement = async (
       .where(eq(scheduledAnnouncementsTable.id, claim.id))
       .execute()
     return moved[0].affectedRows > 0
+  }
+  if (missedAt !== undefined) {
+    const marked = await transaction
+      .update(scheduledAnnouncementsTable)
+      .set({ missedAt })
+      .where(eq(scheduledAnnouncementsTable.id, claim.id))
+      .execute()
+    return marked[0].affectedRows > 0
   }
   const deleted = await transaction
     .delete(scheduledAnnouncementsTable)

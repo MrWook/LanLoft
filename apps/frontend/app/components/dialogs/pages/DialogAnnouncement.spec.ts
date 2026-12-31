@@ -676,6 +676,7 @@ describe('DialogAnnouncement', () => {
             takeoverSeconds: null,
             repeatEveryHours: 6,
             repeatUntil: '2026-12-02T17:00:00.000Z',
+            missedAt: null,
             isTargeted: false,
             targets: [],
           },
@@ -714,6 +715,7 @@ describe('DialogAnnouncement', () => {
             takeoverSeconds: null,
             repeatEveryHours: 24,
             repeatUntil: null,
+            missedAt: null,
             isTargeted: false,
             targets: [],
           },
@@ -746,6 +748,7 @@ describe('DialogAnnouncement', () => {
       takeoverSeconds: null,
       repeatEveryHours: null,
       repeatUntil: null,
+      missedAt: null,
       isTargeted: true,
       targets: [
         { kind: AnnouncementTargetKind.SEATING_PLAN, id: 8, name: 'Main hall' },

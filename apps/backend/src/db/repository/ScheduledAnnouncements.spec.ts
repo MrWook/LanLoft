@@ -159,6 +159,90 @@ describe('ScheduledAnnouncementsRepository', () => {
     })
   })
 
+  describe('missed entries', () => {
+    const now = new Date('2025-10-10T12:00:00.000Z')
+
+    it('should never list a missed entry as due', async () => {
+      const missed = await repository.seedEntry({
+        sendAt: new Date('2025-10-10T11:00:00.000Z'),
+        missedAt: new Date('2025-10-10T11:30:00.000Z'),
+      })
+
+      expect(own(await repository.findDue(now), [missed.id])).toEqual([])
+    })
+
+    it('should keep a one-off entry as missed and list it pending with the time of the run', async () => {
+      const { id } = await repository.seedEntry({ message: 'Doors' })
+
+      await expect(
+        repository.skipUnchanged({ id, message: 'Doors', targets: [] }, now),
+      ).resolves.toBe(true)
+
+      const [pending] = own(await repository.findPending(), [id])
+      expect(pending).toMatchObject({ id, missedAt: now })
+      expect(own(await repository.findDue(now), [id])).toEqual([])
+    })
+
+    it('should move a repeating entry with a next time instead of keeping it as missed', async () => {
+      const sendAt = new Date('2025-10-10T06:00:00.000Z')
+      const nextSendAt = new Date('2025-10-10T18:00:00.000Z')
+      const { id } = await repository.seedEntry({
+        message: 'Drink water',
+        sendAt,
+        repeatEveryHours: 6,
+      })
+
+      await repository.skipUnchanged(
+        {
+          id,
+          message: 'Drink water',
+          targets: [],
+          repeat: {
+            everyHours: 6,
+            until: null,
+            sendAt,
+            anchorAt: sendAt,
+            nextSendAt,
+          },
+        },
+        now,
+      )
+
+      const [pending] = own(await repository.findPending(), [id])
+      expect(pending).toMatchObject({ sendAt: nextSendAt, missedAt: null })
+    })
+
+    it('should leave an entry edited since alone', async () => {
+      const { id } = await repository.seedEntry({ message: 'Edited' })
+
+      await expect(
+        repository.skipUnchanged({ id, message: 'Doors', targets: [] }, now),
+      ).resolves.toBe(false)
+
+      const [pending] = own(await repository.findPending(), [id])
+      expect(pending.missedAt).toBeNull()
+    })
+
+    it('should make a missed entry wait again once it is edited', async () => {
+      const sendAt = new Date('2025-10-10T11:00:00.000Z')
+      const { id } = await repository.seedEntry({
+        sendAt,
+        missedAt: new Date('2025-10-10T11:30:00.000Z'),
+      })
+
+      await expect(
+        repository.update(
+          id,
+          { message: 'Doors, later', sendAt: now, takeoverSeconds: null },
+          [],
+          sendAt,
+        ),
+      ).resolves.toBe('updated')
+
+      expect(own(await repository.findDue(now), [id])).toHaveLength(1)
+    })
+  })
+
   describe('update', () => {
     it('should replace the message, the time and the targets', async () => {
       const firstUserId = await seedUser()

@@ -65,7 +65,9 @@ and every open page reloads on its own. The upload has no size limit, so a big b
 needs for it.
 
 While a restore runs, LanLoft refuses every change, e.g. a new order or a tournament result, and asks to try again once
-the page has reloaded. The party simulation pauses. After the restore everyone has to log in again, as the users and
+the page has reloaded. A backup and a restore never run at the same time, whether you start them in the settings or with
+the script: the one started second is refused with a message to try again once the other is finished, and changes
+nothing. The party simulation pauses. After the restore everyone has to log in again, as the users and
 their passwords are now the ones of the backup.
 
 **With the script:**

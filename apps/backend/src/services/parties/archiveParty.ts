@@ -7,7 +7,7 @@ import SettingsRepository, {
   DEFAULT_TIME_ZONE,
 } from '../../db/repository/Settings'
 import buildRecap from './buildRecap'
-import wipeParty from './wipeParty'
+import wipeParty, { WIPE_TRANSACTION_CONFIG } from './wipeParty'
 import deleteSimulatedUsers from './deleteSimulatedUsers'
 import deleteSimulatedGameServers from './deleteSimulatedGameServers'
 import {
@@ -44,8 +44,10 @@ const archiveParty = async (
       const settings = new SettingsRepository(tx)
       const parties = new PartiesRepository(tx)
 
-      // Two archives sent at once both find no recent row while the table is empty, and read committed takes no gap
-      // locks; the name setting is always there, so its lock makes the second wait and then see the first one's row.
+      // Two archives sent at once both find no recent row while the table is empty; the name setting is always
+      // there, so its lock makes the second wait and then see the first one's row. The snapshot of the plain reads
+      // below starts with the first of them (in buildRecap), so it is taken after this lock and sees the first
+      // archive's commit.
       await settings.lock('name')
       const isJustArchived = await parties.lockArchivedWithinAMinute()
       if (isJustArchived) {
@@ -108,7 +110,8 @@ const archiveParty = async (
       })
       return { id, ...carryOver }
     },
-    { isolationLevel: 'read committed' },
+    // See WIPE_TRANSACTION_CONFIG: repeatable read keeps the writes out of the wiped tables until the commit
+    WIPE_TRANSACTION_CONFIG,
   )
 
 export default archiveParty

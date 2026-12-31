@@ -98,6 +98,7 @@ const scheduled: ListScheduledAnnouncementsPayloadSchema = [
     takeoverSeconds: null,
     repeatEveryHours: null,
     repeatUntil: null,
+    missedAt: null,
     createdBy: 'anna',
     isTargeted: false,
     targets: [],

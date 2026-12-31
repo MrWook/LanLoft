@@ -8,7 +8,7 @@ import { toDatabaseConnection } from '../../../services/backup/databaseClient'
 import { backupFileName } from '../../../services/backup/manifest'
 import {
   isRestoreRunning,
-  startBackup,
+  startSharedBackup,
 } from '../../../services/backup/restoreLock'
 import {
   assertBackupFits,
@@ -73,15 +73,16 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       const target = path.join(backupDirectory, 'backup.tar.gz')
 
       // Counted only while the dump and the snapshot are read: the finished archive lies in the temporary folder,
-      // which a restore never touches
-      const finishBackup = startBackup()
-      if (!finishBackup) {
+      // which a restore never touches. The lock of the database also stops a restore of the command line.
+      const connection = toDatabaseConnection(fastify.config)
+      const backup = await startSharedBackup(connection)
+      if (backup.status === 'refused') {
         await removeBackup()
-        throw fastify.customErrors.restoreRunning({ origin: 'settingsBackup' })
+        throw fastify.customErrors[backup.reason]({ origin: 'settingsBackup' })
       }
       try {
         await createBackup({
-          connection: toDatabaseConnection(fastify.config),
+          connection,
           uploadDir: fastify.config.APP_STATIC.uploadPaths.uploadPath,
           version: fastify.config.APP_VERSION,
           target,
@@ -91,7 +92,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         await removeBackup()
         throw error
       } finally {
-        finishBackup()
+        await backup.finish()
       }
 
       const archiveStream = fs.createReadStream(target)

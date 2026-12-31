@@ -21,6 +21,7 @@ import sendAnnouncement, { skipLateAnnouncement } from './sendAnnouncement'
 const announceWithId = vi.fn()
 const resolveRecipients = vi.fn()
 const settleUnchanged = vi.fn()
+const skipUnchanged = vi.fn()
 const publish = vi.fn()
 const findAll = vi.fn()
 const log = { warn: vi.fn() }
@@ -36,7 +37,7 @@ const movingTo = (nextSendAt: Date | null): unknown => {
 
 const deps = () => ({
   notifier: { announceWithId },
-  scheduled: { resolveRecipients, settleUnchanged },
+  scheduled: { resolveRecipients, settleUnchanged, skipUnchanged },
   settings: { findAll },
   publish,
   log,
@@ -50,6 +51,7 @@ describe('sendAnnouncement', () => {
     announceWithId.mockReset().mockResolvedValue({ outcome: 'sent', id: 1 })
     resolveRecipients.mockReset().mockResolvedValue([])
     settleUnchanged.mockReset().mockResolvedValue(true)
+    skipUnchanged.mockReset().mockResolvedValue(true)
     findAll.mockReset().mockResolvedValue([
       { name: 'lanPartyStart', value: '2019-11-22' },
       { name: 'lanPartyEnd', value: '2019-11-24' },
@@ -317,16 +319,19 @@ describe('sendAnnouncement', () => {
       dueBy: new Date('2019-11-22T23:00:00.000Z'),
     }
 
-    it('should delete a one-off entry without sending it, and tell the admin page', async () => {
+    it('should keep a one-off entry as missed at the run without sending it, and tell the admin page', async () => {
       await expect(skipLateAnnouncement(deps(), late)).resolves.toBe(true)
 
-      expect(settleUnchanged).toHaveBeenCalledExactlyOnceWith({
-        id: 7,
-        message: late.message,
-        targets: [],
-        takeoverSeconds: null,
-        dueBy: late.dueBy,
-      })
+      expect(skipUnchanged).toHaveBeenCalledExactlyOnceWith(
+        {
+          id: 7,
+          message: late.message,
+          targets: [],
+          takeoverSeconds: null,
+          dueBy: late.dueBy,
+        },
+        late.dueBy,
+      )
       expect(announceWithId).not.toHaveBeenCalled()
       expect(postToChat).not.toHaveBeenCalled()
       expect(enqueueWebhooks).not.toHaveBeenCalled()
@@ -347,14 +352,15 @@ describe('sendAnnouncement', () => {
         },
       })
 
-      expect(settleUnchanged).toHaveBeenCalledExactlyOnceWith(
+      expect(skipUnchanged).toHaveBeenCalledExactlyOnceWith(
         movingTo(new Date('2019-11-23T02:00:00.000Z')),
+        late.dueBy,
       )
       expect(announceWithId).not.toHaveBeenCalled()
     })
 
     it('should leave an entry edited meanwhile alone', async () => {
-      settleUnchanged.mockResolvedValue(false)
+      skipUnchanged.mockResolvedValue(false)
 
       await expect(skipLateAnnouncement(deps(), late)).resolves.toBe(false)
 

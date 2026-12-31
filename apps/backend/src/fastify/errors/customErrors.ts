@@ -753,8 +753,8 @@ export const errors: Record<ErrorCodes, ErrorDefinition> = {
     message: 'A backup is being restored',
     httpCode: 409,
   },
-  // A backup or a database export of this server is reading the database and the uploads, which a restore would
-  // replace underneath it
+  // A backup or a database export, of this server or of the command line, is reading the database and the uploads,
+  // which a restore would replace underneath it
   [ErrorCodes.backupRunning]: {
     message: 'A backup is being created',
     httpCode: 409,

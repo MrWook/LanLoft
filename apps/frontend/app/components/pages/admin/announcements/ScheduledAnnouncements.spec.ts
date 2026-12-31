@@ -22,6 +22,7 @@ const entries: ListScheduledAnnouncementsPayloadSchema = [
     takeoverSeconds: null,
     repeatEveryHours: null,
     repeatUntil: null,
+    missedAt: null,
     isTargeted: true,
     targets: [
       { kind: AnnouncementTargetKind.SEATING_PLAN, id: 8, name: 'Main hall' },
@@ -36,6 +37,7 @@ const entries: ListScheduledAnnouncementsPayloadSchema = [
     takeoverSeconds: null,
     repeatEveryHours: null,
     repeatUntil: null,
+    missedAt: null,
     isTargeted: false,
     targets: [],
   },
@@ -47,6 +49,7 @@ const entries: ListScheduledAnnouncementsPayloadSchema = [
     takeoverSeconds: null,
     repeatEveryHours: null,
     repeatUntil: null,
+    missedAt: null,
     isTargeted: true,
     targets: [],
   },
@@ -89,6 +92,25 @@ describe('ScheduledAnnouncements', () => {
       'pages.announcementsAdmin.repeatDaily',
       'pages.announcementsAdmin.repeatHours',
     ])
+  })
+
+  it('marks an announcement the scheduler missed, and only that one', () => {
+    mockAnnouncements(false)
+
+    renderComponent(ScheduledAnnouncements, {
+      props: {
+        items: [
+          { ...entries[0], missedAt: '2019-11-22T18:00:00.000Z' },
+          entries[1],
+          entries[2],
+        ],
+      },
+    })
+
+    const missed = table().getAllByTestId('scheduled-missed')
+    expect(missed).toHaveLength(1)
+    expect(missed[0].textContent.trim()).toBe('pages.announcementsAdmin.missed')
+    expect(missed[0].closest('tr')?.textContent).toContain(entries[0].message)
   })
 
   it('should show a row per pending announcement with time, text, targets and author', () => {

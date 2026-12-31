@@ -78,8 +78,8 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         },
       )
 
-      // The scheduler skips a one-off entry that is due longer ago than its grace and deletes it, so a save of such a
-      // time would lose the entry within a minute without a send. A repeating one only moves on to its next time.
+      // The scheduler skips a one-off entry that is due longer ago than its grace and keeps it as missed, so a save of
+      // such a time would never send it. A repeating one only moves on to its next time.
       if (
         repeat === null &&
         sendTime.getTime() < Date.now() - ANNOUNCEMENT_LATE_GRACE_MS

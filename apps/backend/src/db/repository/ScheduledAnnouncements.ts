@@ -66,6 +66,8 @@ export interface PendingScheduledAnnouncement {
   takeoverSeconds: number | null
   repeatEveryHours: number | null
   repeatUntil: Date | null
+  // when the scheduler found it too late to go out, null while it waits
+  missedAt: Date | null
   createdBy: string | null
   // whether the entry has targets at all, which tells everyone from targets that are all gone
   isTargeted: boolean
@@ -203,9 +205,10 @@ class ScheduledAnnouncementsRepository {
       if (stored.sendAt.getTime() !== expectedSendAt.getTime()) {
         return 'moved'
       }
+      // A new time or message makes a missed entry wait again; one whose time is still past goes out at the next run.
       await transaction
         .update(scheduledAnnouncementsTable)
-        .set(entry)
+        .set({ ...entry, missedAt: null })
         .where(eq(scheduledAnnouncementsTable.id, id))
         .execute()
       await transaction
@@ -274,7 +277,13 @@ class ScheduledAnnouncementsRepository {
         createdBy: scheduledAnnouncementsTable.createdBy,
       })
       .from(scheduledAnnouncementsTable)
-      .where(lte(scheduledAnnouncementsTable.sendAt, now))
+      // a missed entry waits for the orga, not for the scheduler
+      .where(
+        and(
+          lte(scheduledAnnouncementsTable.sendAt, now),
+          isNull(scheduledAnnouncementsTable.missedAt),
+        ),
+      )
       .orderBy(
         asc(scheduledAnnouncementsTable.sendAt),
         asc(scheduledAnnouncementsTable.id),
@@ -301,6 +310,7 @@ class ScheduledAnnouncementsRepository {
         takeoverSeconds: scheduledAnnouncementsTable.takeoverSeconds,
         repeatEveryHours: scheduledAnnouncementsTable.repeatEveryHours,
         repeatUntil: scheduledAnnouncementsTable.repeatUntil,
+        missedAt: scheduledAnnouncementsTable.missedAt,
         createdBy: usersTable.username,
       })
       .from(scheduledAnnouncementsTable)
@@ -346,6 +356,25 @@ class ScheduledAnnouncementsRepository {
         return false
       }
       return await settleScheduledAnnouncement(transaction, claim)
+    })
+  }
+
+  // Keeps an entry the scheduler found too late as missed at `missedAt`, or moves a repeating one with a next time
+  // there, only when it is still what the caller read, like `settleUnchanged`. False when it was gone, changed or not
+  // due.
+  async skipUnchanged(
+    claim: ScheduledAnnouncementClaim,
+    missedAt: Date,
+  ): Promise<boolean> {
+    return await this.db.transaction(async (transaction) => {
+      const isUnchanged = await lockUnchangedScheduledAnnouncement(
+        transaction,
+        claim,
+      )
+      if (!isUnchanged) {
+        return false
+      }
+      return await settleScheduledAnnouncement(transaction, claim, missedAt)
     })
   }
 

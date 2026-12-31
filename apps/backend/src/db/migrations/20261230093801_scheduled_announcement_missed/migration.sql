@@ -1,0 +1,1 @@
+ALTER TABLE `scheduledAnnouncements` ADD `missedAt` datetime;

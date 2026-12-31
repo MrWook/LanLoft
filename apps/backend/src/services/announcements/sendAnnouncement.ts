@@ -102,7 +102,8 @@ const claimOf = async (
 }
 
 // Leaves out an entry the scheduler found overdue by more than its grace, after a downtime or the restore of an older
-// backup, as "the tournament starts in 10 minutes" hours late misleads: a one-off entry is deleted, a repeating one
+// backup, as "the tournament starts in 10 minutes" hours late misleads: a one-off entry (or the last slot of a series)
+// stays as missed (`missedAt`), so the announcements page shows the orga what never went out, and a repeating one
 // moves to its next time from now without a send. Like a send, it leaves an entry edited meanwhile alone, which the
 // next run judges again. Resolves whether the entry was settled.
 export const skipLateAnnouncement = async (
@@ -112,12 +113,12 @@ export const skipLateAnnouncement = async (
     publish,
     log,
   }: Pick<SendAnnouncementDependencies, 'settings' | 'publish' | 'log'> & {
-    scheduled: Pick<ScheduledAnnouncementsRepository, 'settleUnchanged'>
+    scheduled: Pick<ScheduledAnnouncementsRepository, 'skipUnchanged'>
   },
   entry: ScheduledEntry & { dueBy: Date; sendAt: Date },
 ): Promise<boolean> => {
   const claim = await claimOf(settings, entry)
-  const isSettled = await scheduled.settleUnchanged(claim)
+  const isSettled = await scheduled.skipUnchanged(claim, entry.dueBy)
   if (!isSettled) {
     return false
   }

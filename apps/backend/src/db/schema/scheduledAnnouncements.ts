@@ -11,7 +11,8 @@ import { AnnouncementTargetKind } from '@repo/shared/src/api/general/announcemen
 import usersTable from './users'
 
 // An announcement of the orga that waits for its time. Sending deletes the row in the transaction that creates the
-// announcement, or moves `sendAt` to the next repeat of a repeating one, so two runs never send one twice.
+// announcement, or moves `sendAt` to the next repeat of a repeating one, so two runs never send one twice. One the
+// scheduler found too late stays with `missedAt` set.
 export const scheduledAnnouncementsTable = mysqlTable(
   'scheduledAnnouncements',
   {
@@ -27,6 +28,10 @@ export const scheduledAnnouncementsTable = mysqlTable(
     // the time the orga set for a repeating entry, whose wall clock a daily repeat keeps: `sendAt` moves with every
     // send, and one that fell into the hour a change to summer time skips is an hour later; null for one sent once
     repeatAnchorAt: datetime('repeatAnchorAt', { mode: 'date' }),
+    // the run of the scheduler that found the entry too late to go out (after a downtime or the restore of an older
+    // backup) and kept it instead of sending or deleting it, so the orga sees on the announcements page what never went
+    // out; null while it waits. A missed entry is never due: it goes out by "send now" or by an edit with a new time.
+    missedAt: datetime('missedAt', { mode: 'date' }),
     createdAt: datetime('createdAt', { mode: 'date' }).notNull(),
     // the entry outlives the user who scheduled it
     createdBy: int('createdBy').references(() => usersTable.id, {

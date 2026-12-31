@@ -165,6 +165,8 @@ class ScreenPanelsRepository {
       .from(screenPanelsTable)
       .innerJoin(filesTable, eq(filesTable.id, screenPanelsTable.imageFileId))
       .where(isNotNull(screenPanelsTable.imageFileId))
+      // A locking read sees the panels committed after the archive's snapshot too, so no image row is left behind
+      .for('update')
       .execute()
     // eslint-disable-next-line drizzle/enforce-delete-with-where
     await this.db.delete(screenPanelsTable).execute()
@@ -189,8 +191,7 @@ class ScreenPanelsRepository {
     isDropped: (entry: string) => boolean,
   ): Promise<void> {
     const settings = new SettingsRepository(db)
-    await settings.lock(SETTING)
-    const value = await settings.findValue(SETTING)
+    const value = await settings.lockValue(SETTING)
     if (value === null) {
       return
     }
