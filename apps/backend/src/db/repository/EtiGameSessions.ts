@@ -39,7 +39,7 @@ const linkedUserId = sql<
 >`CASE WHEN ${isLinkedUserActive} THEN ${etiPlayerLinksTable.userId} ELSE NULL END`
 // MariaDB answers a comparison with 0 or 1, so the value is turned into a boolean.
 const hasLink = sql<boolean>`${etiPlayerLinksTable.userId} IS NOT NULL`.mapWith(
-  (value: number | string) => Number(value) === 1,
+  Boolean,
 )
 const linkJoin = and(
   eq(etiPlayerLinksTable.source, etiPlayersTable.source),
