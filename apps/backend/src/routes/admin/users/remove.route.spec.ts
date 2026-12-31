@@ -16,7 +16,7 @@ const existingUser = {
 }
 
 describe('DELETE /admin/users/remove/:id', () => {
-  it('should need a permission and publish the topics of the data deleted with the user', async () => {
+  it('should need a permission and publish the topics of the data deleted with the user and of the orders that lose it', async () => {
     const app = await setupFastify()
     const routes: Pick<RouteOptions, 'method' | 'config'>[] = []
     app.addHook('onRoute', ({ method, config }) => {
@@ -36,6 +36,7 @@ describe('DELETE /admin/users/remove/:id', () => {
             LiveUpdateTopic.SEATING,
             LiveUpdateTopic.POLLS,
             LiveUpdateTopic.ANNOUNCEMENTS,
+            LiveUpdateTopic.ORDERS,
           ],
         },
       },

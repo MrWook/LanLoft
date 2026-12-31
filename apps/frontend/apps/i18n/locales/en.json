@@ -687,6 +687,7 @@
         "adminAnnouncements": "Announcement overview",
         "adminFeedback": "Feedback",
         "adminGames": "Games",
+        "adminOrders": "Manage orders",
         "adminOrdersCatalog": "Order catalog",
         "adminPermissionGroups": "Permission groups",
         "adminSeating": "Seating plans",
@@ -701,6 +702,7 @@
         "gamingTournaments": "Tournaments",
         "generalAnnouncements": "Announcements",
         "generalDownloads": "Downloads",
+        "generalOrders": "Orders",
         "generalPoll": "Polls",
         "generalRules": "Rules",
         "generalSeating": "Seating plan",
@@ -788,7 +790,14 @@
         "seatingPlanActivate": "Activate a seating plan",
         "seatingClear": "Clear every seat",
         "ordersCatalogList": "View the order catalog",
-        "ordersCatalogEdit": "Edit the order catalog"
+        "ordersCatalogEdit": "Edit the order catalog",
+        "ordersList": "View own orders",
+        "ordersCreate": "Place orders",
+        "ordersUpdate": "Cancel own order",
+        "ordersAdminList": "View orders",
+        "ordersAdminUpdate": "Handle orders (status, paid, locked)",
+        "ordersAdminRemove": "Delete orders",
+        "ordersAdminReport": "View the order report"
       }
     },
     "seating": {

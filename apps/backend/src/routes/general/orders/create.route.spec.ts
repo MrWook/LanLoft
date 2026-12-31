@@ -1,0 +1,143 @@
+import { describe, expect, it, vi } from 'vitest'
+import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
+import { OrderLineKind } from '@repo/shared/src/api/general/orders/orderTypes'
+import OrdersRepository from '../../../db/repository/Orders'
+import { ErrorCodes } from '../../../fastify/errors/customErrors'
+import OrderError from '../../../services/orders/OrderError'
+import {
+  ATTENDEE,
+  injectAs,
+  routeConfigsOf,
+} from '../../../../tests/tournament/routeHarness'
+import createRoute from './create.route'
+
+const line = { kind: OrderLineKind.ITEM, id: 3, quantity: 2 }
+const payload = {
+  paymentMethodId: 1,
+  note: 'ohne Zwiebeln',
+  lines: [line],
+}
+
+const create = async (body: object = payload) =>
+  await injectAs(createRoute, {
+    method: 'POST',
+    url: '/tournaments',
+    payload: body,
+  })
+
+describe('POST /general/orders', () => {
+  it('should need a permission and publish the orders topic', async () => {
+    expect(await routeConfigsOf(createRoute)).toEqual([
+      {
+        method: 'POST',
+        config: {
+          name: 'ordersCreate',
+          isPermissionNeeded: true,
+          liveUpdateTopics: [LiveUpdateTopic.ORDERS],
+        },
+      },
+    ])
+  })
+
+  it('should place the order for the user with a trimmed note', async () => {
+    const placeMock = vi
+      .spyOn(OrdersRepository.prototype, 'place')
+      .mockResolvedValue({ id: 9 })
+
+    const response = await create({ ...payload, note: '  ohne Zwiebeln ' })
+
+    expect(response.statusCode).toBe(200)
+    expect(response.json()).toEqual({ id: 9 })
+    expect(placeMock).toHaveBeenCalledExactlyOnceWith(
+      ATTENDEE.userId,
+      {
+        paymentMethodId: 1,
+        note: 'ohne Zwiebeln',
+        lines: [{ kind: 'item', id: 3, quantity: 2 }],
+      },
+      expect.any(Date),
+    )
+  })
+
+  it('should leave a price sent with a line out of the order', async () => {
+    const placeMock = vi
+      .spyOn(OrdersRepository.prototype, 'place')
+      .mockResolvedValue({ id: 9 })
+
+    const response = await create({
+      ...payload,
+      lines: [
+        { ...line, price: 1 },
+        { kind: OrderLineKind.BUNDLE, id: 4, quantity: 1, price: 1 },
+      ],
+    })
+
+    expect(response.statusCode).toBe(200)
+    expect(placeMock.mock.calls[0][1].lines).toStrictEqual([
+      { kind: 'item', id: 3, quantity: 2 },
+      { kind: 'bundle', id: 4, quantity: 1 },
+    ])
+  })
+
+  it.each([
+    ['no lines', { ...payload, lines: [] }],
+    ['31 lines', { ...payload, lines: Array.from({ length: 31 }, () => line) }],
+    ['a quantity of 0', { ...payload, lines: [{ ...line, quantity: 0 }] }],
+    ['a quantity of 21', { ...payload, lines: [{ ...line, quantity: 21 }] }],
+    ['an unknown kind', { ...payload, lines: [{ ...line, kind: 'drink' }] }],
+    ['no payment method', { ...payload, paymentMethodId: undefined }],
+    ['a note that is too long', { ...payload, note: 'x'.repeat(192) }],
+  ])('should reject %s', async (_name, body) => {
+    const placeMock = vi.spyOn(OrdersRepository.prototype, 'place')
+
+    const response = await create(body)
+
+    expect(response.statusCode).toBe(400)
+    expect(placeMock).not.toHaveBeenCalled()
+  })
+
+  it('should accept 30 lines and a quantity of 20', async () => {
+    const placeMock = vi
+      .spyOn(OrdersRepository.prototype, 'place')
+      .mockResolvedValue({ id: 9 })
+
+    const response = await create({
+      ...payload,
+      lines: Array.from({ length: 30 }, () => ({ ...line, quantity: 20 })),
+    })
+
+    expect(response.statusCode).toBe(200)
+    expect(placeMock).toHaveBeenCalledOnce()
+  })
+
+  it.each([
+    ErrorCodes.orderOutOfStock,
+    ErrorCodes.orderItemUnavailable,
+    ErrorCodes.orderPaymentMethodUnavailable,
+  ])(
+    'should answer with the code %s the repository refuses with',
+    async (code) => {
+      vi.spyOn(OrdersRepository.prototype, 'place').mockRejectedValue(
+        new OrderError(code),
+      )
+
+      const response = await create()
+
+      expect(response.statusCode).toBe(400)
+      expect(response.json().code).toBe(code)
+    },
+  )
+
+  it('should answer 401 without a user', async () => {
+    const placeMock = vi.spyOn(OrdersRepository.prototype, 'place')
+
+    const response = await injectAs(
+      createRoute,
+      { method: 'POST', url: '/tournaments', payload },
+      null,
+    )
+
+    expect(response.statusCode).toBe(401)
+    expect(placeMock).not.toHaveBeenCalled()
+  })
+})

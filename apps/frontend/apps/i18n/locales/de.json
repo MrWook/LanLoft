@@ -637,6 +637,7 @@
         "adminAnnouncements": "Ansagen-Übersicht",
         "adminFeedback": "Feedback",
         "adminGames": "Spiele",
+        "adminOrders": "Bestellungen verwalten",
         "adminOrdersCatalog": "Bestellangebot",
         "adminPermissionGroups": "Berechtigungsgruppen",
         "adminSeating": "Sitzpläne",
@@ -651,6 +652,7 @@
         "gamingTournaments": "Turniere",
         "generalAnnouncements": "Ansagen",
         "generalDownloads": "Downloads",
+        "generalOrders": "Bestellungen",
         "generalPoll": "Abstimmungen",
         "generalRules": "Regeln",
         "generalSeating": "Sitzplan",
@@ -738,7 +740,14 @@
         "seatingPlanActivate": "Einen Sitzplan aktivieren",
         "seatingClear": "Alle Plätze freigeben",
         "ordersCatalogList": "Bestellangebot ansehen",
-        "ordersCatalogEdit": "Bestellangebot bearbeiten"
+        "ordersCatalogEdit": "Bestellangebot bearbeiten",
+        "ordersList": "Eigene Bestellungen ansehen",
+        "ordersCreate": "Bestellen",
+        "ordersUpdate": "Eigene Bestellung stornieren",
+        "ordersAdminList": "Bestellungen ansehen",
+        "ordersAdminUpdate": "Bestellungen bearbeiten (Status, bezahlt, gesperrt)",
+        "ordersAdminRemove": "Bestellungen löschen",
+        "ordersAdminReport": "Bestellauswertung ansehen"
       }
     },
     "ordersAdmin": {
