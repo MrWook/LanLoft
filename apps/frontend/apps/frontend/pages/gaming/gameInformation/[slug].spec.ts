@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, type ComputedRef } from 'vue'
-import { screen } from '@testing-library/vue'
+import { screen, within } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { type DetailsGameInformationPayloadSchema } from '@repo/shared/src/api/gaming/gameInformation/detailsGameInformation.schema'
 import { renderAsyncComponent } from '~~/tests/utils/renderComponent'
@@ -71,6 +71,32 @@ describe('game information details page', () => {
 
     await renderAsyncComponent(GameInformationDetails)
 
+    expect(screen.getByTestId('markdown-view')).toHaveTextContent(
+      'Rip and tear',
+    )
+  })
+
+  it('should head the page with the name of the game and the way back to all games', async () => {
+    mockGameInformation()
+
+    await renderAsyncComponent(GameInformationDetails)
+
+    const header = screen.getByTestId('page-header')
+    expect(
+      within(header).getByRole('heading', { level: 1, name: 'Doom' }),
+    ).toBeInTheDocument()
+    expect(within(header).getByTestId('button-back')).toBeInTheDocument()
+  })
+
+  it('should not repeat the name below the header when the content starts with it', async () => {
+    mockGameInformation(false, {
+      ...details,
+      content: '# Doom\n\nRip and tear',
+    })
+
+    await renderAsyncComponent(GameInformationDetails)
+
+    expect(screen.getAllByRole('heading', { name: 'Doom' })).toHaveLength(1)
     expect(screen.getByTestId('markdown-view')).toHaveTextContent(
       'Rip and tear',
     )

@@ -20,6 +20,14 @@ export default defineI18nConfig(() => {
         weekDay: {
           weekday: 'long',
         },
+        weekDayShort: {
+          weekday: 'short',
+        },
+        dayHeading: {
+          weekday: 'long',
+          day: 'numeric',
+          month: 'long',
+        },
         dateDay: {
           year: 'numeric',
           month: 'numeric',
@@ -36,6 +44,14 @@ export default defineI18nConfig(() => {
       en: {
         weekDay: {
           weekday: 'long',
+        },
+        weekDayShort: {
+          weekday: 'short',
+        },
+        dayHeading: {
+          weekday: 'long',
+          day: 'numeric',
+          month: 'long',
         },
         dateDay: {
           year: 'numeric',

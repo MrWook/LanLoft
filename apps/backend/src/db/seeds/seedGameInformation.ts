@@ -37,7 +37,7 @@ export default async function seedGameInformation(db: MySql2Database) {
         name: 'Battlefield 3 & 4',
         slug: 'battlefield-3',
         content:
-          '# Battlefield 3 & 4\n\n## Custom Master Server Anleitung\n\n1. **Spiel starten:** Dadurch öffnet sich ein CMD-Fenster.\n2. **Serverwahl:** Geben Sie `2` für die Option `Enter Battlelog IP-Address` ein.\n3. **IP-Adresse eingeben:** Tippen Sie die Master Server IP `192.168.3.201` ein.\n4. **Battlelog-Zugang:** Drücken Sie `Enter`. Ihr Standardbrowser öffnet sich und zeigt das Battlelog an.\n5. **Registrierung:** \n   - Klicken Sie auf `Anmelden` und dann auf `Registrieren`.\n   - Geben Sie eine beliebige E-Mail-Adresse und ein einfaches, merkbares Passwort ein.\n   - **Hinweis:** Die E-Mail-Adresse wird nicht verifiziert und es werden keine E-Mails an diese Adresse gesendet.\n',
+          '# Battlefield 3 & 4\n\n## Custom Master Server Anleitung\n\n1. **Spiel starten:** Dadurch öffnet sich ein CMD-Fenster.\n2. **Serverwahl:** Gib `2` für die Option `Enter Battlelog IP-Address` ein.\n3. **IP-Adresse eingeben:** Tippe die Master-Server-IP `192.168.3.201` ein.\n4. **Battlelog-Zugang:** Drücke `Enter`. Dein Standardbrowser öffnet sich und zeigt das Battlelog an.\n5. **Registrierung:** \n   - Klicke auf `Anmelden` und dann auf `Registrieren`.\n   - Gib eine beliebige E-Mail-Adresse und ein einfaches, merkbares Passwort ein.\n   - **Hinweis:** Die E-Mail-Adresse wird nicht verifiziert und es werden keine E-Mails an diese Adresse gesendet.\n',
         language: 'de',
         etiId: 'bf3',
       },
@@ -72,7 +72,7 @@ export default async function seedGameInformation(db: MySql2Database) {
         name: 'Call of Duty 6 Modern Warfare 2',
         slug: 'Call-of-Duty-6-Modern-Warfare-2',
         content:
-          '# Call Of Duty 6 Modern Warfare 2  \n\n\nUm alle Freischaltungen zu haben, einmal im Menü auf Barracks gehen und dort kann man "unlock all" klicken.\nWenn Ihr die Auflösung nicht ändern könnt, weil das Spiel dabei abschmiert, könnt ihr in `YOUR_PATH\\cod6\\local\\players\\iw4x_config.cfg` den Eintrag `seta r_mode "2560x1440"` so editieren wie ihr eure config braucht.\n',
+          '# Call Of Duty 6 Modern Warfare 2  \n\n\nUm alle Freischaltungen zu haben, einmal im Menü auf Barracks gehen und dort kann man "unlock all" klicken.\nWenn ihr die Auflösung nicht ändern könnt, weil das Spiel dabei abschmiert, könnt ihr in `YOUR_PATH\\cod6\\local\\players\\iw4x_config.cfg` den Eintrag `seta r_mode "2560x1440"` so editieren wie ihr eure config braucht.\n',
         language: 'de',
         etiId: 'cod6',
       },
@@ -107,7 +107,7 @@ export default async function seedGameInformation(db: MySql2Database) {
         name: 'Worms World Party',
         slug: 'worm-world-party',
         content:
-          '# Worms World Party\n\n Wenn das Rendering kaputt ist, deaktivieren Sie die Vollbildoptimierungen für die exe',
+          '# Worms World Party\n\n Wenn das Rendering kaputt ist, deaktiviere die Vollbildoptimierungen für die exe',
         language: 'de',
         etiId: 'worms',
       },

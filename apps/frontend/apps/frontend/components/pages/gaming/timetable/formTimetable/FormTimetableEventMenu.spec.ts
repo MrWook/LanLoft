@@ -39,6 +39,26 @@ const openMenu = async () => {
 }
 
 describe('FormTimetableEventMenu', () => {
+  it.each([
+    ['running', 'pages.timetable.legend.running'],
+    ['past', 'pages.timetable.legend.past'],
+  ] as const)('should name the status %s next to the time', (status, text) => {
+    renderMenu({ status })
+
+    expect(screen.getByTestId('timetable-event-status')).toHaveTextContent(text)
+  })
+
+  it.each([['upcoming' as const], [undefined]])(
+    'should not name the status %s, the usual case',
+    (status) => {
+      renderMenu({ status })
+
+      expect(
+        screen.queryByTestId('timetable-event-status'),
+      ).not.toBeInTheDocument()
+    },
+  )
+
   it('should render the title, time and content of the event', () => {
     renderMenu()
 

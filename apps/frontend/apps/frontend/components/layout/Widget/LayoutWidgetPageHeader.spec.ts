@@ -25,6 +25,22 @@ describe('LayoutWidgetPageHeader', () => {
     )
   })
 
+  it.each([
+    ['', 1],
+    ['/general/rules', 2],
+  ])(
+    'should make the title a heading of the level that fits a show more link of "%s": %i',
+    (showMoreLink, level) => {
+      renderComponent(LayoutWidgetPageHeader, {
+        props: { name: 'rules', showMoreLink },
+      })
+
+      expect(screen.getByRole('heading', { level })).toHaveTextContent(
+        'pages.rules.header',
+      )
+    },
+  )
+
   it('should hide the content without header content', () => {
     renderComponent(LayoutWidgetPageHeader, { props: { name: 'rules' } })
 
@@ -96,5 +112,17 @@ describe('LayoutWidgetPageHeader', () => {
     })
 
     expect(screen.getByRole('button', { name: 'Export' })).toBeInTheDocument()
+  })
+
+  it('should show the prepend slot in front of the title', () => {
+    renderComponent(LayoutWidgetPageHeader, {
+      props: { name: 'rules' },
+      slots: { prepend: '<button>Back</button>' },
+    })
+
+    const back = screen.getByRole('button', { name: 'Back' })
+    expect(
+      back.compareDocumentPosition(screen.getByTestId('page-header-title')),
+    ).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
   })
 })

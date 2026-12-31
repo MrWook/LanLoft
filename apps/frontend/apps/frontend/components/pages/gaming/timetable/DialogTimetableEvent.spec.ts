@@ -180,6 +180,17 @@ describe('DialogTimetableEvent', () => {
     expect(view.emitted('update:modelValue')).toEqual([[false]])
   })
 
+  it('should be titled for editing in edit mode', async () => {
+    renderDialog(event)
+
+    expect(
+      await screen.findByText('pages.timetable.dialog.editHeader'),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByText('pages.timetable.dialog.header'),
+    ).not.toBeInTheDocument()
+  })
+
   it('should fill the form with the event to edit', () => {
     mockTimetable()
 

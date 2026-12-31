@@ -29,7 +29,6 @@ test('sidebar navigates to the rules page', async ({ page }) => {
 
   const sidebar = page.getByTestId('layout-sidebar')
   await expect(sidebar).toBeVisible()
-  await sidebar.getByText(de.menu.general.title, { exact: true }).click()
   await sidebar.getByText(de.menu.general.rules, { exact: true }).click()
 
   await expect(page).toHaveURL('/general/rules')

@@ -49,6 +49,26 @@ describe('feedback page', () => {
     })
   })
 
+  it.each([
+    ['without pagination when it fits on one page', feedback, false],
+    [
+      'with pagination when it needs more pages',
+      Array.from({ length: 11 }, (_, index) => ({
+        ...feedback[0],
+        id: index + 1,
+      })),
+      true,
+    ],
+  ])('should show the feedback %s', async (_, list, hasPagination) => {
+    vi.mocked(useApiCall).mockResolvedValue(list)
+
+    await renderAsyncComponent(Feedback)
+
+    expect(document.querySelector('.v-data-table-footer') !== null).toBe(
+      hasPagination,
+    )
+  })
+
   it('should label the columns, with the message last', async () => {
     vi.mocked(useApiCall).mockResolvedValue(feedback)
 

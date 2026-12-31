@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import { apiUrl, removeLeftovers } from '../../support/api'
 import de from '../../support/i18n'
 import { waitForHydration } from '../../support/nuxt'
@@ -16,6 +16,9 @@ const gamedigId = 'counterstrike2'
 // The home page shows the first servers only, see pages/index.vue
 const previewedServers = 4
 let ip: string
+// The cards of the servers only, the delete confirmation names the address as well
+const serverCards = (page: Page) =>
+  page.getByTestId('layout-widget-grid').getByTestId('layout-widget')
 
 test.beforeEach(() => {
   // the address identifies the server of this test on the shared server list
@@ -50,9 +53,7 @@ test('admin adds a custom game server, changes its port and deletes it again', a
   await expect(page.getByTestId('toast')).toContainText(
     de.server.API_POST_SUCCEED,
   )
-  const server = page
-    .getByTestId('layout-widget')
-    .filter({ hasText: `${ip}:27015` })
+  const server = serverCards(page).filter({ hasText: `${ip}:27015` })
   await expect(server.getByTestId('widget-header-text')).toHaveText(game)
 
   await server.getByTestId('copy-to-clipboard').click()
@@ -69,9 +70,7 @@ test('admin adds a custom game server, changes its port and deletes it again', a
     de.server.API_PUT_SUCCEED,
   )
   await expect(server).toBeHidden()
-  const editedServer = page
-    .getByTestId('layout-widget')
-    .filter({ hasText: `${ip}:27016` })
+  const editedServer = serverCards(page).filter({ hasText: `${ip}:27016` })
   await expect(editedServer.getByTestId('widget-header-text')).toHaveText(game)
 
   await editedServer.getByTestId('button-delete').click()

@@ -42,7 +42,7 @@ describe('ImageWithFallback', () => {
 
     expect(await findImage('Doom')).toHaveAttribute('src', '/games/doom.png')
     expect(
-      screen.queryByRole('img', { name: 'Image not available' }),
+      screen.queryByRole('img', { name: 'imageNotAvailable' }),
     ).not.toBeInTheDocument()
   })
 
@@ -54,12 +54,42 @@ describe('ImageWithFallback', () => {
     await fireEvent.error(await findImage('Missing'))
 
     expect(
-      screen.getByRole('img', { name: 'Image not available' }),
+      screen.getByRole('img', { name: 'imageNotAvailable' }),
     ).toBeInTheDocument()
-    expect(await findImage('Image not available')).toHaveAttribute(
+    expect(await findImage('imageNotAvailable')).toHaveAttribute(
       'src',
       '/image-not-found.png',
     )
+  })
+
+  it('should name the missing image in the alt of the fallback', async () => {
+    renderComponent(ImageWithFallback, {
+      attrs: { src: '/games/missing.png', alt: 'Missing' },
+      global: {
+        mocks: {
+          $t: (key: string, params: { name: string }) =>
+            `${key} ${params.name}`,
+        },
+      },
+    })
+
+    await fireEvent.error(await findImage('Missing'))
+
+    expect(await findImage('imageNotAvailable Missing')).toBeInTheDocument()
+  })
+
+  it('should keep the fallback of a decorative image decorative', async () => {
+    renderComponent(ImageWithFallback, {
+      attrs: { src: '/games/missing.png', alt: '' },
+    })
+
+    await fireEvent.error(await findImage(''))
+
+    await waitFor(() => {
+      expect(
+        document.querySelector('img[src="/image-not-found.png"]'),
+      ).toHaveAttribute('alt', '')
+    })
   })
 
   it('should take the fallback image from the runtime config', async () => {
@@ -70,7 +100,7 @@ describe('ImageWithFallback', () => {
 
     await fireEvent.error(await findImage('Missing'))
 
-    expect(await findImage('Image not available')).toHaveAttribute(
+    expect(await findImage('imageNotAvailable')).toHaveAttribute(
       'src',
       '/custom-fallback.png',
     )

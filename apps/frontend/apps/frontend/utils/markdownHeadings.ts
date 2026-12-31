@@ -47,3 +47,33 @@ export function markdownSections(
     sections,
   }
 }
+
+const htmlEntities: Record<string, string> = {
+  '&amp;': '&',
+  '&lt;': '<',
+  '&gt;': '>',
+  '&quot;': '"',
+  '&#39;': "'",
+}
+
+// the text of the html of a heading, to compare it with a plain title
+const headingText = (html: string) => {
+  return html
+    .replace(/<[^>]*>/g, '')
+    .replace(/&(?:amp|lt|gt|quot|#39);/g, (entity) => htmlEntities[entity])
+    .trim()
+    .toLowerCase()
+}
+
+// Drops the heading the html of markdownFactory starts with when it only repeats the title shown above it,
+// e.g. the "# FAQ" of the FAQ or the name of a game below the page header. Any other first heading stays.
+export function withoutTitle(html: string, title: string): string {
+  const leadingHeading = /^\s*<h1 id="[^"]*">([\s\S]*?)<\/h1>\s*/.exec(html)
+  if (
+    !leadingHeading ||
+    headingText(leadingHeading[1]) !== title.trim().toLowerCase()
+  ) {
+    return html
+  }
+  return html.slice(leadingHeading[0].length)
+}

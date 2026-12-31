@@ -114,7 +114,12 @@
                 <div class="text-h6 text-grey-lighten-1">
                   {{ $t('pages.gaming.server.noServers') }}
                 </div>
-                <div class="text-body-2 text-grey-lighten-1 mt-2">
+                <!-- only those who can add a server can act on it -->
+                <div
+                  v-if="$gameServers.isAllowedToAdd.value && !isPreview"
+                  class="text-body-2 text-grey-lighten-1 mt-2"
+                  data-testid="server-add-hint"
+                >
                   {{ $t('pages.gaming.server.noServersSubtext') }}
                 </div>
               </VCol>
@@ -233,8 +238,9 @@ const onConfirmRemove = async (server: ListGameServerEntry) => {
   font-weight: 500;
 }
 
-// Offline servers step back, so that the running ones are found at a glance
-.server--offline {
-  opacity: 0.6;
+// Offline servers step back, so that the running ones are found at a glance,
+// through their address only: fading the whole card made its text too faint to read
+.server--offline .server-address {
+  color: rgba(var(--v-theme-on-surface), var(--v-medium-emphasis-opacity));
 }
 </style>

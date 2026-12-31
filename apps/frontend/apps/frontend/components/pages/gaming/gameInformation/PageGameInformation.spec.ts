@@ -189,13 +189,12 @@ describe('PageGameInformation', () => {
     ).not.toBeNull()
   })
 
-  it('should navigate to the details of a clicked game', async () => {
+  it('should link the name of a game to its details, so the keyboard reaches it', async () => {
     mockGameInformation()
     await renderPage()
 
-    await userEvent.click(screen.getByText('Minecraft'))
-
-    expect(navigateTo).toHaveBeenCalledExactlyOnceWith(
+    expect(screen.getByRole('link', { name: 'Minecraft' })).toHaveAttribute(
+      'href',
       '/gaming/gameInformation/minecraft',
     )
   })
@@ -204,14 +203,14 @@ describe('PageGameInformation', () => {
     ['isAllowedToUpdate', 'button-edit'],
     ['isAllowedToDelete', 'button-delete'],
   ] as const)(
-    'should not navigate when clicking the button shown by %s',
+    'should keep the button shown by %s out of the link',
     async (permission, testId) => {
       mockGameInformation({ [permission]: true })
       await renderPage()
 
-      await userEvent.click(within(getRow('Minecraft')).getByTestId(testId))
+      const button = within(getRow('Minecraft')).getByTestId(testId)
 
-      expect(navigateTo).not.toHaveBeenCalled()
+      expect(button.closest('a')).toBeNull()
     },
   )
 

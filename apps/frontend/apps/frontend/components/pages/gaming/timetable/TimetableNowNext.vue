@@ -1,0 +1,73 @@
+<template>
+  <VRow>
+    <VCol cols="12">
+      <LayoutWidgetPageHeader
+        name="timetable"
+        :title="$t('pages.timetable.nowNext')"
+        :show-more-link="showMoreLink"
+      />
+    </VCol>
+    <VCol cols="12">
+      <LayoutWidgetList
+        v-if="shownEvents.length"
+        :items="shownEvents"
+        item-key="id"
+      >
+        <template #default="{ item: event }">
+          <TimetableAgendaEntry :event="event" :show-day="!isToday(event)" />
+        </template>
+      </LayoutWidgetList>
+      <LayoutWidget v-else :enable-header="false">
+        <template #widget-content>
+          <p class="text-medium-emphasis" data-testid="timetable-nothing-next">
+            {{ $t('pages.timetable.nothingNext') }}
+          </p>
+        </template>
+      </LayoutWidget>
+    </VCol>
+  </VRow>
+</template>
+
+<script lang="ts" setup>
+import { isSameDay } from 'date-fns'
+import LayoutWidgetList from '~/components/layout/Widget/LayoutWidgetList.vue'
+import TimetableAgendaEntry from '~/components/pages/gaming/timetable/TimetableAgendaEntry.vue'
+import toTimetableEvent from '~/components/pages/gaming/timetable/toTimetableEvent'
+import type { TimetableEvent } from '~/components/pages/gaming/timetable/formTimetable/formTimetable.props'
+import useTimetable from '~/composables/pages/gaming/useTimetable'
+import pollInterval from '~/utils/pollInterval'
+
+interface Props {
+  showMoreLink?: string
+  // how many of the running and next events are shown
+  maxEntries?: number
+}
+
+const props = withDefaults(defineProps<Props>(), {
+  showMoreLink: '',
+  maxEntries: 3,
+})
+
+const $timetable = useTimetable()
+const { data, refresh } = await useAsyncData('timetable-now-next', async () => {
+  return await $timetable.apiList()
+})
+useTimeoutPoll(refresh, pollInterval)
+
+// What is running right now first, then what comes next, without the past.
+// The status is taken on every reload, so an event moves on from next to now.
+const shownEvents = computed(() => {
+  const events = (data.value ?? [])
+    .map((entry) =>
+      toTimetableEvent(entry, { editable: false, deletable: false }),
+    )
+    .sort((eventA, eventB) => eventA.start.getTime() - eventB.start.getTime())
+  const running = events.filter((event) => event.status === 'running')
+  const upcoming = events.filter((event) => event.status === 'upcoming')
+  return [...running, ...upcoming].slice(0, props.maxEntries)
+})
+
+const isToday = (event: TimetableEvent) => {
+  return isSameDay(event.start, new Date())
+}
+</script>

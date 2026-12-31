@@ -149,6 +149,17 @@ describe('DialogUser', () => {
     )
   })
 
+  it('should be titled for editing in edit mode', async () => {
+    renderComponent(DialogUser, { props: { modelValue: true, data: user } })
+
+    expect(
+      await screen.findByText('pages.users.dialog.editHeader'),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByText('pages.users.dialog.header'),
+    ).not.toBeInTheDocument()
+  })
+
   it('should prefill the form without the password in edit mode', async () => {
     renderComponent(DialogUser, { props: { modelValue: true, data: user } })
 

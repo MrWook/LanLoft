@@ -9,7 +9,8 @@
             @click="onUpdateData"
           >
             <VIcon :icon="mdiRefresh" />
-            <span>{{ $t('update') }}</span>
+            <!-- names what is updated, a bare "update" reads like reloading the table -->
+            <span>{{ $t('pages.gamesAdmin.updateData.title') }}</span>
           </VBtn>
         </template>
       </LayoutWidgetPageHeader>
@@ -17,7 +18,7 @@
 
     <!-- Games Table -->
     <VCol cols="12" class="entry-row">
-      <AdminGamesFilter v-model="filter" />
+      <AdminGamesFilter v-model="filter" class="mb-4" />
       <VDataTable
         v-model="selectedGames"
         :headers="headers"
@@ -28,6 +29,12 @@
         show-select
         @update:model-value="onSelectionChange"
       >
+        <!-- a merge takes exactly two games, selecting all of them is never what is meant -->
+        <template #[`header.data-table-select`]>
+          <span class="d-sr-only">
+            {{ $i18n.t('pages.gamesAdmin.select') }}
+          </span>
+        </template>
         <!-- Action bar, shown without a selection as well so the checkboxes have a visible purpose -->
         <template #top>
           <div class="merge-bar" data-testid="games-merge-bar">
@@ -39,8 +46,8 @@
                   })
                 }}
               </div>
-              <div class="text-medium-emphasis">
-                {{ $i18n.t('pages.gamesAdmin.mergeHint') }}
+              <div class="text-medium-emphasis" data-testid="games-merge-hint">
+                {{ $i18n.t(mergeHint) }}
               </div>
             </div>
             <VBtn
@@ -144,6 +151,13 @@ const canMergeSelected = computed(() => {
   if (!game1 || !game2) return false
 
   return $games.canMergeGames(game1, game2)
+})
+// says why two selected games cannot be merged, instead of only disabling the button
+const mergeHint = computed(() => {
+  if (selectedGames.value.length === maxSelection && !canMergeSelected.value) {
+    return 'pages.gamesAdmin.cannotMerge'
+  }
+  return 'pages.gamesAdmin.mergeHint'
 })
 const isMergeEnabled = computed(() => {
   return canMergeSelected.value && $games.isAllowedToMerge.value

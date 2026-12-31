@@ -26,9 +26,7 @@ test('feedback sent by an anonymous visitor is listed on the feedback page', asy
   await dialog.getByLabel(de.feedback.feedback).fill(feedback)
   await dialog.getByRole('button', { name: de.form.submit }).click()
 
-  await expect(visitor.getByTestId('toast')).toContainText(
-    de.server.API_POST_SUCCEED,
-  )
+  await expect(visitor.getByTestId('toast')).toContainText(de.feedback.success)
   await expect(dialog).toBeHidden()
   await visitorContext.close()
 

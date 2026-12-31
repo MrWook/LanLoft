@@ -18,6 +18,34 @@ describe('DialogEditAdd', () => {
     expect(screen.getByText('Rule form')).toBeInTheDocument()
   })
 
+  it('should show the edit title while editing', async () => {
+    renderComponent(DialogEditAdd, {
+      props: {
+        modelValue: true,
+        title: 'Add rule',
+        editTitle: 'Edit rule',
+        isEdit: true,
+      },
+    })
+
+    expect(await screen.findByText('Edit rule')).toBeInTheDocument()
+    expect(screen.queryByText('Add rule')).not.toBeInTheDocument()
+  })
+
+  it.each([
+    [false, 'Edit rule'],
+    [true, undefined],
+  ])(
+    'should show the title with isEdit %s and the edit title %s',
+    async (isEdit, editTitle) => {
+      renderComponent(DialogEditAdd, {
+        props: { modelValue: true, title: 'Add rule', editTitle, isEdit },
+      })
+
+      expect(await screen.findByText('Add rule')).toBeInTheDocument()
+    },
+  )
+
   it.each([
     [false, 'form.submit', 'save'],
     [true, 'form.edit', 'edit'],

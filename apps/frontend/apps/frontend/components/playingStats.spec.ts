@@ -54,10 +54,16 @@ const renderStats = (
     props,
     global: {
       stubs: { ImageWithFallback },
-      // shows the number a pluralized translation is chosen by
+      // shows the number a pluralized translation is chosen by, or the values put into it
       mocks: {
-        $t: (key: string, plural?: number) =>
-          plural === undefined ? key : `${key}(${plural})`,
+        $t: (key: string, param?: number | Record<string, unknown>) => {
+          if (param === undefined) {
+            return key
+          }
+          const values =
+            typeof param === 'number' ? param : Object.values(param).join()
+          return `${key}(${values})`
+        },
       },
     },
   })
@@ -84,6 +90,46 @@ describe('playingStats', () => {
     expect(getGameRow('Minecraft')).toHaveTextContent(
       'pages.gaming.playing.players(1)',
     )
+  })
+
+  it('should only render the first games when maxEntries is set, with their share of all players', async () => {
+    mockPlaying()
+
+    await renderStats({ maxEntries: 1 })
+
+    expect(screen.queryByText('Minecraft')).not.toBeInTheDocument()
+    expect(
+      getGameRow('Counter-Strike 2').querySelector('[role="progressbar"]'),
+    ).toHaveAttribute('aria-valuenow', '75')
+  })
+
+  it('should name the share of all players next to the bar and on it', async () => {
+    mockPlaying()
+
+    await renderStats()
+
+    const row = getGameRow('Counter-Strike 2')
+    expect(row.querySelector('[data-testid="player-share"]')).toHaveTextContent(
+      'pages.gaming.playing.sharePercent(75)',
+    )
+    expect(row.querySelector('[role="progressbar"]')).toHaveAttribute(
+      'aria-label',
+      'pages.gaming.playing.share(75)',
+    )
+  })
+
+  it('should round the share to whole percent', async () => {
+    const $playing = mockPlaying()
+    $playing.apiList.mockResolvedValue([
+      playing[0],
+      { ...playing[1], playerAmount: 6 },
+    ])
+
+    await renderStats()
+
+    expect(
+      getGameRow('Counter-Strike 2').querySelector('[role="progressbar"]'),
+    ).toHaveAttribute('aria-valuenow', '33')
   })
 
   it('should render the eti image of each game', async () => {

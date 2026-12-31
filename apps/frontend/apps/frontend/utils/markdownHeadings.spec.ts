@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import markdownFactory from './markdownFactory'
-import markdownHeadings, { markdownSections } from './markdownHeadings'
+import markdownHeadings, {
+  markdownSections,
+  withoutTitle,
+} from './markdownHeadings'
 
 const render = markdownFactory('http://api.test')
 
@@ -70,5 +73,32 @@ describe('markdownSections', () => {
     const html = render('## Why?\nBecause')
 
     expect(markdownSections(html, 2).intro).toBe('')
+  })
+})
+
+describe('withoutTitle', () => {
+  it('should drop the first heading when it repeats the title', () => {
+    const html = render('#FAQ\n\nAsk us\n\n## Is there wifi?\nNo')
+
+    expect(withoutTitle(html, 'FAQ')).toBe(
+      render('Ask us\n\n## Is there wifi?\nNo'),
+    )
+  })
+
+  it('should compare the text of the heading, whatever its case or escaping', () => {
+    const html = render('# c&c *Generals*\n\nInstall it')
+
+    expect(withoutTitle(html, 'C&C Generals ')).toBe(render('Install it'))
+  })
+
+  it.each([
+    ['another first heading', '# Welcome\n\nAsk us'],
+    ['a heading below some text', 'Ask us\n\n# FAQ'],
+    ['a second level heading', '## FAQ\n\nAsk us'],
+    ['no heading', 'Ask us'],
+  ])('should keep the html with %s', (_, markdown) => {
+    const html = render(markdown)
+
+    expect(withoutTitle(html, 'FAQ')).toBe(html)
   })
 })

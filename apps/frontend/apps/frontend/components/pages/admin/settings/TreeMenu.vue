@@ -1,8 +1,11 @@
 <template>
   <VCol cols="12">
-    <h4>
+    <h3 class="text-subtitle-1 font-weight-medium">
       {{ $t('pages.settings.menuSelection') }}
-    </h4>
+    </h3>
+    <p class="text-body-2 text-medium-emphasis" data-testid="tree-menu-hint">
+      {{ $t('pages.settings.menuSelectionHint') }}
+    </p>
     <VTreeview
       v-model:selected="selectedMenuEntries"
       selectable

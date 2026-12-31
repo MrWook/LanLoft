@@ -50,6 +50,14 @@ describe('settings page', () => {
     expect(useHead).toHaveBeenCalledWith({ title: 'menu.admin.settings' })
   })
 
+  it('should head the page like the other pages', async () => {
+    await renderPage()
+
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
+      'pages.settings.header',
+    )
+  })
+
   it('should show the current settings', async () => {
     await renderPage()
 

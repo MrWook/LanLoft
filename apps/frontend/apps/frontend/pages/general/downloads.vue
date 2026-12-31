@@ -36,7 +36,9 @@
                 data-testid="download-image-link"
                 target="_blank"
               >
+                <!-- the link around it names the download -->
                 <ImageWithFallback
+                  alt=""
                   max-height="230"
                   height="230"
                   contain

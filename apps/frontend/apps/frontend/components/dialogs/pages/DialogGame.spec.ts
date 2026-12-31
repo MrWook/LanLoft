@@ -163,6 +163,21 @@ describe('DialogGame', () => {
     )
   })
 
+  it('should be titled for editing in edit mode', async () => {
+    apiDetail.mockResolvedValue(details)
+
+    renderComponent(DialogGame, {
+      props: { modelValue: true, data: listEntry },
+    })
+
+    expect(
+      await screen.findByText('pages.games.dialog.editHeader'),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByText('pages.games.dialog.header'),
+    ).not.toBeInTheDocument()
+  })
+
   it('should load the details and prefill the form in edit mode', async () => {
     useSettings().settings.value.config.language = Language.EN
     apiDetail.mockResolvedValue({ ...details, language: 'en' })

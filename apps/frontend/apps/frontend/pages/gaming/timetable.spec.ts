@@ -152,9 +152,35 @@ const mockTimetable = (permissions: Permissions = {}) => {
   return $timetable
 }
 
+// The list shown instead of the calendar on narrow screens
+const TimetableAgenda = defineComponent({
+  props: {
+    events: { type: Array as PropType<TimetableEvent[]>, required: true },
+  },
+  emits: ['edit', 'delete'],
+  setup: (props, { emit }) => {
+    return () =>
+      h(
+        'div',
+        { 'data-testid': 'agenda' },
+        props.events.map((event) =>
+          h(
+            'button',
+            {
+              onClick: () => {
+                emit('edit', event)
+              },
+            },
+            `agenda edit ${event.title}`,
+          ),
+        ),
+      )
+  },
+})
+
 const renderPage = () =>
   renderAsyncComponent(Timetable, {
-    global: { stubs: { FormTimetable, DialogTimetableEvent } },
+    global: { stubs: { FormTimetable, TimetableAgenda, DialogTimetableEvent } },
   })
 
 type ShownEvent = Omit<TimetableEvent, 'start' | 'end'> & {
@@ -212,6 +238,7 @@ describe('timetable page', () => {
         deletable: false,
         editable: false,
         color: 'grey-darken-3',
+        status: 'past',
         timed: true,
       },
       expect.objectContaining({ id: 2, content: 'Bring a team' }),
@@ -229,6 +256,18 @@ describe('timetable page', () => {
     await renderPage()
 
     expect(shownEvent(id)?.color).toBe(color)
+  })
+
+  it.each([
+    [1, 'past'],
+    [2, 'running'],
+    [3, 'upcoming'],
+  ])('should hand event %s its status %s', async (id, status) => {
+    mockTimetable()
+
+    await renderPage()
+
+    expect(shownEvent(id)?.status).toBe(status)
   })
 
   it.each([
@@ -351,8 +390,37 @@ describe('timetable page', () => {
       deletable: false,
       editable: false,
       color: 'cyan-darken-4',
+      status: 'upcoming',
       timed: true,
     })
+  })
+
+  it('should show the calendar from the md breakpoint on and the list below it', async () => {
+    mockTimetable()
+
+    await renderPage()
+
+    expect(screen.getByTestId('timetable-calendar')).toHaveClass(
+      'd-none',
+      'd-md-block',
+    )
+    expect(screen.getByTestId('timetable-list')).toHaveClass('d-md-none')
+    expect(screen.getByTestId('timetable-list')).toContainElement(
+      screen.getByTestId('agenda'),
+    )
+  })
+
+  it('should open the dialog with the event to edit from the list as well', async () => {
+    mockTimetable({ isAllowedToUpdate: true })
+    await renderPage()
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'agenda edit CS2 Tournament' }),
+    )
+
+    expect(JSON.parse(screen.getByTestId('dialog-data').textContent)).toEqual(
+      entries[1],
+    )
   })
 
   it('should open the dialog with the event to edit', async () => {
@@ -384,6 +452,23 @@ describe('timetable page', () => {
       end: '2026-10-16T17:00:00.000Z',
     })
     expect(shownEvents()).toHaveLength(3)
+  })
+
+  it('should give an edited event the status of its new times', async () => {
+    mockTimetable({ isAllowedToUpdate: true })
+    await renderPage()
+    expect(shownEvent(2)?.status).toBe('running')
+    await userEvent.click(
+      screen.getByRole('button', { name: 'edit CS2 Tournament' }),
+    )
+
+    // moved to 15:00, after now
+    await userEvent.click(screen.getByRole('button', { name: 'dialog edit' }))
+
+    expect(shownEvent(2)).toMatchObject({
+      status: 'upcoming',
+      color: 'cyan-darken-4',
+    })
   })
 
   it('should name the event in the delete confirmation', async () => {

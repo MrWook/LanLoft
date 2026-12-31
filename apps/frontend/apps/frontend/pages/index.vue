@@ -1,6 +1,10 @@
 <template>
   <!-- separated by space only, each section starts with its own header -->
   <div class="home-sections">
+    <!-- the sections head themselves, the page needs its own title for screen readers -->
+    <h1 class="d-sr-only" data-testid="home-title">
+      {{ $settings.settings.value.config.name }}
+    </h1>
     <section
       v-for="element in activeElements"
       :key="element.props.showMoreLink"
@@ -32,6 +36,9 @@ const PageRules = defineAsyncComponent(
 const PlayingStats = defineAsyncComponent(
   () => import('~/components/playingStats.vue'),
 )
+const TimetableNowNext = defineAsyncComponent(
+  () => import('~/components/pages/gaming/timetable/TimetableNowNext.vue'),
+)
 
 const $settings = useSettings()
 
@@ -39,12 +46,22 @@ const checkIsPageActive = (path: string) => {
   return $settings.isPageActive(path, $settings.settings.value.menu)
 }
 
+// what is happening right now first, the question the home page answers
 const elements = [
+  {
+    name: 'nowNext',
+    component: TimetableNowNext,
+    props: {
+      showMoreLink: '/gaming/timetable',
+      maxEntries: 3,
+    },
+  },
   {
     name: 'playing',
     component: PlayingStats,
     props: {
       showMoreLink: '/gaming/playing',
+      maxEntries: 4,
     },
   },
   {

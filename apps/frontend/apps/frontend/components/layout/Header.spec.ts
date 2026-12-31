@@ -81,4 +81,14 @@ describe('Header', () => {
     expect(header.querySelector('dialog-login-stub')).not.toBeNull()
     expect(header.querySelector('dialog-feedback-stub')).not.toBeNull()
   })
+
+  it('should show the login after the feedback, where the logout is once logged in', () => {
+    renderHeader()
+
+    const header = screen.getByTestId('layout-header')
+    const stubs = [
+      ...header.querySelectorAll('dialog-feedback-stub, dialog-login-stub'),
+    ].map((stub) => stub.tagName.toLowerCase())
+    expect(stubs).toEqual(['dialog-feedback-stub', 'dialog-login-stub'])
+  })
 })

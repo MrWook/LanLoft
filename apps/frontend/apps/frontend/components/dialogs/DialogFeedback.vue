@@ -6,8 +6,9 @@
     @save="save"
   >
     <template #activator="props">
+      <!-- only the icon on phones, where the text pushed the app bar wider than the screen -->
       <VBtn v-bind="props">
-        <span class="mr-3">
+        <span class="feedback-text mr-3" data-testid="feedback-button-text">
           {{ $t('feedback.feedback') }}
         </span>
         <VIcon :icon="mdiComment" />
@@ -60,10 +61,15 @@ const resetForm = () => {
 }
 
 const save = async () => {
-  const result = await useApiCall('/admin/feedback', {
-    method: 'post',
-    body: model.value,
-  })
+  // thanks for the feedback instead of the generic "adding was successful"
+  const result = await useApiCall(
+    '/admin/feedback',
+    {
+      method: 'post',
+      body: model.value,
+    },
+    'feedback',
+  )
 
   if (result) {
     resetForm()
@@ -71,3 +77,17 @@ const save = async () => {
   }
 }
 </script>
+
+<style lang="scss" scoped>
+// below the sm breakpoint of Vuetify the text is only read out, it stays the name of the button
+@media (max-width: 599.98px) {
+  .feedback-text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+</style>

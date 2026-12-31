@@ -1,11 +1,11 @@
 {
-  "home": "home",
+  "home": "Home",
   "form": {
     "cancel": "Cancel",
-    "save": "save",
-    "submit": "submit",
+    "save": "Save",
+    "submit": "Submit",
     "delete": "Delete",
-    "edit": "Edit",
+    "edit": "Save",
     "close": "Close",
     "validation": {
       "ipRequired": "IP address is required",
@@ -14,9 +14,6 @@
       "gameRequired": "Game selection is required"
     }
   },
-  "table": {
-    "filter": "Filter"
-  },
   "pages": {
     "markdown": {
       "update": "Update entry"
@@ -24,6 +21,7 @@
     "timetable": {
       "dialog": {
         "header": "Add event",
+        "editHeader": "Edit event",
         "title": "Event name",
         "details": "Details",
         "startDay": "Start day",
@@ -36,7 +34,10 @@
         "upcoming": "Upcoming",
         "running": "In progress",
         "past": "Finished"
-      }
+      },
+      "empty": "No events have been added yet.",
+      "nowNext": "Now & next",
+      "nothingNext": "Nothing is running and nothing else is coming up."
     },
     "downloads": {
       "header": "Downloads",
@@ -56,15 +57,17 @@
       "header": "Rules",
       "dialog": {
         "header": "Add rule",
+        "editHeader": "Edit rule",
         "text": "Rule",
         "language": "Language"
       }
     },
     "games": {
-      "header": "Game informationen",
+      "header": "Game information",
       "text": "Here you can find additional information about the games to play them successfully on the LAN. If you have a game that requires additional effort, please contact one of the organisers.",
       "dialog": {
-        "header": "Add Game",
+        "header": "Add game",
+        "editHeader": "Edit game",
         "name": "Game name",
         "content": "Content",
         "language": "Language",
@@ -74,10 +77,12 @@
     },
     "gamesAdmin": {
       "header": "Games",
-      "search": "Search",
+      "search": "Search games",
       "selected": "{count} selected",
       "clearSelection": "Clear selection",
+      "select": "Selection",
       "mergeHint": "Select two games to merge them: one with only a GameDig ID and one with only an ETI ID.",
+      "cannotMerge": "These two games cannot be merged: one needs only a GameDig ID, the other only an ETI ID.",
       "table": {
         "name": "Name",
         "gamedigId": "GameDig ID",
@@ -103,20 +108,20 @@
       }
     },
     "server": {
-      "header": "Available Server",
+      "header": "Game servers",
       "dialog": {
-        "header": "Add Server",
-        "name": "Type servername",
-        "nameSelect": "Select servername",
-        "ip": "IP-address",
+        "header": "Add server",
+        "name": "Enter server name",
+        "nameSelect": "Select server name",
+        "ip": "IP address",
         "port": "Port",
         "customServer": "Game not in list"
       },
-      "nameView": "Servername",
+      "nameView": "Server name",
       "player": "Player",
       "map": "Map",
       "serverOffline": "Server information could not be fetched.",
-      "serverInfoMissing": "There are no more server information."
+      "serverInfoMissing": "No further server information available."
     },
     "poll": {
       "header": "Poll",
@@ -137,18 +142,20 @@
       }
     },
     "playing": {
-      "header": "Currently played",
+      "header": "Now playing",
       "list": "Player:"
     },
     "gaming": {
       "playing": {
         "noGames": "No games are currently being played",
-        "players": "{n} player | {n} players"
+        "players": "{n} player | {n} players",
+        "share": "{percent}% of all players",
+        "sharePercent": "{percent}%"
       },
       "server": {
-        "addServer": "Add Server",
-        "noServers": "No game servers configured",
-        "noServersSubtext": "Click 'Add Server' to create your first game server",
+        "addServer": "Add server",
+        "noServers": "No game servers added yet",
+        "noServersSubtext": "Add the first game server with “Add”.",
         "description": "Manage and monitor your game servers",
         "dialog": {
           "addTitle": "Add Game Server",
@@ -185,7 +192,7 @@
         }
       },
       "games": {
-        "noGames": "No games are currently being played"
+        "noGames": "There is no game information yet."
       }
     },
     "feedback": {
@@ -199,17 +206,19 @@
     },
     "settings": {
       "header": "Settings",
-      "lanPartyStart": "Lan-party start",
-      "lanPartyEnd": "Lan-party end",
+      "general": "General",
+      "lanPartyStart": "LAN party start",
+      "lanPartyEnd": "LAN party end",
       "language": "Language",
       "name": "Name",
       "menuSelection": "Menu selection",
+      "menuSelectionHint": "Only the selected pages appear in the menu and on the home page.",
       "exportDatabase": "Export database",
       "exportDatabaseHeader": "Database",
       "exportDatabaseDescription": "Downloads the whole database as an SQL dump, for example as a backup before an update."
     },
     "users": {
-      "header": "User",
+      "header": "Users",
       "table": {
         "username": "Username",
         "status": "Status",
@@ -218,6 +227,7 @@
       },
       "dialog": {
         "header": "Add user",
+        "editHeader": "Edit user",
         "username": "Username",
         "status": "Status",
         "permissionGroupId": "Permission group",
@@ -232,69 +242,70 @@
     }
   },
   "feedback": {
-    "feedback": "feedback",
-    "username": "nickname (optional)",
-    "title": "Submit Feedback",
-    "success": "",
-    "error": ""
+    "feedback": "Feedback",
+    "username": "Nickname (optional)",
+    "title": "Submit feedback",
+    "success": "Thanks for your feedback!",
+    "error": "Your feedback could not be sent."
   },
   "login": {
     "title": "Login",
     "login": "Log in",
-    "logout": "Logout",
+    "hint": "Log in, only with an account from the organisers",
+    "logout": "Log out",
     "username": "Nickname",
     "password": "Password",
-    "error": "login failed",
-    "success": "login was successful"
+    "error": "Login failed",
+    "success": "Logged in"
   },
   "logout": {
-    "logout": "Logout",
+    "logout": "Log out",
     "error": "Logout failed",
-    "success": "Logout was successful"
+    "success": "Logged out"
   },
   "menu": {
     "general": {
       "title": "General",
-      "rules": "rules",
+      "rules": "Rules",
       "faq": "FAQ",
       "merchandise": "Merchandise",
       "poll": "Polls",
       "downloads": "Downloads",
-      "seating": "seating plan",
+      "seating": "Seating plan",
       "orders": "Order"
     },
     "gaming": {
       "title": "Gaming",
       "gameInformation": "Game information",
-      "server": "Game Servers",
+      "server": "Game servers",
       "gameSearch": "Search for players",
-      "playing": "Currently playing",
+      "playing": "Now playing",
       "livestream": "Livestream",
       "tournaments": "Tournaments",
-      "timetable": "timetable"
+      "timetable": "Timetable"
     },
     "admin": {
       "title": "Admin",
-      "users": "user",
+      "users": "Users",
       "logs": "Logs",
-      "settings": "settings",
+      "settings": "Settings",
       "feedback": "Feedback",
       "ordersAdmin": "Orders",
       "games": "Games"
     },
     "orderSystem": "Order",
-    "logout": "Logout",
+    "logout": "Log out",
     "food": "Food",
-    "technic": "technique",
-    "game": "{currentGame} Informationen"
+    "technic": "Tech",
+    "game": "{currentGame} information"
   },
   "fetch": {
     "errors": {
       "headline": "An error has occurred",
       "authenticationNeeded": "You must be logged in to use this.",
       "accessDenied": "You are not allowed to use this.",
-      "notFound": "The requested route was not found",
-      "serverError": "An internal error has occurred please try again later",
+      "notFound": "The requested entry was not found.",
+      "serverError": "An internal error occurred. Please try again later.",
       "paramsInvalid": "Data is missing.",
       "userBlocked": "The user is blocked.",
       "userDisabled": "The user is disabled.",
@@ -308,7 +319,7 @@
       "routeConfigNotFound": "The route configuration was not found.",
       "userNotFound": "The user was not found.",
       "fileAlreadyExists": "A file with this name already exists.",
-      "gamesNotMergeable": "Games can only be merged if one has only a Gamedig ID and the other only an ETI ID.",
+      "gamesNotMergeable": "Games can only be merged if one has only a GameDig ID and the other only an ETI ID.",
       "markupAlreadyExists": "Content with this name and language already exists.",
       "gameInformationAlreadyExists": "A game with this name already exists in this language."
     }
@@ -327,7 +338,7 @@
   "showMore": "Show more",
   "add": "Add",
   "update": "Update",
-  "remove": "remove",
+  "remove": "Remove",
   "edit": "Edit",
   "back": "Back",
   "toTop": "Back to top",
@@ -358,5 +369,6 @@
       "title": "Something went wrong",
       "text": "The page could not be loaded right now. Please try again in a moment."
     }
-  }
+  },
+  "imageNotAvailable": "No image of {name}"
 }

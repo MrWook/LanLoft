@@ -5,7 +5,14 @@ import { renderAsyncComponent } from '~~/tests/utils/renderComponent'
 import useSettings, { type MenuRoutes } from '~/composables/useSettings'
 import Index from './index.vue'
 
-const sections = ['playing', 'faq', 'server', 'gameInformation', 'rules']
+const sections = [
+  'nowNext',
+  'playing',
+  'faq',
+  'server',
+  'gameInformation',
+  'rules',
+]
 
 const menuEntry = (id: number, path: string, isActive = true): MenuRoutes => ({
   id,
@@ -43,6 +50,7 @@ const renderPage = (menuRoutes: MenuRoutes[]) => {
   return renderAsyncComponent(Index, {
     global: {
       stubs: {
+        TimetableNowNext: true,
         PlayingStats: true,
         PageFaq: true,
         PageServer: true,
@@ -58,6 +66,15 @@ const shownSections = () => {
 }
 
 describe('home page', () => {
+  it('should name the event in the level 1 heading', async () => {
+    useSettings().settings.value.config.name = 'Rock n Frag'
+    await renderPage(menu)
+
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
+      'Rock n Frag',
+    )
+  })
+
   it('should show the sections of the active pages', async () => {
     await renderPage(menu)
 
@@ -71,9 +88,24 @@ describe('home page', () => {
       menuEntry(3, '/gaming/server'),
       menuEntry(4, '/gaming/gameInformation'),
       menuEntry(5, '/general/rules'),
+      menuEntry(6, '/gaming/timetable'),
     ])
 
     expect(shownSections()).toEqual(sections)
+  })
+
+  it('should start with what runs now and next, limited to three events', async () => {
+    await renderPage([
+      menuEntry(1, '/gaming/playing'),
+      menuEntry(2, '/gaming/timetable'),
+    ])
+
+    expect(shownSections()).toEqual(['nowNext', 'playing'])
+    const nowNext = screen
+      .getByTestId('home-nowNext')
+      .querySelector('timetable-now-next-stub')
+    expect(nowNext).toHaveAttribute('showmorelink', '/gaming/timetable')
+    expect(nowNext).toHaveAttribute('maxentries', '3')
   })
 
   it('should hide the sections of the pages in an inactive group', async () => {

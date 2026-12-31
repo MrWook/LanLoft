@@ -103,6 +103,17 @@ describe('DialogRule', () => {
     )
   })
 
+  it('should be titled for editing in edit mode', async () => {
+    renderComponent(DialogRule, { props: { modelValue: true, data: rule } })
+
+    expect(
+      await screen.findByText('pages.rules.dialog.editHeader'),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByText('pages.rules.dialog.header'),
+    ).not.toBeInTheDocument()
+  })
+
   it('should prefill the form in edit mode', async () => {
     renderComponent(DialogRule, { props: { modelValue: true, data: rule } })
 

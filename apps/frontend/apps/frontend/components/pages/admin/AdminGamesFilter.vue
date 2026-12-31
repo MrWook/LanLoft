@@ -1,23 +1,20 @@
 <template>
-  <TableFilter v-model="filter">
-    <VRow>
-      <VCol cols="6">
-        <VTextField
-          v-model="filter.search"
-          data-testid="text-field-search"
-          :append-icon="mdiMagnify"
-          :label="$t(`pages.gamesAdmin.search`)"
-          single-line
-          hide-details
-        />
-      </VCol>
-    </VRow>
-  </TableFilter>
+  <!-- open right away, behind a closed panel the search of 500 games was easy to miss -->
+  <VTextField
+    :model-value="filter.search"
+    data-testid="text-field-search"
+    class="games-search"
+    :prepend-inner-icon="mdiMagnify"
+    :label="$t(`pages.gamesAdmin.search`)"
+    clearable
+    single-line
+    hide-details
+    @update:model-value="filter.search = $event ?? ''"
+  />
 </template>
 
 <script lang="ts" setup>
 import { mdiMagnify } from '@mdi/js'
-import TableFilter from '~/components/common/TableFilter.vue'
 import useModelWrapper from '~/composables/utils/useModelWrapper'
 
 interface AdminGamesFilter {
@@ -31,3 +28,9 @@ interface Props {
 const props = defineProps<Props>()
 const filter = useModelWrapper<AdminGamesFilter>(props)
 </script>
+
+<style scoped>
+.games-search {
+  max-width: 400px;
+}
+</style>

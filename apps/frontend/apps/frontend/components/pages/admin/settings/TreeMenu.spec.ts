@@ -60,6 +60,9 @@ describe('TreeMenu', () => {
     await renderTreeMenu()
 
     expect(screen.getByText('pages.settings.menuSelection')).toBeVisible()
+    expect(screen.getByTestId('tree-menu-hint')).toHaveTextContent(
+      'pages.settings.menuSelectionHint',
+    )
     expect(
       screen.getAllByRole('treeitem').map((item) => item.textContent),
     ).toEqual(['Home', 'General', 'Empty'])

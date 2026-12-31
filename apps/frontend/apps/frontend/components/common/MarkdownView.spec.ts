@@ -16,6 +16,15 @@ describe('MarkdownView', () => {
     expect(screen.getByText('No').tagName).toBe('STRONG')
   })
 
+  it('should leave out a first heading that repeats the given title', () => {
+    renderComponent(MarkdownView, {
+      props: { modelValue: '# Rules\n\n**No** cheating', title: 'Rules' },
+    })
+
+    expect(screen.queryByRole('heading')).not.toBeInTheDocument()
+    expect(screen.getByTestId('markdown-view')).toHaveTextContent('No cheating')
+  })
+
   it('should escape raw html', () => {
     renderComponent(MarkdownView, {
       props: { modelValue: '<img src=x onerror=alert(1)>' },

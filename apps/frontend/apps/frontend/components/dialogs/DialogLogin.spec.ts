@@ -32,6 +32,14 @@ describe('DialogLogin', () => {
     ).toBeInTheDocument()
   })
 
+  it('should tell on hover that only accounts from the orga can log in', async () => {
+    renderComponent(DialogLogin)
+
+    await userEvent.hover(screen.getByRole('button', { name: /login.login/ }))
+
+    expect(await screen.findByText('login.hint')).toBeInTheDocument()
+  })
+
   it('should hide the login button while logged in', () => {
     useUser().user.value.isLoggedIn = true
 

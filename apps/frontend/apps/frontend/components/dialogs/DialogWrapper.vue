@@ -41,8 +41,8 @@ interface Props extends LayoutWidgetFormProps {
 
 const emit = defineEmits(['update:modelValue', 'save'])
 const componentProps = withDefaults(defineProps<Props>(), {
-  // as wide as the window by default
-  maxWidth: undefined,
+  // wide enough for two fields side by side, e.g. ip and port, on large screens
+  maxWidth: 640,
   btnPrimaryShow: true,
   btnSecondaryShow: true,
 })

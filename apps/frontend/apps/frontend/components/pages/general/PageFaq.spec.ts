@@ -50,6 +50,31 @@ describe('PageFaq', () => {
     expect(screen.getByText('Ask the orga team')).toBeInTheDocument()
   })
 
+  it.each([false, true])(
+    'should head the faq like the other pages, with the permission to edit it: %s',
+    async (isAllowedToUpdate) => {
+      mockMarkup(isAllowedToUpdate)
+
+      await renderPage()
+
+      const title = screen.getByTestId('page-header-title')
+      expect(title.tagName).toBe('H1')
+      expect(title).toHaveTextContent('menu.general.faq')
+    },
+  )
+
+  it('should not repeat the title of the page below it', async () => {
+    mockMarkup()
+    vi.mocked(useI18n().t).mockImplementation((key: string | number) =>
+      key === 'menu.general.faq' ? 'FAQ' : String(key),
+    )
+
+    await renderPage()
+
+    expect(screen.getAllByRole('heading', { name: 'FAQ' })).toHaveLength(1)
+    expect(screen.getByText('Ask the orga team')).toBeInTheDocument()
+  })
+
   it('should render an empty page when there is no faq', async () => {
     const $markup = mockMarkup()
     $markup.apiDetail.mockResolvedValue(null)
@@ -186,7 +211,7 @@ describe('PageFaq', () => {
     expect(screen.queryByTestId('faq-accordion')).not.toBeInTheDocument()
   })
 
-  it('should show the faq without accordion next to the editor', async () => {
+  it('should preview the faq next to the editor as visitors see it, with every answer open', async () => {
     const $markup = mockMarkup(true)
     $markup.apiDetail.mockResolvedValue({
       id: 4,
@@ -195,8 +220,31 @@ describe('PageFaq', () => {
 
     await renderPage()
 
-    expect(screen.queryByTestId('faq-accordion')).not.toBeInTheDocument()
+    expect(screen.getByTestId('faq-accordion')).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'Can I bring food?' }),
+    ).toHaveAttribute('aria-expanded', 'true')
     expect(screen.getByText('Yes')).toBeInTheDocument()
+  })
+
+  it('should show the answer of a question typed into the editor right away', async () => {
+    const $markup = mockMarkup(true)
+    $markup.apiDetail.mockResolvedValue({
+      id: 4,
+      content: '## Can I bring food?\nYes',
+    })
+    await renderPage()
+
+    await userEvent.type(
+      screen.getByRole('textbox'),
+      '{Enter}{Enter}## Wifi?{Enter}No',
+    )
+
+    expect(screen.getByRole('button', { name: 'Wifi?' })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    )
+    expect(screen.getByText('No')).toBeInTheDocument()
   })
 
   it('should list only the questions in the preview, each linking to its answer', async () => {

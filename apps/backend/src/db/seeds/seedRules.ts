@@ -13,7 +13,7 @@ export default async function seedMenu(db: MySql2Database) {
       },
       {
         id: 2,
-        text: 'Es kann passieren das du im Verlauf der LAN eine E-Mail Adresse angeben sollst. Dabei musst du nicht deine Privat E-Mail benutzen sondern deinUsername@lan.de',
+        text: 'Es kann passieren, dass du im Verlauf der LAN eine E-Mail-Adresse angeben sollst. Dabei musst du nicht deine private E-Mail-Adresse benutzen, sondern deinUsername@lan.de.',
         type: ListTypes.RULE,
         language: 'de',
       },
@@ -31,7 +31,7 @@ export default async function seedMenu(db: MySql2Database) {
       },
       {
         id: 6,
-        text: 'Hier gekaufte Pfandflaschen kann auf den Wagen in der Halle gelegt werden.',
+        text: 'Hier gekaufte Pfandflaschen können auf den Wagen in der Halle gelegt werden.',
         type: ListTypes.RULE,
         language: 'de',
       },
@@ -43,7 +43,7 @@ export default async function seedMenu(db: MySql2Database) {
       },
       {
         id: 8,
-        text: 'Es dürfen nur die vorhanden Mehrfachstecker benutzt werden.',
+        text: 'Es dürfen nur die vorhandenen Mehrfachstecker benutzt werden.',
         type: ListTypes.RULE,
         language: 'de',
       },

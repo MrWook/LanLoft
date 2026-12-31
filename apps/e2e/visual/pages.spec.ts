@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, type Page, test } from '@playwright/test'
 import { waitForHydration } from '../support/nuxt'
 import { visual } from './env'
 
@@ -25,6 +25,19 @@ const pages = [
   { name: 'error-not-found', path: '/visual-unknown-page' },
 ]
 
+// VImg loads its image only once it is scrolled into view, which the full page screenshot does not do
+const loadLazyImages = async (page: Page) => {
+  for (const image of await page.locator('.v-img').all()) {
+    await image.scrollIntoViewIfNeeded()
+  }
+  await page.waitForFunction(() =>
+    [...document.images].every((image) => image.complete),
+  )
+  await page.evaluate(() => {
+    window.scrollTo(0, 0)
+  })
+}
+
 test.beforeEach(async ({ page }) => {
   // the frontend server runs with the same time, see fixedClock.mts
   await page.clock.setFixedTime(visual.fixedTime)
@@ -34,6 +47,7 @@ for (const { name, path } of pages) {
   test(`the ${name} page looks as before`, async ({ page }) => {
     await page.goto(path)
     await waitForHydration(page)
+    await loadLazyImages(page)
 
     await expect(page).toHaveScreenshot(`${name}.png`, { fullPage: true })
   })

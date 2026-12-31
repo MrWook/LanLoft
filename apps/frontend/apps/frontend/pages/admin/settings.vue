@@ -1,15 +1,19 @@
 <template>
   <VRow>
     <VCol cols="12">
+      <LayoutWidgetPageHeader name="settings" />
+    </VCol>
+    <VCol cols="12">
       <LayoutWidgetForm
-        :title="$t(`pages.settings.header`)"
+        :title="$t(`pages.settings.general`)"
         :btn-secondary-show="false"
         :enable-content-actions="true"
         :is-loading="isLoading"
         @primary="save"
       >
         <VRow>
-          <VCol cols="12">
+          <!-- side by side on wide screens, a single date needs no full width -->
+          <VCol cols="12" md="6">
             <VTextField
               v-model="lanPartyStart"
               name="lanPartyStart"
@@ -17,7 +21,7 @@
               type="date"
             />
           </VCol>
-          <VCol cols="12">
+          <VCol cols="12" md="6">
             <VTextField
               v-model="lanPartyEnd"
               name="lanPartyEnd"
@@ -26,7 +30,7 @@
               type="date"
             />
           </VCol>
-          <VCol cols="12">
+          <VCol cols="12" md="6">
             <VSelect
               v-model="settings.config.language"
               name="language"
@@ -35,7 +39,7 @@
               :items="languages"
             />
           </VCol>
-          <VCol cols="12">
+          <VCol cols="12" md="6">
             <VTextField
               v-model="settings.config.name"
               name="name"
@@ -78,6 +82,7 @@ import { useI18n } from 'vue-i18n'
 import { format } from 'date-fns'
 import LayoutWidget from '~/components/layout/Widget/LayoutWidget.vue'
 import LayoutWidgetForm from '~/components/layout/Widget/LayoutWidgetForm.vue'
+import LayoutWidgetPageHeader from '~/components/layout/Widget/LayoutWidgetPageHeader.vue'
 import { ruleRequire } from '~/utils/formRules'
 import { Language } from '~/types'
 import download from '~/utils/download'

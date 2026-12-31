@@ -102,6 +102,15 @@ describe('users page', () => {
     expect(useHead).toHaveBeenCalledWith({ title: 'menu.admin.users' })
   })
 
+  it('should show no pagination below the few users of a LAN party', async () => {
+    mockUsers()
+
+    await renderPage()
+
+    expect(getRow('gamer')).toBeInTheDocument()
+    expect(document.querySelector('.v-data-table-footer')).toBeNull()
+  })
+
   it('should show the translated status of every user', async () => {
     mockUsers()
 

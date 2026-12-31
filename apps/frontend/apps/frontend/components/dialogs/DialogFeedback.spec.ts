@@ -20,6 +20,14 @@ describe('DialogFeedback', () => {
     vi.mocked(useApiCall).mockReset()
   })
 
+  it('should keep the text in the button, so it names the button on phones too, where it is only read out', () => {
+    renderComponent(DialogFeedback)
+
+    expect(
+      screen.getByRole('button', { name: 'feedback.feedback' }),
+    ).toContainElement(screen.getByTestId('feedback-button-text'))
+  })
+
   it('should open the dialog through its button', async () => {
     renderComponent(DialogFeedback)
     expect(screen.queryByText('feedback.title')).not.toBeInTheDocument()
@@ -53,10 +61,14 @@ describe('DialogFeedback', () => {
     )
     await userEvent.click(screen.getByRole('button', { name: 'form.submit' }))
 
-    expect(useApiCall).toHaveBeenCalledWith('/admin/feedback', {
-      method: 'post',
-      body: { username: 'Gordon', feedback: 'More pizza please' },
-    })
+    expect(useApiCall).toHaveBeenCalledWith(
+      '/admin/feedback',
+      {
+        method: 'post',
+        body: { username: 'Gordon', feedback: 'More pizza please' },
+      },
+      'feedback',
+    )
     await waitFor(() => {
       expect(screen.getByText('feedback.title')).not.toBeVisible()
     })

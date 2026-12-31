@@ -11,8 +11,9 @@
       </VToolbarTitle>
     </NuxtLink>
     <VSpacer />
-    <DialogLogin />
     <DialogFeedback />
+    <!-- login and logout in the same place, at the end -->
+    <DialogLogin />
     <!-- a rare action, so it stays a quiet icon instead of competing with the feedback button -->
     <VBtn
       v-if="showLogoutButton"

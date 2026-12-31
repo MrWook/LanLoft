@@ -1,7 +1,7 @@
 <template>
   <DialogWrapper
     v-model="isDialogOpen"
-    :title="title"
+    :title="isEdit && editTitle ? editTitle : title"
     :btn-primary-text="primaryBtnText"
     @save="save"
   >
@@ -18,6 +18,8 @@ import { useI18n } from 'vue-i18n'
 
 interface Props {
   title: string
+  // the title while editing, e.g. "Edit rule" instead of "Add rule"
+  editTitle?: string
   modelValue: boolean
   isEdit?: boolean
 }

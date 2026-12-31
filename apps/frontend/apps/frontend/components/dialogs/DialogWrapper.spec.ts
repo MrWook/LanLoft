@@ -31,6 +31,28 @@ describe('DialogWrapper', () => {
     expect(view.emitted('update:modelValue')).toEqual([[true]])
   })
 
+  it('should be narrower than a large window', async () => {
+    renderComponent(DialogWrapper, {
+      props: { modelValue: true, title: 'Dialog title' },
+    })
+
+    const title = await screen.findByText('Dialog title')
+    expect(title.closest('.v-overlay__content')).toHaveStyle({
+      maxWidth: '640px',
+    })
+  })
+
+  it('should take the given width', async () => {
+    renderComponent(DialogWrapper, {
+      props: { modelValue: true, title: 'Dialog title', maxWidth: 400 },
+    })
+
+    const title = await screen.findByText('Dialog title')
+    expect(title.closest('.v-overlay__content')).toHaveStyle({
+      maxWidth: '400px',
+    })
+  })
+
   it('should show the title, the content and the default buttons', async () => {
     renderComponent(DialogWrapper, {
       props: { modelValue: true, title: 'Dialog title' },

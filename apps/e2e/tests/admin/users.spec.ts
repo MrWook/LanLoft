@@ -200,8 +200,11 @@ test('the super user can be edited but not deleted', async ({ page }) => {
   await page.goto('/admin/users')
   await waitForHydration(page)
 
+  // matched by the username column only: other tests move their users into the permission group "admin"
   const row = page.getByRole('row').filter({
-    has: page.getByRole('cell', { name: env.adminUsername, exact: true }),
+    has: page.locator('td:first-child', {
+      hasText: new RegExp(`^${env.adminUsername}$`),
+    }),
   })
   await expect(row.getByTestId('button-delete')).toBeHidden()
   await row.getByTestId('button-edit').click()

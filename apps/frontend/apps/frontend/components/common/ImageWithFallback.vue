@@ -1,10 +1,10 @@
 <template>
   <VImg v-bind="$attrs">
     <template #error>
+      <!-- names what is missing, a decorative image without alt stays decorative -->
       <VImg
         :src="$config.public.imageNotFound"
-        alt="Image not available"
-        title="Fallback image"
+        :alt="$attrs.alt ? $t('imageNotAvailable', { name: $attrs.alt }) : ''"
         loading="lazy"
       />
     </template>

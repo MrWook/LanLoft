@@ -273,6 +273,27 @@ describe('PageServer', () => {
     ).not.toBeInTheDocument()
   })
 
+  it.each([
+    ['a visitor', {}, {}, false],
+    ['someone allowed to add', { isAllowedToAdd: true }, {}, true],
+    [
+      'someone allowed to add in the preview',
+      { isAllowedToAdd: true },
+      { isPreview: true },
+      false,
+    ],
+  ] as const)(
+    'should tell only those who can add a server how to add one, here %s',
+    async (_, permissions, props, isShown) => {
+      const $gameServers = mockGameServers(permissions)
+      $gameServers.apiList.mockResolvedValue([])
+
+      await renderPage(props)
+
+      expect(Boolean(screen.queryByTestId('server-add-hint'))).toBe(isShown)
+    },
+  )
+
   it('should reload the servers every poll interval', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
     const $gameServers = mockGameServers()

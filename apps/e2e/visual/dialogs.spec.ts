@@ -26,11 +26,32 @@ const rowWithCell = (page: Page, cell: string) =>
     .getByRole('row')
     .filter({ has: page.getByRole('cell', { name: cell, exact: true }) })
 
+// Vuetify fades and scales a dialog or menu in. Its transition only starts a frame after the overlay is
+// shown, transparent until then, which Playwright already counts as visible and `animations: 'disabled'`
+// cannot fast-forward yet. So this waits for the end: opaque and no finite animation left (spinners never end).
+const waitForOpenAnimation = async (content: Locator) => {
+  await content.evaluate(async (element) => {
+    // the content of the overlay is what moves, e.g. around the card of the timetable event
+    const overlay = element.closest('.v-overlay__content') ?? element
+    const isAnimating = () =>
+      overlay
+        .getAnimations({ subtree: true })
+        .some(
+          (animation) =>
+            animation.effect?.getComputedTiming().iterations !== Infinity,
+        )
+    while (getComputedStyle(overlay).opacity !== '1' || isAnimating()) {
+      await new Promise(requestAnimationFrame)
+    }
+  })
+}
+
 // The card of the dialog, without the scrim and the page behind it
 const openDialog = async (page: Page, opener: Locator) => {
   await opener.click()
   const dialog = page.getByRole('dialog').locator('.v-overlay__content')
   await expect(dialog).toBeVisible()
+  await waitForOpenAnimation(dialog)
   return dialog
 }
 
@@ -48,6 +69,7 @@ const openTimetableEvent = async (page: Page) => {
   await page.getByText(timetableEvent, { exact: true }).first().click()
   const details = widgetByTitle(page, timetableEvent)
   await expect(details).toBeVisible()
+  await waitForOpenAnimation(details)
   return details
 }
 

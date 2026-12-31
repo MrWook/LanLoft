@@ -7,23 +7,36 @@ import { createMemoryHistory, createRouter } from 'vue-router'
 import { VLayout } from 'vuetify/components'
 import pkg from '~~/package.json'
 import renderComponent from '~~/tests/utils/renderComponent'
+import type { MenuRoutes } from '~/composables/useSettings'
 import Sidebar from './Sidebar.vue'
 
-const menu = [
-  { key: 'home', title: 'Home', props: { to: '/', prependIcon: 'mdi-home' } },
+const menu: MenuRoutes[] = [
   {
+    id: 1,
+    key: 'food',
+    title: 'Food',
+    props: { to: '/food', prependIcon: 'mdi-food' },
+  },
+  {
+    id: 2,
     key: 'general',
     title: 'General',
     children: [
-      { key: 'rules', title: 'Rules', props: { to: '/general/rules' } },
-      { key: 'faq', title: 'FAQ', props: { to: '/general/faq' } },
+      { id: 3, key: 'rules', title: 'Rules', props: { to: '/general/rules' } },
+      { id: 4, key: 'faq', title: 'FAQ', props: { to: '/general/faq' } },
     ],
   },
   {
+    id: 5,
     key: 'gaming',
     title: 'Gaming',
     children: [
-      { key: 'server', title: 'Server', props: { to: '/gaming/server' } },
+      {
+        id: 6,
+        key: 'server',
+        title: 'Server',
+        props: { to: '/gaming/server' },
+      },
     ],
   },
 ]
@@ -45,13 +58,23 @@ describe('Sidebar', () => {
     vi.useRealTimers()
   })
 
-  it('should show the top level menu entries', () => {
+  it('should show every page at once, under the heading of its group', () => {
     renderSidebar()
 
-    expect(screen.getByText('Home')).toBeVisible()
-    expect(screen.getByText('General')).toBeVisible()
-    expect(screen.getByText('Gaming')).toBeVisible()
-    expect(screen.getByText('Rules')).not.toBeVisible()
+    expect(
+      [...screen.getByRole('list').children].map((item) =>
+        item.textContent?.trim(),
+      ),
+    ).toEqual(['home', 'Food', 'General', 'Rules', 'FAQ', 'Gaming', 'Server'])
+    expect(screen.getByText('Rules')).toBeVisible()
+    expect(screen.getByText('Server')).toBeVisible()
+  })
+
+  it('should make the groups headings instead of links', () => {
+    renderSidebar()
+
+    expect(screen.getByText('General').closest('a')).toBeNull()
+    expect(screen.getByText('General')).toHaveClass('v-list-subheader__text')
   })
 
   it('should link the menu entries to their pages', () => {
@@ -62,31 +85,11 @@ describe('Sidebar', () => {
 
     renderSidebar({}, [router])
 
-    expect(screen.getByText('Home').closest('a')).toHaveAttribute('href', '/')
+    expect(screen.getByText('home').closest('a')).toHaveAttribute('href', '/')
     expect(screen.getByText('Rules').closest('a')).toHaveAttribute(
       'href',
       '/general/rules',
     )
-  })
-
-  it('should show the entries of a group once it is opened', async () => {
-    renderSidebar()
-
-    await userEvent.click(screen.getByText('General'))
-
-    expect(screen.getByText('Rules')).toBeVisible()
-    expect(screen.getByText('FAQ')).toBeVisible()
-    expect(screen.getByText('Server')).not.toBeVisible()
-  })
-
-  it('should keep only one group open at a time', async () => {
-    renderSidebar()
-
-    await userEvent.click(screen.getByText('General'))
-    await userEvent.click(screen.getByText('Gaming'))
-
-    expect(screen.getByText('Server')).toBeVisible()
-    expect(screen.getByText('Rules')).not.toBeVisible()
   })
 
   it('should show the author and the current year in the footer', () => {
@@ -95,7 +98,7 @@ describe('Sidebar', () => {
 
     renderSidebar()
 
-    expect(screen.getByText(`${pkg.author} @ 2030`)).toBeInTheDocument()
+    expect(screen.getByText(`© 2030 ${pkg.author}`)).toBeInTheDocument()
   })
 
   it.each([

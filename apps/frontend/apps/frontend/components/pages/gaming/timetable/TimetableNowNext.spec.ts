@@ -1,0 +1,159 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { computed } from 'vue'
+import { screen } from '@testing-library/vue'
+import { type TimetableEntry } from '@repo/shared/src/api/gaming/timetable/listTimetable.schema'
+import { renderAsyncComponent } from '~~/tests/utils/renderComponent'
+import useTimetable from '~/composables/pages/gaming/useTimetable'
+import pollInterval from '~/utils/pollInterval'
+import TimetableNowNext from './TimetableNowNext.vue'
+
+vi.mock('~/composables/pages/gaming/useTimetable', () => ({
+  default: vi.fn(),
+}))
+
+const now = new Date('2026-10-16T14:00:00.000Z')
+
+const entry = (
+  id: number,
+  title: string,
+  start: string,
+  end: string,
+): TimetableEntry => ({ id, title, details: '', start, end })
+
+// handed over out of order, as the api does not sort them
+const entries = [
+  entry(
+    4,
+    'Award ceremony',
+    '2026-10-17T11:00:00.000Z',
+    '2026-10-17T12:00:00.000Z',
+  ),
+  entry(
+    3,
+    'Quake Duel',
+    '2026-10-16T18:00:00.000Z',
+    '2026-10-16T19:00:00.000Z',
+  ),
+  entry(1, 'Opening', '2026-10-16T10:00:00.000Z', '2026-10-16T11:00:00.000Z'),
+  entry(
+    2,
+    'CS2 Tournament',
+    '2026-10-16T13:00:00.000Z',
+    '2026-10-16T16:00:00.000Z',
+  ),
+]
+
+const mockTimetable = (list: TimetableEntry[] | null = entries) => {
+  const $timetable = {
+    apiList: vi.fn().mockResolvedValue(list),
+    apiCreate: vi.fn(),
+    apiUpdate: vi.fn(),
+    apiDelete: vi.fn(),
+    isAllowedToAdd: computed(() => true),
+    isAllowedToUpdate: computed(() => true),
+    isAllowedToDelete: computed(() => true),
+  }
+  vi.mocked(useTimetable).mockReturnValue($timetable)
+  return $timetable
+}
+
+const renderNowNext = (
+  props: InstanceType<typeof TimetableNowNext>['$props'] = {},
+) => {
+  return renderAsyncComponent(TimetableNowNext, { props })
+}
+
+const shownTitles = () => {
+  return screen
+    .getAllByTestId('timetable-agenda-entry')
+    .map(
+      (entryElement) =>
+        entryElement.querySelector('.agenda-entry__title')?.textContent,
+    )
+}
+
+describe('TimetableNowNext', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ now, toFake: ['Date'] })
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('should show what runs now and what comes next, without the past', async () => {
+    mockTimetable()
+
+    await renderNowNext()
+
+    expect(shownTitles()).toEqual([
+      'CS2 Tournament',
+      'Quake Duel',
+      'Award ceremony',
+    ])
+    expect(
+      screen.getByText('pages.timetable.legend.running'),
+    ).toBeInTheDocument()
+  })
+
+  it('should only show as many events as maxEntries', async () => {
+    mockTimetable()
+
+    await renderNowNext({ maxEntries: 2 })
+
+    expect(shownTitles()).toEqual(['CS2 Tournament', 'Quake Duel'])
+  })
+
+  it('should name the weekday only of events on another day', async () => {
+    mockTimetable()
+
+    await renderNowNext()
+
+    const times = screen.getAllByTestId('timetable-agenda-time')
+    expect(times[1]).not.toHaveTextContent('weekDayShort')
+    expect(times[2]).toHaveTextContent('weekDayShort')
+  })
+
+  it('should offer no edit or delete buttons, even with the permissions', async () => {
+    mockTimetable()
+
+    await renderNowNext()
+
+    expect(screen.queryByTestId('button-edit')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('button-delete')).not.toBeInTheDocument()
+  })
+
+  it.each([[[entries[2]]], [[]], [null]])(
+    'should say that nothing is running or next for the list %j',
+    async (list) => {
+      mockTimetable(list)
+
+      await renderNowNext()
+
+      expect(screen.getByTestId('timetable-nothing-next')).toHaveTextContent(
+        'pages.timetable.nothingNext',
+      )
+    },
+  )
+
+  it('should head the section with a link to the timetable', async () => {
+    mockTimetable()
+
+    await renderNowNext({ showMoreLink: '/gaming/timetable' })
+
+    expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent(
+      'pages.timetable.nowNext',
+    )
+  })
+
+  it('should reload the events every poll interval', async () => {
+    vi.useFakeTimers({ now, toFake: ['Date', 'setTimeout', 'clearTimeout'] })
+    const $timetable = mockTimetable()
+    await renderNowNext()
+
+    await vi.advanceTimersByTimeAsync(pollInterval)
+
+    expect($timetable.apiList).toHaveBeenCalledTimes(2)
+  })
+})

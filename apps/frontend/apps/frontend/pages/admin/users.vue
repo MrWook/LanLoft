@@ -12,6 +12,8 @@
         :headers="headers"
         :items="data"
         item-value="id"
+        :items-per-page="itemsPerPage"
+        :hide-default-footer="fitsOnFirstPage(data)"
         :loading="status === 'pending'"
       >
         <template #[`item.status`]="{ item }">
@@ -66,6 +68,7 @@ import useTypes from '~/composables/useTypes'
 import ButtonEdit from '~/components/common/buttons/ButtonEdit.vue'
 import { type ListUserEntry } from '@repo/shared/src/api/admin/users/listUser.schema'
 import { UserStatus } from '@repo/shared/src/api/typeList.schema'
+import fitsOnFirstPage, { itemsPerPage } from '~/utils/fitsOnFirstPage'
 
 const statusColors: Record<UserStatus, string> = {
   [UserStatus.ACTIVE]: 'green',

@@ -12,10 +12,7 @@
     <VCol v-if="dataFiltered?.length" cols="12">
       <LayoutWidgetList :items="dataFiltered" item-key="slug">
         <template #default="{ item: row }">
-          <div
-            class="d-flex align-center game-row"
-            @click="navigateToGame(row.slug)"
-          >
+          <div class="d-flex align-center game-row">
             <!-- the box art of the playing page, the name next to it describes it -->
             <div class="game-cover mr-4">
               <ImageWithFallback
@@ -33,16 +30,23 @@
                 class="text-medium-emphasis"
               />
             </div>
-            <span class="flex-grow-1">{{ row.name }}</span>
+            <!-- a link, so the keyboard reaches it, its click area covers the whole row -->
+            <NuxtLink
+              :to="`/gaming/gameInformation/${row.slug}`"
+              class="flex-grow-1 game-link"
+              data-testid="game-link"
+            >
+              {{ row.name }}
+            </NuxtLink>
             <ButtonEdit
               v-if="$gameInformation.isAllowedToUpdate.value && !isPreview"
-              class="mx-2"
-              @click.stop="openEdit(row)"
+              class="mx-2 game-action"
+              @click="openEdit(row)"
             />
             <ButtonDelete
               v-if="$gameInformation.isAllowedToDelete.value && !isPreview"
-              class="mx-2"
-              @click.stop="onDelete(row)"
+              class="mx-2 game-action"
+              @click="onDelete(row)"
             />
             <!-- shows that the row opens the details of the game -->
             <VIcon :icon="mdiChevronRight" class="ml-2 text-medium-emphasis" />
@@ -147,11 +151,6 @@ const onConfirmRemove = async (
     await refresh()
   }
 }
-
-const navigateToGame = (slug: string) => {
-  // eslint-disable-next-line @typescript-eslint/no-floating-promises
-  navigateTo(`/gaming/gameInformation/${slug}`)
-}
 </script>
 
 <style lang="scss" scoped>
@@ -168,11 +167,40 @@ const navigateToGame = (slug: string) => {
 }
 
 .game-row {
-  cursor: pointer;
+  position: relative;
+  border-radius: 4px;
   transition: opacity 0.2s ease;
 
   &:hover {
     opacity: 0.7;
   }
+
+  // the focus ring goes around the whole row, which the link covers
+  &:has(.game-link:focus-visible) {
+    outline: 2px solid rgb(var(--v-theme-primary));
+    outline-offset: 4px;
+  }
+}
+
+.game-link {
+  color: inherit;
+  text-decoration: none;
+
+  &:focus-visible {
+    outline: none;
+  }
+
+  // stretches the click area over the row
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+  }
+}
+
+// above the stretched link, so they get their own clicks
+.game-action {
+  position: relative;
+  z-index: 1;
 }
 </style>

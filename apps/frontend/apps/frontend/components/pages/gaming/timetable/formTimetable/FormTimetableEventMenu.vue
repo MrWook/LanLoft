@@ -13,6 +13,10 @@
         <p class="timetable-event__line mb-1">
           {{ format(typedEvent.start, 'HH:mm') }} -
           {{ format(typedEvent.end, 'HH:mm') }}
+          <!-- the status in words as well, the color alone does not reach everyone -->
+          <span v-if="statusText" data-testid="timetable-event-status">
+            · {{ statusText }}
+          </span>
         </p>
         <p class="timetable-event__content">{{ typedEvent.content }}</p>
       </div>
@@ -56,6 +60,16 @@ const $emit = defineEmits(['edit', 'delete'])
 
 const typedEvent = computed(() => {
   return props.event as TimetableEvent
+})
+
+// upcoming is the usual case, only the others are named
+const $i18n = useI18n()
+const statusText = computed(() => {
+  const { status } = typedEvent.value
+  if (status === 'running' || status === 'past') {
+    return $i18n.t(`pages.timetable.legend.${status}`)
+  }
+  return ''
 })
 
 const isOpen = ref(false)

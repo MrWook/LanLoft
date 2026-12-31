@@ -1,8 +1,11 @@
 import {
   mdiAccount,
   mdiAccountCog,
+  mdiAccountGroup,
   mdiAccountSearch,
+  mdiBookOpenPageVariant,
   mdiCart,
+  mdiClipboardList,
   mdiClock,
   mdiCog,
   mdiComment,
@@ -72,7 +75,11 @@ export default () => {
         {
           id: 9,
           key: 'gameInformation',
-          props: { to: '/gaming/gameInformation', prependIcon: mdiGamepad },
+          // every entry has its own icon, the gamepad is the one of the games admin page
+          props: {
+            to: '/gaming/gameInformation',
+            prependIcon: mdiBookOpenPageVariant,
+          },
         },
         {
           id: 10,
@@ -87,7 +94,7 @@ export default () => {
         {
           id: 12,
           key: 'playing',
-          props: { to: '/gaming/playing', prependIcon: mdiGamepad },
+          props: { to: '/gaming/playing', prependIcon: mdiAccountGroup },
         },
         {
           id: 13,
@@ -151,7 +158,7 @@ export default () => {
         {
           id: 23,
           key: 'ordersAdmin',
-          props: { to: '/admin/orders', prependIcon: mdiCart },
+          props: { to: '/admin/orders', prependIcon: mdiClipboardList },
           needPermission: true,
         },
         {

@@ -10,6 +10,8 @@
         :headers="headers"
         :items="data ?? []"
         item-value="id"
+        :items-per-page="itemsPerPage"
+        :hide-default-footer="fitsOnFirstPage(data)"
       >
         <template #[`item.createdAt`]="{ item }">
           <!-- in the time zone of the browser, which the server does not know -->
@@ -33,6 +35,7 @@ import type { DataTableHeader } from '~/types'
 import useApiCall from '~/composables/utils/useApiCall'
 import type { ListFeedbackPayloadSchema } from '@repo/shared/src/api/admin/feedback/listFeedback.schema'
 import pollInterval from '~/utils/pollInterval'
+import fitsOnFirstPage, { itemsPerPage } from '~/utils/fitsOnFirstPage'
 
 const $i18n = useI18n()
 useHead({

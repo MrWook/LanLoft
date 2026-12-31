@@ -11,7 +11,7 @@
 
       <template v-if="playing && playing.length > 0">
         <VCol
-          v-for="game in playing"
+          v-for="game in playingShown"
           :key="game.etiGameId"
           cols="12"
           sm="6"
@@ -37,12 +37,38 @@
               <div class="text-body-2 text-medium-emphasis mb-1">
                 {{ $t('pages.gaming.playing.players', game.playerAmount) }}
               </div>
-              <VProgressLinear
-                :model-value="calculatePercentage(game.playerAmount)"
-                height="6"
-                rounded
-                color="primary"
-              />
+              <!-- the share of all players, named next to the bar so it doesn't stand alone -->
+              <div
+                class="player-share"
+                :title="
+                  $t('pages.gaming.playing.share', {
+                    percent: calculatePercentage(game.playerAmount),
+                  })
+                "
+              >
+                <VProgressLinear
+                  :model-value="calculatePercentage(game.playerAmount)"
+                  :aria-label="
+                    $t('pages.gaming.playing.share', {
+                      percent: calculatePercentage(game.playerAmount),
+                    })
+                  "
+                  height="6"
+                  rounded
+                  color="primary"
+                />
+                <span
+                  class="text-caption text-medium-emphasis"
+                  aria-hidden="true"
+                  data-testid="player-share"
+                >
+                  {{
+                    $t('pages.gaming.playing.sharePercent', {
+                      percent: calculatePercentage(game.playerAmount),
+                    })
+                  }}
+                </span>
+              </div>
             </VCol>
           </VRow>
         </VCol>
@@ -73,10 +99,12 @@ import pollInterval from '~/utils/pollInterval'
 
 interface Props {
   showMoreLink?: string
+  maxEntries?: number
 }
 
 const props = withDefaults(defineProps<Props>(), {
   showMoreLink: '',
+  maxEntries: undefined,
 })
 const $playing = usePlaying()
 const { data: playing, refresh } = await useAsyncData(
@@ -92,6 +120,14 @@ const { data: playing, refresh } = await useAsyncData(
 )
 useTimeoutPoll(refresh, pollInterval)
 
+// the most played games, the list is sorted by the player amount
+const playingShown = computed(() => {
+  if (props.maxEntries) {
+    return playing.value?.slice(0, props.maxEntries)
+  }
+  return playing.value
+})
+
 // Reactive data
 const $config = useRuntimeConfig()
 const getGameImage = (etiGameId: string): string => {
@@ -105,6 +141,18 @@ const totalPlayers = computed(() => {
 })
 
 const calculatePercentage = (playerAmount: number): number => {
-  return (playerAmount / totalPlayers.value) * 100
+  return Math.round((playerAmount / totalPlayers.value) * 100)
 }
 </script>
+
+<style scoped>
+.player-share {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.player-share > span {
+  flex: none;
+}
+</style>

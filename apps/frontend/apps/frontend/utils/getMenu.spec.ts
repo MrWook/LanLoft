@@ -68,6 +68,15 @@ describe('getMenu', () => {
     expect(entriesWithoutIcon).toEqual([])
   })
 
+  it('should give every page its own icon', () => {
+    // the sidebar lists all pages at once, equal icons would look like the same page
+    const icons = entries
+      .filter((entry) => !entry.children)
+      .map((entry) => entry.props?.prependIcon)
+
+    expect(new Set(icons).size).toBe(icons.length)
+  })
+
   it('should only name a permission route for protected entries', () => {
     // usePermissions ignores the route name of entries without needPermission
     const ignoredRouteNames = entries.filter(

@@ -92,6 +92,11 @@ const nowTop = computed(() => {
 })
 </script>
 <style>
+/* VCalendar's 10px hours are too small to read */
+.timetable-calendar .v-calendar-daily__interval-text {
+  font-size: 12px;
+}
+
 /* the current time runs behind the events, so it does not cross their text */
 .timetable-calendar .v-event-timed-container {
   z-index: 1;

@@ -2,6 +2,7 @@
   <DialogEditAdd
     v-model="isDialogOpen"
     :title="$t('pages.users.dialog.header')"
+    :edit-title="$t('pages.users.dialog.editHeader')"
     :is-edit="isEdit"
     @save="onSave"
     @edit="onEdit"

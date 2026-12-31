@@ -35,15 +35,13 @@ test('searching the games list narrows it down until the search is removed', asy
   await expect(cell(page, firstPageGame)).toBeVisible()
   await expect(cell(page, searchedGame)).toBeHidden()
 
-  // the filter fields are in a collapsed panel
-  await page.getByTestId('table-filter-accordion').click()
-  await page.getByLabel(labels.search).fill('Keep Talking')
+  const search = page.getByRole('textbox', { name: labels.search })
+  await search.fill('Keep Talking')
 
   await expect(cell(page, searchedGame)).toBeVisible()
   await expect(cell(page, firstPageGame)).toBeHidden()
 
-  // the active search is shown as a chip in the panel title
-  await page.getByTestId('chip-remove-search').getByRole('button').click()
+  await search.clear()
 
   await expect(cell(page, firstPageGame)).toBeVisible()
   await expect(cell(page, searchedGame)).toBeHidden()

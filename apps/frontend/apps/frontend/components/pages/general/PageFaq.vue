@@ -4,7 +4,7 @@
       <VCol cols="12">
         <LayoutWidgetPageHeader
           name="faq"
-          :title="$t('menu.general.faq')"
+          :title="title"
           :show-more-link="showMoreLink"
         />
       </VCol>
@@ -30,57 +30,34 @@
         <!-- without questions as headings the text is cut off and faded out instead -->
         <LayoutWidget v-else :enable-header="false">
           <template #widget-content>
-            <MarkdownView v-model="content" max-height />
+            <MarkdownView v-model="content" :title="title" max-height />
           </template>
         </LayoutWidget>
       </VCol>
     </template>
-    <!-- visitors open the answer to their question instead of scrolling through all of them -->
-    <VCol v-else-if="!$markup.isAllowedToUpdate.value" cols="12">
-      <LayoutWidget :enable-header="false">
-        <template #widget-content>
-          <!-- eslint-disable vue/no-v-html -- sanitized by markdownFactory -->
-          <div
-            class="pt-1 markdown-view"
-            data-testid="markdown-view"
-            v-html="faq.intro"
-          />
-          <VExpansionPanels
-            v-if="faq.sections.length"
-            v-model="openQuestions"
-            multiple
-            variant="accordion"
-            data-testid="faq-accordion"
-          >
-            <VExpansionPanel
-              v-for="question in faq.sections"
-              :key="question.id"
-              :value="question.id"
-            >
-              <!-- a heading, so that links to a question (see the home page) and screen readers find it -->
-              <h2 :id="question.id" class="faq-accordion__heading">
-                <VExpansionPanelTitle>
-                  <span v-html="question.html" />
-                </VExpansionPanelTitle>
-              </h2>
-              <VExpansionPanelText>
-                <div class="markdown-view" v-html="question.body" />
-              </VExpansionPanelText>
-            </VExpansionPanel>
-          </VExpansionPanels>
-          <!-- eslint-enable vue/no-v-html -->
-        </template>
-      </LayoutWidget>
-    </VCol>
     <template v-else>
-      <VCol cols="12" lg="6">
-        <LayoutWidget :enable-header="false" variant="text">
+      <VCol cols="12">
+        <LayoutWidgetPageHeader name="faq" :title="title" />
+      </VCol>
+      <!-- visitors open the answer to their question instead of scrolling through all of them,
+           admins see the same next to the editor, with every answer open -->
+      <VCol cols="12" :lg="$markup.isAllowedToUpdate.value ? 6 : 12">
+        <LayoutWidget :enable-header="false">
           <template #widget-content>
-            <MarkdownView v-model="content" />
+            <FaqAccordion
+              :html="html"
+              :title="title"
+              :open-all="$markup.isAllowedToUpdate.value"
+            />
           </template>
         </LayoutWidget>
       </VCol>
-      <VCol cols="12" lg="6" data-testid="template-markdown-update">
+      <VCol
+        v-if="$markup.isAllowedToUpdate.value"
+        cols="12"
+        lg="6"
+        data-testid="template-markdown-update"
+      >
         <LayoutWidgetForm
           :title="$t(`pages.markdown.update`)"
           :btn-secondary-show="false"
@@ -100,9 +77,10 @@ import { defineAsyncComponent } from 'vue'
 import useMarkup from '~/composables/pages/general/useMarkup'
 import MarkdownView from '~/components/common/MarkdownView.vue'
 import LayoutWidgetList from '~/components/layout/Widget/LayoutWidgetList.vue'
+import FaqAccordion from '~/components/pages/general/FaqAccordion.vue'
 import useSettings from '~/composables/useSettings'
 import markdownFactory from '~/utils/markdownFactory'
-import markdownHeadings, { markdownSections } from '~/utils/markdownHeadings'
+import markdownHeadings from '~/utils/markdownHeadings'
 import pollInterval from '~/utils/pollInterval'
 
 // Only rendered for admins, async so that the editor stays out of the bundle of everyone else
@@ -125,6 +103,9 @@ const props = withDefaults(defineProps<Props>(), {
 })
 
 const markupName = 'faq'
+const $i18n = useI18n()
+// the title above the FAQ, the "# FAQ" its text starts with is not repeated below it
+const title = computed(() => $i18n.t('menu.general.faq'))
 const $markup = useMarkup()
 const { data, refresh } = await useAsyncData('faq-details', async () => {
   return await $markup.apiDetail(markupName)
@@ -147,19 +128,6 @@ const html = computed(() => {
 // The questions are the second level headings, below the title of the FAQ
 const questions = computed(() => {
   return markdownHeadings(html.value, 2).slice(0, props.maxEntries)
-})
-const faq = computed(() => {
-  return markdownSections(html.value, 2)
-})
-
-// the ids of the open questions, starting with the one a link points to, e.g. from the home page
-const openQuestions = ref<string[]>([])
-const $route = useRoute()
-onMounted(() => {
-  const linkedQuestion = decodeURIComponent($route.hash.slice(1))
-  if (faq.value.sections.some((question) => question.id === linkedQuestion)) {
-    openQuestions.value = [linkedQuestion]
-  }
 })
 
 watch(
@@ -184,19 +152,6 @@ const onSave = async () => {
 </script>
 
 <style lang="scss" scoped>
-// only a wrapper of the panel title, which brings its own size
-.faq-accordion__heading {
-  font-size: inherit;
-  font-weight: inherit;
-  scroll-margin-top: calc(var(--v-layout-top, 64px) + 16px);
-
-  // the questions stand out from the answers
-  :deep(.v-expansion-panel-title) {
-    font-size: 1rem;
-    font-weight: 500;
-  }
-}
-
 .faq-question {
   display: flex;
   align-items: center;

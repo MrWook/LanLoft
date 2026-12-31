@@ -6,11 +6,18 @@
     @save="save"
   >
     <template #activator="props">
-      <VBtn v-if="showLoginBtn" v-bind="props">
-        <span class="mr-3">
-          {{ $t('login.login') }}
-        </span>
+      <!-- a quiet icon like logout: only the orga and its helpers have accounts, visitors need none -->
+      <VBtn
+        v-if="showLoginBtn"
+        v-bind="props"
+        icon
+        :aria-label="$t('login.login')"
+        data-testid="login-button"
+      >
         <VIcon :icon="mdiLogin" />
+        <VTooltip activator="parent" location="bottom">
+          {{ $t('login.hint') }}
+        </VTooltip>
       </VBtn>
     </template>
     <template #default>

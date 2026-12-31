@@ -18,7 +18,6 @@ test('an expired restored session is logged out and redirected home on the next 
 
   await page.clock.fastForward(afterExpiry)
   const sidebar = page.getByTestId('layout-sidebar')
-  await sidebar.getByText(de.menu.gaming.title, { exact: true }).click()
   await sidebar.getByText(de.menu.gaming.timetable, { exact: true }).click()
 
   await expect(page).toHaveURL('/')

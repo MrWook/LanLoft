@@ -1,12 +1,17 @@
 <template>
   <VRow>
     <VCol cols="12">
-      <ButtonBack to="/gaming/gameInformation" />
+      <LayoutWidgetPageHeader name="games" :title="data?.name">
+        <template #prepend>
+          <ButtonBack to="/gaming/gameInformation" />
+        </template>
+      </LayoutWidgetPageHeader>
     </VCol>
     <VCol cols="12" :lg="viewSize">
       <LayoutWidget :enable-header="false" variant="text">
         <template #widget-content>
-          <MarkdownView v-model="content" />
+          <!-- the name is the title of the page, the "# name" new entries start with is not repeated below it -->
+          <MarkdownView v-model="content" :title="data?.name" />
         </template>
       </LayoutWidget>
     </VCol>

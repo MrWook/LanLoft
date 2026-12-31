@@ -107,6 +107,16 @@ describe('games page', () => {
     },
   )
 
+  it('should name the game data on the update button', async () => {
+    mockGames({ isAllowedToUpdateData: true })
+
+    await renderPage()
+
+    expect(screen.getByTestId('dialog-open-add')).toHaveTextContent(
+      'pages.gamesAdmin.updateData.title',
+    )
+  })
+
   it('should show a refresh icon on the update button', async () => {
     mockGames({ isAllowedToUpdateData: true })
 
@@ -147,8 +157,6 @@ describe('games page', () => {
     mockGames()
     await renderPage()
 
-    // The filter panel only renders its fields once it is opened
-    await userEvent.click(screen.getByTestId('table-filter-accordion'))
     await userEvent.type(
       screen.getByLabelText('pages.gamesAdmin.search'),
       'quake',
@@ -230,16 +238,35 @@ describe('games page', () => {
   })
 
   it.each([
-    ['one selected game', ['Quake'], true],
-    ['two games that cannot be merged', ['Quake', 'Doom'], false],
-  ])('should not allow merging %s', async (_, selection, canMergeGames) => {
-    mockGames({ isAllowedToMerge: true, canMergeGames })
+    ['one selected game', ['Quake'], true, 'pages.gamesAdmin.mergeHint'],
+    [
+      'two games that cannot be merged',
+      ['Quake', 'Doom'],
+      false,
+      'pages.gamesAdmin.cannotMerge',
+    ],
+  ])(
+    'should not allow merging %s and say why',
+    async (_, selection, canMergeGames, hint) => {
+      mockGames({ isAllowedToMerge: true, canMergeGames })
+      await renderPage()
+
+      await selectGames(...selection)
+
+      expect(queryMergeButton()).toBeDisabled()
+      expect(screen.getByTestId('games-merge-hint')).toHaveTextContent(hint)
+    },
+  )
+
+  it('should offer no checkbox to select all games', async () => {
+    mockGames()
+
     await renderPage()
 
-    await selectGames(...selection)
-
-    expect(queryMergeButton()).toBeDisabled()
-    expect(screen.getByText('pages.gamesAdmin.mergeHint')).toBeVisible()
+    const headerRow = screen.getAllByRole('row')[0]
+    expect(within(headerRow).queryByRole('checkbox')).not.toBeInTheDocument()
+    expect(headerRow).toHaveTextContent('pages.gamesAdmin.select')
+    expect(screen.getAllByRole('checkbox')).toHaveLength(games.length)
   })
 
   it.each([

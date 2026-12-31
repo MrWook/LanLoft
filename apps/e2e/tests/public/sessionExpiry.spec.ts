@@ -25,7 +25,6 @@ test('navigating to another page logs out and redirects home', async ({
   page,
 }) => {
   const sidebar = page.getByTestId('layout-sidebar')
-  await sidebar.getByText(de.menu.gaming.title, { exact: true }).click()
   await sidebar.getByText(de.menu.gaming.timetable, { exact: true }).click()
 
   await expect(page).toHaveURL('/')

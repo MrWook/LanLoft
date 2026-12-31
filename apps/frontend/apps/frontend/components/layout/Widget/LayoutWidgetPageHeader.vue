@@ -1,12 +1,18 @@
 <template>
   <!-- straight on the page background instead of a card, so the title does not look like one more content card -->
   <header class="page-header" data-testid="page-header">
-    <div class="page-header-bar">
-      <h2 class="page-header-title" data-testid="page-header-title">
-        {{ usedTitle }}
-      </h2>
-      <!-- flat buttons, like the ones in a card header -->
-      <VDefaultsProvider :defaults="{ VBtn: { variant: 'text' } }">
+    <!-- flat buttons, like the ones in a card header -->
+    <VDefaultsProvider :defaults="{ VBtn: { variant: 'text' } }">
+      <div class="page-header-bar">
+        <!-- in front of the title, e.g. the way back to the page above -->
+        <slot name="prepend" />
+        <component
+          :is="headingTag"
+          class="page-header-title"
+          data-testid="page-header-title"
+        >
+          {{ usedTitle }}
+        </component>
         <div class="page-header-actions">
           <slot name="actions" />
           <ButtonShowMore
@@ -23,8 +29,8 @@
             <span>{{ $t('add') }}</span>
           </VBtn>
         </div>
-      </VDefaultsProvider>
-    </div>
+      </div>
+    </VDefaultsProvider>
     <p
       v-if="headerContent"
       class="page-header-content"
@@ -62,6 +68,9 @@ const $emit = defineEmits(['add'])
 const add = () => {
   $emit('add')
 }
+
+// the title of the page, unless it heads a section of the home page that links to the page
+const headingTag = computed(() => (props.showMoreLink ? 'h2' : 'h1'))
 
 const $i18n = useI18n()
 const usedTitle = computed(() => {

@@ -8,10 +8,13 @@
 <script lang="ts" setup>
 import useModelWrapper from '~/composables/utils/useModelWrapper'
 import markdownFactory from '~/utils/markdownFactory'
+import { withoutTitle } from '~/utils/markdownHeadings'
 
 interface Props {
   modelValue?: string
   maxHeight?: boolean
+  // the title the page shows above, a first heading of the markdown that only repeats it is left out
+  title?: string
 }
 
 const props = defineProps<Props>()
@@ -23,7 +26,8 @@ const markdownParser = computed(() => {
 })
 
 const markdownContent = computed(() => {
-  return markdownParser.value(model.value)
+  const html = markdownParser.value(model.value)
+  return props.title ? withoutTitle(html, props.title) : html
 })
 </script>
 

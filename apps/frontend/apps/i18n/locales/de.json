@@ -1,11 +1,11 @@
 {
-  "home": "Zuhause",
+  "home": "Startseite",
   "form": {
     "cancel": "Abbrechen",
     "save": "Speichern",
     "submit": "Abschicken",
     "delete": "Löschen",
-    "edit": "Anpassen",
+    "edit": "Speichern",
     "close": "Schließen",
     "validation": {
       "ipRequired": "IP-Adresse ist erforderlich",
@@ -14,9 +14,6 @@
       "gameRequired": "Spielauswahl ist erforderlich"
     }
   },
-  "table": {
-    "filter": "Filter"
-  },
   "pages": {
     "markdown": {
       "update": "Eintrag aktualisieren"
@@ -24,26 +21,30 @@
     "timetable": {
       "dialog": {
         "header": "Event hinzufügen",
-        "title": "Event name",
+        "editHeader": "Event bearbeiten",
+        "title": "Eventname",
         "details": "Details",
         "startDay": "Starttag",
         "startTime": "Startzeitpunkt",
         "endDay": "Endtag",
-        "endTime": "Endzeitpunk"
+        "endTime": "Endzeitpunkt"
       },
       "legend": {
         "label": "Legende",
         "upcoming": "Anstehend",
         "running": "Läuft gerade",
         "past": "Vorbei"
-      }
+      },
+      "empty": "Es sind noch keine Events eingetragen.",
+      "nowNext": "Jetzt & gleich",
+      "nothingNext": "Gerade läuft nichts und es steht nichts mehr an."
     },
     "downloads": {
       "header": "Downloads",
       "download": "Download",
       "downloadWithSize": "Download · {size}",
       "downloadName": "{name} herunterladen",
-      "noDownloads": "Es gibt bisher keine Dateien zum herunterladen.",
+      "noDownloads": "Es gibt bisher keine Dateien zum Herunterladen.",
       "dialog": {
         "header": "Download hinzufügen",
         "name": "Name",
@@ -56,15 +57,17 @@
       "header": "Regeln",
       "dialog": {
         "header": "Regel hinzufügen",
+        "editHeader": "Regel bearbeiten",
         "text": "Regel",
         "language": "Sprache"
       }
     },
     "games": {
-      "header": "Spiele Informationen",
-      "text": "Hier stehen zusätzliche Informationen zu den Spielen um diese erfolgreich im LAN zu spielen. Wenn du ein Spiel hast was zusätzlichen aufwand benötigt, bitte melde dich bei einem der Veranstalter.",
+      "header": "Spielinformationen",
+      "text": "Hier findest du zusätzliche Informationen zu den Spielen, damit sie im LAN laufen. Wenn du ein Spiel spielen willst, das zusätzlichen Aufwand braucht, melde dich bei einem der Veranstalter.",
       "dialog": {
         "header": "Spiel hinzufügen",
+        "editHeader": "Spiel bearbeiten",
         "name": "Spielname",
         "content": "Inhalt",
         "language": "Sprache",
@@ -74,10 +77,12 @@
     },
     "gamesAdmin": {
       "header": "Spiele",
-      "search": "Suche",
+      "search": "Spiel suchen",
       "selected": "{count} ausgewählt",
       "clearSelection": "Auswahl aufheben",
+      "select": "Auswahl",
       "mergeHint": "Wähle zwei Spiele aus, um sie zusammenzuführen: eines nur mit GameDig-ID und eines nur mit ETI-ID.",
+      "cannotMerge": "Diese beiden Spiele lassen sich nicht zusammenführen: eines braucht nur eine GameDig-ID, das andere nur eine ETI-ID.",
       "table": {
         "name": "Name",
         "gamedigId": "GameDig-ID",
@@ -103,7 +108,7 @@
       }
     },
     "server": {
-      "header": "Vorhandene Server",
+      "header": "Game-Server",
       "dialog": {
         "header": "Server hinzufügen",
         "name": "Servername eingeben",
@@ -115,14 +120,14 @@
       "nameView": "Servername",
       "player": "Spieler",
       "map": "Map",
-      "serverOffline": "Server Informationen konnten nicht abgerufen werden.",
-      "serverInfoMissing": "Keine weiteren Server Informationen vorhanden."
+      "serverOffline": "Serverinformationen konnten nicht abgerufen werden.",
+      "serverInfoMissing": "Keine weiteren Serverinformationen vorhanden."
     },
     "poll": {
       "header": "Abstimmungen",
       "dialog": {
         "header": "Abstimmung hinzufügen",
-        "title": "Title",
+        "title": "Titel",
         "description": "Beschreibung",
         "item": "Auswahl",
         "multiSelect": "Mehrfachauswahl"
@@ -137,7 +142,7 @@
       }
     },
     "playing": {
-      "header": "Wird momentan gespielt",
+      "header": "Wird gerade gespielt",
       "list": "Spieler:"
     },
     "feedback": {
@@ -151,11 +156,13 @@
     },
     "settings": {
       "header": "Einstellungen",
-      "lanPartyStart": "Start der Lan-party",
-      "lanPartyEnd": "Ende der Lan-party",
+      "general": "Allgemein",
+      "lanPartyStart": "Start der LAN-Party",
+      "lanPartyEnd": "Ende der LAN-Party",
       "language": "Sprache",
       "name": "Name",
-      "menuSelection": "Menü auswahl",
+      "menuSelection": "Menüauswahl",
+      "menuSelectionHint": "Nur ausgewählte Seiten erscheinen im Menü und auf der Startseite.",
       "exportDatabase": "Datenbank exportieren",
       "exportDatabaseHeader": "Datenbank",
       "exportDatabaseDescription": "Lädt die komplette Datenbank als SQL-Dump herunter, zum Beispiel als Sicherung vor einem Update."
@@ -170,6 +177,7 @@
       },
       "dialog": {
         "header": "Benutzer hinzufügen",
+        "editHeader": "Benutzer bearbeiten",
         "username": "Benutzername",
         "status": "Status",
         "permissionGroupId": "Berechtigungsgruppe",
@@ -218,7 +226,7 @@
       "dialog": {
         "headerPay": "Bezahlen",
         "paymentMethod": "Zahlen mit",
-        "sure": "Sind sie sicher das die folgende Einträge für {price} Zahlungspflichtig bestellen möchten?",
+        "sure": "Möchtest du die folgenden Einträge für {price} zahlungspflichtig bestellen?",
         "paymentMethods": {
           "cash": "Barzahlung"
         },
@@ -252,13 +260,15 @@
     "gaming": {
       "playing": {
         "noGames": "Momentan werden keine Spiele gespielt",
-        "players": "{n} Spieler"
+        "players": "{n} Spieler",
+        "share": "{percent} % aller Spieler",
+        "sharePercent": "{percent} %"
       },
       "server": {
         "addServer": "Server hinzufügen",
-        "noServers": "Keine Game-Server konfiguriert",
-        "noServersSubtext": "Klicken Sie auf 'Server hinzufügen', um Ihren ersten Game-Server zu erstellen",
-        "description": "Verwalten und überwachen Sie Ihre Game-Server",
+        "noServers": "Noch keine Game-Server eingetragen",
+        "noServersSubtext": "Leg den ersten Game-Server über „Hinzufügen“ an.",
+        "description": "Verwalte und überwache deine Game-Server",
         "dialog": {
           "addTitle": "Game-Server hinzufügen",
           "editTitle": "Game-Server bearbeiten",
@@ -294,30 +304,31 @@
         }
       },
       "games": {
-        "noGames": "Momentan werden keine Spiele gespielt"
+        "noGames": "Es gibt noch keine Spielinformationen."
       }
     }
   },
   "feedback": {
     "feedback": "Feedback",
-    "username": "Nickname (Optional)",
+    "username": "Nickname (optional)",
     "title": "Feedback einreichen",
-    "success": "",
-    "error": ""
+    "success": "Danke für dein Feedback!",
+    "error": "Dein Feedback konnte nicht gesendet werden."
   },
   "login": {
     "title": "Anmeldung",
     "login": "Anmelden",
+    "hint": "Anmelden, nur mit einem Konto von der Orga",
     "logout": "Abmelden",
     "username": "Nickname",
     "password": "Passwort",
-    "error": "Anmelden fehlgeschlagen",
-    "success": "Anmelden war erfolgreich"
+    "error": "Anmeldung fehlgeschlagen",
+    "success": "Erfolgreich angemeldet"
   },
   "logout": {
     "logout": "Abmelden",
     "error": "Abmelden fehlgeschlagen",
-    "success": "Abmelden war erfolgreich"
+    "success": "Erfolgreich abgemeldet"
   },
   "menu": {
     "general": {
@@ -332,10 +343,10 @@
     },
     "gaming": {
       "title": "Gaming",
-      "gameInformation": "Spiele Informationen",
+      "gameInformation": "Spielinformationen",
       "server": "Game-Server",
-      "gameSearch": "Mitspieler suche",
-      "playing": "Momentan gespielt",
+      "gameSearch": "Mitspielersuche",
+      "playing": "Wird gerade gespielt",
       "livestream": "Livestream",
       "tournaments": "Turniere",
       "timetable": "Zeitplan"
@@ -348,9 +359,9 @@
       "feedback": "Feedback",
       "orders": "Bestellungen",
       "ordersAdmin": "Bestellungen",
-      "games": "Games"
+      "games": "Spiele"
     },
-    "orderSystem": "Wampen pflege",
+    "orderSystem": "Wampenpflege",
     "logout": "Abmelden",
     "food": "Essen",
     "technic": "Technik",
@@ -359,24 +370,24 @@
   "fetch": {
     "errors": {
       "headline": "Es ist ein Fehler aufgetreten",
-      "authenticationNeeded": "Sie müssen hierfür angemeldet sein.",
-      "accessDenied": "Es ist Ihnen nicht erlaubt dies zu benutzen.",
-      "notFound": "Die angefragte Route wurde nicht gefunden.",
-      "serverError": "Es ist einer interner Fehler aufgetreten bitte versuchen Sie es später erneut.",
+      "authenticationNeeded": "Dafür musst du angemeldet sein.",
+      "accessDenied": "Dafür fehlen dir die Rechte.",
+      "notFound": "Der angefragte Eintrag wurde nicht gefunden.",
+      "serverError": "Es ist ein interner Fehler aufgetreten. Bitte versuch es später noch einmal.",
       "paramsInvalid": "Es fehlen Daten.",
       "userBlocked": "Der Benutzer ist blockiert.",
       "userDisabled": "Der Benutzer ist deaktiviert.",
-      "pollAlreadyVoted": "Sie haben bereits gewählt.",
+      "pollAlreadyVoted": "Du hast bereits abgestimmt.",
       "gameDoesNotExists": "Das Spiel existiert nicht.",
       "loginInvalid": "Benutzer oder Passwort falsch.",
-      "passwordChangeInvalid": "Die passwörter stimmen nicht überein.",
+      "passwordChangeInvalid": "Die Passwörter stimmen nicht überein.",
       "passwordToWeak": "Das Passwort ist zu schwach.",
-      "superUserDelete": "Sie können den superuser nicht löschen.",
-      "superUserChange": "Sie können bestimmte Daten des superusers nicht ändern.",
+      "superUserDelete": "Der Superuser kann nicht gelöscht werden.",
+      "superUserChange": "Einige Daten des Superusers können nicht geändert werden.",
       "routeConfigNotFound": "Die Konfiguration der Route wurde nicht gefunden.",
       "userNotFound": "Der Benutzer wurde nicht gefunden.",
       "fileAlreadyExists": "Eine Datei mit diesem Namen existiert bereits.",
-      "gamesNotMergeable": "Spiele können nur zusammengeführt werden, wenn eines nur eine Gamedig-ID und das andere nur eine ETI-ID hat.",
+      "gamesNotMergeable": "Spiele können nur zusammengeführt werden, wenn eines nur eine GameDig-ID und das andere nur eine ETI-ID hat.",
       "markupAlreadyExists": "Inhalt mit diesem Namen und dieser Sprache existiert bereits.",
       "gameInformationAlreadyExists": "Ein Spiel mit diesem Namen existiert in dieser Sprache bereits."
     }
@@ -426,5 +437,6 @@
       "title": "Da ist etwas schiefgelaufen",
       "text": "Die Seite konnte gerade nicht geladen werden. Versuch es in einem Moment noch einmal."
     }
-  }
+  },
+  "imageNotAvailable": "Kein Bild von {name}"
 }

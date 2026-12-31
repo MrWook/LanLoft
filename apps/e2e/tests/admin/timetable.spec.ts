@@ -27,6 +27,8 @@ test.afterEach(async ({ request }) => {
 
 test('admin adds, renames and deletes a timetable event', async ({ page }) => {
   const renamedTitle = `${title}-renamed`
+  // the desktop viewport shows the calendar, the list for narrow screens is hidden
+  const calendar = page.getByTestId('timetable-calendar')
   await page.goto('/gaming/timetable')
   await waitForHydration(page)
 
@@ -50,7 +52,7 @@ test('admin adds, renames and deletes a timetable event', async ({ page }) => {
   await expect(page.getByTestId('toast')).toContainText(
     de.server.API_POST_SUCCEED,
   )
-  await page.getByText(title, { exact: true }).click()
+  await calendar.getByText(title, { exact: true }).click()
   await widgetByTitle(page, title).getByTestId('button-edit').click()
   await expect(dialog.getByLabel(labels.title)).toHaveValue(title)
   // the event is shown through the form fields only, not dumped as raw data
@@ -61,7 +63,7 @@ test('admin adds, renames and deletes a timetable event', async ({ page }) => {
   await expect(page.getByTestId('toast')).toContainText(
     de.server.API_PUT_SUCCEED,
   )
-  await page.getByText(renamedTitle, { exact: true }).click()
+  await calendar.getByText(renamedTitle, { exact: true }).click()
   await widgetByTitle(page, renamedTitle).getByTestId('button-delete').click()
   await page
     .getByRole('dialog')
@@ -71,5 +73,5 @@ test('admin adds, renames and deletes a timetable event', async ({ page }) => {
   await expect(page.getByTestId('toast')).toContainText(
     de.server.API_DELETE_SUCCEED,
   )
-  await expect(page.getByText(renamedTitle, { exact: true })).toBeHidden()
+  await expect(calendar.getByText(renamedTitle, { exact: true })).toBeHidden()
 })
