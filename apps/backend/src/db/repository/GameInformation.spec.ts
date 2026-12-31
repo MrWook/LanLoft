@@ -32,6 +32,21 @@ describe('GameInformationRepository', () => {
     expect(foundEntries[0]).not.toHaveProperty('content')
   })
 
+  it('should list the entries of a language sorted by name', async () => {
+    const prefix = randomUUID()
+    await gameInformationRepository.seedEntry({ name: `${prefix} b` })
+    await gameInformationRepository.seedEntry({ name: `${prefix} A` })
+    await gameInformationRepository.seedEntry({ name: `${prefix} c` })
+
+    const results =
+      await gameInformationRepository.findAllWithoutContentByLanguage('de')
+
+    const names = results
+      .map((entry) => entry.name)
+      .filter((name) => name.startsWith(prefix))
+    expect(names).toEqual([`${prefix} A`, `${prefix} b`, `${prefix} c`])
+  })
+
   it('should find by slug and language', async () => {
     const seeded = await gameInformationRepository.seedEntry()
     const entry = await gameInformationRepository.findBySlugAndLanguage(
@@ -99,15 +114,23 @@ describe('GameInformationRepository', () => {
     expect(foundEntries).toBeDefined()
   })
 
-  it('should rename an entry together with its slug', async () => {
+  it('should rename an entry together with its slug and link it to a game', async () => {
     const seeded = await gameInformationRepository.seedEntry()
     const name = randomUUID()
     const slug = randomUUID()
 
-    await gameInformationRepository.rename(seeded.id, name, slug)
+    await gameInformationRepository.update(seeded.id, {
+      name,
+      slug,
+      etiId: 'cod2',
+    })
 
     const entry = await gameInformationRepository.findById(seeded.id)
-    expect(entry).toMatchObject({ name, slug })
+    expect(entry).toMatchObject({ name, slug, etiId: 'cod2' })
+    const listed = (
+      await gameInformationRepository.findAllWithoutContentByLanguage('de')
+    ).find((listedEntry) => listedEntry.slug === slug)
+    expect(listed).toEqual({ name, slug, etiId: 'cod2' })
   })
 
   it('should update content', async () => {

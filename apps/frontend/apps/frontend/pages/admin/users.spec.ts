@@ -112,6 +112,29 @@ describe('users page', () => {
     )
   })
 
+  it.each([
+    [UserStatus.ACTIVE, 'text-green'],
+    [UserStatus.REGISTERED, 'text-amber'],
+    [UserStatus.BLOCKED, 'text-red'],
+  ])('should show the status %s as a chip in %s', async (status, color) => {
+    const $users = mockUsers()
+    $users.apiList.mockResolvedValue([
+      {
+        id: 2,
+        username: 'gamer',
+        status,
+        isSuper: false,
+        permissionGroupId: 2,
+      },
+    ])
+
+    await renderPage()
+
+    const chip = within(getRow('gamer')).getByTestId('user-status')
+    expect(chip).toHaveTextContent(`pages.users.status.${status}`)
+    expect(chip).toHaveClass('v-chip', color)
+  })
+
   it('should show the permission group of every user', async () => {
     useTypes().types.value.permissionGroups = [
       { id: 1, name: 'Admins' },
@@ -133,6 +156,9 @@ describe('users page', () => {
     expect(screen.getByText('gamer')).toBeInTheDocument()
     expect(screen.queryByTestId('button-edit')).not.toBeInTheDocument()
     expect(screen.queryByTestId('button-delete')).not.toBeInTheDocument()
+    expect(
+      screen.queryByTestId('button-delete-placeholder'),
+    ).not.toBeInTheDocument()
     expect(screen.queryByText('user dialog mounted')).not.toBeInTheDocument()
   })
 
@@ -150,6 +176,30 @@ describe('users page', () => {
     await renderPage()
 
     expect(screen.getAllByTestId('button-delete')).toHaveLength(1)
+  })
+
+  it('should keep the place of the delete button for super users, so the edit buttons line up', async () => {
+    mockUsers({ isAllowedToDelete: true, isAllowedToUpdate: true })
+
+    await renderPage()
+
+    const placeholder = within(getRow('admin')).getByTestId(
+      'button-delete-placeholder',
+    )
+    expect(placeholder).toHaveClass('action-placeholder')
+    expect(placeholder).toHaveAttribute('aria-hidden', 'true')
+    expect(placeholder).toBeDisabled()
+    // the placeholder takes the place of the delete button in front of the edit button
+    expect(
+      Array.from(getRow('admin').cells.item(3)!.children).map((button) =>
+        button.getAttribute('data-testid'),
+      ),
+    ).toEqual(['button-delete-placeholder', 'button-edit'])
+    expect(
+      Array.from(getRow('gamer').cells.item(3)!.children).map((button) =>
+        button.getAttribute('data-testid'),
+      ),
+    ).toEqual(['button-delete', 'button-edit'])
   })
 
   it.each([

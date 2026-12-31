@@ -49,31 +49,69 @@ describe('feedback page', () => {
     })
   })
 
-  it('should show every field of every feedback', async () => {
+  it('should label the columns, with the message last', async () => {
     vi.mocked(useApiCall).mockResolvedValue(feedback)
 
     await renderAsyncComponent(Feedback)
 
-    const entry = screen.getByText('More pizza please').closest('.entry')!
     expect(
-      Array.from(entry.children).map((column) => column.textContent.trim()),
+      screen
+        .getAllByRole('columnheader')
+        .map((header) => header.textContent.trim()),
     ).toEqual([
-      '1',
-      '10.0.0.5',
-      'Gordon',
-      'More pizza please',
-      'dateDayTime 2026-10-14T18:00:00.000Z',
+      'pages.feedback.table.createdAt',
+      'pages.feedback.table.username',
+      'pages.feedback.table.ip',
+      'pages.feedback.table.feedback',
     ])
-    expect(screen.getByText('Louder music')).toBeInTheDocument()
   })
 
-  it('should show only the header without feedback', async () => {
+  it('should show the feedback in a table, newest first', async () => {
+    vi.mocked(useApiCall).mockResolvedValue(feedback)
+
+    await renderAsyncComponent(Feedback)
+
+    const rows = screen.getAllByRole<HTMLTableRowElement>('row').slice(1)
+    expect(
+      rows.map((row) =>
+        Array.from(row.cells).map((cell) => cell.textContent.trim()),
+      ),
+    ).toEqual([
+      [
+        'dateDayTime 2026-10-14T19:00:00.000Z',
+        'Alyx',
+        '10.0.0.6',
+        'Louder music',
+      ],
+      [
+        'dateDayTime 2026-10-14T18:00:00.000Z',
+        'Gordon',
+        '10.0.0.5',
+        'More pizza please',
+      ],
+    ])
+  })
+
+  it('should give the message column the remaining width', async () => {
+    vi.mocked(useApiCall).mockResolvedValue(feedback)
+
+    await renderAsyncComponent(Feedback)
+
+    const widths = screen
+      .getAllByRole('columnheader')
+      .map((header) => header.style.width)
+    expect(widths.slice(0, -1).every(Boolean)).toBe(true)
+    expect(widths.at(-1)).toBe('')
+  })
+
+  it('should show an empty table without feedback', async () => {
     vi.mocked(useApiCall).mockResolvedValue([])
 
-    const view = await renderAsyncComponent(Feedback)
+    await renderAsyncComponent(Feedback)
 
     expect(screen.getByText('Feedback')).toBeInTheDocument()
-    expect(view.container.querySelector('.entry')).toBeNull()
+    expect(screen.getAllByRole('columnheader')).toHaveLength(4)
+    expect(screen.queryByText('Gordon')).not.toBeInTheDocument()
   })
 
   it('should reload the feedback every poll interval', async () => {

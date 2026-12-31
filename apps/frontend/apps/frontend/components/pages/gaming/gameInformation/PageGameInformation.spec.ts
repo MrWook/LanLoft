@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { computed, defineComponent, h } from 'vue'
-import { screen, within } from '@testing-library/vue'
+import { mdiChevronRight, mdiGamepadVariantOutline } from '@mdi/js'
+import { screen, waitFor, within } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { type ListGameInformationPayloadSchema } from '@repo/shared/src/api/gaming/gameInformation/listGameInformation.schema'
 import { renderAsyncComponent } from '~~/tests/utils/renderComponent'
@@ -16,9 +17,9 @@ vi.mock('~/composables/pages/gaming/useGameInformation', () => ({
 }))
 
 const games: ListGameInformationPayloadSchema = [
-  { slug: 'counter-strike', name: 'Counter-Strike' },
-  { slug: 'minecraft', name: 'Minecraft' },
-  { slug: 'factorio', name: 'Factorio' },
+  { slug: 'counter-strike', name: 'Counter-Strike', etiId: 'css' },
+  { slug: 'minecraft', name: 'Minecraft', etiId: null },
+  { slug: 'factorio', name: 'Factorio', etiId: null },
 ]
 
 // Shows which game the page handed to the dialog and lets a test emit its events
@@ -132,6 +133,62 @@ describe('PageGameInformation', () => {
     ).not.toBeInTheDocument()
   })
 
+  it('should show a chevron on every game, as the rows open its details', async () => {
+    mockGameInformation()
+
+    await renderPage()
+
+    for (const game of games) {
+      expect(
+        getRow(game.name).querySelector(`path[d="${mdiChevronRight}"]`),
+      ).not.toBeNull()
+    }
+  })
+
+  it('should show the box art of a game linked to eti', async () => {
+    mockGameInformation()
+    useRuntimeConfig().public.imageUrl = 'https://images.test'
+    // VImg only starts loading once it is scrolled into view
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        unobserve = vi.fn()
+        disconnect = vi.fn()
+        takeRecords = vi.fn(() => [])
+        constructor(
+          private callback: (
+            entries: Partial<IntersectionObserverEntry>[],
+          ) => void,
+        ) {}
+        observe(target: Element) {
+          this.callback([{ isIntersecting: true, target }])
+        }
+      },
+    )
+
+    await renderPage()
+
+    const cover = within(getRow('Counter-Strike')).getByTestId('game-cover')
+    await waitFor(() => {
+      expect(cover.querySelector('img')).toHaveAttribute(
+        'src',
+        'https://images.test/eti/css.webp',
+      )
+    })
+  })
+
+  it('should show a placeholder instead of box art for a game not linked to eti', async () => {
+    mockGameInformation()
+
+    await renderPage()
+
+    const row = getRow('Minecraft')
+    expect(within(row).queryByTestId('game-cover')).not.toBeInTheDocument()
+    expect(
+      row.querySelector(`path[d="${mdiGamepadVariantOutline}"]`),
+    ).not.toBeNull()
+  })
+
   it('should navigate to the details of a clicked game', async () => {
     mockGameInformation()
     await renderPage()
@@ -163,7 +220,7 @@ describe('PageGameInformation', () => {
     const $gameInformation = mockGameInformation()
     await renderPage()
     $gameInformation.apiList.mockResolvedValue([
-      { slug: 'terraria', name: 'Terraria' },
+      { slug: 'terraria', name: 'Terraria', etiId: null },
     ])
 
     await vi.advanceTimersByTimeAsync(pollInterval)

@@ -18,6 +18,21 @@
             type="text"
           />
         </VCol>
+        <VCol cols="12">
+          <!-- only games known to eti have box art -->
+          <VAutocomplete
+            v-model="model.etiId"
+            name="etiId"
+            :items="gameOptions"
+            item-title="name"
+            item-value="etiId"
+            :label="$t('pages.games.dialog.game')"
+            :hint="$t('pages.games.dialog.gameHint')"
+            :loading="isLoadingGames"
+            persistent-hint
+            clearable
+          />
+        </VCol>
       </VRow>
     </template>
   </DialogEditAdd>
@@ -29,9 +44,11 @@ import { ruleRequire } from '~/utils/formRules'
 import type { LayoutWidgetFormProps } from '~/components/layout/Widget/layoutWidgetForm.props'
 import useModelWrapper from '~/composables/utils/useModelWrapper'
 import useGameInformation from '~/composables/pages/gaming/useGameInformation'
+import useGames from '~/composables/admin/useGames'
 import useSettings from '~/composables/useSettings'
 import type { ListGameInformationPayloadEntrySchema } from '@repo/shared/src/api/gaming/gameInformation/listGameInformation.schema'
 import type { CreateGameInformationBodySchema } from '@repo/shared/src/api/gaming/gameInformation/createGameInformation.schema'
+import type { ListGamesPayloadSchema } from '@repo/shared/src/api/admin/games/listGames.schema'
 
 export interface Props extends LayoutWidgetFormProps {
   modelValue: boolean
@@ -56,14 +73,36 @@ const dialogClose = () => {
 const model = ref<CreateGameInformationBodySchema>({
   name: '',
   language: settings.value.config.language,
+  etiId: null,
 })
 
 const resetForm = () => {
   model.value = {
     name: '',
     language: settings.value.config.language,
+    etiId: null,
   }
 }
+
+// The games are loaded once the dialog opens, not with every game information page an admin visits
+const $games = useGames()
+const games = ref<ListGamesPayloadSchema>([])
+const isLoadingGames = ref(false)
+watch(
+  isDialogOpen,
+  async (isOpen) => {
+    if (!isOpen || games.value.length || isLoadingGames.value) {
+      return
+    }
+    isLoadingGames.value = true
+    games.value = await $games.apiList()
+    isLoadingGames.value = false
+  },
+  { immediate: true },
+)
+const gameOptions = computed(() => {
+  return games.value.filter((game) => Boolean(game.etiId))
+})
 
 // add
 const onSave = async () => {
@@ -96,6 +135,7 @@ watch(
         const newModel: CreateGameInformationBodySchema = {
           language: gameDetails.language,
           name: gameDetails.name,
+          etiId: gameDetails.etiId,
         }
         model.value = newModel
       }

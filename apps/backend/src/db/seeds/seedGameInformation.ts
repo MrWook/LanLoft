@@ -12,6 +12,7 @@ export default async function seedGameInformation(db: MySql2Database) {
         content:
           '# Call of Duty 2\nUm dies zu spielen muss im Lan Launcher ein key Generiert werden. \nDies kann man auf der Spiele Seite in der Linken unteren Ecke machen. \nDieser muss dann im Spiel in den Mehrspieler optionen eingegeben werden..\n',
         language: 'de',
+        etiId: 'cod2',
       },
       {
         id: 2,
@@ -20,6 +21,7 @@ export default async function seedGameInformation(db: MySql2Database) {
         content:
           '# Battlefield Bad Company 2\n\n\nUm sich mit dem Lan Master Server zu verbinden muss die Datei `D:\\LAN\\bfbc2\\local\\bfbc2.ini` bearbeiten werden.\n\nDort muss der Host auf `192.168.3.15` gesetzte werden.\n\nDanach kann das spiel gestartet werden. Im Spielmenü musst du dann auf Anmelden klicken und dort auf erstellen.\nHier musst du wie im normalen Spiel einen Account erstellen, wobei du fake daten verwenden kannst. Du musst sie dir nur für später merken2\n',
         language: 'de',
+        etiId: 'bfbc2',
       },
       {
         id: 3,
@@ -28,6 +30,7 @@ export default async function seedGameInformation(db: MySql2Database) {
         content:
           '# Battlefield 1942\nGebt als Server-IP folgende ein: \n`192.168.3.201`\nDie Installation schlägt bei manchen fehl, hier eine Anleitung um es trotzdem zum laufen zu bringen:\n\nDie Installation wird als inkomplett angezeigt.\nGehe in den Ordner, den du als Installationspfad ausgewählt hast.\nGehe in den bf1942 Ordner und kopiere den Speicherort. \nSuche auf deinem PC nach "powershell", führe einen Rechtsklick aus und wähle "Als Administrator ausführen"\nGebe "cd" ein und führe einen Rechtsklick in dem Konsolenfenster aus [fügt den Speicherort der Installation ein]\n\nAls nächstes Starten wir das Spiel mit:\n.\\game_start.cmd .\\local 0 de test',
         language: 'de',
+        etiId: 'bf1942',
       },
       {
         id: 4,
@@ -36,6 +39,7 @@ export default async function seedGameInformation(db: MySql2Database) {
         content:
           '# Battlefield 3 & 4\n\n## Custom Master Server Anleitung\n\n1. **Spiel starten:** Dadurch öffnet sich ein CMD-Fenster.\n2. **Serverwahl:** Geben Sie `2` für die Option `Enter Battlelog IP-Address` ein.\n3. **IP-Adresse eingeben:** Tippen Sie die Master Server IP `192.168.3.201` ein.\n4. **Battlelog-Zugang:** Drücken Sie `Enter`. Ihr Standardbrowser öffnet sich und zeigt das Battlelog an.\n5. **Registrierung:** \n   - Klicken Sie auf `Anmelden` und dann auf `Registrieren`.\n   - Geben Sie eine beliebige E-Mail-Adresse und ein einfaches, merkbares Passwort ein.\n   - **Hinweis:** Die E-Mail-Adresse wird nicht verifiziert und es werden keine E-Mails an diese Adresse gesendet.\n',
         language: 'de',
+        etiId: 'bf3',
       },
       {
         id: 5,
@@ -44,6 +48,7 @@ export default async function seedGameInformation(db: MySql2Database) {
         content:
           '#Warcraft 3\n\nEs kann sein das es mehrfach gestartet werden muss.\nWenn es gestartet ist und dort ein Fenster aufgeht mit `Migration`, diesen erst gewähren lassen. Mit hoher Wahrscheinlichkeit schlägt die Migration fehl. Dann einfach auf `ignorieren` klicken und dann auf `ok`\n\nWenn man neue Maps braucht oder spezifische maps braucht kann man diese sich hier runterladen [https://wc3maps.com/maps][https://wc3maps.com/maps]',
         language: 'de',
+        etiId: 'wc3',
       },
       {
         id: 6,
@@ -60,6 +65,7 @@ export default async function seedGameInformation(db: MySql2Database) {
         content:
           '# Call of Duty 4 Modern Warfare\nZunächst einmal muss das spiel installiert und einmal gestartet worden sein, wobei ihr euch ein eigenes Profil angelegt habt.\nUm level 55 für die Lan zu sein kann man sich [hier][/static/markdown/2b74ba84-e789-432d-8698-d2ee1e4eb983.zip] ein Profile und key code runterladen.\nDen Content von `userName` in folgenden Pfad werfen `YOUR_PATH\\cod4\\local\\players\\profiles\\YOUR_PROFILE_NAME`.\nDen keycode könnt kann man im Spiel unter `Einstellungen/Multiplayer Einstellungen` hinterlegen \n\n Bei Start problemen: Es muss zwingend ein Mikrofon angeschlossen sein.',
         language: 'de',
+        etiId: 'cod4',
       },
       {
         id: 8,
@@ -68,6 +74,7 @@ export default async function seedGameInformation(db: MySql2Database) {
         content:
           '# Call Of Duty 6 Modern Warfare 2  \n\n\nUm alle Freischaltungen zu haben, einmal im Menü auf Barracks gehen und dort kann man "unlock all" klicken.\nWenn Ihr die Auflösung nicht ändern könnt, weil das Spiel dabei abschmiert, könnt ihr in `YOUR_PATH\\cod6\\local\\players\\iw4x_config.cfg` den Eintrag `seta r_mode "2560x1440"` so editieren wie ihr eure config braucht.\n',
         language: 'de',
+        etiId: 'cod6',
       },
       {
         id: 9,
@@ -76,6 +83,7 @@ export default async function seedGameInformation(db: MySql2Database) {
         content:
           '# C&C Generals Zero:Hour\n\nWenn ihr einen DirectX Fehler beim starten habt und eine AMD Grafikkarte gibt es ein Problem mit den Treibern. Dafür müsst ihr folgende zwei Dateien aus dem Spieleverzeichnis löschen. `YOUR_PATH/cncgen/local/dbghelp.dll` und `YOUR_PATH/cncgen/local/ZeroHour/dbghelp.dll`',
         language: 'de',
+        etiId: 'cncgen',
       },
       {
         id: 10,
@@ -92,6 +100,7 @@ export default async function seedGameInformation(db: MySql2Database) {
         content:
           '# Counter Strike 1.6\n\nMit der ETI version landet der Server nicht in der Browser liste diese muss mit der console aufgerufen werden. `connect 192.168.3.225:27015`.\n\nUm die Fun maps schneller runterzuladen gibt es [hier][/downloads] die Dateien die man unter folgenden ordner packen muss: `YOUR_PATH\\goldsrc\\local\\ls-cs16\\cstrike_downloads`',
         language: 'de',
+        etiId: 'goldsrc',
       },
       {
         id: 12,
@@ -100,6 +109,7 @@ export default async function seedGameInformation(db: MySql2Database) {
         content:
           '# Worms World Party\n\n Wenn das Rendering kaputt ist, deaktivieren Sie die Vollbildoptimierungen für die exe',
         language: 'de',
+        etiId: 'worms',
       },
     ])
     .execute()

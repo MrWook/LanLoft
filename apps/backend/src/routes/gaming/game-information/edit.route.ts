@@ -48,11 +48,11 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         })
       }
 
-      await gameInformationRepository.rename(
-        request.params.id,
-        request.body.name,
+      await gameInformationRepository.update(request.params.id, {
+        name: request.body.name,
         slug,
-      )
+        etiId: request.body.etiId ?? null,
+      })
 
       return { id: request.params.id }
     },

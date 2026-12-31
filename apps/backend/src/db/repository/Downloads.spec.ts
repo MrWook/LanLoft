@@ -23,6 +23,7 @@ describe('DownloadsRepository', () => {
     const file = await filesRepository.seedEntry()
     const image = await filesRepository.seedEntry()
     const seeded = await downloadsRepository.seedEntry({
+      description: 'Needed for the tournament',
       fileId: file.id,
       imageId: image.id,
     })
@@ -30,6 +31,7 @@ describe('DownloadsRepository', () => {
     const downloads = await downloadsRepository.findAll()
     expect(downloads).toHaveLength(1)
     expect(downloads[0].name).toBe(seeded.name)
+    expect(downloads[0].description).toBe('Needed for the tournament')
     expect(downloads[0].filename).toBe(file.name)
     expect(downloads[0].imageName).toBe(image.name)
   })
@@ -43,6 +45,7 @@ describe('DownloadsRepository', () => {
 
     const download = await downloadsRepository.findById(seeded.id)
     expect(download?.name).toBe(seeded.name)
+    expect(download?.description).toBeNull()
     expect(download?.filename).toBe(file.name)
   })
 
@@ -52,11 +55,13 @@ describe('DownloadsRepository', () => {
     const newName = randomUUID()
     const seeded = await downloadsRepository.create({
       name: newName,
+      description: 'Needed for the tournament',
       fileId: file.id,
       imageId: image.id,
     })
     const entry = await downloadsRepository.findById(seeded.id)
     expect(entry?.name).toBe(newName)
+    expect(entry?.description).toBe('Needed for the tournament')
   })
 
   it('should update a download', async () => {

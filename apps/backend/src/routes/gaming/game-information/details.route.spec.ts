@@ -11,6 +11,7 @@ describe('GET /gaming/game-information/:slug', () => {
       slug: 'Age-of-Empires-II',
       content: '# Age of Empires II',
       language: 'en',
+      etiId: 'aoe2',
     }
     const findMock = vi
       .spyOn(GameInformationRepository.prototype, 'findBySlugAndLanguage')

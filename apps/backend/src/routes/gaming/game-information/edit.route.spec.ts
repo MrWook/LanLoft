@@ -9,6 +9,7 @@ const entry = (id: number, slug: string) => ({
   slug,
   language: 'de',
   content: '',
+  etiId: null,
 })
 
 const mockEntries = ({
@@ -24,10 +25,10 @@ const mockEntries = ({
   const findBySlugMock = vi
     .spyOn(GameInformationRepository.prototype, 'findBySlugAndLanguage')
     .mockResolvedValue(withNewSlug)
-  const renameMock = vi
-    .spyOn(GameInformationRepository.prototype, 'rename')
+  const updateMock = vi
+    .spyOn(GameInformationRepository.prototype, 'update')
     .mockResolvedValue(undefined)
-  return { findBySlugMock, renameMock }
+  return { findBySlugMock, updateMock }
 }
 
 const renameGame = async (url: string, payload: object) => {
@@ -38,7 +39,7 @@ const renameGame = async (url: string, payload: object) => {
 
 describe('PUT /gaming/game-information/:id', () => {
   it('should rename the game, update its slug and return the id from the params', async () => {
-    const { findBySlugMock, renameMock } = mockEntries()
+    const { findBySlugMock, updateMock } = mockEntries()
 
     const response = await renameGame('/game-information/5', {
       name: 'Age of Empires IV',
@@ -47,15 +48,31 @@ describe('PUT /gaming/game-information/:id', () => {
     expect(response.statusCode).toBe(200)
     expect(response.json()).toEqual({ id: 5 })
     expect(findBySlugMock).toHaveBeenCalledWith('Age-of-Empires-IV', 'de')
-    expect(renameMock).toHaveBeenCalledExactlyOnceWith(
-      5,
-      'Age of Empires IV',
-      'Age-of-Empires-IV',
-    )
+    expect(updateMock).toHaveBeenCalledExactlyOnceWith(5, {
+      name: 'Age of Empires IV',
+      slug: 'Age-of-Empires-IV',
+      etiId: null,
+    })
+  })
+
+  it('should link the game to the eti game of its box art', async () => {
+    const { updateMock } = mockEntries()
+
+    const response = await renameGame('/game-information/5', {
+      name: 'Age of Empires IV',
+      etiId: 'aoe4',
+    })
+
+    expect(response.statusCode).toBe(200)
+    expect(updateMock).toHaveBeenCalledExactlyOnceWith(5, {
+      name: 'Age of Empires IV',
+      slug: 'Age-of-Empires-IV',
+      etiId: 'aoe4',
+    })
   })
 
   it('should allow a rename that keeps the slug of the same entry', async () => {
-    const { renameMock } = mockEntries({
+    const { updateMock } = mockEntries({
       withNewSlug: entry(5, 'Age-of-Empires-IV'),
     })
 
@@ -64,11 +81,11 @@ describe('PUT /gaming/game-information/:id', () => {
     })
 
     expect(response.statusCode).toBe(200)
-    expect(renameMock).toHaveBeenCalledOnce()
+    expect(updateMock).toHaveBeenCalledOnce()
   })
 
   it('should reject a name whose slug belongs to another entry of the language', async () => {
-    const { renameMock } = mockEntries({
+    const { updateMock } = mockEntries({
       withNewSlug: entry(7, 'Age-of-Empires-IV'),
     })
 
@@ -78,37 +95,37 @@ describe('PUT /gaming/game-information/:id', () => {
 
     expect(response.statusCode).toBe(400)
     expect(response.json().code).toBe('gameInformationAlreadyExists')
-    expect(renameMock).not.toHaveBeenCalled()
+    expect(updateMock).not.toHaveBeenCalled()
   })
 
   it('should return 404 for an unknown id', async () => {
-    const { renameMock } = mockEntries({ edited: null })
+    const { updateMock } = mockEntries({ edited: null })
 
     const response = await renameGame('/game-information/5', {
       name: 'Age of Empires IV',
     })
 
     expect(response.statusCode).toBe(404)
-    expect(renameMock).not.toHaveBeenCalled()
+    expect(updateMock).not.toHaveBeenCalled()
   })
 
   it('should reject a non-numeric id', async () => {
-    const { renameMock } = mockEntries()
+    const { updateMock } = mockEntries()
 
     const response = await renameGame('/game-information/abc', {
       name: 'Age of Empires IV',
     })
 
     expect(response.statusCode).toBe(400)
-    expect(renameMock).not.toHaveBeenCalled()
+    expect(updateMock).not.toHaveBeenCalled()
   })
 
   it('should reject a body without a name', async () => {
-    const { renameMock } = mockEntries()
+    const { updateMock } = mockEntries()
 
     const response = await renameGame('/game-information/5', {})
 
     expect(response.statusCode).toBe(400)
-    expect(renameMock).not.toHaveBeenCalled()
+    expect(updateMock).not.toHaveBeenCalled()
   })
 })

@@ -28,7 +28,7 @@
               <VRow>
                 <VCol cols="12">
                   <ImageWithFallback
-                    :src="getGameImage(game.etiGameId)"
+                    :src="getCover(game.etiGameId)"
                     :alt="game.gameName"
                     contain
                     max-height="230"
@@ -101,6 +101,7 @@ import DialogConfirm from '~/components/dialogs/DialogConfirm.vue'
 import usePlaying from '~/composables/pages/gaming/usePlaying'
 import useConfirmationDialog from '~/composables/utils/useConfirmationDialog'
 import ButtonDelete from '~/components/common/buttons/ButtonDelete.vue'
+import getGameImage from '~/utils/getGameImage'
 import ImageWithFallback from '~/components/common/ImageWithFallback.vue'
 import LayoutWidgetGrid from '~/components/layout/Widget/LayoutWidgetGrid.vue'
 import pollInterval from '~/utils/pollInterval'
@@ -140,8 +141,8 @@ const playingFiltered = computed(() => {
 
 // Reactive data
 const $config = useRuntimeConfig()
-const getGameImage = (etiGameId: string): string => {
-  return `${$config.public.imageUrl}/eti/${etiGameId}.webp`
+const getCover = (etiGameId: string): string => {
+  return getGameImage($config.public.imageUrl, etiGameId)
 }
 
 const { isConfirmDialogOpen, confirmDialogData, onDelete } =

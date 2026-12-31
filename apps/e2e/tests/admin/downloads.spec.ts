@@ -36,12 +36,16 @@ test('admin uploads a download that can be fetched and deletes it again', async 
 }) => {
   const fileName = `${name}.txt`
   const fileContent = `uploaded by ${name}`
+  const description = `description of ${name}`
   await page.goto('/general/downloads')
   await waitForHydration(page)
 
   await page.getByTestId('dialog-open-add').click()
   const dialog = page.getByRole('dialog')
   await dialog.getByLabel(de.pages.downloads.dialog.name).fill(name)
+  await dialog
+    .getByLabel(de.pages.downloads.dialog.description)
+    .fill(description)
   await dialog
     .getByLabel(de.pages.downloads.dialog.file, { exact: true })
     .setInputFiles({
@@ -62,8 +66,13 @@ test('admin uploads a download that can be fetched and deletes it again', async 
     de.server.API_POST_SUCCEED,
   )
   const download = widgetByTitle(page, name)
+  await expect(download.getByTestId('download-description')).toHaveText(
+    description,
+  )
   const link = download.getByTestId('download-link')
   await expect(link).toHaveAttribute('download', fileName)
+  // the file is a few bytes, which German shows as e.g. "38 Byte"
+  await expect(link).toContainText(`${Buffer.byteLength(fileContent)} Byte`)
   const fileUrl = (await link.getAttribute('href'))!
   const file = await request.get(fileUrl)
   expect(await file.text()).toBe(fileContent)

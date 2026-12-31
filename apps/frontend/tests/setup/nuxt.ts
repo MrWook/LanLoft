@@ -44,6 +44,7 @@ beforeEach(() => {
   const i18n = {
     t: vi.fn((key: string) => key),
     te: vi.fn((_key: string) => false),
+    locale: ref('de'),
   }
   const runtimeConfig = {
     apiUrl: 'http://backend:3000',
@@ -63,6 +64,7 @@ beforeEach(() => {
     path: '/',
     params: {},
     query: {},
+    hash: '',
   })
 
   vi.stubGlobal('useState', (key: string, init?: () => unknown) => {

@@ -1,4 +1,4 @@
-import { mysqlTable, varchar, int, index } from 'drizzle-orm/mysql-core'
+import { mysqlTable, varchar, int, index, text } from 'drizzle-orm/mysql-core'
 import { createInsertSchema, createSelectSchema } from 'drizzle-orm/typebox'
 import { relations } from 'drizzle-orm/_relations'
 import filesTable from './files'
@@ -8,6 +8,7 @@ export const downloadsTable = mysqlTable(
   {
     id: int('id').autoincrement().primaryKey(),
     name: varchar('name', { length: 191 }).notNull().unique(),
+    description: text('description'),
     fileId: int('fileId')
       .notNull()
       .references(() => filesTable.id, {

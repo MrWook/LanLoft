@@ -1,5 +1,5 @@
 import type { MySql2Database } from 'drizzle-orm/mysql2'
-import { and, eq } from 'drizzle-orm'
+import { and, asc, eq } from 'drizzle-orm'
 import gameInformationTable, {
   GameInformationTable,
   GameInformationTableNew,
@@ -12,14 +12,17 @@ class GameInformationRepository {
 
   async findAllWithoutContentByLanguage(
     language: string,
-  ): Promise<Pick<GameInformationTable, 'name' | 'slug'>[]> {
+  ): Promise<Pick<GameInformationTable, 'name' | 'slug' | 'etiId'>[]> {
     return await this.db
       .select({
         name: gameInformationTable.name,
         slug: gameInformationTable.slug,
+        etiId: gameInformationTable.etiId,
       })
       .from(gameInformationTable)
       .where(eq(gameInformationTable.language, language))
+      // alphabetical, so that a game can be found in the list
+      .orderBy(asc(gameInformationTable.name))
       .execute()
   }
 
@@ -74,13 +77,6 @@ class GameInformationRepository {
     await this.db
       .update(gameInformationTable)
       .set(entry)
-      .where(eq(gameInformationTable.id, id))
-  }
-
-  async rename(id: number, name: string, slug: string) {
-    await this.db
-      .update(gameInformationTable)
-      .set({ name, slug })
       .where(eq(gameInformationTable.id, id))
   }
 

@@ -9,6 +9,12 @@ describe('GET /gaming/game-information/list', () => {
       {
         name: 'Game 1',
         slug: 'game-1',
+        etiId: 'game1',
+      },
+      {
+        name: 'Game 2',
+        slug: 'game-2',
+        etiId: null,
       },
     ]
 
@@ -28,8 +34,7 @@ describe('GET /gaming/game-information/list', () => {
 
     expect(response.statusCode).toBe(200)
     const payload = response.json()
-    expect(payload).toHaveLength(1)
-    expect(payload[0].name).toBe('Game 1')
+    expect(payload).toEqual(mockGames)
     expect(findAllMock).toHaveBeenCalledWith('en')
   })
 })

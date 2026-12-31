@@ -20,6 +20,17 @@ describe('LayoutWidget', () => {
     ).toBeInTheDocument()
   })
 
+  it('should show the title prepend slot in front of the title', () => {
+    renderComponent(LayoutWidget, {
+      props: { title: 'Games' },
+      slots: { 'widget-title-prepend': '<span>status</span>' },
+    })
+
+    expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent(
+      /^status\s*Games$/,
+    )
+  })
+
   it('should show the content slot', () => {
     renderComponent(LayoutWidget, {
       slots: { 'widget-content': 'Some content' },

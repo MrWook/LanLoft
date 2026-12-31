@@ -10,6 +10,11 @@ export const createDownloadsBodySchema = Type.Object({
   name: Type.Object({
     value: Type.String(),
   }),
+  description: Type.Optional(
+    Type.Object({
+      value: Type.String(),
+    }),
+  ),
 })
 
 export const createDownloadsPayloadSchema = Type.Object({

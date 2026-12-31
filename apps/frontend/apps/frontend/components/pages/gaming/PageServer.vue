@@ -17,7 +17,21 @@
             v-for="server in serversFiltered"
             :key="server.id"
             :title="server?.gameName"
+            :class="{ 'server--offline': isOffline(server) }"
           >
+            <template v-if="!server.customServer" #widget-title-prepend>
+              <span
+                :class="isOnline(server) ? 'bg-success' : 'bg-error'"
+                :aria-label="
+                  isOnline(server)
+                    ? $t('pages.gaming.server.info.online')
+                    : $t('pages.gaming.server.info.offline')
+                "
+                role="img"
+                class="server-status"
+                data-testid="server-status"
+              />
+            </template>
             <template #widget-header-action>
               <ButtonEdit
                 v-if="$gameServers.isAllowedToUpdate.value && !isPreview"
@@ -31,42 +45,41 @@
 
             <template #widget-content>
               <div v-if="server.info">
-                <div class="mb-2 d-flex align-center">
-                  <strong class="mr-2">
-                    {{ $t('pages.gaming.server.info.ipAddress') }}:
-                  </strong>
-                  <span class="mr-2">{{ server.info.socketAddress }}</span>
+                <div class="text-caption text-medium-emphasis">
+                  {{ $t('pages.gaming.server.info.ipAddress') }}
+                </div>
+                <div class="d-flex align-center mb-3">
+                  <span class="server-address" data-testid="server-address">
+                    {{ server.info.socketAddress }}
+                  </span>
                   <ClientOnly>
-                    <CopyToClipboard v-model="server.ip" />
+                    <CopyToClipboard
+                      v-model="server.info.socketAddress"
+                      class="ml-1"
+                    />
                   </ClientOnly>
                 </div>
-                <template v-if="!server.customServer">
-                  <div class="mb-2">
+
+                <div
+                  v-if="server.customServer"
+                  class="d-flex align-center text-medium-emphasis"
+                >
+                  <VIcon :icon="mdiServerNetworkOff" class="mr-2" />
+                  {{ $t('pages.gaming.server.info.noFurtherInformation') }}
+                </div>
+
+                <div v-else-if="isOffline(server)" class="text-medium-emphasis">
+                  {{ $t('pages.gaming.server.info.offlineHint') }}
+                </div>
+
+                <template v-else>
+                  <div class="mb-1">
                     <strong>
                       {{ $t('pages.gaming.server.info.serverName') }}:
                     </strong>
-                    {{
-                      server.info.serverName ||
-                      $t('pages.gaming.server.info.notAvailable')
-                    }}
+                    {{ server.info.serverName }}
                   </div>
-                  <div class="mb-2">
-                    <strong>
-                      {{ $t('pages.gaming.server.info.status') }}:
-                    </strong>
-                    <VChip
-                      :color="isOnline(server) ? 'success' : 'error'"
-                      size="small"
-                      class="ml-2"
-                    >
-                      {{
-                        isOnline(server)
-                          ? $t('pages.gaming.server.info.online')
-                          : $t('pages.gaming.server.info.offline')
-                      }}
-                    </VChip>
-                  </div>
-                  <div class="mb-2">
+                  <div class="mb-1">
                     <strong>
                       {{ $t('pages.gaming.server.info.players') }}:
                     </strong>
@@ -75,23 +88,11 @@
                       server.info.maxPlayers ? `/${server.info.maxPlayers}` : ''
                     }}
                   </div>
-                  <div v-if="server.info.map" class="mb-2">
+                  <div v-if="server.info.map">
                     <strong>{{ $t('pages.gaming.server.info.map') }}:</strong>
                     {{ server.info.map }}
                   </div>
                 </template>
-
-                <div v-else class="text-center py-4">
-                  <VIcon
-                    :icon="mdiServerNetworkOff"
-                    size="48"
-                    color="grey-lighten-1"
-                    class="mb-2"
-                  />
-                  <div class="text-body-2 text-grey-lighten-1">
-                    {{ $t('pages.gaming.server.info.noFurtherInformation') }}
-                  </div>
-                </div>
               </div>
             </template>
           </LayoutWidget>
@@ -189,6 +190,10 @@ useTimeoutPoll(refresh, pollInterval)
 const isOnline = (server: ListGameServerEntry) => {
   return Boolean(server.info.serverName)
 }
+// Custom servers are not polled, so they have no status
+const isOffline = (server: ListGameServerEntry) => {
+  return !server.customServer && !isOnline(server)
+}
 
 const serversFiltered = computed(() => {
   if (servers.value && props.maxEntries) {
@@ -206,3 +211,25 @@ const onConfirmRemove = async (server: ListGameServerEntry) => {
   }
 }
 </script>
+
+<style lang="scss" scoped>
+.server-status {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 10px;
+  border-radius: 50%;
+  vertical-align: middle;
+}
+
+.server-address {
+  font-family: monospace;
+  font-size: 1.25rem;
+  font-weight: 500;
+}
+
+// Offline servers step back, so that the running ones are found at a glance
+.server--offline {
+  opacity: 0.6;
+}
+</style>

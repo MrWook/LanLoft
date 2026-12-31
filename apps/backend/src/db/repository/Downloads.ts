@@ -19,6 +19,7 @@ class DownloadsRepository {
       .select({
         id: downloadsTable.id,
         name: downloadsTable.name,
+        description: downloadsTable.description,
         fileId: downloadsTable.fileId,
         imageId: downloadsTable.imageId,
         filename: fileAlias.name,
@@ -37,6 +38,7 @@ class DownloadsRepository {
       .select({
         id: downloadsTable.id,
         name: downloadsTable.name,
+        description: downloadsTable.description,
         fileId: downloadsTable.fileId,
         imageId: downloadsTable.imageId,
         filename: fileAlias.name,
@@ -62,6 +64,7 @@ class DownloadsRepository {
     return {
       ...result[0],
       ...data,
+      description: data.description ?? null,
     }
   }
 

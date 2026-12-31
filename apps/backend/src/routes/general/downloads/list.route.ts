@@ -1,3 +1,4 @@
+import fs from 'fs'
 import { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox'
 import { listDownloadsPayloadSchema } from '@repo/shared/src/api/general/downloads/listDownloads.schema'
 import DownloadsRepository from '../../../db/repository/Downloads'
@@ -11,13 +12,33 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       404: { $ref: 'HttpError' },
     },
   }
+
+  // in bytes, null when the file is missing on the disk
+  const getFileSize = async (filePath: string | null) => {
+    if (!filePath) {
+      return null
+    }
+    try {
+      const stats = await fs.promises.stat(fastify.resolvePublicFile(filePath))
+      return stats.isFile() ? stats.size : null
+    } catch {
+      return null
+    }
+  }
+
   fastify.get(
     '',
     { schema, config: { isPermissionNeeded: false, name: 'downloadsList' } },
     async () => {
       const downloadsRepository = new DownloadsRepository(fastify.db)
 
-      return await downloadsRepository.findAll()
+      const downloads = await downloadsRepository.findAll()
+      return await Promise.all(
+        downloads.map(async (download) => ({
+          ...download,
+          fileSize: await getFileSize(download.filePath),
+        })),
+      )
     },
   )
 }

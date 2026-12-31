@@ -12,6 +12,7 @@ import removeDownloadsRoute from './remove.route'
 const download = {
   id: 3,
   name: 'Cool Game',
+  description: null,
   fileId: 11,
   imageId: 12,
   filename: 'game.zip',

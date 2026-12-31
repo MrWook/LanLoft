@@ -11,6 +11,7 @@
     <VCol cols="12">
       <LayoutWidget :enable-header="false">
         <template #widget-content>
+          <TimetableLegend />
           <FormTimetable
             :events="events"
             @edit="onEditEvent"
@@ -39,6 +40,8 @@
 <script lang="ts" setup>
 import LayoutWidget from '~/components/layout/Widget/LayoutWidget.vue'
 import FormTimetable from '~/components/pages/gaming/timetable/formTimetable/FormTimetable.vue'
+import TimetableLegend from '~/components/pages/gaming/timetable/TimetableLegend.vue'
+import timetableEventColors from '~/components/pages/gaming/timetable/timetableEventColors'
 import { useI18n } from 'vue-i18n'
 import { isAfter, isBefore } from 'date-fns'
 import type { TimetableEvent } from '~/components/pages/gaming/timetable/formTimetable/formTimetable.props'
@@ -60,12 +63,12 @@ const $timetable = useTimetable()
 const events = ref<TimetableEvent[]>([])
 const setEventColor = (eventStart: Date, eventEnd: Date) => {
   const currentDate = new Date()
-  let color = 'cyan'
+  let color = timetableEventColors.upcoming
   if (isAfter(currentDate, eventStart) && isBefore(currentDate, eventEnd)) {
-    color = 'green'
+    color = timetableEventColors.running
   }
   if (isAfter(currentDate, eventEnd)) {
-    color = 'grey darken-1'
+    color = timetableEventColors.past
   }
   return color
 }

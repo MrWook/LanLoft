@@ -141,36 +141,49 @@ describe('PageServer', () => {
     await renderPage()
 
     const widget = getServerWidget('Counter-Strike 2')
-    expect(widget).toHaveTextContent(
-      /pages\.gaming\.server\.info\.ipAddress:\s*10\.0\.0\.1:27015/,
+    expect(within(widget).getByTestId('server-address')).toHaveTextContent(
+      '10.0.0.1:27015',
     )
     expect(widget).toHaveTextContent(
       'pages.gaming.server.info.serverName: LAN CS',
-    )
-    expect(widget).toHaveTextContent(
-      /pages\.gaming\.server\.info\.status:\s*pages\.gaming\.server\.info\.online/,
     )
     expect(widget).toHaveTextContent('pages.gaming.server.info.players: 2/10')
     expect(widget).toHaveTextContent('pages.gaming.server.info.map: de_dust2')
   })
 
-  it('should render placeholders for a server that was not polled yet', async () => {
+  it('should mark a polled server as online in the header', async () => {
+    mockGameServers()
+
+    await renderPage()
+
+    const widget = getServerWidget('Counter-Strike 2')
+    expect(
+      within(widget).getByRole('img', {
+        name: 'pages.gaming.server.info.online',
+      }),
+    ).toHaveClass('bg-success')
+    expect(widget).not.toHaveClass('server--offline')
+  })
+
+  it('should grey out a server that was not polled yet and only show its address', async () => {
     mockGameServers()
 
     await renderPage()
 
     const widget = getServerWidget('Minecraft')
-    expect(widget).toHaveTextContent(
-      /pages\.gaming\.server\.info\.ipAddress:\s*10\.0\.0\.2:25565/,
+    expect(
+      within(widget).getByRole('img', {
+        name: 'pages.gaming.server.info.offline',
+      }),
+    ).toHaveClass('bg-error')
+    expect(widget).toHaveClass('server--offline')
+    expect(within(widget).getByTestId('server-address')).toHaveTextContent(
+      '10.0.0.2:25565',
     )
-    expect(widget).toHaveTextContent(
-      'pages.gaming.server.info.serverName: pages.gaming.server.info.notAvailable',
-    )
-    expect(widget).toHaveTextContent(
-      /pages\.gaming\.server\.info\.status:\s*pages\.gaming\.server\.info\.offline/,
-    )
-    expect(widget).toHaveTextContent(/pages\.gaming\.server\.info\.players: 0$/)
-    expect(widget).not.toHaveTextContent('pages.gaming.server.info.map:')
+    expect(widget).toHaveTextContent('pages.gaming.server.info.offlineHint')
+    expect(widget).not.toHaveTextContent('pages.gaming.server.info.serverName')
+    expect(widget).not.toHaveTextContent('pages.gaming.server.info.players')
+    expect(widget).not.toHaveTextContent('pages.gaming.server.info.map')
   })
 
   it('should render a server that did not answer the last poll as offline', async () => {
@@ -193,9 +206,9 @@ describe('PageServer', () => {
 
     await renderPage()
 
-    expect(getServerWidget('Quake 3')).toHaveTextContent(
-      /pages\.gaming\.server\.info\.status:\s*pages\.gaming\.server\.info\.offline/,
-    )
+    const widget = getServerWidget('Quake 3')
+    expect(widget).toHaveClass('server--offline')
+    expect(widget).toHaveTextContent('pages.gaming.server.info.offlineHint')
   })
 
   it('should only render the address of a custom server', async () => {
@@ -204,14 +217,26 @@ describe('PageServer', () => {
     await renderPage()
 
     const widget = getServerWidget('Terraria')
-    expect(widget).toHaveTextContent(
-      /pages\.gaming\.server\.info\.ipAddress:\s*10\.0\.0\.3:7777/,
+    expect(within(widget).getByTestId('server-address')).toHaveTextContent(
+      '10.0.0.3:7777',
     )
     expect(widget).toHaveTextContent(
       'pages.gaming.server.info.noFurtherInformation',
     )
     expect(widget).not.toHaveTextContent('pages.gaming.server.info.serverName')
     expect(widget).not.toHaveTextContent('pages.gaming.server.info.players')
+  })
+
+  it('should neither show a status nor grey out a custom server, as it is not polled', async () => {
+    mockGameServers()
+
+    await renderPage()
+
+    const widget = getServerWidget('Terraria')
+    expect(
+      within(widget).queryByTestId('server-status'),
+    ).not.toBeInTheDocument()
+    expect(widget).not.toHaveClass('server--offline')
   })
 
   it('should only render the first servers when maxEntries is set', async () => {

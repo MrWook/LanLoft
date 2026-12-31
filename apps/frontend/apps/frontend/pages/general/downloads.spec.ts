@@ -21,6 +21,8 @@ const downloads: ListDownloadsEntry[] = [
     imagePath: '/files/maps.png',
     filename: 'maps.zip',
     imageName: 'maps.png',
+    description: 'All maps of the tournament',
+    fileSize: 12_345_678,
   },
   {
     id: 2,
@@ -29,6 +31,8 @@ const downloads: ListDownloadsEntry[] = [
     imagePath: '/files/voice.png',
     filename: 'voice.exe',
     imageName: 'voice.png',
+    description: null,
+    fileSize: null,
   },
 ]
 
@@ -75,6 +79,11 @@ const mockDownloads = (permissions: Permissions = {}) => {
 const renderPage = () =>
   renderAsyncComponent(Downloads, {
     global: {
+      mocks: {
+        // with the parameters, so the specs see what the page puts into the texts
+        $t: (key: string, params?: Record<string, unknown>) =>
+          params ? `${key} ${JSON.stringify(params)}` : key,
+      },
       stubs: {
         DialogDownloads,
         // VImg only renders the <img> once it is scrolled into view
@@ -123,6 +132,60 @@ describe('downloads page', () => {
     )
     expect(link).toHaveAttribute('download', 'voice.exe')
     expect(screen.getAllByTestId('download-link')).toHaveLength(2)
+  })
+
+  it('should link the file from the preview image of a download', async () => {
+    mockDownloads()
+
+    await renderPage()
+
+    const link = within(getDownloadWidget('Map Pack')).getByTestId(
+      'download-image-link',
+    )
+    expect(link).toHaveAttribute(
+      'href',
+      'http://localhost:3000/public/files/maps.zip',
+    )
+    expect(link).toHaveAttribute('download', 'maps.zip')
+    expect(link).toHaveAccessibleName(
+      'pages.downloads.downloadName {"name":"Map Pack"}',
+    )
+    expect(within(link).getByTestId('preview-image')).toBeInTheDocument()
+  })
+
+  it('should show the file size of a download on its button', async () => {
+    mockDownloads()
+
+    await renderPage()
+
+    expect(
+      within(getDownloadWidget('Map Pack')).getByTestId('download-link'),
+    ).toHaveTextContent('pages.downloads.downloadWithSize {"size":"12,3 MB"}')
+  })
+
+  it('should show the button without a size when the file size is unknown', async () => {
+    mockDownloads()
+
+    await renderPage()
+
+    expect(
+      within(getDownloadWidget('Voice Client')).getByTestId('download-link'),
+    ).toHaveTextContent(/^pages\.downloads\.download$/)
+  })
+
+  it('should show the description of a download that has one', async () => {
+    mockDownloads()
+
+    await renderPage()
+
+    expect(
+      within(getDownloadWidget('Map Pack')).getByTestId('download-description'),
+    ).toHaveTextContent('All maps of the tournament')
+    expect(
+      within(getDownloadWidget('Voice Client')).queryByTestId(
+        'download-description',
+      ),
+    ).not.toBeInTheDocument()
   })
 
   it('should show the preview image of a download', async () => {

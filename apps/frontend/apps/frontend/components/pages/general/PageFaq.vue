@@ -35,20 +35,52 @@
         </LayoutWidget>
       </VCol>
     </template>
+    <!-- visitors open the answer to their question instead of scrolling through all of them -->
+    <VCol v-else-if="!$markup.isAllowedToUpdate.value" cols="12">
+      <LayoutWidget :enable-header="false">
+        <template #widget-content>
+          <!-- eslint-disable vue/no-v-html -- sanitized by markdownFactory -->
+          <div
+            class="pt-1 markdown-view"
+            data-testid="markdown-view"
+            v-html="faq.intro"
+          />
+          <VExpansionPanels
+            v-if="faq.sections.length"
+            v-model="openQuestions"
+            multiple
+            variant="accordion"
+            data-testid="faq-accordion"
+          >
+            <VExpansionPanel
+              v-for="question in faq.sections"
+              :key="question.id"
+              :value="question.id"
+            >
+              <!-- a heading, so that links to a question (see the home page) and screen readers find it -->
+              <h2 :id="question.id" class="faq-accordion__heading">
+                <VExpansionPanelTitle>
+                  <span v-html="question.html" />
+                </VExpansionPanelTitle>
+              </h2>
+              <VExpansionPanelText>
+                <div class="markdown-view" v-html="question.body" />
+              </VExpansionPanelText>
+            </VExpansionPanel>
+          </VExpansionPanels>
+          <!-- eslint-enable vue/no-v-html -->
+        </template>
+      </LayoutWidget>
+    </VCol>
     <template v-else>
-      <VCol cols="12" :lg="viewSize">
+      <VCol cols="12" lg="6">
         <LayoutWidget :enable-header="false" variant="text">
           <template #widget-content>
             <MarkdownView v-model="content" />
           </template>
         </LayoutWidget>
       </VCol>
-      <VCol
-        v-if="$markup.isAllowedToUpdate.value"
-        cols="12"
-        lg="6"
-        data-testid="template-markdown-update"
-      >
+      <VCol cols="12" lg="6" data-testid="template-markdown-update">
         <LayoutWidgetForm
           :title="$t(`pages.markdown.update`)"
           :btn-secondary-show="false"
@@ -70,7 +102,7 @@ import MarkdownView from '~/components/common/MarkdownView.vue'
 import LayoutWidgetList from '~/components/layout/Widget/LayoutWidgetList.vue'
 import useSettings from '~/composables/useSettings'
 import markdownFactory from '~/utils/markdownFactory'
-import markdownHeadings from '~/utils/markdownHeadings'
+import markdownHeadings, { markdownSections } from '~/utils/markdownHeadings'
 import pollInterval from '~/utils/pollInterval'
 
 // Only rendered for admins, async so that the editor stays out of the bundle of everyone else
@@ -105,18 +137,29 @@ onMounted(() => {
   }
 })
 
-const viewSize = computed(() => {
-  return $markup.isAllowedToUpdate.value ? 6 : 12
-})
-
 const content = ref('')
 const id = ref<number | null>(null)
 
 const $config = useRuntimeConfig()
+const html = computed(() => {
+  return markdownFactory($config.public.apiUrl)(content.value)
+})
 // The questions are the second level headings, below the title of the FAQ
 const questions = computed(() => {
-  const html = markdownFactory($config.public.apiUrl)(content.value)
-  return markdownHeadings(html, 2).slice(0, props.maxEntries)
+  return markdownHeadings(html.value, 2).slice(0, props.maxEntries)
+})
+const faq = computed(() => {
+  return markdownSections(html.value, 2)
+})
+
+// the ids of the open questions, starting with the one a link points to, e.g. from the home page
+const openQuestions = ref<string[]>([])
+const $route = useRoute()
+onMounted(() => {
+  const linkedQuestion = decodeURIComponent($route.hash.slice(1))
+  if (faq.value.sections.some((question) => question.id === linkedQuestion)) {
+    openQuestions.value = [linkedQuestion]
+  }
 })
 
 watch(
@@ -141,6 +184,19 @@ const onSave = async () => {
 </script>
 
 <style lang="scss" scoped>
+// only a wrapper of the panel title, which brings its own size
+.faq-accordion__heading {
+  font-size: inherit;
+  font-weight: inherit;
+  scroll-margin-top: calc(var(--v-layout-top, 64px) + 16px);
+
+  // the questions stand out from the answers
+  :deep(.v-expansion-panel-title) {
+    font-size: 1rem;
+    font-weight: 500;
+  }
+}
+
 .faq-question {
   display: flex;
   align-items: center;

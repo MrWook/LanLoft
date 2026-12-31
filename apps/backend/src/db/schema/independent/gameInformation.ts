@@ -15,6 +15,8 @@ export const gameInformationTable = mysqlTable(
     slug: varchar('slug', { length: 191 }).notNull(),
     content: longtext('content').default('').notNull(),
     language: varchar('language', { length: 4 }).default('').notNull(),
+    // the game in the games table, to show its box art from the eti images
+    etiId: varchar('etiId', { length: 191 }),
   },
   // a game has one entry per language, all sharing the same slug
   (table) => [uniqueIndex('uniqueSlugLanguage').on(table.slug, table.language)],

@@ -6,6 +6,7 @@ import { type RemoveDownloadsParamsSchema } from '@repo/shared/src/api/general/d
 
 export interface DownloadsCreateBody {
   name: string
+  description: string
   file: File | null
   image: File | null
 }
@@ -29,6 +30,9 @@ export default function useDownloads() {
     formData.append('file', body.file!)
     formData.append('image', body.image!)
     formData.append('name', body.name)
+    if (body.description.trim()) {
+      formData.append('description', body.description)
+    }
 
     return await useApiCall<CreateDownloadsPayloadSchema>(apiBasePath, {
       method: 'post',

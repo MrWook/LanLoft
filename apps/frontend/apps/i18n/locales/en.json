@@ -30,15 +30,24 @@
         "startTime": "Start time",
         "endDay": "End day",
         "endTime": "End time"
+      },
+      "legend": {
+        "label": "Legend",
+        "upcoming": "Upcoming",
+        "running": "In progress",
+        "past": "Finished"
       }
     },
     "downloads": {
       "header": "Downloads",
       "download": "Download",
+      "downloadWithSize": "Download · {size}",
+      "downloadName": "Download {name}",
       "noDownloads": "There are no downloads yet.",
       "dialog": {
         "header": "Add download",
         "name": "Name",
+        "description": "Description",
         "file": "File",
         "image": "Image"
       }
@@ -58,7 +67,9 @@
         "header": "Add Game",
         "name": "Game name",
         "content": "Content",
-        "language": "Language"
+        "language": "Language",
+        "game": "Game",
+        "gameHint": "The list shows the box art of this game"
       }
     },
     "gamesAdmin": {
@@ -66,6 +77,7 @@
       "search": "Search",
       "selected": "{count} selected",
       "clearSelection": "Clear selection",
+      "mergeHint": "Select two games to merge them: one with only a GameDig ID and one with only an ETI ID.",
       "table": {
         "name": "Name",
         "gamedigId": "GameDig ID",
@@ -168,7 +180,7 @@
           "offline": "Offline",
           "players": "Players",
           "map": "Map",
-          "notAvailable": "N/A",
+          "offlineHint": "The server is not responding right now",
           "noFurtherInformation": "No further server information available"
         }
       },
@@ -177,7 +189,13 @@
       }
     },
     "feedback": {
-      "header": "Feedback"
+      "header": "Feedback",
+      "table": {
+        "createdAt": "Date",
+        "username": "Name",
+        "ip": "IP",
+        "feedback": "Message"
+      }
     },
     "settings": {
       "header": "Settings",
@@ -186,7 +204,9 @@
       "language": "Language",
       "name": "Name",
       "menuSelection": "Menu selection",
-      "exportDatabase": "Export database"
+      "exportDatabase": "Export database",
+      "exportDatabaseHeader": "Database",
+      "exportDatabaseDescription": "Downloads the whole database as an SQL dump, for example as a backup before an update."
     },
     "users": {
       "header": "User",

@@ -14,41 +14,64 @@
           <LayoutWidget
             v-for="download in downloads"
             :key="download.id"
-            :title="download?.name"
+            :title="download.name"
             :enable-content-actions="true"
+            class="download"
           >
-            <template #widget-header-action>
-              <ButtonDelete
-                v-if="$downloads.isAllowedToDelete.value"
-                @click.stop="onDelete(download)"
-              />
-            </template>
-
             <template #widget-content>
-              <ImageWithFallback
-                :ref="`img-${download.name}`"
-                max-height="230"
-                height="230"
-                contain
-                :src="$config.public.publicUrl + download.imagePath"
-                data-testid="preview-image"
-              />
+              <a
+                :href="fileUrl(download)"
+                :download="download.filename"
+                :aria-label="
+                  $t('pages.downloads.downloadName', { name: download.name })
+                "
+                class="download-image-link"
+                data-testid="download-image-link"
+                target="_blank"
+              >
+                <ImageWithFallback
+                  max-height="230"
+                  height="230"
+                  contain
+                  :src="$config.public.publicUrl + download.imagePath"
+                  data-testid="preview-image"
+                />
+              </a>
+              <p
+                v-if="download.description"
+                class="download-description text-body-2 text-medium-emphasis mt-4"
+                data-testid="download-description"
+              >
+                {{ download.description }}
+              </p>
             </template>
             <template #widget-content-action>
-              <VRow>
-                <VCol cols="12" class="text-center">
-                  <a
-                    :href="$config.public.publicUrl + download.filePath"
-                    :download="download.filename"
-                    data-testid="download-link"
-                    target="_blank"
-                  >
-                    <VBtn>
-                      {{ $t('pages.downloads.download') }}
-                    </VBtn>
-                  </a>
-                </VCol>
-              </VRow>
+              <VBtn
+                :href="fileUrl(download)"
+                :download="download.filename"
+                :prepend-icon="mdiDownload"
+                color="primary"
+                variant="flat"
+                class="flex-grow-1"
+                data-testid="download-link"
+                target="_blank"
+              >
+                <template v-if="download.fileSize === null">
+                  {{ $t('pages.downloads.download') }}
+                </template>
+                <template v-else>
+                  {{
+                    $t('pages.downloads.downloadWithSize', {
+                      size: formatSize(download.fileSize),
+                    })
+                  }}
+                </template>
+              </VBtn>
+              <ButtonDelete
+                v-if="$downloads.isAllowedToDelete.value"
+                class="ms-2"
+                @click.stop="onDelete(download)"
+              />
             </template>
           </LayoutWidget>
         </LayoutWidgetGrid>
@@ -94,7 +117,7 @@
 </template>
 
 <script lang="ts" setup>
-import { mdiServerOff } from '@mdi/js'
+import { mdiDownload, mdiServerOff } from '@mdi/js'
 import DialogDownloads from '~/components/dialogs/pages/DialogDownloads.vue'
 import DialogConfirm from '~/components/dialogs/DialogConfirm.vue'
 import useDownloads from '~/composables/pages/general/useDownloads'
@@ -105,6 +128,7 @@ import { type ListDownloadsEntry } from '@repo/shared/src/api/general/downloads/
 import ImageWithFallback from '~/components/common/ImageWithFallback.vue'
 import LayoutWidgetGrid from '~/components/layout/Widget/LayoutWidgetGrid.vue'
 import pollInterval from '~/utils/pollInterval'
+import formatFileSize from '~/utils/formatFileSize'
 
 // Page setup
 const $i18n = useI18n()
@@ -114,6 +138,10 @@ useHead({
 
 const $config = useRuntimeConfig()
 const $downloads = useDownloads()
+const fileUrl = (download: ListDownloadsEntry) =>
+  $config.public.publicUrl + download.filePath
+const formatSize = (fileSize: number) =>
+  formatFileSize(fileSize, $i18n.locale.value)
 const { openAdd, isDialogEditAddOpen } = useEditAddDialog<ListDownloadsEntry>()
 
 const { data: downloads, refresh } = await useAsyncData(
@@ -133,3 +161,35 @@ const onConfirmRemove = async (download: ListDownloadsEntry) => {
   }
 }
 </script>
+
+<style lang="scss" scoped>
+.download {
+  // the actions stay at the bottom, so the buttons of a row line up
+  display: flex;
+  flex-direction: column;
+
+  // Long names wrap onto a second line instead of being cut off. VToolbar sets the height
+  // of its content inline, so it only grows with the title through !important.
+  :deep(.v-toolbar__content) {
+    height: auto !important;
+    min-height: 56px;
+  }
+
+  :deep(.v-toolbar-title__placeholder) {
+    white-space: normal;
+  }
+
+  :deep(.widget-title) {
+    margin-block: 12px;
+  }
+}
+
+.download-image-link {
+  display: block;
+}
+
+.download-description {
+  // keeps the line breaks of the description
+  white-space: pre-line;
+}
+</style>

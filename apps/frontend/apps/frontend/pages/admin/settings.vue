@@ -1,69 +1,82 @@
 <template>
-  <LayoutWidgetForm
-    :title="$t(`pages.settings.header`)"
-    :btn-secondary-show="false"
-    :enable-content-actions="true"
-    :is-loading="isLoading || isExportLoading"
-    @primary="save"
-  >
-    <VRow>
-      <VCol cols="12">
-        <VBtn
-          rounded
-          class="button-icon"
-          x-large
-          :loading="isExportLoading"
-          @click="exportDatabase"
-        >
-          <span class="mr-3">
+  <VRow>
+    <VCol cols="12">
+      <LayoutWidgetForm
+        :title="$t(`pages.settings.header`)"
+        :btn-secondary-show="false"
+        :enable-content-actions="true"
+        :is-loading="isLoading"
+        @primary="save"
+      >
+        <VRow>
+          <VCol cols="12">
+            <VTextField
+              v-model="lanPartyStart"
+              name="lanPartyStart"
+              :label="$t('pages.settings.lanPartyStart')"
+              type="date"
+            />
+          </VCol>
+          <VCol cols="12">
+            <VTextField
+              v-model="lanPartyEnd"
+              name="lanPartyEnd"
+              :label="$t('pages.settings.lanPartyEnd')"
+              :rules="[ruleRequire]"
+              type="date"
+            />
+          </VCol>
+          <VCol cols="12">
+            <VSelect
+              v-model="settings.config.language"
+              name="language"
+              :label="$t('pages.settings.language')"
+              :rules="[ruleRequire]"
+              :items="languages"
+            />
+          </VCol>
+          <VCol cols="12">
+            <VTextField
+              v-model="settings.config.name"
+              name="name"
+              :label="$t('pages.settings.name')"
+              :rules="[ruleRequire]"
+            />
+          </VCol>
+          <TreeMenu v-model="selectedMenuEntries" />
+        </VRow>
+      </LayoutWidgetForm>
+    </VCol>
+    <!-- not a setting, so it is not part of the form and its save button -->
+    <VCol cols="12">
+      <LayoutWidget
+        :title="$t('pages.settings.exportDatabaseHeader')"
+        :enable-content-actions="true"
+        data-testid="settings-export-database"
+      >
+        <template #widget-content>
+          {{ $t('pages.settings.exportDatabaseDescription') }}
+        </template>
+        <template #widget-content-action>
+          <VSpacer />
+          <VBtn
+            :prepend-icon="mdiDownload"
+            :loading="isExportLoading"
+            @click="exportDatabase"
+          >
             {{ $t('pages.settings.exportDatabase') }}
-          </span>
-          <VIcon :icon="mdiDownload" />
-        </VBtn>
-      </VCol>
-      <VCol cols="12">
-        <VTextField
-          v-model="lanPartyStart"
-          name="lanPartyStart"
-          :label="$t('pages.settings.lanPartyStart')"
-          type="date"
-        />
-      </VCol>
-      <VCol cols="12">
-        <VTextField
-          v-model="lanPartyEnd"
-          name="lanPartyEnd"
-          :label="$t('pages.settings.lanPartyEnd')"
-          :rules="[ruleRequire]"
-          type="date"
-        />
-      </VCol>
-      <VCol cols="12">
-        <VSelect
-          v-model="settings.config.language"
-          name="language"
-          :label="$t('pages.settings.language')"
-          :rules="[ruleRequire]"
-          :items="languages"
-        />
-      </VCol>
-      <VCol cols="12">
-        <VTextField
-          v-model="settings.config.name"
-          name="name"
-          :label="$t('pages.settings.name')"
-          :rules="[ruleRequire]"
-        />
-      </VCol>
-      <TreeMenu v-model="selectedMenuEntries" />
-    </VRow>
-  </LayoutWidgetForm>
+          </VBtn>
+        </template>
+      </LayoutWidget>
+    </VCol>
+  </VRow>
 </template>
 
 <script lang="ts" setup>
 import { mdiDownload } from '@mdi/js'
 import { useI18n } from 'vue-i18n'
 import { format } from 'date-fns'
+import LayoutWidget from '~/components/layout/Widget/LayoutWidget.vue'
 import LayoutWidgetForm from '~/components/layout/Widget/LayoutWidgetForm.vue'
 import { ruleRequire } from '~/utils/formRules'
 import { Language } from '~/types'
@@ -80,7 +93,13 @@ useHead({
 
 const { settings } = useSettings()
 
-const languages = Object.values(Language)
+// every language in its own name, as language pickers usually show them
+const languages = Object.values(Language).map((language) => ({
+  title:
+    new Intl.DisplayNames([language], { type: 'language' }).of(language) ??
+    language,
+  value: language,
+}))
 
 const lanPartyStart = ref()
 const lanPartyEnd = ref()

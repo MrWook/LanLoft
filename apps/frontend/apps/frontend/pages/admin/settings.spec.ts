@@ -60,7 +60,31 @@ describe('settings page', () => {
       '2026-10-18',
     )
     expect(screen.getByLabelText('pages.settings.name')).toHaveValue('LanLoft')
-    expect(screen.getByText('en')).toBeInTheDocument()
+    expect(screen.getByText('English')).toBeInTheDocument()
+  })
+
+  it('should offer the languages by their own names', async () => {
+    await renderPage()
+
+    await userEvent.click(screen.getByLabelText('pages.settings.language'))
+
+    const options = await screen.findAllByRole('option')
+    expect(options.map((option) => option.textContent)).toEqual([
+      'Deutsch',
+      'English',
+    ])
+  })
+
+  it('should save the selected language by its code', async () => {
+    await renderPage()
+
+    await userEvent.click(screen.getByLabelText('pages.settings.language'))
+    await userEvent.click(
+      await screen.findByRole('option', { name: 'Deutsch' }),
+    )
+    await save()
+
+    expect(sentBody().settings.language).toBe(Language.DE)
   })
 
   it('should save the settings', async () => {
@@ -192,6 +216,20 @@ describe('settings page', () => {
     await save()
 
     expect(sentBody().menu).toEqual([1, 2])
+  })
+
+  it('should offer the database export in a section of its own, outside of the settings form', async () => {
+    await renderPage()
+
+    const section = screen.getByTestId('settings-export-database')
+    expect(section).toHaveTextContent('pages.settings.exportDatabaseHeader')
+    expect(section).toHaveTextContent(
+      'pages.settings.exportDatabaseDescription',
+    )
+    const button = within(section).getByRole('button', {
+      name: 'pages.settings.exportDatabase',
+    })
+    expect(button.closest('form')).toBeNull()
   })
 
   it('should download the exported database', async () => {

@@ -121,6 +121,84 @@ describe('PageFaq', () => {
     ).not.toBeInTheDocument()
   })
 
+  it('should show the questions to visitors as an accordion, the answers closed', async () => {
+    const $markup = mockMarkup()
+    $markup.apiDetail.mockResolvedValue({
+      id: 4,
+      content:
+        '# FAQ\n\nAsk us\n\n## Can I bring food?\nYes\n\n## Is there wifi?\nNo',
+    })
+
+    await renderPage()
+
+    expect(screen.getByTestId('markdown-view')).toHaveTextContent('FAQ Ask us')
+    expect(
+      screen.getByRole('heading', { level: 2, name: 'Can I bring food?' }),
+    ).toHaveAttribute('id', 'can-i-bring-food-')
+    expect(
+      screen.getByRole('button', { name: 'Is there wifi?' }),
+    ).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByText('Yes')).not.toBeInTheDocument()
+  })
+
+  it('should show the answer to a question a visitor opens', async () => {
+    const $markup = mockMarkup()
+    $markup.apiDetail.mockResolvedValue({
+      id: 4,
+      content: '## Can I bring food?\nYes\n\n## Is there wifi?\nNo',
+    })
+    await renderPage()
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Can I bring food?' }),
+    )
+
+    expect(await screen.findByText('Yes')).toBeVisible()
+    expect(screen.queryByText('No')).not.toBeInTheDocument()
+  })
+
+  it('should open the question a link points to', async () => {
+    const $markup = mockMarkup()
+    $markup.apiDetail.mockResolvedValue({
+      id: 4,
+      content: '## Can I bring food?\nYes\n\n## Is there wifi?\nNo',
+    })
+    useRoute().hash = '#is-there-wifi-'
+
+    await renderPage()
+
+    expect(
+      screen.getByRole('button', { name: 'Is there wifi?' }),
+    ).toHaveAttribute('aria-expanded', 'true')
+    expect(
+      screen.getByRole('button', { name: 'Can I bring food?' }),
+    ).toHaveAttribute('aria-expanded', 'false')
+  })
+
+  it('should show the whole faq to visitors when it has no questions', async () => {
+    mockMarkup()
+
+    await renderPage()
+
+    expect(screen.getByTestId('markdown-view')).toHaveTextContent(
+      'FAQ Ask the orga team',
+    )
+    expect(screen.queryByTestId('faq-accordion')).not.toBeInTheDocument()
+  })
+
+  it('should show the faq without accordion next to the editor', async () => {
+    const $markup = mockMarkup(true)
+    $markup.apiDetail.mockResolvedValue({
+      id: 4,
+      content: '## Can I bring food?\nYes',
+    })
+
+    await renderPage()
+
+    expect(screen.queryByTestId('faq-accordion')).not.toBeInTheDocument()
+    expect(screen.getByText('Yes')).toBeInTheDocument()
+  })
+
   it('should list only the questions in the preview, each linking to its answer', async () => {
     const $markup = mockMarkup()
     $markup.apiDetail.mockResolvedValue({

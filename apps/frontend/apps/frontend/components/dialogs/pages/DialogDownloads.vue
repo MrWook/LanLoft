@@ -17,6 +17,15 @@
           />
         </VCol>
         <VCol cols="12">
+          <VTextarea
+            v-model="model.description"
+            name="description"
+            :label="$t('pages.downloads.dialog.description')"
+            rows="2"
+            auto-grow
+          />
+        </VCol>
+        <VCol cols="12">
           <VFileInput
             v-model="model.file"
             name="file"
@@ -68,6 +77,7 @@ const dialogClose = () => {
 
 const model = ref<DownloadsCreateBody>({
   name: '',
+  description: '',
   image: null,
   file: null,
 })
@@ -75,6 +85,7 @@ const model = ref<DownloadsCreateBody>({
 const resetForm = () => {
   model.value = {
     name: '',
+    description: '',
     image: null,
     file: null,
   }

@@ -59,6 +59,11 @@ test('merging two games asks for confirmation with what the merge does', async (
     }
   })
 
+  // the action bar explains the checkboxes before anything is selected
+  const mergeButton = page.getByRole('button', { name: labels.merge.action })
+  await expect(page.getByText(labels.mergeHint, { exact: true })).toBeVisible()
+  await expect(mergeButton).toBeDisabled()
+
   for (const game of [gamedigOnlyGame, etiOnlyGame]) {
     await page
       .getByRole('row')
@@ -69,7 +74,7 @@ test('merging two games asks for confirmation with what the merge does', async (
   await expect(
     page.getByText(labels.selected.replace('{count}', '2'), { exact: true }),
   ).toBeVisible()
-  await page.getByRole('button', { name: labels.merge.action }).click()
+  await mergeButton.click()
 
   const dialog = page.getByRole('dialog')
   await expect(dialog).toContainText(labels.merge.title)

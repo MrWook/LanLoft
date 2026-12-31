@@ -43,6 +43,9 @@ describe('DialogDownloads', () => {
     ).toBeInTheDocument()
     expect(screen.getByLabelText('pages.downloads.dialog.name')).toHaveValue('')
     expect(
+      screen.getByLabelText('pages.downloads.dialog.description'),
+    ).toHaveValue('')
+    expect(
       screen.getByRole('button', { name: 'form.submit' }),
     ).toBeInTheDocument()
     expect(getImagePreview()).toBeNull()
@@ -90,13 +93,38 @@ describe('DialogDownloads', () => {
     await fillForm()
     await userEvent.click(screen.getByRole('button', { name: 'form.submit' }))
 
-    expect(apiCreate).toHaveBeenCalledWith({ name: 'Game patch', file, image })
+    expect(apiCreate).toHaveBeenCalledWith({
+      name: 'Game patch',
+      description: '',
+      file,
+      image,
+    })
     expect(view.emitted('save')).toEqual([
-      [{ name: 'Game patch', file, image, id: 6 }],
+      [{ name: 'Game patch', description: '', file, image, id: 6 }],
     ])
     expect(view.emitted('update:modelValue')).toEqual([[false]])
     expect(screen.getByLabelText('pages.downloads.dialog.name')).toHaveValue('')
     expect(getImagePreview()).toBeNull()
+  })
+
+  it('should create the download with the optional description and reset it', async () => {
+    apiCreate.mockResolvedValue({ id: 6 })
+    renderComponent(DialogDownloads, { props: { modelValue: true } })
+    await screen.findByText('pages.downloads.dialog.header')
+
+    await fillForm()
+    await userEvent.type(
+      screen.getByLabelText('pages.downloads.dialog.description'),
+      'Needed for the tournament',
+    )
+    await userEvent.click(screen.getByRole('button', { name: 'form.submit' }))
+
+    expect(apiCreate).toHaveBeenCalledWith(
+      expect.objectContaining({ description: 'Needed for the tournament' }),
+    )
+    expect(
+      screen.getByLabelText('pages.downloads.dialog.description'),
+    ).toHaveValue('')
   })
 
   it('should stay open when creating fails', async () => {

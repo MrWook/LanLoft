@@ -12,28 +12,41 @@
     <VCol v-if="dataFiltered?.length" cols="12">
       <LayoutWidgetList :items="dataFiltered" item-key="slug">
         <template #default="{ item: row }">
-          <VRow
-            class="align-center clickable"
+          <div
+            class="d-flex align-center game-row"
             @click="navigateToGame(row.slug)"
           >
-            <VCol cols="10">
-              {{ row.name }}
-            </VCol>
-            <VCol
+            <!-- the box art of the playing page, the name next to it describes it -->
+            <div class="game-cover mr-4">
+              <ImageWithFallback
+                v-if="row.etiId"
+                :src="getGameImage($config.public.imageUrl, row.etiId)"
+                alt=""
+                cover
+                width="56"
+                height="40"
+                data-testid="game-cover"
+              />
+              <VIcon
+                v-else
+                :icon="mdiGamepadVariantOutline"
+                class="text-medium-emphasis"
+              />
+            </div>
+            <span class="flex-grow-1">{{ row.name }}</span>
+            <ButtonDelete
               v-if="$gameInformation.isAllowedToDelete.value && !isPreview"
-              cols="1"
-              class="pl-0 pr-0 text-center"
-            >
-              <ButtonDelete @click.stop="onDelete(row)" />
-            </VCol>
-            <VCol
+              class="mx-2"
+              @click.stop="onDelete(row)"
+            />
+            <ButtonEdit
               v-if="$gameInformation.isAllowedToUpdate.value && !isPreview"
-              cols="1"
-              class="pl-0 pr-0 text-center"
-            >
-              <ButtonEdit @click.stop="openEdit(row)" />
-            </VCol>
-          </VRow>
+              class="mx-2"
+              @click.stop="openEdit(row)"
+            />
+            <!-- shows that the row opens the details of the game -->
+            <VIcon :icon="mdiChevronRight" class="ml-2 text-medium-emphasis" />
+          </div>
         </template>
       </LayoutWidgetList>
     </VCol>
@@ -67,6 +80,7 @@
 </template>
 
 <script lang="ts" setup>
+import { mdiChevronRight, mdiGamepadVariantOutline } from '@mdi/js'
 import { defineAsyncComponent } from 'vue'
 import useGameInformation from '~/composables/pages/gaming/useGameInformation'
 import useSettings from '~/composables/useSettings'
@@ -74,6 +88,8 @@ import DialogConfirm from '~/components/dialogs/DialogConfirm.vue'
 import LayoutWidgetList from '~/components/layout/Widget/LayoutWidgetList.vue'
 import ButtonDelete from '~/components/common/buttons/ButtonDelete.vue'
 import ButtonEdit from '~/components/common/buttons/ButtonEdit.vue'
+import ImageWithFallback from '~/components/common/ImageWithFallback.vue'
+import getGameImage from '~/utils/getGameImage'
 import useConfirmationDialog from '~/composables/utils/useConfirmationDialog'
 import useEditAddDialog from '~/composables/utils/useEditAddDialog'
 import { type ListGameInformationPayloadEntrySchema } from '@repo/shared/src/api/gaming/gameInformation/listGameInformation.schema'
@@ -98,6 +114,7 @@ const props = withDefaults(defineProps<Props>(), {
 })
 
 const $gameInformation = useGameInformation()
+const $config = useRuntimeConfig()
 const { settings } = useSettings()
 
 const { data, refresh } = await useAsyncData(
@@ -137,7 +154,19 @@ const navigateToGame = (slug: string) => {
 </script>
 
 <style lang="scss" scoped>
-.clickable {
+.game-cover {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 40px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: rgba(var(--v-theme-on-surface), 0.08);
+}
+
+.game-row {
   cursor: pointer;
   transition: opacity 0.2s ease;
 

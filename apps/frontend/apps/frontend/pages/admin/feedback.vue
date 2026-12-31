@@ -3,27 +3,34 @@
     <VCol cols="12">
       <LayoutWidgetPageHeader name="feedback" title="Feedback" />
     </VCol>
-    <VCol v-if="data?.length" cols="12">
-      <LayoutWidgetList :items="data" item-key="id">
-        <template #default="{ item: row }">
-          <VRow class="align-center entry">
-            <VCol v-for="(item, key) in row" :key="key">
-              <!-- in the time zone of the browser, which the server does not know -->
-              <ClientOnly v-if="key === 'createdAt'">
-                {{ $d(new Date(item), 'dateDayTime') }}
-              </ClientOnly>
-              <template v-else>{{ item }}</template>
-            </VCol>
-          </VRow>
+    <VCol cols="12" class="entry-row">
+      <!-- no loading bar: the list is polled, it would flash on every reload -->
+      <VDataTable
+        v-model:sort-by="sortBy"
+        :headers="headers"
+        :items="data ?? []"
+        item-value="id"
+      >
+        <template #[`item.createdAt`]="{ item }">
+          <!-- in the time zone of the browser, which the server does not know -->
+          <ClientOnly>
+            <span class="text-no-wrap">
+              {{ $d(new Date(item.createdAt), 'dateDayTime') }}
+            </span>
+          </ClientOnly>
         </template>
-      </LayoutWidgetList>
+        <template #[`item.feedback`]="{ item }">
+          <!-- sent from a textarea, so it keeps its line breaks -->
+          <span class="feedback-message">{{ item.feedback }}</span>
+        </template>
+      </VDataTable>
     </VCol>
   </VRow>
 </template>
 
 <script lang="ts" setup>
+import type { DataTableHeader } from '~/types'
 import useApiCall from '~/composables/utils/useApiCall'
-import LayoutWidgetList from '~/components/layout/Widget/LayoutWidgetList.vue'
 import type { ListFeedbackPayloadSchema } from '@repo/shared/src/api/admin/feedback/listFeedback.schema'
 import pollInterval from '~/utils/pollInterval'
 
@@ -37,4 +44,37 @@ const { data, refresh } = await useAsyncData('feedback-list', async () => {
   })
 })
 useTimeoutPoll(refresh, pollInterval)
+
+// the columns next to the message get a fixed width, so the message takes the rest of the row
+const headers: DataTableHeader[] = [
+  {
+    title: $i18n.t('pages.feedback.table.createdAt'),
+    key: 'createdAt',
+    width: 180,
+  },
+  {
+    title: $i18n.t('pages.feedback.table.username'),
+    key: 'username',
+    width: 180,
+  },
+  {
+    title: $i18n.t('pages.feedback.table.ip'),
+    key: 'ip',
+    width: 140,
+  },
+  {
+    title: $i18n.t('pages.feedback.table.feedback'),
+    key: 'feedback',
+  },
+]
+// newest first
+const sortBy = ref<{ key: string; order: 'asc' | 'desc' }[]>([
+  { key: 'createdAt', order: 'desc' },
+])
 </script>
+
+<style lang="scss" scoped>
+.feedback-message {
+  white-space: pre-line;
+}
+</style>

@@ -56,6 +56,18 @@ const getDayHeaders = () => {
   )
 }
 
+// VCalendar leaves out the label of the first hour, so it is not cut off at the top
+const getHourLabels = () => {
+  return Array.from(
+    document.querySelectorAll('.v-calendar-daily__interval'),
+    (hour) => hour.textContent,
+  )
+}
+
+const getCurrentTimeLines = () => {
+  return Array.from(document.querySelectorAll('.v-current-time'))
+}
+
 describe('FormTimetable', () => {
   beforeEach(() => {
     const { settings } = useSettings()
@@ -114,19 +126,69 @@ describe('FormTimetable', () => {
     },
   )
 
+  it('should show the hours from the earliest start to the latest end of the events', () => {
+    useSettings().settings.value.config.language = Language.DE
+
+    renderTimetable()
+
+    // from 14:00 of the tournament to 19:00 of the opening and the next LAN party
+    expect(getHourLabels()).toEqual([
+      '',
+      '15 Uhr',
+      '16 Uhr',
+      '17 Uhr',
+      '18 Uhr',
+    ])
+  })
+
+  it('should show the whole day once an event runs past midnight', async () => {
+    const view = renderTimetable()
+
+    await view.rerender({
+      events: [
+        ...events,
+        {
+          ...events[0],
+          id: 4,
+          title: 'Night session',
+          start: new Date(2026, 9, 16, 22, 0),
+          end: new Date(2026, 9, 17, 3, 0),
+        },
+      ],
+    })
+
+    expect(getHourLabels()).toHaveLength(24)
+    // before and after midnight
+    expect(screen.getAllByText('Night session')).toHaveLength(2)
+  })
+
   it('should mark the current time in every day', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
-    vi.setSystemTime(new Date(2026, 9, 16, 12, 0))
+    vi.setSystemTime(new Date(2026, 9, 16, 16, 30))
 
     renderTimetable()
 
     // the calendar is only known after the first render
     await nextTick()
-    const lines = Array.from(document.querySelectorAll('.v-current-time'))
+    const lines = getCurrentTimeLines()
     expect(lines).toHaveLength(4)
     lines.forEach((line, index) => {
-      expect(line).toHaveStyle({ top: '576px' })
+      // two and a half hours of 48px below 14:00, the first shown hour
+      expect(line).toHaveStyle({ top: '120px' })
       expect(line.classList.contains('first')).toBe(index === 0)
     })
+  })
+
+  it.each([
+    ['before', new Date(2026, 9, 16, 12, 0)],
+    ['after', new Date(2026, 9, 16, 19, 0)],
+  ])('should not mark the current time %s the shown hours', async (_, now) => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(now)
+
+    renderTimetable()
+
+    await nextTick()
+    expect(getCurrentTimeLines()).toEqual([])
   })
 })

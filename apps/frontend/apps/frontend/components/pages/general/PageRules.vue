@@ -11,24 +11,24 @@
     </VCol>
     <VCol v-if="dataFiltered?.length" cols="12">
       <LayoutWidgetList :items="dataFiltered" item-key="id">
-        <template #default="{ item: row }">
-          <VRow class="align-center">
-            <VCol cols="10">{{ row.text }}</VCol>
-            <VCol
+        <template #default="{ item: row, index }">
+          <div class="d-flex align-center">
+            <!-- numbered, so that a rule can be referred to, e.g. "rule 6" -->
+            <span class="rule-number text-medium-emphasis">
+              {{ index + 1 }}.
+            </span>
+            <span class="flex-grow-1">{{ row.text }}</span>
+            <ButtonDelete
               v-if="$rules.isAllowedToDelete.value && !isPreview"
-              cols="1"
-              class="pl-0 pr-0 text-center"
-            >
-              <ButtonDelete @click.stop="onDelete(row)" />
-            </VCol>
-            <VCol
+              class="mx-2"
+              @click.stop="onDelete(row)"
+            />
+            <ButtonEdit
               v-if="$rules.isAllowedToUpdate.value && !isPreview"
-              cols="1"
-              class="pl-0 pr-0 text-center"
-            >
-              <ButtonEdit @click.stop="openEdit(row)" />
-            </VCol>
-          </VRow>
+              class="mx-2"
+              @click.stop="openEdit(row)"
+            />
+          </div>
         </template>
       </LayoutWidgetList>
     </VCol>
@@ -112,3 +112,11 @@ const onConfirmRemove = async (event: ListRulesEntry) => {
   }
 }
 </script>
+
+<style lang="scss" scoped>
+.rule-number {
+  flex: 0 0 auto;
+  min-width: 2.5em;
+  font-variant-numeric: tabular-nums;
+}
+</style>

@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { computed, defineComponent, h } from 'vue'
 import { screen, within } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
+import { mdiRefresh } from '@mdi/js'
 import { type ListGamesPayloadSchema } from '@repo/shared/src/api/admin/games/listGames.schema'
 import { renderAsyncComponent } from '~~/tests/utils/renderComponent'
 import useGames from '~/composables/admin/useGames'
@@ -106,6 +107,16 @@ describe('games page', () => {
     },
   )
 
+  it('should show a refresh icon on the update button', async () => {
+    mockGames({ isAllowedToUpdateData: true })
+
+    await renderPage()
+
+    expect(
+      screen.getByTestId('dialog-open-add').querySelector('path'),
+    ).toHaveAttribute('d', mdiRefresh)
+  })
+
   it('should list the games', async () => {
     mockGames()
 
@@ -115,6 +126,21 @@ describe('games page', () => {
       Array.from(getRow('Doom').cells).map((cell) => cell.textContent),
     ).toEqual(['', 'Doom', 'doom', '3'])
     expect(screen.getAllByRole('row')).toHaveLength(games.length + 1)
+  })
+
+  it('should show a dash in the empty id cells', async () => {
+    mockGames()
+
+    await renderPage()
+
+    expect(
+      Array.from(getRow('Quake').cells).map((cell) => cell.textContent.trim()),
+    ).toEqual(['', 'Quake', 'quake3', '–'])
+    expect(
+      Array.from(getRow('Quake III').cells).map((cell) =>
+        cell.textContent.trim(),
+      ),
+    ).toEqual(['', 'Quake III', '–', '12'])
   })
 
   it('should filter the games by the search', async () => {
@@ -136,11 +162,20 @@ describe('games page', () => {
     expect(names).toEqual(['Quake', 'Quake III'])
   })
 
-  it('should not show the selection actions without a selection', async () => {
-    mockGames()
+  it('should explain how to merge before anything is selected', async () => {
+    mockGames({ isAllowedToMerge: true })
 
     await renderPage()
 
+    expect(
+      within(screen.getByTestId('games-merge-bar')).getByText(
+        'pages.gamesAdmin.mergeHint',
+      ),
+    ).toBeVisible()
+    expect(queryMergeButton()).toBeDisabled()
+    expect(
+      screen.queryByText('pages.gamesAdmin.selected'),
+    ).not.toBeInTheDocument()
     expect(
       screen.queryByText('pages.gamesAdmin.clearSelection'),
     ).not.toBeInTheDocument()
@@ -197,13 +232,14 @@ describe('games page', () => {
   it.each([
     ['one selected game', ['Quake'], true],
     ['two games that cannot be merged', ['Quake', 'Doom'], false],
-  ])('should not offer to merge %s', async (_, selection, canMergeGames) => {
+  ])('should not allow merging %s', async (_, selection, canMergeGames) => {
     mockGames({ isAllowedToMerge: true, canMergeGames })
     await renderPage()
 
     await selectGames(...selection)
 
-    expect(queryMergeButton()).not.toBeInTheDocument()
+    expect(queryMergeButton()).toBeDisabled()
+    expect(screen.getByText('pages.gamesAdmin.mergeHint')).toBeVisible()
   })
 
   it.each([

@@ -8,41 +8,11 @@
             data-testid="dialog-open-add"
             @click="onUpdateData"
           >
-            <VIcon :icon="mdiPlus" />
+            <VIcon :icon="mdiRefresh" />
             <span>{{ $t('update') }}</span>
           </VBtn>
         </template>
       </LayoutWidgetPageHeader>
-    </VCol>
-
-    <!-- Action Bar -->
-    <VCol v-if="selectedGames.length > 0" cols="12">
-      <VCard>
-        <VCardText>
-          <div class="d-flex align-center justify-space-between">
-            <div>
-              {{
-                $i18n.t('pages.gamesAdmin.selected', {
-                  count: selectedGames.length,
-                })
-              }}
-            </div>
-            <div>
-              <VBtn
-                v-if="selectedGames.length === 2 && canMergeSelected"
-                color="primary"
-                :disabled="!$games.isAllowedToMerge.value"
-                @click="onMergeSelected"
-              >
-                {{ $i18n.t('pages.gamesAdmin.merge.action') }}
-              </VBtn>
-              <VBtn variant="outlined" class="ml-2" @click="clearSelection">
-                {{ $i18n.t('pages.gamesAdmin.clearSelection') }}
-              </VBtn>
-            </div>
-          </div>
-        </VCardText>
-      </VCard>
     </VCol>
 
     <!-- Games Table -->
@@ -57,7 +27,45 @@
         :loading="status === 'pending'"
         show-select
         @update:model-value="onSelectionChange"
-      ></VDataTable>
+      >
+        <!-- Action bar, shown without a selection as well so the checkboxes have a visible purpose -->
+        <template #top>
+          <div class="merge-bar" data-testid="games-merge-bar">
+            <div class="merge-bar-text">
+              <div v-if="selectedGames.length > 0" class="font-weight-medium">
+                {{
+                  $i18n.t('pages.gamesAdmin.selected', {
+                    count: selectedGames.length,
+                  })
+                }}
+              </div>
+              <div class="text-medium-emphasis">
+                {{ $i18n.t('pages.gamesAdmin.mergeHint') }}
+              </div>
+            </div>
+            <VBtn
+              v-if="selectedGames.length > 0"
+              variant="outlined"
+              @click="clearSelection"
+            >
+              {{ $i18n.t('pages.gamesAdmin.clearSelection') }}
+            </VBtn>
+            <VBtn
+              color="primary"
+              :disabled="!isMergeEnabled"
+              @click="onMergeSelected"
+            >
+              {{ $i18n.t('pages.gamesAdmin.merge.action') }}
+            </VBtn>
+          </div>
+        </template>
+        <template #[`item.gamedigId`]="{ item }">
+          {{ item.gamedigId || emptyCell }}
+        </template>
+        <template #[`item.etiId`]="{ item }">
+          {{ item.etiId || emptyCell }}
+        </template>
+      </VDataTable>
     </VCol>
 
     <!-- Update Data Dialog -->
@@ -78,7 +86,7 @@
 </template>
 
 <script lang="ts" setup>
-import { mdiPlus } from '@mdi/js'
+import { mdiRefresh } from '@mdi/js'
 import type { DataTableHeader } from '~/types'
 import DialogConfirm from '~/components/dialogs/DialogConfirm.vue'
 import DialogUpdateData from '~/components/dialogs/pages/DialogUpdateData.vue'
@@ -110,6 +118,7 @@ const mergeDialogData = ref<any>(null)
 const filter = ref({ search: '' })
 
 // Table headers
+const emptyCell = '–'
 const headers: DataTableHeader[] = [
   {
     title: $i18n.t('pages.gamesAdmin.table.name'),
@@ -135,6 +144,9 @@ const canMergeSelected = computed(() => {
   if (!game1 || !game2) return false
 
   return $games.canMergeGames(game1, game2)
+})
+const isMergeEnabled = computed(() => {
+  return canMergeSelected.value && $games.isAllowedToMerge.value
 })
 
 const onSelectionChange = (selection: string[]) => {
@@ -196,3 +208,18 @@ const onConfirmMerge = async () => {
   }
 }
 </script>
+
+<style lang="scss" scoped>
+.merge-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 12px 16px;
+  border-bottom: thin solid rgba(var(--v-border-color), var(--v-border-opacity));
+}
+
+.merge-bar-text {
+  flex: 1 1 auto;
+}
+</style>

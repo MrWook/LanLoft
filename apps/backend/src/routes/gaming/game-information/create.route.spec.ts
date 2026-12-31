@@ -35,6 +35,29 @@ describe('POST /gaming/game-information', () => {
     expect(findMock).toHaveBeenCalledWith('Age-of-Empires-II', 'en')
   })
 
+  it('should link the game to the eti game of its box art', async () => {
+    vi.spyOn(
+      GameInformationRepository.prototype,
+      'findBySlugAndLanguage',
+    ).mockResolvedValue(null)
+    const createMock = vi
+      .spyOn(GameInformationRepository.prototype, 'create')
+      .mockResolvedValue({ id: 7 })
+
+    const app = await setupFastify()
+    app.register(createGameInformationRoute, { prefix: '/game-information' })
+    const response = await app.inject({
+      method: 'POST',
+      url: '/game-information',
+      payload: { name: 'Age of Empires II', language: 'en', etiId: 'aoe2' },
+    })
+
+    expect(response.statusCode).toBe(200)
+    expect(createMock).toHaveBeenCalledWith(
+      expect.objectContaining({ etiId: 'aoe2' }),
+    )
+  })
+
   it('should reject a name that already exists in that language', async () => {
     vi.spyOn(
       GameInformationRepository.prototype,
@@ -45,6 +68,7 @@ describe('POST /gaming/game-information', () => {
       slug: 'Age-of-Empires-II',
       language: 'en',
       content: '',
+      etiId: null,
     })
     const createMock = vi.spyOn(GameInformationRepository.prototype, 'create')
 

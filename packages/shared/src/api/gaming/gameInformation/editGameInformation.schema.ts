@@ -6,6 +6,8 @@ export const editGameInformationParamsSchema = Type.Object({
 
 export const editGameInformationBodySchema = Type.Object({
   name: Type.String(),
+  // the eti id of the game, for its box art, null or left out to unlink it
+  etiId: Type.Optional(Type.Union([Type.String(), Type.Null()])),
 })
 
 export const editGameInformationPayloadSchema = Type.Object({

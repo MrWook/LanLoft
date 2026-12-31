@@ -99,7 +99,7 @@ export default async function seedExampleData(
     .execute()
 
   // The previews reuse the game covers in src/public/images/eti, so nothing is written to the public folder.
-  // The downloadable files do not exist, the screenshots never fetch them.
+  // The downloadable files do not exist, the screenshots never fetch them (so the downloads show no file size).
   await db
     .insert(filesTable)
     .values([
@@ -127,9 +127,27 @@ export default async function seedExampleData(
   await db
     .insert(downloadsTable)
     .values([
-      { name: 'Counter-Strike: Source LAN-Patch', fileId: 1, imageId: 2 },
-      { name: 'Trackmania Nations Forever', fileId: 3, imageId: 4 },
-      { name: 'Warcraft 3 Turnier-Maps', fileId: 5, imageId: 6 },
+      {
+        name: 'Counter-Strike: Source LAN-Patch',
+        description:
+          'Pflicht für das Turnier: zeigt unsere Server im LAN-Browser an. Vor dem ersten Match installieren.',
+        fileId: 1,
+        imageId: 2,
+      },
+      {
+        name: 'Trackmania Nations Forever',
+        description:
+          'Kostenlose Vollversion. Installieren und im LAN-Modus starten.',
+        fileId: 3,
+        imageId: 4,
+      },
+      {
+        name: 'Warcraft 3 Turnier-Maps',
+        description:
+          'Alle Maps des Turniers. In den Ordner Maps/Download des Spiels entpacken.',
+        fileId: 5,
+        imageId: 6,
+      },
     ])
     .execute()
 

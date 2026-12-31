@@ -30,15 +30,24 @@
         "startTime": "Startzeitpunkt",
         "endDay": "Endtag",
         "endTime": "Endzeitpunk"
+      },
+      "legend": {
+        "label": "Legende",
+        "upcoming": "Anstehend",
+        "running": "Läuft gerade",
+        "past": "Vorbei"
       }
     },
     "downloads": {
       "header": "Downloads",
       "download": "Download",
+      "downloadWithSize": "Download · {size}",
+      "downloadName": "{name} herunterladen",
       "noDownloads": "Es gibt bisher keine Dateien zum herunterladen.",
       "dialog": {
         "header": "Download hinzufügen",
         "name": "Name",
+        "description": "Beschreibung",
         "file": "Datei",
         "image": "Bild"
       }
@@ -58,7 +67,9 @@
         "header": "Spiel hinzufügen",
         "name": "Spielname",
         "content": "Inhalt",
-        "language": "Sprache"
+        "language": "Sprache",
+        "game": "Spiel",
+        "gameHint": "Das Cover dieses Spiels wird in der Liste gezeigt"
       }
     },
     "gamesAdmin": {
@@ -66,6 +77,7 @@
       "search": "Suche",
       "selected": "{count} ausgewählt",
       "clearSelection": "Auswahl aufheben",
+      "mergeHint": "Wähle zwei Spiele aus, um sie zusammenzuführen: eines nur mit GameDig-ID und eines nur mit ETI-ID.",
       "table": {
         "name": "Name",
         "gamedigId": "GameDig-ID",
@@ -129,7 +141,13 @@
       "list": "Spieler:"
     },
     "feedback": {
-      "header": "Feedback"
+      "header": "Feedback",
+      "table": {
+        "createdAt": "Datum",
+        "username": "Name",
+        "ip": "IP",
+        "feedback": "Nachricht"
+      }
     },
     "settings": {
       "header": "Einstellungen",
@@ -138,7 +156,9 @@
       "language": "Sprache",
       "name": "Name",
       "menuSelection": "Menü auswahl",
-      "exportDatabase": "Datenbank exportieren"
+      "exportDatabase": "Datenbank exportieren",
+      "exportDatabaseHeader": "Datenbank",
+      "exportDatabaseDescription": "Lädt die komplette Datenbank als SQL-Dump herunter, zum Beispiel als Sicherung vor einem Update."
     },
     "users": {
       "header": "Benutzer",
@@ -269,7 +289,7 @@
           "offline": "Offline",
           "players": "Spieler",
           "map": "Map",
-          "notAvailable": "k. A.",
+          "offlineHint": "Der Server antwortet gerade nicht",
           "noFurtherInformation": "Keine weiteren Serverinformationen verfügbar"
         }
       },

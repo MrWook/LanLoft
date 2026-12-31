@@ -3,9 +3,12 @@
     <VCalendar
       ref="calendar"
       type="4day"
+      class="timetable-calendar"
       :start="start"
       :end="end"
       :events="events"
+      :first-interval="shownHours.first"
+      :interval-count="shownHours.count"
       :locale="settings.config.language"
     >
       <template #event="{ event }">
@@ -17,8 +20,9 @@
       </template>
       <template #day-body="{ date, week }">
         <div
+          v-if="nowTop"
           :class="{ first: date === week[0].date }"
-          :style="{ top: nowY() }"
+          :style="{ top: nowTop }"
           class="v-current-time"
         ></div>
       </template>
@@ -29,10 +33,22 @@
 <script lang="ts" setup>
 import FormTimetableEventMenu from '~/components/pages/gaming/timetable/formTimetable/FormTimetableEventMenu.vue'
 import type { TimetableEvent } from '~/components/pages/gaming/timetable/formTimetable/formTimetable.props'
+import getShownHours from '~/components/pages/gaming/timetable/formTimetable/getShownHours'
 import useSettings from '~/composables/useSettings'
 
 interface Props {
   events: TimetableEvent[]
+}
+
+interface Time {
+  hour: number
+  minute: number
+}
+
+// the parts of VCalendar the current time line needs
+interface Calendar {
+  times: { now: Time }
+  timeToY: (time: Time) => number | false
 }
 
 const { settings } = useSettings()
@@ -43,7 +59,7 @@ const start = computed(() => {
 const end = computed(() => {
   return settings.value.config.lanPartyEnd ?? new Date()
 })
-defineProps<Props>()
+const props = defineProps<Props>()
 
 const $emit = defineEmits(['edit', 'delete'])
 
@@ -54,14 +70,33 @@ const onEdit = (timeTableEvent: TimetableEvent) => {
 const onDelete = (timeTableEvent: TimetableEvent) => {
   $emit('delete', timeTableEvent)
 }
-const calendar = ref()
-function nowY() {
-  return calendar.value
-    ? `${calendar.value.timeToY(calendar.value.times.now)}px`
-    : '-10px'
-}
+
+const shownHours = computed(() => {
+  return getShownHours(props.events)
+})
+
+const calendar = ref<Calendar>()
+// Outside the shown hours there is no place for the current time, and
+// VCalendar would wrap it around to the other end of the day instead
+const nowTop = computed(() => {
+  if (!calendar.value) {
+    return undefined
+  }
+  const { now } = calendar.value.times
+  const minutes = now.hour * 60 + now.minute
+  const { first, count } = shownHours.value
+  if (minutes < first * 60 || minutes >= (first + count) * 60) {
+    return undefined
+  }
+  return `${calendar.value.timeToY(now)}px`
+})
 </script>
 <style>
+/* the current time runs behind the events, so it does not cross their text */
+.timetable-calendar .v-event-timed-container {
+  z-index: 1;
+}
+
 .v-current-time {
   height: 2px;
   background-color: #ea4335;

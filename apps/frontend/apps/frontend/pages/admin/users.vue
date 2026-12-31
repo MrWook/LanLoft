@@ -15,7 +15,13 @@
         :loading="status === 'pending'"
       >
         <template #[`item.status`]="{ item }">
-          {{ $t(`pages.users.status.${item.status}`) }}
+          <VChip
+            :color="statusColors[item.status]"
+            size="small"
+            data-testid="user-status"
+          >
+            {{ $t(`pages.users.status.${item.status}`) }}
+          </VChip>
         </template>
         <template #[`item.permissionGroupId`]="{ item }">
           {{ getPermissionGroup(item) }}
@@ -24,6 +30,18 @@
           <ButtonDelete
             v-if="$users.isAllowedToDelete.value && !item.isSuper"
             @click.stop="onDelete(item)"
+          />
+          <!-- the super user cannot be deleted, an invisible button of the same size keeps the edit buttons in line -->
+          <VBtn
+            v-else-if="$users.isAllowedToDelete.value"
+            icon
+            density="compact"
+            variant="plain"
+            class="action-placeholder"
+            data-testid="button-delete-placeholder"
+            aria-hidden="true"
+            tabindex="-1"
+            disabled
           />
           <ButtonEdit
             v-if="$users.isAllowedToUpdate.value"
@@ -58,6 +76,14 @@ import DialogUser from '~/components/dialogs/pages/DialogUser.vue'
 import useTypes from '~/composables/useTypes'
 import ButtonEdit from '~/components/common/buttons/ButtonEdit.vue'
 import { type ListUserEntry } from '@repo/shared/src/api/admin/users/listUser.schema'
+import { UserStatus } from '@repo/shared/src/api/typeList.schema'
+
+const statusColors: Record<UserStatus, string> = {
+  [UserStatus.ACTIVE]: 'green',
+  [UserStatus.REGISTERED]: 'amber',
+  [UserStatus.BLOCKED]: 'red',
+  [UserStatus.DELETED]: 'grey',
+}
 
 const $types = useTypes()
 const getPermissionGroup = (item: ListUserEntry) => {
@@ -114,3 +140,9 @@ const onConfirmRemove = async (event: ListUserEntry) => {
   }
 }
 </script>
+
+<style lang="scss" scoped>
+.action-placeholder {
+  visibility: hidden;
+}
+</style>

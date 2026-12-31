@@ -3,6 +3,8 @@ import usePermissions from '~/composables/usePermissions'
 import { type ListGameInformationPayloadSchema } from '@repo/shared/src/api/gaming/gameInformation/listGameInformation.schema'
 import { type DetailsGameInformationPayloadSchema } from '@repo/shared/src/api/gaming/gameInformation/detailsGameInformation.schema'
 import { type UpdateContentPayloadSchema } from '@repo/shared/src/api/gaming/gameInformation/updateContent.schema'
+import { type CreateGameInformationBodySchema } from '@repo/shared/src/api/gaming/gameInformation/createGameInformation.schema'
+import { type EditGameInformationBodySchema } from '@repo/shared/src/api/gaming/gameInformation/editGameInformation.schema'
 import useSettings from '~/composables/useSettings'
 
 export default function useGameInformation() {
@@ -41,14 +43,14 @@ export default function useGameInformation() {
     )
   }
 
-  const apiCreate = async (body: { name: string; language: string }) => {
+  const apiCreate = async (body: CreateGameInformationBodySchema) => {
     return await useApiCall<{ id: number }>(apiBasePath, {
       method: 'post',
       body,
     })
   }
 
-  const apiUpdate = async (id: number, body: { name: string }) => {
+  const apiUpdate = async (id: number, body: EditGameInformationBodySchema) => {
     return await useApiCall<{ id: number }>(`${apiBasePath}/${id}`, {
       method: 'put',
       body,

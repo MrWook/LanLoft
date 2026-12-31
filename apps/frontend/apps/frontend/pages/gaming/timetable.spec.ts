@@ -211,7 +211,7 @@ describe('timetable page', () => {
         end: '2026-10-16T11:00:00.000Z',
         deletable: false,
         editable: false,
-        color: 'grey darken-1',
+        color: 'grey-darken-3',
         timed: true,
       },
       expect.objectContaining({ id: 2, content: 'Bring a team' }),
@@ -220,9 +220,9 @@ describe('timetable page', () => {
   })
 
   it.each([
-    [1, 'grey darken-1', 'past'],
-    [2, 'green', 'running'],
-    [3, 'cyan', 'upcoming'],
+    [1, 'grey-darken-3', 'past'],
+    [2, 'green-darken-3', 'running'],
+    [3, 'cyan-darken-4', 'upcoming'],
   ])('should color event %s %s while it is %s', async (id, color) => {
     mockTimetable()
 
@@ -230,6 +230,23 @@ describe('timetable page', () => {
 
     expect(shownEvent(id)?.color).toBe(color)
   })
+
+  it.each([
+    [1, 'past'],
+    [2, 'running'],
+    [3, 'upcoming'],
+  ])(
+    'should explain the color of event %s in the legend as %s',
+    async (id, status) => {
+      mockTimetable()
+
+      await renderPage()
+
+      const legendEntry = screen.getByTestId(`timetable-legend-${status}`)
+      expect(legendEntry).toHaveClass(`bg-${shownEvent(id)?.color}`)
+      expect(legendEntry).toHaveTextContent(`pages.timetable.legend.${status}`)
+    },
+  )
 
   it.each([
     [{}, false, false],
@@ -333,7 +350,7 @@ describe('timetable page', () => {
       end: '2026-10-16T21:00:00.000Z',
       deletable: false,
       editable: false,
-      color: 'cyan',
+      color: 'cyan-darken-4',
       timed: true,
     })
   })

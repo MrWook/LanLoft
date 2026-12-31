@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event'
 import renderComponent from '~~/tests/utils/renderComponent'
 import useSettings from '~/composables/useSettings'
 import { Language } from '~/types'
+import type { ListGamesPayloadSchema } from '@repo/shared/src/api/admin/games/listGames.schema'
 import DialogGame from './DialogGame.vue'
 
 const { apiCreate, apiDetail, apiUpdate } = vi.hoisted(() => ({
@@ -15,14 +16,29 @@ const { apiCreate, apiDetail, apiUpdate } = vi.hoisted(() => ({
 vi.mock('~/composables/pages/gaming/useGameInformation', () => ({
   default: () => ({ apiCreate, apiDetail, apiUpdate }),
 }))
+const { apiListGames } = vi.hoisted(() => ({ apiListGames: vi.fn() }))
+vi.mock('~/composables/admin/useGames', () => ({
+  default: () => ({ apiList: apiListGames }),
+}))
 
-const listEntry = { slug: 'counter-strike', name: 'Counter-Strike' }
+const games: ListGamesPayloadSchema = [
+  { name: 'Counter-Strike: Source', gamedigId: 'css', etiId: 'css' },
+  { name: 'Quake 3', gamedigId: 'q3a', etiId: null },
+  { name: 'Among Us', gamedigId: null, etiId: 'amongus' },
+]
+
+const listEntry = {
+  slug: 'counter-strike',
+  name: 'Counter-Strike',
+  etiId: null,
+}
 const details = {
   id: 12,
   slug: 'counter-strike',
   name: 'Counter-Strike',
   content: '# Rules',
   language: 'de',
+  etiId: null,
 }
 
 describe('DialogGame', () => {
@@ -30,6 +46,7 @@ describe('DialogGame', () => {
     apiCreate.mockReset()
     apiDetail.mockReset()
     apiUpdate.mockReset()
+    apiListGames.mockReset().mockResolvedValue(games)
   })
 
   it('should show an empty form in add mode', async () => {
@@ -71,14 +88,60 @@ describe('DialogGame', () => {
       )
       await userEvent.click(screen.getByRole('button', { name: 'form.submit' }))
 
-      expect(apiCreate).toHaveBeenCalledWith({ name: 'Quake', language })
+      expect(apiCreate).toHaveBeenCalledWith({
+        name: 'Quake',
+        language,
+        etiId: null,
+      })
       expect(view.emitted('save')).toEqual([
-        [{ name: 'Quake', language, id: 3 }],
+        [{ name: 'Quake', language, etiId: null, id: 3 }],
       ])
       expect(view.emitted('update:modelValue')).toEqual([[false]])
       expect(screen.getByLabelText('pages.games.dialog.name')).toHaveValue('')
     },
   )
+
+  it('should offer only the games with box art, as eti knows them', async () => {
+    renderComponent(DialogGame, { props: { modelValue: true } })
+
+    await userEvent.click(
+      await screen.findByLabelText('pages.games.dialog.game'),
+    )
+
+    expect(
+      (await screen.findAllByRole('option')).map(
+        (option) => option.textContent,
+      ),
+    ).toEqual(['Counter-Strike: Source', 'Among Us'])
+    expect(apiListGames).toHaveBeenCalledOnce()
+  })
+
+  it('should not load the games before the dialog opens', () => {
+    renderComponent(DialogGame, { props: { modelValue: false } })
+
+    expect(apiListGames).not.toHaveBeenCalled()
+  })
+
+  it('should create the game linked to the picked game', async () => {
+    apiCreate.mockResolvedValue({ id: 3 })
+    renderComponent(DialogGame, { props: { modelValue: true } })
+
+    await userEvent.type(
+      await screen.findByLabelText('pages.games.dialog.name'),
+      'CS',
+    )
+    await userEvent.click(screen.getByLabelText('pages.games.dialog.game'))
+    await userEvent.click(
+      await screen.findByRole('option', { name: 'Counter-Strike: Source' }),
+    )
+    await userEvent.click(screen.getByRole('button', { name: 'form.submit' }))
+
+    expect(apiCreate).toHaveBeenCalledWith({
+      name: 'CS',
+      language: 'de',
+      etiId: 'css',
+    })
+  })
 
   it('should stay open when creating fails', async () => {
     apiCreate.mockResolvedValue(null)
@@ -118,6 +181,18 @@ describe('DialogGame', () => {
     ).toBeInTheDocument()
   })
 
+  it('should prefill the linked game in edit mode', async () => {
+    apiDetail.mockResolvedValue({ ...details, etiId: 'css' })
+
+    renderComponent(DialogGame, {
+      props: { modelValue: true, data: listEntry },
+    })
+
+    expect(
+      await screen.findByText('Counter-Strike: Source'),
+    ).toBeInTheDocument()
+  })
+
   it('should update the game, emit it and close', async () => {
     apiDetail.mockResolvedValue(details)
     apiUpdate.mockResolvedValue({ id: 12 })
@@ -137,10 +212,11 @@ describe('DialogGame', () => {
     expect(apiUpdate).toHaveBeenCalledWith(12, {
       name: 'Counter-Strike 2',
       language: 'de',
+      etiId: null,
     })
     expect(apiCreate).not.toHaveBeenCalled()
     expect(view.emitted('edit')).toEqual([
-      [{ name: 'Counter-Strike 2', language: 'de', id: 12 }],
+      [{ name: 'Counter-Strike 2', language: 'de', etiId: null, id: 12 }],
     ])
     expect(view.emitted('update:modelValue')).toEqual([[false]])
   })

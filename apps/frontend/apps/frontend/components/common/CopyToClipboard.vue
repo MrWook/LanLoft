@@ -1,9 +1,10 @@
 <template>
   <VBtn
     v-if="isSupported"
-    rounded
     icon
-    class="button-icon"
+    density="comfortable"
+    size="small"
+    variant="text"
     :aria-label="$t('copyToClipboard')"
     data-testid="copy-to-clipboard"
     @click="copy(String(model))"

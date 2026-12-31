@@ -32,11 +32,14 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         image,
         false,
       )
+      // an empty field of the form counts as no description
+      const description = request.body.description?.value.trim() ?? ''
 
       const result = await downloadsRepository.create({
         fileId,
         imageId,
         name: request.body.name.value,
+        description: description === '' ? null : description,
       })
       return {
         ...result,

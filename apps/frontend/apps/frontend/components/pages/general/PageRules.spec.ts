@@ -94,6 +94,18 @@ describe('PageRules', () => {
     })
   })
 
+  it('should number the rules, so that they can be referred to', async () => {
+    mockRules()
+
+    await renderPage()
+
+    expect(
+      screen
+        .getAllByTestId('layout-widget-list-entry')
+        .map((entry) => entry.textContent?.replace(/\s+/g, ' ').trim()),
+    ).toEqual(rules.map((rule, index) => `${index + 1}. ${rule.text}`))
+  })
+
   it('should only render the first rules when maxEntries is set', async () => {
     mockRules()
 

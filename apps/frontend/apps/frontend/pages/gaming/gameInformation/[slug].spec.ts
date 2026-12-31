@@ -20,6 +20,7 @@ const details: DetailsGameInformationPayloadSchema = {
   slug: 'doom',
   content: 'Rip and tear',
   language: Language.EN,
+  etiId: null,
 }
 
 const mockGameInformation = (

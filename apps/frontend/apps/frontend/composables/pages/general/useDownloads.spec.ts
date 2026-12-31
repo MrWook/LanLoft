@@ -26,7 +26,12 @@ describe('useDownloads', () => {
     const image = new File(['png'], 'patch.png')
 
     expect(
-      await useDownloads().apiCreate({ name: 'Patch', file, image }),
+      await useDownloads().apiCreate({
+        name: 'Patch',
+        description: 'Needed for the tournament',
+        file,
+        image,
+      }),
     ).toEqual({ id: 3 })
 
     const [url, options] = vi.mocked(useApiCall).mock.calls[0]
@@ -34,9 +39,27 @@ describe('useDownloads', () => {
     expect(options.method).toBe('post')
     const formData = options.body as FormData
     expect(formData.get('name')).toBe('Patch')
+    expect(formData.get('description')).toBe('Needed for the tournament')
     expect(formData.get('file')).toBe(file)
     expect(formData.get('image')).toBe(image)
   })
+
+  it.each(['', '  '])(
+    'should upload a download without the description %j',
+    async (description) => {
+      vi.mocked(useApiCall).mockResolvedValue({ id: 3 })
+
+      await useDownloads().apiCreate({
+        name: 'Patch',
+        description,
+        file: new File(['zip'], 'patch.zip'),
+        image: new File(['png'], 'patch.png'),
+      })
+
+      const [, options] = vi.mocked(useApiCall).mock.calls[0]
+      expect((options.body as FormData).has('description')).toBe(false)
+    },
+  )
 
   it('should delete a download', async () => {
     vi.mocked(useApiCall).mockResolvedValue(true)

@@ -15,7 +15,10 @@
     >
       <slot name="widget-header-text">
         <VToolbarTitle data-testid="widget-header-text">
-          <h2 class="widget-title">{{ title }}</h2>
+          <h2 class="widget-title">
+            <slot name="widget-title-prepend" />
+            {{ title }}
+          </h2>
         </VToolbarTitle>
       </slot>
       <slot name="widget-header-action" />

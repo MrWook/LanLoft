@@ -7,6 +7,8 @@ export const listGameInformationQuerystringSchema = Type.Object({
 export const listGameInformationPayloadEntrySchema = Type.Object({
   slug: Type.String(),
   name: Type.String(),
+  // the eti id of the game, for its box art, null when the entry is not linked to a game
+  etiId: Type.Union([Type.String(), Type.Null()]),
 })
 
 export const listGameInformationPayloadSchema = Type.Array(

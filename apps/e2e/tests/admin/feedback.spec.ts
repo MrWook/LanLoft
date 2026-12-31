@@ -35,6 +35,17 @@ test('feedback sent by an anonymous visitor is listed on the feedback page', asy
   await page.goto('/admin/feedback')
 
   await expect(
-    page.getByTestId('layout-content').getByText(feedback, { exact: true }),
+    page.getByRole('columnheader', {
+      name: de.pages.feedback.table.feedback,
+      exact: true,
+    }),
+  ).toBeVisible()
+  // newest first, so the entry is on the first page of the table
+  const row = page
+    .getByRole('row')
+    .filter({ has: page.getByRole('cell', { name: feedback, exact: true }) })
+  await expect(row).toBeVisible()
+  await expect(
+    row.getByRole('cell', { name: 'e2e', exact: true }),
   ).toBeVisible()
 })
