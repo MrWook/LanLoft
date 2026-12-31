@@ -6,7 +6,13 @@
     "submit": "submit",
     "delete": "Delete",
     "edit": "Edit",
-    "close": "Close"
+    "close": "Close",
+    "validation": {
+      "ipRequired": "IP address is required",
+      "ipInvalid": "Invalid IP address format",
+      "portRange": "Port must be between 1 and 65535",
+      "gameRequired": "Game selection is required"
+    }
   },
   "pages": {
     "markdown": {
@@ -91,6 +97,34 @@
     "gaming": {
       "playing": {
         "noGames": "No games are currently being played"
+      },
+      "server": {
+        "addServer": "Add Server",
+        "noServers": "No game servers configured",
+        "noServersSubtext": "Click 'Add Server' to create your first game server",
+        "description": "Manage and monitor your game servers",
+        "dialog": {
+          "addTitle": "Add Game Server",
+          "editTitle": "Edit Game Server",
+          "game": "Game",
+          "ip": "IP Address",
+          "port": "Port",
+          "customServer": "Custom Server",
+          "customServerHint": "Disable GameDig polling for this server",
+          "preview": "Server Preview",
+          "address": "Address",
+          "type": "Type",
+          "custom": "Custom",
+          "monitored": "Monitored"
+        },
+        "messages": {
+          "serverAdded": "Game server added successfully",
+          "serverUpdated": "Game server updated successfully",
+          "serverDeleted": "Game server deleted successfully",
+          "serverDeleteError": "Failed to delete game server",
+          "copiedToClipboard": "IP address copied to clipboard",
+          "copyError": "Failed to copy to clipboard"
+        }
       }
     },
     "feedback": {
@@ -156,7 +190,7 @@
     "gaming": {
       "title": "Gaming",
       "games": "Game information",
-      "server": "Server",
+      "server": "Game Servers",
       "gameSearch": "Search for players",
       "playing": "Currently playing",
       "livestream": "Livestream",

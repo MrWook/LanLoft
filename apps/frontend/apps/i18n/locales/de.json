@@ -6,7 +6,13 @@
     "submit": "abschicken",
     "delete": "Löschen",
     "edit": "Anpassen",
-    "close": "Schließen"
+    "close": "Schließen",
+    "validation": {
+      "ipRequired": "IP-Adresse ist erforderlich",
+      "ipInvalid": "Ungültiges IP-Adressformat",
+      "portRange": "Port muss zwischen 1 und 65535 liegen",
+      "gameRequired": "Spielauswahl ist erforderlich"
+    }
   },
   "table": {
     "filter": "Filter"
@@ -185,6 +191,39 @@
         "rejected": "Abgelehnt",
         "canceled": "Abgebrochen"
       }
+    },
+    "gaming": {
+      "playing": {
+        "noGames": "Momentan werden keine Spiele gespielt"
+      },
+      "server": {
+        "addServer": "Server hinzufügen",
+        "noServers": "Keine Game-Server konfiguriert",
+        "noServersSubtext": "Klicken Sie auf 'Server hinzufügen', um Ihren ersten Game-Server zu erstellen",
+        "description": "Verwalten und überwachen Sie Ihre Game-Server",
+        "dialog": {
+          "addTitle": "Game-Server hinzufügen",
+          "editTitle": "Game-Server bearbeiten",
+          "game": "Spiel",
+          "ip": "IP-Adresse",
+          "port": "Port",
+          "customServer": "Benutzerdefinierter Server",
+          "customServerHint": "GameDig-Polling für diesen Server deaktivieren",
+          "preview": "Server-Vorschau",
+          "address": "Adresse",
+          "type": "Typ",
+          "custom": "Benutzerdefiniert",
+          "monitored": "Überwacht"
+        },
+        "messages": {
+          "serverAdded": "Game-Server erfolgreich hinzugefügt",
+          "serverUpdated": "Game-Server erfolgreich aktualisiert",
+          "serverDeleted": "Game-Server erfolgreich gelöscht",
+          "serverDeleteError": "Fehler beim Löschen des Game-Servers",
+          "copiedToClipboard": "IP-Adresse in die Zwischenablage kopiert",
+          "copyError": "Fehler beim Kopieren in die Zwischenablage"
+        }
+      }
     }
   },
   "feedback": {
@@ -222,7 +261,7 @@
     "gaming": {
       "title": "Gaming",
       "gameInformation": "Spiele Informationen",
-      "server": "Server",
+      "server": "Game-Server",
       "gameSearch": "Mitspieler suche",
       "playing": "Momentan gespielt",
       "livestream": "Livestream",

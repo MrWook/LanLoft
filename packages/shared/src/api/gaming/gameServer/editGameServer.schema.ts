@@ -5,7 +5,7 @@ export const editGameServerParamsSchema = Type.Object({
 })
 
 export const editGameServerBodySchema = Type.Object({
-  gameName: Type.String(),
+  gameName: Type.String(), // TODO this should be gamedigId
   ip: Type.String(),
   port: Type.Optional(Type.String()),
   customServer: Type.Boolean(),
