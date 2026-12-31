@@ -41,8 +41,8 @@ settings.
 
 The recap keeps the numbers and the winners. Its money (revenue, open balances) shows only to those who may see the
 orders report, and the clicks on the sponsors' links only to those who may open the sponsors page. The clicks of the
-sponsors start at 0 for the next party. The recap also lists the ten most fetched downloads with their counts, and
-the download counts start at 0 as well.
+sponsors start at 0 for the next party. The recap also lists the ten most fetched downloads with their counts, shown
+only to those who may edit downloads, and the download counts start at 0 as well.
 :::
 
 ![A party in the Hall of Fame](../../e2e/visual/__screenshots__/darwin/pages/recap-party.png)
