@@ -69,7 +69,8 @@ node lanloft-agent.mjs --url https://<address of the LanLoft> --token <agent tok
   `8080`). `LANLOFT_DOWNLOADS=true`, `LANLOFT_FOLDER`, `LANLOFT_PORT` and `LANLOFT_PUBLIC_URL` work instead.
 - Every 30 seconds the agent fetches the uploads and the `http(s)` links of the downloads, one file at a time. It
   resumes an interrupted fetch, checks the checksum and keeps a file only when it is complete. A file that would leave
-  less than 1 GiB of the disk free is not fetched. A download you delete is deleted from the folder too.
+  less than 1 GiB of the disk free is not fetched. A download you delete is deleted from the folder too; a folder you made in it yourself stays, even one named
+  with a number.
 - A card shows **In the LAN** once the agent has the file, **Being fetched 43 %** while it fetches, and **No space on
   the agent** when the disk is too full. The button then leads to the copy in the LAN and opens it in a new tab. Fetches
   of that copy are not counted, and the card's button falls back to the online file while the agent is offline or has

@@ -75,28 +75,42 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     async (request) => {
       const tournamentRepository = new TournamentRepository(fastify.db)
 
-      // Only an opening of the sign-up tells the followers, so opening it again changes nothing for them.
+      // Only an opening of the sign-up tells the followers. The update leaves out the open sign-up, since the
+      // connection counts a matched row that keeps its value (FOUND_ROWS): of two openings at once, a double click or
+      // two orgas, only the one that changed the row notifies.
       const isOpening = request.body.status === TournamentStatus.REGISTRATION
-      const before = isOpening
-        ? await tournamentRepository.findById(request.params.id)
-        : null
-
+      const from = isOpening
+        ? NOT_STARTED.filter(
+            (status) => status !== TournamentStatus.REGISTRATION,
+          )
+        : NOT_STARTED
       const changed = await tournamentRepository.setStatus(
         request.params.id,
-        NOT_STARTED,
+        from,
         request.body.status,
       )
       if (changed) {
-        if (before && before.status !== TournamentStatus.REGISTRATION) {
-          await notifyOpened(tournamentRepository, before, request.user?.userId)
+        if (isOpening) {
+          const opened = await tournamentRepository.findById(request.params.id)
+          if (opened) {
+            await notifyOpened(
+              tournamentRepository,
+              opened,
+              request.user?.userId,
+            )
+          }
         }
         return
       }
 
-      // Nothing changes for a started tournament as well as for one that does not exist
+      // Nothing changes for a started tournament as well as for one that does not exist; opening an open sign-up
+      // again is no error
       const tournament = await tournamentRepository.findById(request.params.id)
       if (!tournament) {
         throw fastify.customErrors.notFound({ origin: 'tournamentStatus' })
+      }
+      if (isOpening && tournament.status === TournamentStatus.REGISTRATION) {
+        return
       }
       throw fastify.customErrors.tournamentNotOpen({
         origin: 'tournamentStatus',

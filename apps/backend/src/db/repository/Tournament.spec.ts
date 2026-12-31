@@ -371,6 +371,20 @@ describe('TournamentRepository', () => {
       expect(changed).toBe(true)
     })
 
+    it('should answer false for an open sign-up when the open sign-up is not a given status', async () => {
+      const tournament = await seedTournament({
+        status: TournamentStatus.REGISTRATION,
+      })
+
+      const changed = await repository.setStatus(
+        tournament.id,
+        [TournamentStatus.DRAFT, TournamentStatus.CHECK_IN],
+        TournamentStatus.REGISTRATION,
+      )
+
+      expect(changed).toBe(false)
+    })
+
     it('should change nothing from a status that is not one of the given ones', async () => {
       const tournament = await seedTournament({
         status: TournamentStatus.RUNNING,

@@ -103,10 +103,14 @@ describe('runDownloadRound', () => {
   })
 
   it('removes files that are no longer wanted', async () => {
-    await mkdir(join(folder, '9'))
-    await writeFile(join(folder, '9', 'old.zip'), 'old')
+    await writeReady(wantedItem(9, 'old.zip'), 'old')
     await mkdir(join(folder, '10'))
     await writeFile(join(folder, '10', 'half.zip.part'), 'ol')
+    await writeMeta(
+      nodeFs,
+      join(folder, '10'),
+      buildMeta(wantedItem(10, 'half.zip'), null),
+    )
     const fetchMock = vi
       .fn<typeof fetch>()
       .mockResolvedValueOnce(answer(200, []))
@@ -115,6 +119,21 @@ describe('runDownloadRound', () => {
     await runDownloadRound(config, deps(fetchMock))
 
     expect(await readdir(folder)).toEqual([])
+  })
+
+  it('keeps a numeric folder the agent did not make', async () => {
+    await mkdir(join(folder, '2024'))
+    await writeFile(join(folder, '2024', 'de_dust2.bsp'), 'maps')
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(answer(200, []))
+      .mockResolvedValueOnce(answer(204))
+
+    await runDownloadRound(config, deps(fetchMock))
+
+    expect(await readFile(join(folder, '2024', 'de_dust2.bsp'), 'utf8')).toBe(
+      'maps',
+    )
   })
 
   it('keeps loose files', async () => {

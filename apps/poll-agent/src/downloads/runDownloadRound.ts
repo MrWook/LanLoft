@@ -128,8 +128,9 @@ export async function runDownloadRound(
     const wanted: AgentWantedPayload = payload
     const wantedIds = new Set(wanted.map((item) => item.downloadId))
     let scan = await scanFolder(downloads.folder, deps.fs)
-    // Loose files stay, only the folders of downloads that were removed online go.
-    for (const downloadId of scan.files.keys()) {
+    // Loose files stay, only the folders of downloads that were removed online go. A folder without the sidecar was not
+    // made by the agent (every fetch writes it before the first byte), so it stays too.
+    for (const downloadId of scan.agentFolders) {
       if (!wantedIds.has(downloadId)) {
         await deps.fs.rm(join(downloads.folder, String(downloadId)), {
           recursive: true,

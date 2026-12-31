@@ -30,6 +30,7 @@ describe('scanFolder', () => {
         [8, [{ name: 'half.zip.part', size: 2 }]],
       ]),
     )
+    expect(scan.agentFolders).toEqual(new Set())
     expect(scan.looseFiles).toEqual([{ name: 'map.bsp', size: 3 }])
   })
 
@@ -44,6 +45,7 @@ describe('scanFolder', () => {
     const scan = await scanFolder(folder)
 
     expect(scan.files).toEqual(new Map([[7, [{ name: 'game.zip', size: 4 }]]]))
+    expect(scan.agentFolders).toEqual(new Set([7]))
     expect(scan.looseFiles).toEqual([{ name: 'map.bsp', size: 3 }])
   })
 })

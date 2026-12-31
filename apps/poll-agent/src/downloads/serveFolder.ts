@@ -86,6 +86,34 @@ const matchesEtag = (header: string | undefined, etag: string): boolean =>
     return candidate === '*' || candidate === etag
   }) === true
 
+// RFC 9110 13.1.5: the range holds only while If-Range names the file as it is now, by its strong ETag or its exact
+// Last-Modified. A browser resuming a file that was replaced meanwhile gets it whole instead of the new file's tail
+// behind the old bytes. A weak ETag never matches, nor does a date while the file has none.
+const isRangeCurrent = (
+  header: string | readonly string[] | undefined,
+  etag: string | null,
+  lastModified: string | null,
+): boolean => {
+  if (header === undefined) {
+    return true
+  }
+  // Node types a header it does not know as possibly repeated; If-Range is a single value, so a list never matches.
+  if (typeof header !== 'string') {
+    return false
+  }
+  const value = header.trim()
+  if (value.startsWith('"') || value.startsWith('W/')) {
+    return etag !== null && value === etag
+  }
+  return lastModified !== null && value === lastModified
+}
+
+// The date has whole seconds only, so it names one version of the file only once the second of its change is over
+// (RFC 9110 8.8.2.2); a file written within the last second goes out without it, so its date never vouches for a range
+// of a file replaced later in the same second.
+const readLastModified = (mtime: Date, now: number): string | null =>
+  now - mtime.getTime() >= 1000 ? mtime.toUTCString() : null
+
 async function handle(
   folder: string,
   readChecksum: (downloadId: number) => string | null,
@@ -116,10 +144,14 @@ async function handle(
   const checksum =
     target.downloadId === null ? null : readChecksum(target.downloadId)
   const etag = checksum === null ? null : `"${checksum}"`
+  const lastModified = readLastModified(stats.mtime, Date.now())
   const headers: Record<string, string> = {
     'Accept-Ranges': 'bytes',
     'Content-Type': 'application/octet-stream',
     'Content-Disposition': `attachment; filename*=UTF-8''${encodeRfc5987(target.name)}`,
+  }
+  if (lastModified !== null) {
+    headers['Last-Modified'] = lastModified
   }
   if (etag !== null) {
     headers.ETag = etag
@@ -128,7 +160,12 @@ async function handle(
       return
     }
   }
-  const range = parseRange(request.headers.range, size)
+  const range = parseRange(
+    isRangeCurrent(request.headers['if-range'], etag, lastModified)
+      ? request.headers.range
+      : undefined,
+    size,
+  )
   switch (range.kind) {
     case 'unsatisfiable':
       sendEmpty(response, 416, { 'Content-Range': `bytes */${size}` })

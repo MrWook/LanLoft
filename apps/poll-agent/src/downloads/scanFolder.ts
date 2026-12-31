@@ -5,6 +5,9 @@ import { nodeFs, type FolderFs } from './folderFs'
 export interface FolderScan {
   // Download id to the files of its folder, part files included.
   files: Map<number, { name: string; size: number }[]>
+  // The ids whose folder holds the agent's sidecar, so the agent made it. A numeric folder without one is somebody's,
+  // such as last year's maps in a folder 2024 of a share the agent was pointed at.
+  agentFolders: Set<number>
   looseFiles: { name: string; size: number }[]
 }
 
@@ -16,7 +19,11 @@ export async function scanFolder(
   folder: string,
   fs: Pick<FolderFs, 'readdir' | 'stat'> = nodeFs,
 ): Promise<FolderScan> {
-  const scan: FolderScan = { files: new Map(), looseFiles: [] }
+  const scan: FolderScan = {
+    files: new Map(),
+    agentFolders: new Set(),
+    looseFiles: [],
+  }
   const entries = await fs.readdir(folder, { withFileTypes: true })
   for (const entry of entries) {
     if (entry.isDirectory() && isDownloadFolder(entry.name)) {
@@ -26,7 +33,9 @@ export async function scanFolder(
       })
       const sizes: { name: string; size: number }[] = []
       for (const file of files) {
-        if (file.isFile() && file.name !== META_NAME) {
+        if (file.isFile() && file.name === META_NAME) {
+          scan.agentFolders.add(downloadId)
+        } else if (file.isFile()) {
           const stats = await fs.stat(join(folder, entry.name, file.name))
           sizes.push({ name: file.name, size: stats.size })
         }
