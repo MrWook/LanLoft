@@ -435,6 +435,8 @@ const tournamentErrorCodes = [
   'tournamentLimitBelowSignUps',
   'tournamentMatchChanged',
   'tournamentChanged',
+  'tournamentTemplateNameTaken',
+  'tournamentTemplateNotFound',
 ]
 
 describe('the tournament texts', () => {
