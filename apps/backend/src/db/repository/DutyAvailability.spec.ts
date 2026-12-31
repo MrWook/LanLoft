@@ -1,16 +1,22 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
-import { inArray } from 'drizzle-orm'
+import { eq, inArray } from 'drizzle-orm'
+import { ATTENDEE_PERMISSION_GROUP_NAME } from '@repo/shared/src/api/admin/permissionGroups/permissionGroupFields.schema'
 import { UserStatus } from '@repo/shared/src/api/typeList.schema'
 import UsersTestRepository from '~/tests/db/repositories/UsersTest'
 import PermissionGroupsTestRepository from '~/tests/db/repositories/PermissionGroupsTest'
 import PermissionsTestRepository from '~/tests/db/repositories/PermissionsTest'
-import getDrizzleClient, { DrizzleSetup } from '~/tests/setup/getDrizzleClient'
+import createIsolatedDatabase, {
+  ISOLATED_DATABASE_TIMEOUT,
+  type IsolatedDatabase,
+} from '~/tests/setup/createIsolatedDatabase'
+import permissionGroupsTable from '../schema/permissionGroups'
 import dutyAvailabilitiesTable from '../schema/dutyAvailabilities'
 import dutyPreferencesTable from '../schema/dutyPreferences'
 import DutyAvailabilityRepository from './DutyAvailability'
 
 describe('DutyAvailabilityRepository', () => {
-  let drizzleSetup: DrizzleSetup
+  // A database of its own: the seeded attendee group holds dutyList in the shared one, so no group would be left out
+  let drizzleSetup: IsolatedDatabase
   let repository: DutyAvailabilityRepository
   let users: UsersTestRepository
   let helperGroupId: number
@@ -41,7 +47,7 @@ describe('DutyAvailabilityRepository', () => {
     )
 
   beforeAll(async () => {
-    drizzleSetup = await getDrizzleClient()
+    drizzleSetup = await createIsolatedDatabase()
     repository = new DutyAvailabilityRepository(drizzleSetup.db)
     users = new UsersTestRepository(drizzleSetup.db)
     const groups = new PermissionGroupsTestRepository(drizzleSetup.db)
@@ -51,7 +57,7 @@ describe('DutyAvailabilityRepository', () => {
       permissionGroupId: helperGroupId,
       routeName: 'dutyList',
     })
-  })
+  }, ISOLATED_DATABASE_TIMEOUT)
 
   afterEach(async () => {
     await drizzleSetup.db
@@ -154,6 +160,40 @@ describe('DutyAvailabilityRepository', () => {
         preferences: 'Anything',
       },
     ])
+  })
+
+  it('should list a helper who holds dutyList through the attendee group and a super user', async () => {
+    const attendeeGroup = await new PermissionGroupsTestRepository(
+      drizzleSetup.db,
+    ).seedEntry({ name: ATTENDEE_PERMISSION_GROUP_NAME })
+    const permissions = new PermissionsTestRepository(drizzleSetup.db)
+    await permissions.seedEntry({
+      permissionGroupId: attendeeGroup.id,
+      routeName: 'dutyList',
+    })
+    try {
+      const staff = await seedUser({
+        nickname: 'Staff',
+        permissionGroupId: otherGroupId,
+      })
+      const root = await seedUser({
+        nickname: 'Root',
+        permissionGroupId: otherGroupId,
+        isSuper: true,
+      })
+      await repository.replace(staff.id, [range('08:00', '10:00')], '')
+      await repository.replace(root.id, [], 'Anything')
+
+      const entries = await ownEntries()
+
+      expect(entries.map((entry) => entry.userId)).toEqual([root.id, staff.id])
+    } finally {
+      await permissions.deleteEntry(attendeeGroup.id, 'dutyList')
+      await drizzleSetup.db
+        .delete(permissionGroupsTable)
+        .where(eq(permissionGroupsTable.id, attendeeGroup.id))
+        .execute()
+    }
   })
 
   it('should list only active users of groups that hold dutyList', async () => {

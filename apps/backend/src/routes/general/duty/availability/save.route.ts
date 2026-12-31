@@ -7,7 +7,7 @@ import SettingsRepository, {
 } from '../../../../db/repository/Settings'
 import partyWindow from '../../../../services/orders/partyWindow'
 import requireRequestUser from '../../../gaming/tournaments/helper/requireRequestUser'
-import areRangesValid from './helper/validateRanges'
+import areRangesValid from './helper/areRangesValid'
 
 const ROUTE_NAME = 'dutyAvailabilityEdit'
 

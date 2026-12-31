@@ -1,6 +1,5 @@
 import type { MySql2Database } from 'drizzle-orm/mysql2'
-import { and, asc, eq, exists, inArray } from 'drizzle-orm'
-import { UserStatus } from '@repo/shared/src/api/typeList.schema'
+import { asc, eq, inArray } from 'drizzle-orm'
 import type {
   AllDutyAvailability,
   DutyAvailabilityRange,
@@ -8,8 +7,8 @@ import type {
 } from '@repo/shared/src/api/general/duty/dutyAvailability.schema'
 import dutyAvailabilitiesTable from '../schema/dutyAvailabilities'
 import dutyPreferencesTable from '../schema/dutyPreferences'
-import permissionsTable from '../schema/permissions'
 import usersTable from '../schema/users'
+import PermissionsRepository from './Permissions'
 
 // The permission that makes a user a helper of the duty rota
 const DUTY_LIST_PERMISSION = 'dutyList'
@@ -61,6 +60,13 @@ class DutyAvailabilityRepository {
     preferences: string,
   ): Promise<void> {
     await this.db.transaction(async (tx) => {
+      // Two saves of one user run one after the other: the second would else insert the preferences' key twice
+      await tx
+        .select({ id: usersTable.id })
+        .from(usersTable)
+        .where(eq(usersTable.id, userId))
+        .for('update')
+        .execute()
       await tx
         .delete(dutyAvailabilitiesTable)
         .where(eq(dutyAvailabilitiesTable.userId, userId))
@@ -91,9 +97,16 @@ class DutyAvailabilityRepository {
     })
   }
 
-  // Only active users of a group that holds dutyList, as someone who left the group or was blocked is no helper any
+  // Only active users who hold dutyList, as someone who left the group or was blocked is no helper any
   // more, and only those with a range or a text, sorted by their name.
   async findAll(): Promise<AllDutyAvailability> {
+    // The same holders as everywhere else: the group's rows, the attendee group's and a super user
+    const holderIds = await new PermissionsRepository(
+      this.db,
+    ).findActiveHolderIds(DUTY_LIST_PERMISSION)
+    if (holderIds.length === 0) {
+      return []
+    }
     const users = await this.db
       .select({
         id: usersTable.id,
@@ -101,25 +114,7 @@ class DutyAvailabilityRepository {
         nickname: usersTable.nickname,
       })
       .from(usersTable)
-      .where(
-        and(
-          eq(usersTable.status, UserStatus.ACTIVE),
-          exists(
-            this.db
-              .select({ id: permissionsTable.id })
-              .from(permissionsTable)
-              .where(
-                and(
-                  eq(
-                    permissionsTable.permissionGroupId,
-                    usersTable.permissionGroupId,
-                  ),
-                  eq(permissionsTable.routeName, DUTY_LIST_PERMISSION),
-                ),
-              ),
-          ),
-        ),
-      )
+      .where(inArray(usersTable.id, holderIds))
       .execute()
     if (users.length === 0) {
       return []
