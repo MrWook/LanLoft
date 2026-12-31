@@ -1,6 +1,6 @@
 // Gives the upscaled ETI images (see "ETI game images" in the README) the names of the originals:
 // the upscaler renames its output, so the n-th file of the output folder gets the name of the n-th
-// file of the input folder. Run with `yarn eti:rename-images` from apps/backend.
+// file of the input folder. Run with `bun run eti:rename-images` from apps/backend.
 import { readdir, rename } from 'fs/promises'
 import { join } from 'path'
 

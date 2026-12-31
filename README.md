@@ -29,30 +29,30 @@ Everything else is in the [documentation for organizers](https://mrwook.github.i
 
 ## Develop
 
-Needs Node 24, Yarn 1 and Docker. Copy `apps/backend/.env.example` to `apps/backend/.env` and set
+Needs Node 24, Bun and Docker. Copy `apps/backend/.env.example` to `apps/backend/.env` and set
 `APP_MYSQL_PASSWORD` and `APP_JWT_SECRET`, then:
 
 ```sh
-yarn install                                          # also installs the git hooks
+bun install                                           # also installs the git hooks
 cd apps/backend && docker compose up -d && cd ../..   # MariaDB
-yarn dev                                              # backend on :6101, frontend on :6100
+bun run dev                                           # backend on :6101, frontend on :6100
 ```
 
 On its first start the backend sets up the database and logs the password of the `admin` once. Swagger UI is at
 http://localhost:6101/documentation/.
 
-| Command            | What it does                           |
-| ------------------ | -------------------------------------- |
-| `yarn lint`        | ESLint with `--fix`                    |
-| `yarn typecheck`   | TypeScript                             |
-| `yarn test`        | unit tests (the backend's need Docker) |
-| `yarn test:e2e`    | Playwright against a running setup     |
-| `yarn test:visual` | screenshot comparison, macOS only      |
-| `yarn build`       | production build                       |
+| Command               | What it does                           |
+| --------------------- | -------------------------------------- |
+| `bun run lint`        | ESLint with `--fix`                    |
+| `bun run typecheck`   | TypeScript                             |
+| `bun run test`        | unit tests (the backend's need Docker) |
+| `bun run test:e2e`    | Playwright against a running setup     |
+| `bun run test:visual` | screenshot comparison, macOS only      |
+| `bun run build`       | production build                       |
 
 Commit messages follow Conventional Commits. Local-only files go into the ignored `.local/`.
 
-The organizer docs in `apps/docs` are a VitePress site (`yarn dev` there), deployed to GitHub Pages on every push to
+The organizer docs in `apps/docs` are a VitePress site (`bun run dev` there), deployed to GitHub Pages on every push to
 `main` that changes them.
 
 ### Release
@@ -66,5 +66,5 @@ git push origin v1.2.0
 
 ### ETI game images
 
-Upscale with [Upscayl](https://upscayl.org/) (x4, then x2), run `yarn eti:rename-images` in `apps/backend`, then
+Upscale with [Upscayl](https://upscayl.org/) (x4, then x2), run `bun run eti:rename-images` in `apps/backend`, then
 shrink them with [TinyPNG](https://tinypng.com/).

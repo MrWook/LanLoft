@@ -33,7 +33,7 @@ jobs:
         with:
           turbo-cache: docs
       - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
-      - run: yarn turbo run build --filter=@lan-loft/docs
+      - run: bunx turbo run build --filter=@lan-loft/docs
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: apps/docs/.vitepress/dist

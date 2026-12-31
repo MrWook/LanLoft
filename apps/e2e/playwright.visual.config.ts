@@ -5,7 +5,7 @@ import { VISUAL_ADMIN_STORAGE_STATE, visual } from './visual/env'
 
 // Screenshots of every page, compared against the ones committed in visual/__screenshots__
 // (`--update-snapshots` replaces them). Unlike playwright.config.ts this starts the app itself: a backend on a
-// throwaway database with fixed example data and a production build of the frontend, next to a running `yarn dev`.
+// throwaway database with fixed example data and a production build of the frontend, next to a running `bun run dev`.
 export default defineConfig({
   testDir: './visual',
   outputDir: './reports/visual/results',
@@ -58,7 +58,7 @@ export default defineConfig({
   ],
   webServer: [
     {
-      command: 'yarn visual:server',
+      command: 'bun run visual:server',
       cwd: path.join(__dirname, '../backend'),
       url: `${visual.apiUrl}/.well-known/server-health`,
       env: {
@@ -73,7 +73,7 @@ export default defineConfig({
     },
     {
       command:
-        'yarn nuxt build --envName visual && node --import ../e2e/visual/fixedClock.mts .output/visual/server/index.mjs',
+        'bun run nuxt build --envName visual && node --import ../e2e/visual/fixedClock.mts .output/visual/server/index.mjs',
       cwd: path.join(__dirname, '../frontend'),
       url: visual.baseUrl,
       env: {

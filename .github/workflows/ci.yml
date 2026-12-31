@@ -27,7 +27,7 @@ jobs:
       - uses: ./.github/actions/setup
         with:
           turbo-cache: check-${{ matrix.task }}
-      - run: yarn ${{ matrix.task }}
+      - run: bun run ${{ matrix.task }}
 
   test-backend:
     runs-on: ubuntu-latest
@@ -38,7 +38,7 @@ jobs:
           turbo-cache: test-backend
       # the backend's repository specs start MariaDB through Testcontainers, ubuntu-latest has Docker; the shared package
       # and the agent are small enough to ride along
-      - run: yarn turbo run test --filter=@lan-loft/backend --filter=@lan-loft/poll-agent --filter=@repo/shared
+      - run: bunx turbo run test --filter=@lan-loft/backend --filter=@lan-loft/poll-agent --filter=@repo/shared
 
   # The frontend's component specs take about three times the CPU of the backend's specs, so they are split across
   # runners. Without coverage there is nothing to merge.
@@ -54,7 +54,7 @@ jobs:
         with:
           turbo-cache: test-frontend-${{ matrix.shard }}
       # through Turborepo, so an unchanged frontend replays the shard; the arguments are part of the task's hash
-      - run: npx turbo run test --filter=@lan-loft/frontend -- --shard=${{ matrix.shard }}/4
+      - run: bunx turbo run test --filter=@lan-loft/frontend -- --shard=${{ matrix.shard }}/4
 
   # VitePress fails the build on a dead link, e.g. to a renamed page or a screenshot that no longer exists
   docs:
@@ -64,7 +64,7 @@ jobs:
       - uses: ./.github/actions/setup
         with:
           turbo-cache: docs
-      - run: yarn turbo run build --filter=@lan-loft/docs
+      - run: bunx turbo run build --filter=@lan-loft/docs
 
   # A release deploys whatever the advisories say, and only the release runs this workflow for a tag
   audit:
@@ -72,17 +72,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      # bun audit reads bun.lock, so the audit installs nothing
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
-          node-version-file: .nvmrc
+          bun-version-file: package.json
       # Fails on a critical advisory of a production dependency. The high ones left come from build
       # tools of the frontend (the PWA build, the i18n compiler), which have no patched release.
-      # yarn's exit code counts every severity whatever --level says, so the summary decides.
-      - run: |
-          yarn audit --groups dependencies --json > audit.jsonl || true
-          node -e '
-            const lines = require("fs").readFileSync("audit.jsonl", "utf8").trim().split("\n")
-            const summary = lines.map((line) => JSON.parse(line)).find((line) => line.type === "auditSummary")
-            console.log(summary.data.vulnerabilities)
-            process.exit(summary.data.vulnerabilities.critical > 0 ? 1 : 0)
-          '
+      - run: bun audit --prod --audit-level=critical

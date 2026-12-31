@@ -8,7 +8,7 @@
     "type": "git",
     "url": "git+https://github.com/MrWook/LanLoft.git"
   },
-  "packageManager": "yarn@1.22.21",
+  "packageManager": "bun@1.5.0",
   "private": true,
   "author": "MrWook",
   "workspaces": [
@@ -38,15 +38,5 @@
   "dependencies": {},
   "lint-staged": {
     "{apps/*,packages/shared}/**/*.{js,mjs,cjs,ts,mts,vue}": "eslint --fix --no-warn-ignored"
-  },
-  "resolutions": {
-    "**/fast-xml-parser": "5.12.2",
-    "**/node-forge": "1.7.0",
-    "**/cross-spawn": "7.1.2",
-    "**/ws": "8.23.4",
-    "**/terser": "5.51.4",
-    "**/@mapbox/node-pre-gyp/tar": "8.2.3",
-    "**/workbox-build/glob": "14.0.6",
-    "**/readdir-glob/minimatch": "11.0.31"
   }
 }

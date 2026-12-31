@@ -1,4 +1,19 @@
 ARG NODE_VERSION=24.21.0
+ARG BUN_VERSION=1.5.0
+FROM oven/bun:${BUN_VERSION}-slim AS bun
+
+# Bun only installs, so it stays out of the image; it installs on the Node image, whose libc picks bcrypt's prebuild
+FROM node:${NODE_VERSION}-slim AS dependencies
+COPY --from=bun /usr/local/bin/bun /usr/local/bin/bun
+WORKDIR /app
+COPY package.json bun.lock bunfig.toml /app/
+COPY /apps/backend/package.json /app/apps/backend/
+COPY /packages/shared/package.json /app/packages/shared/
+# bun.lock refuses a checkout without the workspaces the remaining ones depend on, even for their dev dependencies
+COPY /packages/eslint-config/package.json /app/packages/eslint-config/
+COPY /packages/typescript-config/package.json /app/packages/typescript-config/
+RUN bun install --frozen-lockfile --production --no-cache
+
 FROM node:${NODE_VERSION}-slim
 
 LABEL org.opencontainers.image.source=https://github.com/MrWook/LanLoft/tree/main/apps/backend
@@ -14,12 +29,10 @@ ENV APP_VERSION=$LANLOFT_VERSION
 ENV APP_UPLOAD_DIR=/data/uploads
 # mariadb-dump for the database export under Admin → Settings
 RUN apt-get update && apt-get install -y --no-install-recommends mariadb-client && rm -rf /var/lib/apt/lists/*
-COPY package.json /app/
-COPY yarn.lock /app/
+COPY --from=dependencies /app /app
 COPY /apps/backend /app/apps/backend
 COPY /packages/shared /app/packages/shared
 WORKDIR /app
-RUN yarn install --frozen-lockfile --no-cache --production  && yarn cache clean
 
 # a new volume takes over the owner of the folder it is mounted to; /data/lan-server holds the lan-server's data, which
 # its image writes as uid 1000 too, whichever container creates the volume

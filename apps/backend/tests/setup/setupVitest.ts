@@ -67,7 +67,7 @@ export default async function setup() {
   // the full server refuses to start without one; locally the .env has it, the CI has no .env
   process.env.APP_JWT_SECRET ??= 'test-secret'
   // the full server logs every request through pino, which writes to stdout past the reporter, so an agent (Claude
-  // Code, Cursor, …) would read them all; `APP_LOG_LEVEL=info yarn test` shows them
+  // Code, Cursor, …) would read them all; `APP_LOG_LEVEL=info bun run test` shows them
   if (isAgent) {
     process.env.APP_LOG_LEVEL ??= 'silent'
   }

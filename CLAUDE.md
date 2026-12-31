@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project overview
 
-LanLoft is a companion web app for running LAN parties: game/timetable info, a livestream page, file downloads, an ETI-based "who is playing what" tracker, game server status, tournaments, and an admin area for managing all of it. It is a Turborepo monorepo using Yarn 1 (classic) workspaces, pinned to Node 24 (see `.nvmrc`).
+LanLoft is a companion web app for running LAN parties: game/timetable info, a livestream page, file downloads, an ETI-based "who is playing what" tracker, game server status, tournaments, and an admin area for managing all of it. It is a Turborepo monorepo using Bun workspaces (`packageManager` in `package.json`, `bun.lock`, the hoisted layout of `bunfig.toml`); Bun only installs and runs the scripts, the apps run on Node 24 (see `.nvmrc`).
 
 ## Repository layout
 
@@ -22,39 +22,40 @@ LanLoft is a companion web app for running LAN parties: game/timetable info, a l
 All root scripts fan out to workspaces via Turborepo; run them from the repo root.
 
 ```
-yarn install
-yarn dev          # turbo run dev — backend on :6101, frontend on :6100
-yarn build        # turbo run build
-yarn lint         # turbo run lint --continue — eslint --fix in every workspace
-yarn lint:check   # turbo run lint:check --continue — eslint without --fix, as the CI runs it
-yarn typecheck    # turbo run typecheck --continue
-yarn test         # turbo run test --concurrency=1 — one workspace after another, each Vitest on half the cores
-yarn test:e2e     # turbo run test:e2e — Playwright, needs a running environment (see `.claude/rules/e2e.md`)
-yarn test:visual  # turbo run test:visual — screenshot comparison, starts its own app (see `.claude/rules/visual.md`)
-yarn format       # prettier --write on **/*.{ts,tsx,md}
+bun install
+bun run dev          # turbo run dev — backend on :6101, frontend on :6100
+bun run build        # turbo run build
+bun run lint         # turbo run lint --continue — eslint --fix in every workspace
+bun run lint:check   # turbo run lint:check --continue — eslint without --fix, as the CI runs it
+bun run typecheck    # turbo run typecheck --continue
+bun run test         # turbo run test --concurrency=1 — one workspace after another, each Vitest on half the cores
+bun run test:e2e     # turbo run test:e2e — Playwright, needs a running environment (see `.claude/rules/e2e.md`)
+bun run test:visual  # turbo run test:visual — screenshot comparison, starts its own app (see `.claude/rules/visual.md`)
+bun run format       # prettier --write on **/*.{ts,tsx,md}
 ```
 
 To scope a command to one workspace, either `cd` into it or use Turbo's filter, e.g. `turbo run test --filter=@lan-loft/backend`. `test`, `typecheck`, `lint` and `lint:check` depend on the script-less `transit` task (`"dependsOn": ["^transit"]`), which puts the hashes of the workspaces a workspace depends on into its own, so a change in `packages/shared` is no cache hit for the apps.
 
-Never run the kinds of tests at the same time: run `yarn test`, `yarn test:e2e` and `yarn test:visual` one after another, each only once the previous one has finished.
+Never run the kinds of tests at the same time: run `bun run test`, `bun run test:e2e` and `bun run test:visual` one after another, each only once the previous one has finished.
 
-`yarn install` installs the git hooks (husky, `prepare`): `commit-msg` runs commitlint (Conventional Commits, `commitlint.config.cjs`), `pre-commit` runs lint-staged, i.e. `eslint --fix` on the staged files of `apps/*` and `packages/shared`, each with the config of its workspace. The CI (`.github/workflows/ci.yml`) runs `yarn lint:check`, `yarn typecheck`, the tests of the backend, the poll agent and the shared package, and the frontend's tests in four shards (`--shard`) as parallel jobs on every push, since a single runner's four cores made them take 19 minutes; `.github/actions/setup` restores `node_modules` (keyed by the lockfile and the manifests) and each job's `.turbo/cache`, so a task whose inputs didn't change replays. It fails on a critical advisory of a production dependency (`yarn audit`'s exit code counts every severity, so the step reads the summary); the release skips the audit, so a tag deploys whatever the advisories say. A fixed version that a dependency pins below goes into the root's `resolutions` (`**/fast-xml-parser` for `gamedig`). E2E and visual tests run locally only. Files that belong to this machine only (notes, dumps, the files of a party) go into the ignored `.local/`.
+`bun install` installs the git hooks (husky, `prepare`): `commit-msg` runs commitlint (Conventional Commits, `commitlint.config.cjs`), `pre-commit` runs lint-staged, i.e. `eslint --fix` on the staged files of `apps/*` and `packages/shared`, each with the config of its workspace. The CI (`.github/workflows/ci.yml`) runs `bun run lint:check`, `bun run typecheck`, the tests of the backend, the poll agent and the shared package, and the frontend's tests in four shards (`--shard`) as parallel jobs on every push, since a single runner's four cores made them take 19 minutes; `.github/actions/setup` restores `node_modules` (keyed by the lockfile and the manifests) and each job's `.turbo/cache`, so a task whose inputs didn't change replays. It fails on a critical advisory of a production dependency (`bun audit --prod --audit-level=critical`); the release skips the audit, so a tag deploys whatever the advisories say. A fixed version that a dependency pins below goes into the root's `overrides` (`fast-xml-parser` for `gamedig`). E2E and visual tests run locally only. Files that belong to this machine only (notes, dumps, the files of a party) go into the ignored `.local/`.
 
 In an agent session (std-env's `isAgent`, e.g. Claude Code) the tests print little: Vitest reports with `minimal` (the failed tests with their console output, then the totals) and coverage as `text-summary`, Playwright with `dot`, and the backend's full-server specs log nothing (`APP_LOG_LEVEL=silent`, set in `tests/setup/setupVitest.ts`). Turbo's strict env mode would hide the agent from the tasks, so `turbo.json` passes the agents' variables through (`globalPassThroughEnv`) and hashes them into `test`, so a cache hit never replays a person's full log to an agent. A new variable std-env detects goes into both lists. For the full output, add `--reporter=default` (Vitest) or `--reporter=list` (Playwright), or set `APP_LOG_LEVEL=info`.
 
 ### Dependency updates
 
-The versions are pinned exactly. An update leaves out these, whatever `yarn outdated` says:
+The versions are pinned exactly. An update leaves out these, whatever `bun outdated` says:
 
 - `@nuxt/devtools` (stays on 3), `typescript` (stays on 6, not 7) and `@types/node` (stays on 24, the Node of `.nvmrc`): not to be updated.
 - `@vite-pwa/nuxt` (stays on 1): 2 renames the `workbox` option to `generateSW`, which has no `importScripts` any more, so `importScripts: ['/push-sw.js']` in `nuxt.config.ts` fails the build and the push handler would need a service worker of our own (`injectManifest`/`buildSW`). That is a migration of its own.
-The `resolutions` of the root `package.json` force fixed versions of audit findings. The ones with a parent in their path (`**/@mapbox/node-pre-gyp/tar`, `**/workbox-build/glob`, `**/readdir-glob/minimatch`) force a major that the parent does not allow. An update checks each one and drops it once the parent depends on a fixed version itself. Two moderate `minimatch` findings stay open: 10.2.6 of `nodemon` and of `editorconfig` (`@vue/test-utils` > `js-beautify`), dev tools that would also need a major.
 
-After switching a package's major back and forth, `yarn install` can leave a broken hoisting (`_lruCache is not a constructor` in the build): restore the lockfile from git and run `yarn install --force`.
+The `overrides` of the root `package.json` force fixed versions of audit findings, each for every package that depends on it: Bun takes no parent in the path, so a fix that needs a major its parent does not allow (`tar` of `@mapbox/node-pre-gyp`, `glob` of `workbox-build`, `minimatch` of `readdir-glob`) stays open until the parent depends on a fixed version itself. An update checks each override and drops it once every dependent does.
+
+Bun runs the install scripts of a dependency only when it is in `trustedDependencies` of the root `package.json` (or on Bun's own list, e.g. `esbuild`); `bun pm untrusted` lists the blocked ones. None is needed yet: `@swc/core`, `@parcel/watcher` and `protobufjs` stay blocked.
 
 ### Code style
 
-Prettier runs inside ESLint (`prettier/prettier` in `packages/eslint-config`), so `yarn lint` formats every file it lints, `.vue` included, while `yarn format` covers only `ts`, `tsx` and `md`. That config enforces `no-explicit-any` and the `no-unsafe-*` rules: a spec casts an asymmetric matcher (`expect.any(Number) as number`, `expect.objectContaining(...) as unknown`), reads `response.json<T>()` and types `JSON.parse` and its spies (`MockInstance<Repository['method']>`). `no-non-null-assertion` is on for the source and off for the specs (`**/*.spec.ts`, `**/tests/**`), which know their lookups succeed; `no-unnecessary-condition` is on everywhere. The DOM types and an index without `noUncheckedIndexedAccess` claim more than the runtime keeps, so a first row or a lookup that may miss is read with `.at(0)` or typed `| undefined` (`Partial<Record<…>>`, `(): Clipboard | undefined => navigator.clipboard`), a flag a callback sets sits in an object (`const refusal = { isChanged: false }`), and a value another path changes across an await carries a commented disable. Comments are `//` lines in full sentences that say why (see `services/orders/orderLines.ts`); the code uses no JSDoc. An `if` condition never holds an `await`: the awaited value goes into a named const first and the `if` tests that (`const isRemoved = await repository.remove(id)`, then `if (!isRemoved)`); an await that only ran behind a `&&` or `||` stays behind it, in a nested `if` or in the const's own `&&`. Neither does a value of an object literal or a branch or condition of a ternary, down to three levels below it (`(await x) ?? ''`): the awaited value goes into a named const before it, in the order the awaits ran, and a ternary whose branches each await a call becomes `await (condition ? a() : b())`, so the call of the other branch still never runs. `no-restricted-syntax` in `packages/eslint-config` enforces both.
+Prettier runs inside ESLint (`prettier/prettier` in `packages/eslint-config`), so `bun run lint` formats every file it lints, `.vue` included, while `bun run format` covers only `ts`, `tsx` and `md`. That config enforces `no-explicit-any` and the `no-unsafe-*` rules: a spec casts an asymmetric matcher (`expect.any(Number) as number`, `expect.objectContaining(...) as unknown`), reads `response.json<T>()` and types `JSON.parse` and its spies (`MockInstance<Repository['method']>`). `no-non-null-assertion` is on for the source and off for the specs (`**/*.spec.ts`, `**/tests/**`), which know their lookups succeed; `no-unnecessary-condition` is on everywhere. The DOM types and an index without `noUncheckedIndexedAccess` claim more than the runtime keeps, so a first row or a lookup that may miss is read with `.at(0)` or typed `| undefined` (`Partial<Record<…>>`, `(): Clipboard | undefined => navigator.clipboard`), a flag a callback sets sits in an object (`const refusal = { isChanged: false }`), and a value another path changes across an await carries a commented disable. Comments are `//` lines in full sentences that say why (see `services/orders/orderLines.ts`); the code uses no JSDoc. An `if` condition never holds an `await`: the awaited value goes into a named const first and the `if` tests that (`const isRemoved = await repository.remove(id)`, then `if (!isRemoved)`); an await that only ran behind a `&&` or `||` stays behind it, in a nested `if` or in the const's own `&&`. Neither does a value of an object literal or a branch or condition of a ternary, down to three levels below it (`(await x) ?? ''`): the awaited value goes into a named const before it, in the order the awaits ran, and a ternary whose branches each await a call becomes `await (condition ? a() : b())`, so the call of the other branch still never runs. `no-restricted-syntax` in `packages/eslint-config` enforces both.
 
 ## Area guides
 

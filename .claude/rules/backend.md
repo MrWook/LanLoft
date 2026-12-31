@@ -8,20 +8,20 @@ paths:
 ## Commands
 
 ```
-yarn dev               # nodemon + esbuild-register, restarts on .ts changes, runs src/startServer.ts
-yarn build             # tsc --noEmit: the backend runs from TypeScript through esbuild-register (also in the image), nothing is compiled
-yarn test              # vitest run --coverage --watch false
-yarn lint / typecheck
-yarn migrate:generate  # drizzle-kit generate (schema -> SQL migration)
-yarn migrate:apply     # drizzle-kit migrate
-yarn db:seed           # runs src/db/seedDbRun.ts: the server's env and drizzle plugins, so it migrates and seeds an empty database like a start
+bun run dev               # nodemon + esbuild-register, restarts on .ts changes, runs src/startServer.ts
+bun run build             # tsc --noEmit: the backend runs from TypeScript through esbuild-register (also in the image), nothing is compiled
+bun run test              # vitest run --coverage --watch false
+bun run lint / typecheck
+bun run migrate:generate  # drizzle-kit generate (schema -> SQL migration)
+bun run migrate:apply     # drizzle-kit migrate
+bun run db:seed           # runs src/db/seedDbRun.ts: the server's env and drizzle plugins, so it migrates and seeds an empty database like a start
 ```
 
-`migrate:generate` asks whether a column was renamed when a table drops one column and adds another, and fails without a TTY ("Interactive prompts require a TTY terminal"). From a non-interactive shell, run it in a pseudo-terminal and type the answers with a delay: piped newlines arrive before the first prompt is up, and drizzle-kit then hangs on EOF. `(sleep 10; for i in 1 2 3 4 5 6; do printf '\r'; sleep 3; done) | script -q /dev/null yarn drizzle-kit generate --name <name>` picks the first answer ("create column") at up to six prompts; add rounds for more. Data a migration needs (permissions, menu entries, settings) goes into its `migration.sql` below the generated statements; a migration with data only starts from `yarn drizzle-kit generate --custom --name <name>`.
+`migrate:generate` asks whether a column was renamed when a table drops one column and adds another, and fails without a TTY ("Interactive prompts require a TTY terminal"). From a non-interactive shell, run it in a pseudo-terminal and type the answers with a delay: piped newlines arrive before the first prompt is up, and drizzle-kit then hangs on EOF. `(sleep 10; for i in 1 2 3 4 5 6; do printf '\r'; sleep 3; done) | script -q /dev/null bunx drizzle-kit generate --name <name>` picks the first answer ("create column") at up to six prompts; add rounds for more. Data a migration needs (permissions, menu entries, settings) goes into its `migration.sql` below the generated statements; a migration with data only starts from `bunx drizzle-kit generate --custom --name <name>`.
 
 Local DB setup: `docker compose up -d` in `apps/backend` (the DB-only `apps/backend/docker-compose.yml`, MariaDB on the port and with the credentials of `apps/backend/.env`). The backend migrates and seeds an empty database on its own when it starts (`plugins/drizzle.ts`; `seedDb.ts` runs in one transaction, so a start that died halfway leaves the settings empty and the next one seeds again), so `migrate:generate` is only for a schema change. The seeded super user `admin` gets `APP_ADMIN_INITIAL_PASSWORD` (optional, empty or at least `PASSWORD_MIN_LENGTH`), else a random password logged once as a warning on that start (`seeds/seedUsers.ts`). `APP_MYSQL_PASSWORD` and `APP_JWT_SECRET` have no default in `plugins/env.ts`, so the server refuses to start without them.
 
-Run a single backend test file: `yarn vitest run src/db/repository/Playing.spec.ts` (from `apps/backend`).
+Run a single backend test file: `bunx vitest run src/db/repository/Playing.spec.ts` (from `apps/backend`).
 
 ## Fastify bootstrap and route conventions
 

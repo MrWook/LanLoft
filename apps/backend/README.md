@@ -10,9 +10,9 @@ the backend migrates the empty database and seeds it. The seeded super user `adm
 `APP_ADMIN_INITIAL_PASSWORD`, or else a random password the backend logs once, so a fresh clone
 needs no further step.
 
-- `yarn migrate:generate` writes a migration for a change of the schema in `src/db/schema`;
-- `yarn migrate:apply` applies the migrations without starting the server;
-- `yarn db:seed` seeds a database by hand.
+- `bun run migrate:generate` writes a migration for a change of the schema in `src/db/schema`;
+- `bun run migrate:apply` applies the migrations without starting the server;
+- `bun run db:seed` seeds a database by hand.
 
 ## Swagger
 

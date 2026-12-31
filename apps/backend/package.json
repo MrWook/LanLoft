@@ -9,13 +9,13 @@
     "lint:check": "eslint --ext .ts .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run --coverage --watch false",
-    "start": "yarn run:ts src/startServer.ts",
-    "dev": "nodemon --exec \"yarn start\" -e .ts",
+    "start": "bun run run:ts src/startServer.ts",
+    "dev": "nodemon --exec \"bun run start\" -e .ts",
     "migrate:generate": "drizzle-kit generate",
     "migrate:apply": "drizzle-kit migrate",
-    "db:seed": "yarn run:ts ./src/db/seedDbRun.ts",
-    "eti:rename-images": "yarn run:ts scripts/renameEtiImages.ts",
-    "visual:server": "yarn run:ts tests/visual/startVisualServer.ts"
+    "db:seed": "bun run run:ts ./src/db/seedDbRun.ts",
+    "eti:rename-images": "bun run run:ts scripts/renameEtiImages.ts",
+    "visual:server": "bun run run:ts tests/visual/startVisualServer.ts"
   },
   "dependencies": {
     "@date-fns/tz": "1.5.0",

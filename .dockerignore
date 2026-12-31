@@ -1,9 +1,12 @@
 # Only what the Dockerfiles copy, so nothing local ends up in an image that gets pushed
 *
 !package.json
-!yarn.lock
+!bun.lock
+!bunfig.toml
 !apps/backend
 !packages/shared
+!packages/eslint-config/package.json
+!packages/typescript-config/package.json
 !apps/frontend/.output
 
 # and below those, still nothing local: env files, database dumps, uploads, test output

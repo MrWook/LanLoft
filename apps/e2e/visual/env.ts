@@ -1,7 +1,7 @@
 import path from 'node:path'
 
 // The visual regression tests start their own backend and frontend (playwright.visual.config.ts),
-// on ports next to the ones of `yarn dev` so both can run at the same time.
+// on ports next to the ones of `bun run dev` so both can run at the same time.
 export const visual = {
   apiUrl: 'http://localhost:6111',
   apiPort: 6111,

@@ -1,0 +1,3 @@
+[install]
+# Bun installs a workspace isolated by default; Nuxt and its modules rely on the hoisted layout Yarn 1 built
+linker = "hoisted"

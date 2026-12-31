@@ -8,7 +8,7 @@ if (fs.existsSync(envFile)) {
 }
 
 // The e2e suite never starts the app itself, it runs against an environment that is already up
-// (e.g. `yarn dev` or `docker compose up -d`). Everything that differs between environments is read from here.
+// (e.g. `bun run dev` or `docker compose up -d`). Everything that differs between environments is read from here.
 export const env = {
   baseUrl: process.env.E2E_BASE_URL ?? 'http://localhost:6100',
   apiUrl: process.env.E2E_API_URL ?? 'http://localhost:6101',
