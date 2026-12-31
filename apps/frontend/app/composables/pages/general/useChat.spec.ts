@@ -15,8 +15,10 @@ import {
 import type { NotificationPreferencesPayload } from '@repo/shared/src/api/profile/notificationPreferences.schema'
 import useApiCall from '~/composables/utils/useApiCall'
 import grantPermissions from '~~/tests/utils/grantPermissions'
+import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import {
   publishChatEvent,
+  publishLiveUpdate,
   publishLiveUpdatesReconnect,
 } from '~~/tests/utils/liveUpdates'
 import useUser from '~/composables/useUser'
@@ -281,6 +283,38 @@ describe('useChat', () => {
     )
     expect(CHAT_PAGE_LIMIT).toBe(50)
     expect(callsTo('/general/chat', 'get').length).toBeGreaterThan(1)
+  })
+
+  it('loads the users again when an attendee joins', async () => {
+    const $chat = await setup()
+    expect(callsTo('/general/chat/users', 'get')).toHaveLength(1)
+    const answer = vi.mocked(useApiCall).getMockImplementation()
+    vi.mocked(useApiCall).mockImplementation((url, options) =>
+      url === '/general/chat/users'
+        ? Promise.resolve({
+            users: [
+              { id: 2, nickname: 'Gordon' },
+              { id: 3, nickname: 'Alyx' },
+            ],
+            viewer: { id: 1, nickname: 'Me' },
+          })
+        : (answer?.(url, options) ?? Promise.resolve(null)),
+    )
+
+    publishLiveUpdate(LiveUpdateTopic.ATTENDEES)
+
+    await vi.waitFor(() => {
+      expect($chat.users.value.map(({ id }) => id)).toEqual([2, 3])
+    })
+  })
+
+  it('loads the users again after a reconnect', async () => {
+    await setup()
+
+    publishLiveUpdatesReconnect()
+    await flush()
+
+    expect(callsTo('/general/chat/users', 'get')).toHaveLength(2)
   })
 
   describe('ping', () => {

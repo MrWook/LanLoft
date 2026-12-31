@@ -14,6 +14,7 @@ import {
   type SendChatMessageBody,
 } from '@repo/shared/src/api/general/chat/chat.schema'
 import type { ChatEvent } from '@repo/shared/src/api/general/chat/chatEvents'
+import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import useApiCall from '~/composables/utils/useApiCall'
 import {
   countCreatedMessage,
@@ -21,6 +22,7 @@ import {
   useChatUnreadState,
 } from '~/composables/useChatUnread'
 import useChatPing from '~/composables/utils/useChatPing'
+import useLiveUpdates from '~/composables/utils/useLiveUpdates'
 import useNewestRequest from '~/composables/utils/useNewestRequest'
 import usePermissions from '~/composables/usePermissions'
 import usePresence from '~/composables/usePresence'
@@ -809,6 +811,10 @@ export default function useChat() {
     ])
   }
 
+  // An attendee created or approved while the page is open is someone to write to, so the list of the new direct
+  // message loads again.
+  useLiveUpdates(LiveUpdateTopic.ATTENDEES, loadUsers)
+
   // resolves once the first load is through, for a page that waits for the sidebar and a spec
   let loaded: Promise<void> = Promise.resolve()
 
@@ -824,6 +830,7 @@ export default function useChat() {
         // the badge counts with them once the page is closed
         Promise.all([
           loadConversations(),
+          loadUsers(),
           loadBlocks(),
           loadPreferences(),
           catchUp(),
