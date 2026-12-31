@@ -27,7 +27,8 @@ cash.
 1. **Send the order** and confirm: the run closes for changes and the shares paid from a balance are charged. **Print** gives a list for the phone call.
    On a phone, the host's other actions sit in the **More actions** menu next to **Print**.
 2. **Food is here** tells everyone to come and get it.
-3. In the summary, **Mark paid** whoever paid in cash.
+3. In the summary, **Mark paid** whoever paid in cash. A share marked paid keeps its dishes and payment: the attendee
+   can still change the notes, but to change anything else or leave the run, clear the mark first.
 
 **Cancel the run** refunds the balance payments and takes the host's credit for them back, even when that leaves the
 host's balance below 0. Cash goes back by hand: after the cancel, the page lists whoever was marked paid in cash with
