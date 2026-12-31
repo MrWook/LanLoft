@@ -42,9 +42,12 @@ class GameSearchTestRepository extends GameSearchRepository {
     return id
   }
 
-  async findPlayerIds(id: number): Promise<number[]> {
-    const players = await this.db
-      .select({ userId: gameSearchUsersTable.userId })
+  async findPlayers(id: number): Promise<{ userId: number; joinedAt: Date }[]> {
+    return await this.db
+      .select({
+        userId: gameSearchUsersTable.userId,
+        joinedAt: gameSearchUsersTable.joinedAt,
+      })
       .from(gameSearchUsersTable)
       .where(eq(gameSearchUsersTable.gameSearchId, id))
       .orderBy(
@@ -52,6 +55,10 @@ class GameSearchTestRepository extends GameSearchRepository {
         asc(gameSearchUsersTable.userId),
       )
       .execute()
+  }
+
+  async findPlayerIds(id: number): Promise<number[]> {
+    const players = await this.findPlayers(id)
     return players.map((player) => player.userId)
   }
 

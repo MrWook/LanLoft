@@ -16,8 +16,11 @@ import { GameSearchStatus } from '@repo/shared/src/api/gaming/gameSearch/gameSea
 // The columns are datetimes without fractions, so a time to compare with has whole seconds
 const nowInSeconds = () => new Date(Math.floor(Date.now() / 1000) * 1000)
 
+const secondsBefore = (date: Date, seconds: number) =>
+  new Date(date.getTime() - seconds * 1000)
+
 const minutesBefore = (date: Date, minutes: number) =>
-  new Date(date.getTime() - minutes * 60 * 1000)
+  secondsBefore(date, minutes * 60)
 
 describe('GameSearchRepository', () => {
   let drizzleSetup: DrizzleSetup
@@ -261,6 +264,322 @@ describe('GameSearchRepository', () => {
         status: GameSearchStatus.OPEN,
       })
     })
+
+    it('should refuse a user who was deleted while still logged in', async () => {
+      const user = await seedUser()
+      await usersRepository.deleteEntry(user.id)
+
+      await expectGameSearchError(
+        repository.create(user.id, newSearch, nowInSeconds()),
+        ErrorCodes.notFound,
+      )
+      const searches = await repository.findActive()
+      expect(
+        searches.filter((search) => search.creatorUserId === user.id),
+      ).toEqual([])
+    })
+  })
+
+  describe('join', () => {
+    it('should add the player at the given time and change nothing when they join again', async () => {
+      const now = nowInSeconds()
+      const creator = await seedUser()
+      const player = await seedUser()
+      // the second player fills it, so joining again works on a full search too
+      const id = await seedSearch(creator.id, {
+        maxPlayers: 2,
+        createdAt: minutesBefore(now, 5),
+        statusChangedAt: minutesBefore(now, 5),
+      })
+
+      await repository.join(id, player.id, now)
+
+      const players = [
+        { userId: creator.id, joinedAt: minutesBefore(now, 5) },
+        { userId: player.id, joinedAt: now },
+      ]
+      expect(await repository.findPlayers(id)).toEqual(players)
+
+      const aMinuteLater = new Date(now.getTime() + 60 * 1000)
+      await repository.join(id, player.id, aMinuteLater)
+
+      expect(await repository.findPlayers(id)).toEqual(players)
+    })
+
+    it('should refuse a full search', async () => {
+      const creator = await seedUser()
+      const player = await seedUser()
+      const latecomer = await seedUser()
+      const id = await seedSearch(creator.id, { maxPlayers: 2 }, [player.id])
+
+      await expectGameSearchError(
+        repository.join(id, latecomer.id, nowInSeconds()),
+        ErrorCodes.gameSearchFull,
+      )
+      expect(await repository.findPlayerIds(id)).toEqual([
+        creator.id,
+        player.id,
+      ])
+    })
+
+    it('should refuse a running and a done search', async () => {
+      const creator = await seedUser()
+      const latecomer = await seedUser()
+      const runningId = await seedSearch(creator.id, {
+        status: GameSearchStatus.RUNNING,
+      })
+      const doneId = await seedSearch(creator.id, {
+        status: GameSearchStatus.DONE,
+      })
+
+      await expectGameSearchError(
+        repository.join(runningId, latecomer.id, nowInSeconds()),
+        ErrorCodes.gameSearchNotOpen,
+      )
+      await expectGameSearchError(
+        repository.join(doneId, latecomer.id, nowInSeconds()),
+        ErrorCodes.gameSearchNotOpen,
+      )
+      expect(await repository.findPlayerIds(runningId)).toEqual([creator.id])
+      expect(await repository.findPlayerIds(doneId)).toEqual([creator.id])
+    })
+
+    it('should refuse a search that does not exist', async () => {
+      const user = await seedUser()
+
+      await expectGameSearchError(
+        repository.join(999999, user.id, nowInSeconds()),
+        ErrorCodes.notFound,
+      )
+    })
+
+    it('should refuse a user who was deleted while still logged in', async () => {
+      const creator = await seedUser()
+      const user = await seedUser()
+      const id = await seedSearch(creator.id)
+      await usersRepository.deleteEntry(user.id)
+
+      await expectGameSearchError(
+        repository.join(id, user.id, nowInSeconds()),
+        ErrorCodes.notFound,
+      )
+      expect(await repository.findPlayerIds(id)).toEqual([creator.id])
+    })
+  })
+
+  describe('leave', () => {
+    it('should take a player out of an open and of a running search', async () => {
+      const creator = await seedUser()
+      const player = await seedUser()
+      const openId = await seedSearch(creator.id, {}, [player.id])
+      const runningId = await seedSearch(
+        creator.id,
+        { status: GameSearchStatus.RUNNING },
+        [player.id],
+      )
+
+      await repository.leave(openId, player.id)
+      await repository.leave(runningId, player.id)
+
+      expect(await repository.findPlayerIds(openId)).toEqual([creator.id])
+      expect(await repository.findPlayerIds(runningId)).toEqual([creator.id])
+    })
+
+    it('should change nothing for a user who is not a player', async () => {
+      const creator = await seedUser()
+      const player = await seedUser()
+      const stranger = await seedUser()
+      const id = await seedSearch(creator.id, {}, [player.id])
+
+      await repository.leave(id, stranger.id)
+
+      expect(await repository.findPlayerIds(id)).toEqual([
+        creator.id,
+        player.id,
+      ])
+    })
+
+    it('should refuse the creator', async () => {
+      const creator = await seedUser()
+      const id = await seedSearch(creator.id)
+
+      await expectGameSearchError(
+        repository.leave(id, creator.id),
+        ErrorCodes.gameSearchCreatorCannotLeave,
+      )
+      expect(await repository.findPlayerIds(id)).toEqual([creator.id])
+    })
+
+    it('should refuse a search that does not exist', async () => {
+      const user = await seedUser()
+
+      await expectGameSearchError(
+        repository.leave(999999, user.id),
+        ErrorCodes.notFound,
+      )
+    })
+  })
+
+  describe('updateStatus', () => {
+    it('should let the creator start, reopen and finish the search, storing when the status changed', async () => {
+      const now = nowInSeconds()
+      const creator = await seedUser()
+      const id = await seedSearch(creator.id, {
+        createdAt: minutesBefore(now, 40),
+        statusChangedAt: minutesBefore(now, 40),
+      })
+      const changes = [
+        {
+          status: GameSearchStatus.RUNNING,
+          statusChangedAt: minutesBefore(now, 30),
+        },
+        {
+          status: GameSearchStatus.OPEN,
+          statusChangedAt: minutesBefore(now, 20),
+        },
+        {
+          status: GameSearchStatus.RUNNING,
+          statusChangedAt: minutesBefore(now, 10),
+        },
+        { status: GameSearchStatus.DONE, statusChangedAt: now },
+      ]
+
+      for (const { status, statusChangedAt } of changes) {
+        await repository.updateStatus(id, creator.id, status, statusChangedAt)
+
+        expect(await repository.findSearch(id)).toMatchObject({
+          status,
+          statusChangedAt,
+          createdAt: minutesBefore(now, 40),
+        })
+      }
+    })
+
+    it('should refuse to change a done search', async () => {
+      const now = nowInSeconds()
+      const creator = await seedUser()
+      const id = await seedSearch(creator.id, {
+        status: GameSearchStatus.DONE,
+        statusChangedAt: minutesBefore(now, 10),
+      })
+
+      await expectGameSearchError(
+        repository.updateStatus(id, creator.id, GameSearchStatus.OPEN, now),
+        ErrorCodes.gameSearchStatusInvalid,
+      )
+      expect(await repository.findSearch(id)).toMatchObject({
+        status: GameSearchStatus.DONE,
+        statusChangedAt: minutesBefore(now, 10),
+      })
+    })
+
+    it('should refuse a user who is not the creator', async () => {
+      const now = nowInSeconds()
+      const creator = await seedUser()
+      const player = await seedUser()
+      const id = await seedSearch(
+        creator.id,
+        { statusChangedAt: minutesBefore(now, 10) },
+        [player.id],
+      )
+
+      await expectGameSearchError(
+        repository.updateStatus(id, player.id, GameSearchStatus.RUNNING, now),
+        ErrorCodes.gameSearchNotCreator,
+      )
+      expect(await repository.findSearch(id)).toMatchObject({
+        status: GameSearchStatus.OPEN,
+        statusChangedAt: minutesBefore(now, 10),
+      })
+    })
+
+    it('should refuse a search that does not exist', async () => {
+      const user = await seedUser()
+
+      await expectGameSearchError(
+        repository.updateStatus(
+          999999,
+          user.id,
+          GameSearchStatus.RUNNING,
+          nowInSeconds(),
+        ),
+        ErrorCodes.notFound,
+      )
+    })
+  })
+
+  describe('closeStale', () => {
+    // The searches are seeded relative to the real time: closing at a time far ahead would also close the searches of
+    // the specs running alongside
+    it('should close the open searches after 2 hours and the running ones after 6 hours since their last status change', async () => {
+      const now = nowInSeconds()
+      const creator = await seedUser()
+      const seedChangedAt = async (
+        status: GameSearchStatus,
+        statusChangedAt: Date,
+        createdAt = statusChangedAt,
+      ) => await seedSearch(creator.id, { status, statusChangedAt, createdAt })
+      const staleOpenId = await seedChangedAt(
+        GameSearchStatus.OPEN,
+        secondsBefore(now, 2 * 60 * 60 + 1),
+      )
+      const openId = await seedChangedAt(
+        GameSearchStatus.OPEN,
+        minutesBefore(now, 119),
+      )
+      const reopenedId = await seedChangedAt(
+        GameSearchStatus.OPEN,
+        minutesBefore(now, 10),
+        minutesBefore(now, 3 * 60),
+      )
+      const runningId = await seedChangedAt(
+        GameSearchStatus.RUNNING,
+        minutesBefore(now, 5 * 60),
+      )
+      const staleRunningId = await seedChangedAt(
+        GameSearchStatus.RUNNING,
+        secondsBefore(now, 6 * 60 * 60 + 1),
+      )
+      const doneId = await seedChangedAt(
+        GameSearchStatus.DONE,
+        minutesBefore(now, 7 * 60),
+      )
+
+      const closed = await repository.closeStale(now)
+
+      expect(closed).toBeGreaterThanOrEqual(2)
+      const stateOf = async (id: number) => {
+        const search = await repository.findSearch(id)
+        return {
+          status: search?.status,
+          statusChangedAt: search?.statusChangedAt,
+        }
+      }
+      expect(await stateOf(staleOpenId)).toEqual({
+        status: GameSearchStatus.DONE,
+        statusChangedAt: now,
+      })
+      expect(await stateOf(openId)).toEqual({
+        status: GameSearchStatus.OPEN,
+        statusChangedAt: minutesBefore(now, 119),
+      })
+      expect(await stateOf(reopenedId)).toEqual({
+        status: GameSearchStatus.OPEN,
+        statusChangedAt: minutesBefore(now, 10),
+      })
+      expect(await stateOf(runningId)).toEqual({
+        status: GameSearchStatus.RUNNING,
+        statusChangedAt: minutesBefore(now, 5 * 60),
+      })
+      expect(await stateOf(staleRunningId)).toEqual({
+        status: GameSearchStatus.DONE,
+        statusChangedAt: now,
+      })
+      expect(await stateOf(doneId)).toEqual({
+        status: GameSearchStatus.DONE,
+        statusChangedAt: minutesBefore(now, 7 * 60),
+      })
+    })
   })
 
   describe('remove', () => {
@@ -307,7 +626,7 @@ describe('GameSearchRepository', () => {
     let pool: Pool
     let poolRepository: GameSearchRepository
 
-    beforeAll(() => {
+    beforeAll(async () => {
       pool = mysql.createPool({
         host: process.env.TEST_DB_HOST!,
         port: Number(process.env.TEST_DB_PORT),
@@ -316,6 +635,14 @@ describe('GameSearchRepository', () => {
         database: process.env.TEST_DB_NAME!,
         connectionLimit: 4,
       })
+      // opens every connection up front, so the calls of a test start together instead of one after the other as
+      // each connection finishes its handshake
+      const connections = await Promise.all(
+        Array.from({ length: 4 }, () => pool.getConnection()),
+      )
+      for (const connection of connections) {
+        connection.release()
+      }
       poolRepository = new GameSearchRepository(drizzle({ client: pool }))
     })
 
@@ -347,6 +674,79 @@ describe('GameSearchRepository', () => {
       expect(
         searches.filter((search) => search.creatorUserId === user.id),
       ).toHaveLength(1)
+    })
+
+    it('should take only as many of four users joining at once as there are free slots', async () => {
+      const creator = await seedUser()
+      const joiners = [
+        await seedUser(),
+        await seedUser(),
+        await seedUser(),
+        await seedUser(),
+      ]
+      const id = await seedSearch(creator.id, { maxPlayers: 3 })
+
+      const results = await Promise.allSettled(
+        joiners.map((joiner) =>
+          poolRepository.join(id, joiner.id, nowInSeconds()),
+        ),
+      )
+
+      expect(
+        results.filter((result) => result.status === 'fulfilled'),
+      ).toHaveLength(2)
+      expect(
+        results.flatMap((result) =>
+          result.status === 'rejected'
+            ? [(result.reason as GameSearchError).code]
+            : [],
+        ),
+      ).toEqual([ErrorCodes.gameSearchFull, ErrorCodes.gameSearchFull])
+      expect(await repository.findPlayerIds(id)).toHaveLength(3)
+    })
+
+    // A join before the start and a join that slipped into the search after it started both end with the joiner a
+    // player of a running search, so the order the calls finished in tells them apart: a start that waited for the
+    // join finishes after it, a join that slipped in finishes after the start.
+    it('should add a joiner before the start or refuse them when a join and the start come at once', async () => {
+      for (let round = 0; round < 10; round++) {
+        const creator = await seedUser()
+        const joiner = await seedUser()
+        const id = await seedSearch(creator.id)
+        const finished: string[] = []
+
+        const [joined, started] = await Promise.allSettled([
+          poolRepository.join(id, joiner.id, nowInSeconds()).finally(() => {
+            finished.push('join')
+          }),
+          poolRepository
+            .updateStatus(
+              id,
+              creator.id,
+              GameSearchStatus.RUNNING,
+              nowInSeconds(),
+            )
+            .finally(() => {
+              finished.push('start')
+            }),
+        ])
+
+        expect(started.status).toBe('fulfilled')
+        expect((await repository.findSearch(id))?.status).toBe(
+          GameSearchStatus.RUNNING,
+        )
+        const isPlayer = (await repository.findPlayerIds(id)).includes(
+          joiner.id,
+        )
+        const outcome =
+          joined.status === 'fulfilled'
+            ? `joined, ${isPlayer ? 'a player' : 'no player'}, finished ${finished[0] === 'join' ? 'before' : 'after'} the start`
+            : `refused with ${(joined.reason as GameSearchError).code}, ${isPlayer ? 'a player' : 'no player'}`
+        expect([
+          'joined, a player, finished before the start',
+          `refused with ${ErrorCodes.gameSearchNotOpen}, no player`,
+        ]).toContain(outcome)
+      }
     })
   })
 })

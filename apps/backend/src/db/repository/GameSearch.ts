@@ -1,16 +1,29 @@
 import type { MySql2Database } from 'drizzle-orm/mysql2'
-import { and, asc, desc, eq, inArray } from 'drizzle-orm'
-import gameSearchTable from '../schema/gameSearch'
+import { and, asc, desc, eq, inArray, lt, or } from 'drizzle-orm'
+import { subHours } from 'date-fns'
+import gameSearchTable, { type GameSearchTable } from '../schema/gameSearch'
 import gameSearchUsersTable from '../schema/gameSearchUsers'
 import gamesTable from '../schema/independent/games'
 import usersTable from '../schema/users'
 import GameSearchError from '../../services/gameSearch/GameSearchError'
 import { ErrorCodes } from '../../fastify/errors/customErrors'
-import { GameSearchStatus } from '@repo/shared/src/api/gaming/gameSearch/gameSearchTypes'
+import {
+  GAME_SEARCH_OPEN_HOURS,
+  GAME_SEARCH_RUNNING_HOURS,
+  GameSearchStatus,
+  isGameSearchStatusChangeAllowed,
+} from '@repo/shared/src/api/gaming/gameSearch/gameSearchTypes'
 import type {
   GameSearchEntry,
   GameSearchPlayer,
 } from '@repo/shared/src/api/gaming/gameSearch/gameSearchList.schema'
+
+type Transaction = Parameters<Parameters<MySql2Database['transaction']>[0]>[0]
+
+type LockedSearch = Pick<
+  GameSearchTable,
+  'status' | 'maxPlayers' | 'creatorUserId'
+>
 
 // The searches that are listed; a done one stays in the database only
 const ACTIVE_STATUSES = [GameSearchStatus.OPEN, GameSearchStatus.RUNNING]
@@ -90,12 +103,7 @@ class GameSearchRepository {
   ): Promise<{ id: number }> {
     return await this.db.transaction(
       async (transaction) => {
-        await transaction
-          .select({ id: usersTable.id })
-          .from(usersTable)
-          .where(eq(usersTable.id, userId))
-          .for('update')
-          .execute()
+        await this.lockUser(transaction, userId)
 
         // the collation compares without case, so the search stores the catalog's spelling rather than the one typed
         const games = await transaction
@@ -144,6 +152,104 @@ class GameSearchRepository {
     )
   }
 
+  // Adds the user to an open search with a free slot. A player who joins again changes nothing, so a double click
+  // isn't an error.
+  async join(id: number, userId: number, now: Date): Promise<void> {
+    await this.withLockedSearch(id, async (transaction, search) => {
+      const players = await transaction
+        .select({ userId: gameSearchUsersTable.userId })
+        .from(gameSearchUsersTable)
+        .where(eq(gameSearchUsersTable.gameSearchId, id))
+        .execute()
+      if (players.some((player) => player.userId === userId)) {
+        return
+      }
+      if (search.status !== GameSearchStatus.OPEN) {
+        throw new GameSearchError(ErrorCodes.gameSearchNotOpen)
+      }
+      if (players.length >= search.maxPlayers) {
+        throw new GameSearchError(ErrorCodes.gameSearchFull)
+      }
+
+      await this.lockUser(transaction, userId)
+      await transaction
+        .insert(gameSearchUsersTable)
+        .values({ gameSearchId: id, userId, joinedAt: now })
+        .execute()
+    })
+  }
+
+  // Takes the user out of the search; a user who isn't a player changes nothing. The creator can't leave, they cancel
+  // or finish the search instead.
+  async leave(id: number, userId: number): Promise<void> {
+    await this.withLockedSearch(id, async (transaction, search) => {
+      if (search.creatorUserId === userId) {
+        throw new GameSearchError(ErrorCodes.gameSearchCreatorCannotLeave)
+      }
+
+      await transaction
+        .delete(gameSearchUsersTable)
+        .where(
+          and(
+            eq(gameSearchUsersTable.gameSearchId, id),
+            eq(gameSearchUsersTable.userId, userId),
+          ),
+        )
+        .execute()
+    })
+  }
+
+  // The creator starts, reopens, cancels or finishes the search; the auto-close counts from the time of the change
+  async updateStatus(
+    id: number,
+    userId: number,
+    status: GameSearchStatus,
+    now: Date,
+  ): Promise<void> {
+    await this.withLockedSearch(id, async (transaction, search) => {
+      if (search.creatorUserId !== userId) {
+        throw new GameSearchError(ErrorCodes.gameSearchNotCreator)
+      }
+      if (!isGameSearchStatusChangeAllowed(search.status, status)) {
+        throw new GameSearchError(ErrorCodes.gameSearchStatusInvalid)
+      }
+
+      await transaction
+        .update(gameSearchTable)
+        .set({ status, statusChangedAt: now })
+        .where(eq(gameSearchTable.id, id))
+        .execute()
+    })
+  }
+
+  // Sets the open searches whose status last changed more than GAME_SEARCH_OPEN_HOURS ago, and the running ones more
+  // than GAME_SEARCH_RUNNING_HOURS ago, to done; resolves how many it closed
+  async closeStale(now: Date): Promise<number> {
+    const result = await this.db
+      .update(gameSearchTable)
+      .set({ status: GameSearchStatus.DONE, statusChangedAt: now })
+      .where(
+        or(
+          and(
+            eq(gameSearchTable.status, GameSearchStatus.OPEN),
+            lt(
+              gameSearchTable.statusChangedAt,
+              subHours(now, GAME_SEARCH_OPEN_HOURS),
+            ),
+          ),
+          and(
+            eq(gameSearchTable.status, GameSearchStatus.RUNNING),
+            lt(
+              gameSearchTable.statusChangedAt,
+              subHours(now, GAME_SEARCH_RUNNING_HOURS),
+            ),
+          ),
+        ),
+      )
+      .execute()
+    return result[0].affectedRows
+  }
+
   // Its players go with it
   async remove(id: number): Promise<boolean> {
     const result = await this.db
@@ -151,6 +257,47 @@ class GameSearchRepository {
       .where(eq(gameSearchTable.id, id))
       .execute()
     return result[0].affectedRows > 0
+  }
+
+  // Locks the search's row for the whole action, so joins, leaves and status changes of one search happen one after
+  // the other: joins at once can't pass its player count, and a join can't slip into a search that is being started
+  private async withLockedSearch<T>(
+    id: number,
+    action: (transaction: Transaction, search: LockedSearch) => Promise<T>,
+  ): Promise<T> {
+    return await this.db.transaction(
+      async (transaction) => {
+        const searches = await transaction
+          .select({
+            status: gameSearchTable.status,
+            maxPlayers: gameSearchTable.maxPlayers,
+            creatorUserId: gameSearchTable.creatorUserId,
+          })
+          .from(gameSearchTable)
+          .where(eq(gameSearchTable.id, id))
+          .for('update')
+          .execute()
+        if (!searches.length) {
+          throw new GameSearchError(ErrorCodes.notFound)
+        }
+        return await action(transaction, searches[0])
+      },
+      { isolationLevel: 'read committed' },
+    )
+  }
+
+  // Refuses a user who no longer exists, whom an admin deleted while their login is still valid, rather than failing
+  // on the foreign key; the lock keeps such a deletion from landing between this check and the insert that follows
+  private async lockUser(transaction: Transaction, userId: number) {
+    const users = await transaction
+      .select({ id: usersTable.id })
+      .from(usersTable)
+      .where(eq(usersTable.id, userId))
+      .for('update')
+      .execute()
+    if (!users.length) {
+      throw new GameSearchError(ErrorCodes.notFound)
+    }
   }
 }
 
