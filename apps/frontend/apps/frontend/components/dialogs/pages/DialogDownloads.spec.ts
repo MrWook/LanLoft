@@ -283,6 +283,34 @@ describe('DialogDownloads', () => {
     },
   )
 
+  it.each([
+    ['refuse', 2049],
+    ['accept', 2048],
+  ])('should %s a link of %i characters', async (outcome, length) => {
+    apiCreate.mockResolvedValue({ id: 7 })
+    renderComponent(DialogDownloads, { props: { modelValue: true } })
+    await switchToLink()
+    const prefix = 'https://example.com/'
+
+    await fillLinkForm(prefix)
+    // pasted, as typing a link of 2000 characters takes too long
+    await userEvent.click(screen.getByLabelText('pages.downloads.dialog.url'))
+    await userEvent.paste('a'.repeat(length - prefix.length))
+    await userEvent.click(screen.getByRole('button', { name: 'form.submit' }))
+
+    if (outcome === 'refuse') {
+      expect(
+        await screen.findByText('pages.downloads.dialog.urlTooLong'),
+      ).toBeInTheDocument()
+      expect(apiCreate).not.toHaveBeenCalled()
+    } else {
+      await waitFor(() => {
+        expect(apiCreate).toHaveBeenCalledOnce()
+      })
+      expect(apiCreate.mock.calls[0][0].url).toHaveLength(length)
+    }
+  })
+
   it('should reject a size that is not a whole number and a bad checksum', async () => {
     renderComponent(DialogDownloads, { props: { modelValue: true } })
     await switchToLink()

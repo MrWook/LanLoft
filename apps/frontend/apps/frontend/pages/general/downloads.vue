@@ -31,8 +31,8 @@
                 v-if="imageLinkUrl(download)"
                 :href="imageLinkUrl(download)"
                 :download="isLink(download) ? undefined : download.filename"
-                target="_blank"
-                rel="noopener"
+                :target="linkTarget(download)"
+                :rel="linkRel(download)"
                 :aria-label="
                   isLink(download)
                     ? $t('pages.downloads.openName', { name: download.name })
@@ -132,8 +132,8 @@
                 variant="flat"
                 class="flex-grow-1"
                 data-testid="download-link"
-                target="_blank"
-                rel="noopener"
+                :target="linkTarget(download)"
+                :rel="linkRel(download)"
               >
                 <template v-if="displaySize(download) === null">
                   {{ $t('pages.downloads.openLinkNoSize') }}
@@ -252,6 +252,13 @@ const displaySize = (download: ListDownloadsEntry) => {
   const bytes = isLink(download) ? download.size : download.fileSize
   return bytes === null ? null : formatBytes(bytes, $i18n.locale.value)
 }
+// The Steam client takes a steam:// link and the page stays, so a new tab would be left empty.
+const opensNewTab = (download: ListDownloadsEntry) =>
+  download.url === null || !/^steam:\/\//i.test(download.url)
+const linkTarget = (download: ListDownloadsEntry) =>
+  opensNewTab(download) ? '_blank' : undefined
+const linkRel = (download: ListDownloadsEntry) =>
+  opensNewTab(download) ? 'noopener' : undefined
 const imageLinkUrl = (download: ListDownloadsEntry) => {
   if (!isLink(download)) {
     return fileUrl(download)

@@ -262,6 +262,21 @@ describe('downloads page', () => {
     expect(link).not.toHaveAttribute('download')
   })
 
+  it('should open a steam link in the same tab, as the Steam client takes it', async () => {
+    mockListWith({ url: 'steam://install/730' })
+
+    await renderPage()
+
+    for (const link of [
+      screen.getByTestId('download-link'),
+      screen.getByTestId('download-image-link'),
+    ]) {
+      expect(link).toHaveAttribute('href', 'steam://install/730')
+      expect(link).not.toHaveAttribute('target')
+      expect(link).not.toHaveAttribute('rel')
+    }
+  })
+
   it('should link the preview image of a link download to its url', async () => {
     mockListWith({ url: 'steam://install/730' })
 

@@ -57,7 +57,7 @@
               name="url"
               :label="$t('pages.downloads.dialog.url')"
               autocomplete="off"
-              :rules="[ruleRequire, ruleUrl]"
+              :rules="[ruleRequire, ruleUrlLength, ruleUrl]"
               type="text"
             />
           </VCol>
@@ -112,6 +112,7 @@ import useModelWrapper from '~/composables/utils/useModelWrapper'
 import useDownloads from '~/composables/pages/general/useDownloads'
 import {
   DOWNLOAD_CHECKSUM_PATTERN,
+  DOWNLOAD_URL_MAX_LENGTH,
   isAllowedDownloadUrl,
 } from '@repo/shared/src/api/general/downloads/downloadUrl'
 
@@ -149,6 +150,12 @@ const $i18n = useI18n()
 const ruleUrl = (value: string) =>
   isAllowedDownloadUrl(value.trim()) ||
   $i18n.t('pages.downloads.dialog.urlInvalid')
+// the backend refuses a longer link, as the database column holds no more
+const ruleUrlLength = (value: string) =>
+  value.trim().length <= DOWNLOAD_URL_MAX_LENGTH ||
+  $i18n.t('pages.downloads.dialog.urlTooLong', {
+    max: DOWNLOAD_URL_MAX_LENGTH,
+  })
 const ruleSize = (value: string) => {
   const size = value.trim()
   return (
