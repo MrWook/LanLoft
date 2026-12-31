@@ -269,7 +269,9 @@ function Invoke-Update([string] $version) {
     Write-Host "The images of $version could not be downloaded. LanLoft stays on the version it runs."
     exit 1
   }
-  Remove-Item docker-compose.yml.before-update
+  # the new compose file replaced the old one, edits included, so the old one stays for the organizer to look at
+  Move-Item -Force docker-compose.yml.before-update docker-compose.yml.old
+  Write-Host 'The previous docker-compose.yml is kept as docker-compose.yml.old. Carry over edits you made to it, e.g. the network range.'
   Invoke-Docker compose up -d --wait
   $running = docker compose exec -T backend printenv APP_VERSION
   Write-Host "LanLoft now runs version $running"

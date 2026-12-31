@@ -26,8 +26,11 @@ A new LanLoft version brings fixes and features. Update at home, a few days befo
 
 The script takes a [backup](./backup) first and tells you its file name. Then it replaces `docker-compose.yml` with the
 one of the new version, sets `LANLOFT_VERSION` in the `.env`, downloads the new images and restarts LanLoft. A new
-version may bring services or settings the old compose file lacks, e.g. the lan-server, so the file has to match. Don't
-edit `docker-compose.yml` yourself, the update overwrites it. Put your settings into the `.env`. The database and the files stay. LanLoft updates the database itself when
+version may bring services or settings the old compose file lacks, e.g. the lan-server, so the file has to match. The update
+overwrites `docker-compose.yml`, so settings belong in the `.env` where possible. Edits you made to the file itself,
+e.g. the network range or the proxy address from [Troubleshooting](./troubleshooting), are gone from the new one. The
+script keeps the previous file as `docker-compose.yml.old` and says so: look at it and make those edits again, then run
+`docker compose up -d --wait`. The database and the files stay. LanLoft updates the database itself when
 it starts.
 
 If a download fails, e.g. because the internet is gone or the version doesn't exist, the script puts the old

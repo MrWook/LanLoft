@@ -260,7 +260,10 @@ update() {
     echo "The images of $version could not be downloaded. LanLoft stays on the version it runs."
     exit 1
   fi
-  rm -f .env.before-update docker-compose.yml.before-update
+  rm -f .env.before-update
+  # the new compose file replaced the old one, edits included, so the old one stays for the organizer to look at
+  mv docker-compose.yml.before-update docker-compose.yml.old
+  echo "The previous docker-compose.yml is kept as docker-compose.yml.old. Carry over edits you made to it, e.g. the network range."
   docker compose up -d --wait
   echo "LanLoft now runs version $(docker compose exec -T backend printenv APP_VERSION)"
 }

@@ -14,6 +14,9 @@ LanLoft's internal network (`172.31.250.0/24`) collides with a network of the ma
    `ipv4_address` and `APP_TRUST_PROXY`.
 3. Run `docker compose up -d --wait` again.
 
+An [update](./update) replaces `docker-compose.yml`. Repeat these steps afterwards, the old file is kept as
+`docker-compose.yml.old`.
+
 ## A login is locked for everyone
 
 After 10 wrong passwords within 15 minutes LanLoft locks the tries of that name from that address. Out of the box the
@@ -36,6 +39,9 @@ passwords from one attendee lock the name for all of them. Make both proxies pas
    `APP_TRUST_PROXY: "172.31.250.10,<address of your proxy>"`.
 4. Your proxy has to send `X-Forwarded-For`. Most do this by default.
 5. Run `docker compose up -d --wait` again.
+
+An [update](./update) replaces `docker-compose.yml`. Repeat these steps afterwards, the old file is kept as
+`docker-compose.yml.old`.
 
 ## A container is "unhealthy"
 
