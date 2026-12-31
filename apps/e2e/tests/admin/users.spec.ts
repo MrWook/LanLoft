@@ -68,6 +68,12 @@ test('admin creates a user and deletes it again', async ({ page }) => {
     .getByLabel(de.pages.users.dialog.password, { exact: true })
     .fill(password)
   await selectOption(dialog, de.pages.users.dialog.permissionGroupId, 'user')
+  // a new user starts as a sign-up, whose row rejects it instead of deleting it
+  await selectOption(
+    dialog,
+    de.pages.users.dialog.status,
+    de.pages.users.status.active,
+  )
   // the admin chose the password, so the user replaces it at the first login
   await expect(
     dialog.getByLabel(de.pages.users.dialog.mustChangePassword),
@@ -255,12 +261,12 @@ test('the super user can be edited but not deleted', async ({ page }) => {
   await page.goto('/admin/users')
   await waitForHydration(page)
 
-  // matched by the username column only: other tests move their users into the permission group "admin"
+  // Matched by the group column, which names the super user only "superadmin": other tests move their users into the
+  // permission group "admin", so a cell "admin" doesn't tell the rows apart
   const row = page.getByRole('row').filter({
-    has: page.locator('td:first-child', {
-      hasText: new RegExp(`^${env.adminUsername}$`),
-    }),
+    has: page.getByRole('cell', { name: 'superadmin', exact: true }),
   })
+  await expect(row).toContainText(env.adminUsername)
   await expect(row.getByTestId('button-delete')).toBeHidden()
   await row.getByTestId('button-edit').click()
 

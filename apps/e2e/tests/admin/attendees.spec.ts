@@ -42,7 +42,9 @@ test('a profile an attendee saves shows on the attendee list of the others', asy
   await page.goto('/general/attendees')
   await waitForHydration(page)
   await waitForLiveUpdates(page)
-  await page.getByLabel(de.pages.attendees.search).fill(username)
+  await page
+    .getByRole('textbox', { name: de.pages.attendees.search })
+    .fill(username)
   const card = page.getByTestId('attendee-card')
   await expect(card).toHaveCount(1)
   await expect(card.getByTestId('attendee-name')).toHaveText(username)

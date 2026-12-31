@@ -98,23 +98,32 @@ test('admin sets the livestream, which the livestream page plays', async ({
 })
 
 // The select keeps the panels in the order they were clicked, so every chosen panel is taken out first and the wanted
-// ones are clicked in their order
+// ones are clicked in their order. Each click waits for the option to change, since a second click before the select
+// updated would hit the same option again and choose it once more.
 const savePanels = async (page: Page, panels: string[]) => {
   await page.goto('/admin/settings')
   await waitForHydration(page)
   await page
     .getByRole('combobox', { name: de.pages.settings.screenPanels })
     .press('Enter')
-  const chosen = page.getByRole('option', { selected: true })
-  while ((await chosen.count()) > 0) {
-    await chosen.first().click()
-  }
   const labels = de.pages.settings.screenPanel as Record<string, string>
+  const option = (label: string) =>
+    page.getByRole('option').filter({
+      has: page.getByText(label, { exact: true }),
+    })
+  // allInnerTexts does not wait, so the menu has to show every panel before the chosen ones are read
+  await expect(page.getByRole('option')).toHaveCount(Object.keys(labels).length)
+  const chosen = await page
+    .getByRole('option', { selected: true })
+    .allInnerTexts()
+  for (const label of chosen) {
+    await option(label.trim()).click()
+    await expect(option(label.trim())).toHaveAttribute('aria-selected', 'false')
+  }
   for (const panel of panels) {
-    await page
-      .getByRole('option')
-      .getByText(labels[panel] ?? panel, { exact: true })
-      .click()
+    const label = labels[panel] ?? panel
+    await option(label).click()
+    await expect(option(label)).toHaveAttribute('aria-selected', 'true')
   }
   await page.keyboard.press('Escape')
   await page.getByRole('button', { name: de.form.save }).click()

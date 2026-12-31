@@ -56,6 +56,14 @@ export const loginAsAttendee = async (
     await waitForHydration(attendee)
     await submitLogin(attendee, username, attendeePassword)
     await expect(attendee.getByTestId('toast')).toContainText(de.login.success)
+    // A page a logged out visitor may not see sends them to the start page, so it is opened again once logged in.
+    if (
+      new URL(attendee.url()).pathname !==
+      new URL(path, attendee.url()).pathname
+    ) {
+      await attendee.goto(path)
+      await waitForHydration(attendee)
+    }
     return { context, attendee, username }
   } catch (error) {
     await context.close()

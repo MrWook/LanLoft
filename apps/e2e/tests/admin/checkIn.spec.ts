@@ -148,7 +148,11 @@ test.describe('the entrance desk', () => {
       .getByText(de.menu.admin.checkIn, { exact: true })
       .click()
     await expect(page).toHaveURL('/admin/check-in')
-    // The search field has the focus, so the desk types the name right away.
+    // The search field has the focus, so the desk types the name right away. It gets it once the page is mounted, so
+    // keys typed before would go nowhere.
+    await expect(
+      page.getByTestId('check-in-search').getByRole('textbox'),
+    ).toBeFocused()
     await page.keyboard.type(username)
     const card = page.getByTestId('check-in-entry')
     await expect(card).toHaveCount(1)

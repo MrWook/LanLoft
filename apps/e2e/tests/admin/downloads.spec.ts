@@ -208,6 +208,11 @@ test('admin cannot add a javascript link', async ({ page }) => {
     .fill('javascript:alert(1)')
   await dialog.getByRole('button', { name: de.form.submit }).click()
 
-  await expect(dialog).toContainText(de.pages.downloads.dialog.urlInvalid)
+  await expect(dialog).toContainText(
+    de.pages.downloads.dialog.urlInvalid.replace(
+      '{example}',
+      String.raw`\\server\share`,
+    ),
+  )
   await expect(dialog).toBeVisible()
 })

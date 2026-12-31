@@ -2,6 +2,10 @@ import { expect, test } from '@playwright/test'
 import de from '../../support/i18n'
 import { waitForHydration } from '../../support/nuxt'
 
+// The headless shell answers every page that notifications are denied, whatever the context granted, so the spec runs
+// in Chromium's new headless mode
+test.use({ channel: 'chromium' })
+
 test('the notifications switch of the profile hydrates without a mismatch and stays on after a reload', async ({
   context,
   page,

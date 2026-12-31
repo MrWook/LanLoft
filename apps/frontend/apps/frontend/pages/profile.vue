@@ -11,6 +11,7 @@
         :btn-secondary-show="false"
         :enable-content-actions="true"
         :is-loading="isLoading"
+        data-testid="profile-password"
         @primary="save"
       >
         <VRow>
