@@ -8,8 +8,7 @@ import {
 import ScheduledAnnouncementsRepository from '../../../../db/repository/ScheduledAnnouncements'
 import SettingsRepository from '../../../../db/repository/Settings'
 import collectTargets from '../../../../services/announcements/collectTargets'
-import checkRepeat from '../../../../services/announcements/checkRepeat'
-import { findPartySchedule } from '../../../../services/announcements/nextScheduledSend'
+import readRepeat from '../../../../services/announcements/readRepeat'
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   const schema = {
@@ -58,31 +57,24 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         }
       }
 
-      // The party's end is only read when the repeat has no end of its own.
-      const needsPartyEnd =
-        request.body.repeatEveryHours !== undefined &&
-        request.body.repeatUntil === undefined
-      const partyEnd = needsPartyEnd
-        ? (await findPartySchedule(new SettingsRepository(fastify.db))).partyEnd
-        : null
-      const repeat = checkRepeat(
+      const repeat = await readRepeat(
+        new SettingsRepository(fastify.db),
         {
           sendAt: sendTime,
           repeatEveryHours: request.body.repeatEveryHours,
           repeatUntil: request.body.repeatUntil,
         },
-        partyEnd,
+        {
+          invalid: () =>
+            fastify.customErrors.paramsInvalid({
+              origin: 'announcementsScheduledEdit',
+            }),
+          noEnd: () =>
+            fastify.customErrors.scheduledAnnouncementNoEnd({
+              origin: 'announcementsScheduledEdit',
+            }),
+        },
       )
-      if (repeat.status === 'invalid') {
-        throw fastify.customErrors.paramsInvalid({
-          origin: 'announcementsScheduledEdit',
-        })
-      }
-      if (repeat.status === 'noEnd') {
-        throw fastify.customErrors.scheduledAnnouncementNoEnd({
-          origin: 'announcementsScheduledEdit',
-        })
-      }
 
       const isUpdated = await scheduled.update(
         request.params.id,
@@ -90,9 +82,8 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
           message: request.body.message.trim(),
           sendAt: sendTime,
           takeoverSeconds: takeoverSeconds ?? null,
-          repeatEveryHours:
-            repeat.status === 'ok' ? repeat.repeatEveryHours : null,
-          repeatUntil: repeat.status === 'ok' ? repeat.repeatUntil : null,
+          repeatEveryHours: repeat?.repeatEveryHours ?? null,
+          repeatUntil: repeat?.repeatUntil ?? null,
         },
         targetList,
       )

@@ -58,8 +58,8 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         }
       }
 
-      // The path of the scheduler, which deletes the entry with the announcement it stores (a repeating one moves to its
-      // next time after now), so a run of the scheduler at the same moment sends it once.
+      // The path of the scheduler, which deletes the entry with the announcement it stores (a repeating one moves to
+      // its next time after now), so a run of the scheduler at the same moment sends it once.
       let result = await sendAnnouncement(dependencies, await findEntry())
       // An entry that is still there after a send without an id was edited after the read above (the send leaves such
       // an entry alone), so it is read again and what is stored goes out. Once only: a second edit in between is left

@@ -107,8 +107,8 @@ class ScheduledAnnouncementsRepository {
     })
   }
 
-  // Replaces the message, the time, the repeat and the targets in one go, so the scheduler never sees the new message with the old
-  // targets. False when the entry is gone, as it was sent or deleted meanwhile.
+  // Replaces the message, the time, the repeat and the targets in one go, so the scheduler never sees the new message
+  // with the old targets. False when the entry is gone, as it was sent or deleted meanwhile.
   async update(
     id: number,
     entry: {

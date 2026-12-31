@@ -8,8 +8,7 @@ import SettingsRepository from '../../../db/repository/Settings'
 import ScheduledAnnouncementsRepository from '../../../db/repository/ScheduledAnnouncements'
 import sendAnnouncement from '../../../services/announcements/sendAnnouncement'
 import collectTargets from '../../../services/announcements/collectTargets'
-import checkRepeat from '../../../services/announcements/checkRepeat'
-import { findPartySchedule } from '../../../services/announcements/nextScheduledSend'
+import readRepeat from '../../../services/announcements/readRepeat'
 import requireRequestUser from '../../gaming/tournaments/helper/requireRequestUser'
 
 const MINUTE_MS = 60_000
@@ -73,42 +72,35 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       if (sendAt !== undefined && new Date(sendAt) >= endOfMinute) {
         const user = requireRequestUser(fastify, request, 'announcementsCreate')
         const sendTime = new Date(sendAt)
-        // The party's end is only read when the repeat has no end of its own.
-        const needsPartyEnd =
-          request.body.repeatEveryHours !== undefined &&
-          request.body.repeatUntil === undefined
-        const partyEnd = needsPartyEnd
-          ? (await findPartySchedule(settings)).partyEnd
-          : null
-        const repeat = checkRepeat(
+        const repeat = await readRepeat(
+          settings,
           {
             sendAt: sendTime,
             repeatEveryHours: request.body.repeatEveryHours,
             repeatUntil: request.body.repeatUntil,
           },
-          partyEnd,
+          {
+            invalid: () =>
+              fastify.customErrors.paramsInvalid({
+                origin: 'announcementsCreate',
+              }),
+            noEnd: () =>
+              fastify.customErrors.scheduledAnnouncementNoEnd({
+                origin: 'announcementsCreate',
+              }),
+          },
         )
-        if (repeat.status === 'invalid') {
-          throw fastify.customErrors.paramsInvalid({
-            origin: 'announcementsCreate',
-          })
-        }
-        if (repeat.status === 'noEnd') {
-          throw fastify.customErrors.scheduledAnnouncementNoEnd({
-            origin: 'announcementsCreate',
-          })
-        }
         const created = await scheduled.create(
           {
             message,
             sendAt: sendTime,
             takeoverSeconds,
-            ...(repeat.status === 'ok'
-              ? {
+            ...(repeat === null
+              ? {}
+              : {
                   repeatEveryHours: repeat.repeatEveryHours,
                   repeatUntil: repeat.repeatUntil ?? undefined,
-                }
-              : {}),
+                }),
             createdAt: now,
             createdBy: user.userId,
           },

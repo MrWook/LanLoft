@@ -29,8 +29,8 @@ export interface ScheduledAnnouncementClaim {
 const keyOf = (target: AnnouncementTarget) => `${target.kind}:${target.id}`
 
 // Locks the pending entry and tells whether it is still what the caller read: there, due when asked, with the same
-// message, targets, takeover and repeat. An edit saved while a send was on its way makes it false, so the send leaves the entry alone and
-// the next run sends what is stored now. The lock makes an edit wait until the send is done.
+// message, targets, takeover and repeat. An edit saved while a send was on its way makes it false, so the send leaves
+// the entry alone and the next run sends what is stored now. The lock makes an edit wait until the send is done.
 export default async function lockUnchangedScheduledAnnouncement(
   transaction: Transaction,
   claim: ScheduledAnnouncementClaim,

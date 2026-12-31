@@ -598,6 +598,23 @@ describe('AnnouncementsRepository', () => {
         expect(listed.map((entry) => entry.id)).toEqual([second?.id])
       })
 
+      it('should give each send the recipients it resolved', async () => {
+        const first = await seedUser()
+        const second = await seedUser()
+        const { id } = await seedRepeating()
+        await send(repeatClaimOf(id, NEXT), [first.id])
+        const afterFirst = await repository.findNewestWithRecipients(10)
+
+        await send(repeatClaimOf(id, null, NEXT), [first.id, second.id])
+        const afterSecond = await repository.findNewestWithRecipients(10)
+
+        expect(afterFirst).toHaveLength(1)
+        expect(afterFirst.at(0)?.recipients).toHaveLength(1)
+        expect(afterSecond).toHaveLength(1)
+        expect(afterSecond.at(0)?.recipients).toHaveLength(2)
+        expect(afterSecond.at(0)?.id).not.toBe(afterFirst.at(0)?.id)
+      })
+
       it('should keep one announcement per series', async () => {
         const { id } = await seedRepeating()
         const other = await seedRepeating()

@@ -212,34 +212,6 @@ describe('sendAnnouncement', () => {
       )
     })
 
-    it('should resolve the targets anew per send', async () => {
-      const targets = [{ kind: AnnouncementTargetKind.TOURNAMENT, id: 2 }]
-      resolveRecipients.mockResolvedValueOnce([4]).mockResolvedValueOnce([4, 5])
-      const send = async () =>
-        await sendAnnouncement(deps(), {
-          message: 'Finals',
-          targets,
-          scheduledId: 7,
-          dueBy: new Date('2019-11-22T20:00:30.000Z'),
-          repeat: repeat(null),
-        })
-      await send()
-      await send()
-
-      expect(announceWithId).toHaveBeenNthCalledWith(
-        1,
-        'Finals',
-        [4],
-        expect.anything(),
-      )
-      expect(announceWithId).toHaveBeenNthCalledWith(
-        2,
-        'Finals',
-        [4, 5],
-        expect.anything(),
-      )
-    })
-
     it('should move a repeating entry without recipients too', async () => {
       await sendAnnouncement(deps(), {
         message: 'Finals',
