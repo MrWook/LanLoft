@@ -74,6 +74,32 @@ describe('POST /general/food-runs', () => {
     )
   })
 
+  it('should hand the restaurant the run starts from to the repository', async () => {
+    const createMock = vi
+      .spyOn(FoodRunRepository.prototype, 'create')
+      .mockResolvedValue({ id: 4 })
+
+    const response = await post({ ...body, restaurantId: 3 })
+
+    expect(response.statusCode).toBe(200)
+    expect(createMock).toHaveBeenCalledExactlyOnceWith(
+      ATTENDEE.userId,
+      { ...body, restaurantId: 3 },
+      expect.any(Date),
+    )
+  })
+
+  it('should answer with the code of a restaurant that is gone', async () => {
+    vi.spyOn(FoodRunRepository.prototype, 'create').mockRejectedValue(
+      new FoodRunError(ErrorCodes.restaurantUnknown),
+    )
+
+    const response = await post({ ...body, restaurantId: 3 })
+
+    expect(response.statusCode).toBe(400)
+    expect(response.json().code).toBe('restaurantUnknown')
+  })
+
   it('should answer with the code of a deadline in the past', async () => {
     vi.spyOn(FoodRunRepository.prototype, 'create').mockRejectedValue(
       new FoodRunError(ErrorCodes.foodRunDeadlinePast),

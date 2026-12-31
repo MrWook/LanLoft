@@ -51,6 +51,15 @@ export const getFoodRunPayloadSchema = Type.Object({
     Type.Object({ id: Type.Integer(), displayName: Type.String() }),
     Type.Null(),
   ]),
+  // The saved restaurant the run is linked to, null for a run without one or whose restaurant was deleted
+  restaurant: Type.Union([
+    Type.Object({
+      id: Type.Integer(),
+      name: Type.String(),
+      phone: Type.Union([Type.String(), Type.Null()]),
+    }),
+    Type.Null(),
+  ]),
   orderedAt: Type.Union([Type.String({ format: 'date-time' }), Type.Null()]),
   deliveredAt: Type.Union([Type.String({ format: 'date-time' }), Type.Null()]),
   canManage: Type.Boolean(),

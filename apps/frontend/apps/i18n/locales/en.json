@@ -843,6 +843,7 @@
         "adminOrdersShoppingList": "Shopping list",
         "adminParties": "Parties",
         "adminPermissionGroups": "Permission groups",
+        "adminRestaurants": "Restaurants",
         "adminSeating": "Seating plans",
         "adminSettings": "Settings",
         "adminSimulation": "Party simulation",
@@ -975,6 +976,8 @@
         "foodRunsJoin": "Order along on food runs",
         "foodRunsHost": "Start food runs and manage own ones",
         "foodRunsManage": "Manage any food run",
+        "foodRunsRestaurantSave": "Save restaurants from food runs",
+        "restaurantsManage": "Manage the saved restaurants",
         "ordersAdminReport": "View the order report",
         "ordersBalanceView": "View balances",
         "ordersBalanceEdit": "Top up, pay out balances and link cards",
@@ -1682,7 +1685,9 @@
         "addItem": "Add a dish",
         "removeItem": "Remove the dish",
         "priceInvalid": "A price from 0 to 1000 € with at most two decimals, e.g. 9.50.",
-        "deadlineFuture": "The order deadline has to be in the future."
+        "deadlineFuture": "The order deadline has to be in the future.",
+        "restaurant": "Start from a saved restaurant",
+        "restaurantHint": "Fills the menu with its dishes. You can still change them."
       },
       "menuItemDialog": {
         "header": "Add a dish",
@@ -1792,6 +1797,49 @@
       "attendeeChip": "Attendee",
       "reload": "Reload",
       "loadMore": "Load more"
+    },
+    "restaurants": {
+      "restaurant": "Restaurant",
+      "name": "Name",
+      "phone": "Phone",
+      "save": "Save as restaurant",
+      "saveBack": "Save back",
+      "saveDialog": {
+        "header": "Save as restaurant",
+        "hint": "The dishes of this food run, including those the participants added, become the menu of the restaurant."
+      },
+      "saveBackDialog": {
+        "header": "Save back to the restaurant",
+        "confirm": "Save back",
+        "loading": "Loading the restaurant...",
+        "unavailable": "The restaurant could not be loaded, so its menu cannot be compared.",
+        "upToDate": "{name} is up to date, the menu matches this food run.",
+        "text": "The menu of {name} will be replaced by the dishes of this food run. This changes:",
+        "added": "Added",
+        "changed": "Price changed",
+        "removed": "Removed"
+      },
+      "admin": {
+        "editHeader": "Edit restaurant",
+        "dishCount": "Dishes",
+        "updatedAt": "Last saved",
+        "actions": "Actions",
+        "removeText": "Remove {name}? Food runs started from it keep their dishes and lose the link."
+      },
+      "messages": {
+        "save": {
+          "success": "The restaurant is saved."
+        },
+        "saveBack": {
+          "success": "The restaurant is updated."
+        },
+        "edit": {
+          "success": "The restaurant is saved."
+        },
+        "remove": {
+          "success": "The restaurant is removed."
+        }
+      }
     }
   },
   "feedback": {
@@ -1865,6 +1913,7 @@
       "checkIn": "Check-in",
       "announcementsAdmin": "Announcements",
       "ordersAdmin": "Orders",
+      "restaurants": "Restaurants",
       "seatingAdmin": "Seating plans",
       "games": "Games",
       "feedback": "Feedback"
@@ -1990,6 +2039,11 @@
       "foodRunEmpty": "Nobody ordered anything yet.",
       "foodRunChanged": "The participants kept changing, please try again.",
       "foodRunPaidByBalance": "The share was paid from the balance.",
+      "restaurantNameTaken": "Another restaurant already has this name.",
+      "restaurantMenuEmpty": "A restaurant needs at least one dish on its menu.",
+      "restaurantUnknown": "The restaurant doesn't exist anymore.",
+      "foodRunRestaurantLinked": "The food run already belongs to a restaurant.",
+      "foodRunRestaurantMissing": "The restaurant of the food run doesn't exist anymore.",
       "playerAlreadyLinked": "This machine already belongs to someone else.",
       "simulationUnavailable": "The party simulation is switched off.",
       "simulationRunning": "The party simulation is already running.",

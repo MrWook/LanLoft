@@ -2,21 +2,43 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, screen, waitFor } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
+import { flushPromises } from '@vue/test-utils'
 import type { GetFoodRunResponse } from '@repo/shared/src/api/general/foodRuns/getFoodRun.schema'
 import {
   FOOD_RUN_MENU_MAX_ITEMS,
   FoodRunStatus,
 } from '@repo/shared/src/api/general/foodRuns/foodRunTypes'
+import type { Restaurant } from '@repo/shared/src/api/general/restaurants/restaurant.schema'
 import renderComponent from '~~/tests/utils/renderComponent'
 import DialogFoodRun from './DialogFoodRun.vue'
 
-const { create, edit } = vi.hoisted(() => ({
+const { create, edit, list } = vi.hoisted(() => ({
   create: vi.fn(),
   edit: vi.fn(),
+  list: vi.fn(),
 }))
 vi.mock('~/composables/pages/general/useFoodRuns', () => ({
   default: () => ({ create, edit }),
 }))
+vi.mock('~/composables/pages/general/useRestaurants', () => ({
+  default: () => ({ list }),
+}))
+
+const luigi: Restaurant = {
+  id: 2,
+  name: 'Luigi',
+  phone: '0123',
+  updatedAt: '2026-11-24T19:00:00.000Z',
+  menu: [
+    { id: 1, name: 'Margherita', price: 950 },
+    { id: 2, name: 'Salami', price: 1100 },
+  ],
+}
+
+const pickLuigi = async () => {
+  await userEvent.click(screen.getByLabelText(`${labels}.restaurant`))
+  await userEvent.click(await screen.findByText('Luigi'))
+}
 
 const labels = 'pages.foodRuns.dialog'
 const now = new Date('2026-11-24T12:00:00.000Z')
@@ -39,6 +61,7 @@ const run: GetFoodRunResponse = {
   people: [],
   itemTotals: [],
   total: 0,
+  restaurant: null,
 }
 
 const submit = async (name = 'form.submit') => {
@@ -60,6 +83,7 @@ describe('DialogFoodRun', () => {
     vi.useFakeTimers({ now, toFake: ['Date'] })
     create.mockReset().mockResolvedValue(9)
     edit.mockReset().mockResolvedValue(true)
+    list.mockReset().mockResolvedValue([])
   })
 
   afterEach(() => {
@@ -81,12 +105,15 @@ describe('DialogFoodRun', () => {
     await waitFor(() => {
       expect(create).toHaveBeenCalledTimes(1)
     })
-    expect(create).toHaveBeenCalledWith({
-      title: 'Pizza',
-      description: '',
-      deadline: new Date('2026-11-25T20:00').toISOString(),
-      menu: [{ name: 'Margherita', price: 950 }],
-    })
+    expect(create).toHaveBeenCalledWith(
+      {
+        title: 'Pizza',
+        description: '',
+        deadline: new Date('2026-11-25T20:00').toISOString(),
+        menu: [{ name: 'Margherita', price: 950 }],
+      },
+      expect.any(Function),
+    )
     expect(view.emitted('save')).toEqual([[9]])
   })
 
@@ -375,5 +402,112 @@ describe('DialogFoodRun', () => {
     expect(screen.getByLabelText(`${labels}.title`)).toHaveValue(
       'Pizza Calzone',
     )
+  })
+
+  it('offers no restaurant picker without a saved restaurant or on an edit', async () => {
+    const view = renderComponent(DialogFoodRun, {
+      props: { modelValue: true },
+    })
+    await waitFor(() => {
+      expect(list).toHaveBeenCalled()
+    })
+    expect(screen.queryByTestId('food-run-dialog-restaurant')).toBeNull()
+    view.unmount()
+
+    list.mockClear().mockResolvedValue([luigi])
+    renderComponent(DialogFoodRun, { props: { modelValue: true, data: run } })
+    await flushPromises()
+    expect(list).not.toHaveBeenCalled()
+    expect(screen.queryByTestId('food-run-dialog-restaurant')).toBeNull()
+  })
+
+  it('fills the dishes of a picked restaurant and sends its id', async () => {
+    list.mockResolvedValue([luigi])
+    renderComponent(DialogFoodRun, { props: { modelValue: true } })
+    await screen.findByTestId('food-run-dialog-restaurant')
+
+    await userEvent.click(screen.getByTestId('food-run-menu-add'))
+    await pickLuigi()
+
+    expect(screen.getAllByLabelText(`${labels}.itemName`)).toHaveLength(2)
+    expect(screen.getAllByLabelText(`${labels}.itemName`)[1]).toHaveValue(
+      'Salami',
+    )
+    expect(screen.getAllByLabelText(`${labels}.itemPrice`)[0]).toHaveValue(
+      '9.50',
+    )
+
+    await userEvent.type(screen.getByLabelText(`${labels}.title`), 'Pizza')
+    await fireEvent.update(
+      screen.getByLabelText(`${labels}.deadline`),
+      '2026-11-25T20:00',
+    )
+    await submit()
+
+    await waitFor(() => {
+      expect(create).toHaveBeenCalledTimes(1)
+    })
+    expect(create.mock.calls[0][0]).toMatchObject({
+      menu: [
+        { name: 'Margherita', price: 950 },
+        { name: 'Salami', price: 1100 },
+      ],
+      restaurantId: 2,
+    })
+  })
+
+  it('drops the link but keeps the dishes when the picker is cleared', async () => {
+    list.mockResolvedValue([luigi])
+    renderComponent(DialogFoodRun, { props: { modelValue: true } })
+    await screen.findByTestId('food-run-dialog-restaurant')
+    await pickLuigi()
+
+    // The clear icon of the select has no label of its own in the test locale.
+    await userEvent.click(
+      screen
+        .getByTestId('food-run-dialog-restaurant')
+        .querySelector<HTMLElement>('.v-field__clearable i')!,
+    )
+
+    expect(screen.getAllByTestId('food-run-menu-row')).toHaveLength(2)
+    await userEvent.type(screen.getByLabelText(`${labels}.title`), 'Pizza')
+    await fireEvent.update(
+      screen.getByLabelText(`${labels}.deadline`),
+      '2026-11-25T20:00',
+    )
+    await submit()
+
+    await waitFor(() => {
+      expect(create).toHaveBeenCalledTimes(1)
+    })
+    expect(create.mock.calls[0][0]).not.toHaveProperty('restaurantId')
+  })
+
+  it('reloads the restaurants and keeps the dishes when the restaurant is gone', async () => {
+    list.mockResolvedValueOnce([luigi]).mockResolvedValue([])
+    create.mockImplementation(
+      (_body: object, onError: (code: string) => boolean) => {
+        onError('restaurantUnknown')
+        return null
+      },
+    )
+    const view = renderComponent(DialogFoodRun, {
+      props: { modelValue: true },
+    })
+    await screen.findByTestId('food-run-dialog-restaurant')
+    await pickLuigi()
+    await userEvent.type(screen.getByLabelText(`${labels}.title`), 'Pizza')
+    await fireEvent.update(
+      screen.getByLabelText(`${labels}.deadline`),
+      '2026-11-25T20:00',
+    )
+    await submit()
+
+    await waitFor(() => {
+      expect(screen.queryByTestId('food-run-dialog-restaurant')).toBeNull()
+    })
+    expect(list).toHaveBeenCalledTimes(2)
+    expect(screen.getAllByTestId('food-run-menu-row')).toHaveLength(2)
+    expect(view.emitted('save')).toBeUndefined()
   })
 })

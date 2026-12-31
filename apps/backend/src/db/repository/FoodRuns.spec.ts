@@ -2,6 +2,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import FoodRunRepository from './FoodRuns'
 import FoodRunsTestRepository from '~/tests/db/repositories/FoodRunsTest'
 import BalanceTestRepository from '~/tests/db/repositories/BalanceTest'
+import RestaurantsTestRepository from '~/tests/db/repositories/RestaurantsTest'
 import UsersTestRepository from '~/tests/db/repositories/UsersTest'
 import PermissionGroupsTestRepository from '~/tests/db/repositories/PermissionGroupsTest'
 import createIsolatedDatabase, {
@@ -175,6 +176,7 @@ describe('FoodRunRepository', () => {
       title: 'Pizza night',
       description: 'From the corner',
       hostUserId: host.id,
+      restaurantId: null,
       deadline: new Date(DEADLINE),
       status: FoodRunStatus.OPEN,
       createdAt: NOW,
@@ -192,6 +194,7 @@ describe('FoodRunRepository', () => {
       deadline: DEADLINE,
       status: FoodRunStatus.OPEN,
       host: { id: host.id, displayName: 'Hosty' },
+      restaurant: null,
       orderedAt: null,
       deliveredAt: null,
       menu: items.map(({ id: itemId, name, price }) => ({
@@ -203,6 +206,65 @@ describe('FoodRunRepository', () => {
       people: [],
       itemTotals: [],
       total: 0,
+    })
+  })
+
+  describe('restaurant', () => {
+    const create = (hostUserId: number, restaurantId: number) =>
+      repository.create(
+        hostUserId,
+        {
+          title: 'Pizza night',
+          description: '',
+          deadline: DEADLINE,
+          menu: [PIZZA],
+          restaurantId,
+        },
+        NOW,
+      )
+
+    it('should store the restaurant the run starts from and show its name and phone', async () => {
+      const restaurants = new RestaurantsTestRepository(isolated.db)
+      const host = await seedUser()
+      const restaurantId = await restaurants.seedEntry({
+        name: 'Roma',
+        phone: '0123',
+      })
+
+      const { id } = await create(host.id, restaurantId)
+      runIds.push(id)
+
+      expect((await repository.findRun(id))?.restaurantId).toBe(restaurantId)
+      expect((await repository.get(id))?.restaurant).toEqual({
+        id: restaurantId,
+        name: 'Roma',
+        phone: '0123',
+      })
+      await restaurants.remove(restaurantId)
+    })
+
+    it('should show no restaurant after it was deleted', async () => {
+      const restaurants = new RestaurantsTestRepository(isolated.db)
+      const host = await seedUser()
+      const restaurantId = await restaurants.seedEntry({ name: 'Zorba' })
+      const { id } = await create(host.id, restaurantId)
+      runIds.push(id)
+
+      await restaurants.remove(restaurantId)
+
+      expect((await repository.get(id))?.restaurant).toBeNull()
+    })
+
+    it('should refuse a restaurant that does not exist', async () => {
+      const restaurants = new RestaurantsTestRepository(isolated.db)
+      const host = await seedUser()
+      const restaurantId = await restaurants.seedEntry({ name: 'Gone' })
+      await restaurants.remove(restaurantId)
+
+      await expectFoodRunError(
+        create(host.id, restaurantId),
+        ErrorCodes.restaurantUnknown,
+      )
     })
   })
 

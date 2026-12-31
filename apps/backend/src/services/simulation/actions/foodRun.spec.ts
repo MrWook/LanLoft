@@ -24,6 +24,7 @@ const emptyRun: GetFoodRunResponse = {
   deadline: '2099-11-24T19:00:00.000Z',
   status: FoodRunStatus.OPEN,
   host: { id: 1, displayName: 'Gordon' },
+  restaurant: null,
   orderedAt: null,
   deliveredAt: null,
   canManage: false,

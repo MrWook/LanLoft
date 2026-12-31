@@ -89,6 +89,7 @@ export const STAFF_GROUP_PERMISSIONS: Record<
     'ordersBalanceView',
     'ordersBalanceEdit',
     'foodRunsManage',
+    'restaurantsManage',
   ],
   entrance: [
     'attendanceList',

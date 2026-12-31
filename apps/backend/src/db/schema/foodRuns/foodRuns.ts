@@ -12,6 +12,7 @@ import {
   FoodRunStatus,
 } from '@repo/shared/src/api/general/foodRuns/foodRunTypes'
 import usersTable from '../users'
+import restaurantsTable from '../restaurants/restaurants'
 
 // A food run: the host collects the orders of the attendees until the deadline and fetches the food. A deleted host
 // leaves the run without one, so its participants still get their refund on a cancel.
@@ -25,13 +26,21 @@ const foodRunsTable = mysqlTable(
       onDelete: 'set null',
       onUpdate: 'restrict',
     }),
+    // The restaurant the run started from, if any. Removing the restaurant leaves the run as it is.
+    restaurantId: int('restaurantId').references(() => restaurantsTable.id, {
+      onDelete: 'set null',
+      onUpdate: 'restrict',
+    }),
     deadline: datetime('deadline', { mode: 'date' }).notNull(),
     status: mysqlEnum('status', FoodRunStatus).notNull(),
     createdAt: datetime('createdAt', { mode: 'date' }).notNull(),
     orderedAt: datetime('orderedAt', { mode: 'date' }),
     deliveredAt: datetime('deliveredAt', { mode: 'date' }),
   },
-  (table) => [index('foodRuns_hostUserId_idx').on(table.hostUserId)],
+  (table) => [
+    index('foodRuns_hostUserId_idx').on(table.hostUserId),
+    index('foodRuns_restaurantId_idx').on(table.restaurantId),
+  ],
 )
 
 export default foodRunsTable

@@ -92,6 +92,7 @@ describe('getMenu', () => {
           'checkIn',
           'announcementsAdmin',
           'ordersAdmin',
+          'restaurants',
           'seatingAdmin',
           'games',
           'feedback',
@@ -151,6 +152,16 @@ describe('getMenu', () => {
       props: { to: '/admin/announcements' },
       needPermission: true,
       permissionRouteName: 'announcementsAdminList',
+    })
+  })
+
+  it('should allow the restaurants page only with the permission to manage them', () => {
+    // the id of the menu row of the backend
+    expect(entries.find((entry) => entry.key === 'restaurants')).toMatchObject({
+      id: 42,
+      props: { to: '/admin/restaurants' },
+      needPermission: true,
+      permissionRouteName: 'restaurantsManage',
     })
   })
 

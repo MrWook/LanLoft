@@ -50,6 +50,7 @@ const run: GetFoodRunResponse = {
   ],
   itemTotals: [{ menuItemId: 11, name: 'Margherita', quantity: 1, notes: [] }],
   total: 950,
+  restaurant: null,
 }
 
 describe('food run print page', () => {

@@ -9,6 +9,21 @@
   >
     <template #default>
       <VRow>
+        <VCol v-if="!isEdit && restaurants.length > 0" cols="12">
+          <VSelect
+            :model-value="model.restaurantId"
+            name="restaurant"
+            :items="restaurants"
+            item-title="name"
+            item-value="id"
+            :label="$t('pages.foodRuns.dialog.restaurant')"
+            :hint="$t('pages.foodRuns.dialog.restaurantHint')"
+            persistent-hint
+            clearable
+            data-testid="food-run-dialog-restaurant"
+            @update:model-value="pickRestaurant"
+          />
+        </VCol>
         <VCol cols="12">
           <VTextField
             v-model="model.title"
@@ -103,8 +118,10 @@ import useFormRules from '~/composables/utils/useFormRules'
 import { formatPriceInput, parseTypedPrice } from '~/utils/orderPrice'
 import useModelWrapper from '~/composables/utils/useModelWrapper'
 import useFoodRuns from '~/composables/pages/general/useFoodRuns'
+import useRestaurants from '~/composables/pages/general/useRestaurants'
 import useFoodRunMenuRules from '~/composables/pages/general/useFoodRunMenuRules'
 import type { GetFoodRunResponse } from '@repo/shared/src/api/general/foodRuns/getFoodRun.schema'
+import type { Restaurant } from '@repo/shared/src/api/general/restaurants/restaurant.schema'
 import type { EditFoodRunBody } from '@repo/shared/src/api/general/foodRuns/editFoodRun.schema'
 import {
   FOOD_RUN_MENU_MAX_ITEMS,
@@ -141,6 +158,8 @@ interface FoodRunForm {
   // The local time of the datetime-local field, e.g. "2026-11-24T19:00".
   deadline: string
   menu: MenuRow[]
+  // The saved restaurant the run starts from, which the create links the run to.
+  restaurantId: number | null
   // The saved items the host removed, the edit's only way to remove one.
   removedMenuItemIds: number[]
 }
@@ -150,6 +169,7 @@ const $emit = defineEmits(['update:modelValue', 'save', 'edit'])
 const isDialogOpen = useModelWrapper<boolean>(props)
 const $i18n = useI18n()
 const $foodRuns = useFoodRuns()
+const $restaurants = useRestaurants()
 
 const isEdit = computed(() => Boolean(props.data))
 
@@ -166,6 +186,13 @@ const createRow = (item?: { id: number; name: string; price: number }) => ({
     : { name: '', price: '' }),
 })
 
+// A dish of a restaurant is new to the run, so it has no id.
+const createRowOfRestaurant = (item: { name: string; price: number }) => ({
+  key: nextRowKey++,
+  name: item.name,
+  price: formatPriceInput(item.price),
+})
+
 const toLocalDateTime = (date: Date) => format(date, "yyyy-MM-dd'T'HH:mm")
 
 const createEmptyForm = (): FoodRunForm => ({
@@ -174,6 +201,7 @@ const createEmptyForm = (): FoodRunForm => ({
   deadline: toLocalDateTime(startOfHour(addHours(new Date(), 1))),
   // A run may start without a dish, the participants add theirs.
   menu: [],
+  restaurantId: null,
   removedMenuItemIds: [],
 })
 
@@ -182,6 +210,7 @@ const createFormOf = (run: GetFoodRunResponse): FoodRunForm => ({
   description: run.description,
   deadline: toLocalDateTime(new Date(run.deadline)),
   menu: run.menu.map((item) => createRow(item)),
+  restaurantId: null,
   removedMenuItemIds: [],
 })
 
@@ -192,13 +221,38 @@ const createForm = () =>
 // would wipe what the host is typing.
 const model = ref<FoodRunForm>(createForm())
 
-watch(isDialogOpen, (isOpen) => {
+// Only a new run starts from a restaurant. The list is read at every opening, since a host may have saved one since.
+const restaurants = ref<Restaurant[]>([])
+const loadRestaurants = async () => {
+  if (!isEdit.value) {
+    restaurants.value = await $restaurants.list()
+  }
+}
+
+watch(isDialogOpen, async (isOpen) => {
   // Every opening starts from the saved run, so edits the host closed the dialog on are gone. A new run gets the next
   // hour as its deadline, which a dialog left alive since an earlier opening has outlived.
   if (isOpen) {
     model.value = createForm()
+    await loadRestaurants()
   }
 })
+onMounted(async () => {
+  if (isDialogOpen.value) {
+    await loadRestaurants()
+  }
+})
+
+// A picked restaurant replaces the dishes, a cleared one only lets go of the link and keeps what the host has now.
+const pickRestaurant = (id: number | null) => {
+  const restaurant = restaurants.value.find((entry) => entry.id === id)
+  model.value.restaurantId = restaurant?.id ?? null
+  if (restaurant) {
+    model.value.menu = restaurant.menu.map(({ name, price }) =>
+      createRowOfRestaurant({ name, price }),
+    )
+  }
+}
 
 // The server refuses a new run whose deadline passed. An edit may keep a deadline that passed, the host extends it or
 // the run stops taking orders.
@@ -278,15 +332,30 @@ const dialogClose = () => {
   isDialogOpen.value = false
 }
 
+// Another host or an admin deleted the restaurant meanwhile. The dishes stay, so the host may start the run without it,
+// and the toast tells what happened.
+const forgetDeletedRestaurant = (code: unknown) => {
+  if (code === 'restaurantUnknown') {
+    model.value.restaurantId = null
+    void loadRestaurants()
+  }
+  return false
+}
+
 const onSave = async () => {
   // The rule may have been checked a while before the click, so the deadline is checked again against the clock.
   if (!isDeadlineValid(model.value.deadline)) {
     return
   }
-  const id = await $foodRuns.create({
-    ...toRun(),
-    menu: model.value.menu.map(toItem),
-  })
+  const { restaurantId } = model.value
+  const id = await $foodRuns.create(
+    {
+      ...toRun(),
+      menu: model.value.menu.map(toItem),
+      ...(restaurantId === null ? {} : { restaurantId }),
+    },
+    forgetDeletedRestaurant,
+  )
   if (id !== null) {
     $emit('save', id)
     model.value = createEmptyForm()

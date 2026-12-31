@@ -790,6 +790,7 @@
         "adminOrdersShoppingList": "Einkaufsliste",
         "adminParties": "Partys",
         "adminPermissionGroups": "Berechtigungsgruppen",
+        "adminRestaurants": "Restaurants",
         "adminSeating": "Sitzpläne",
         "adminSettings": "Einstellungen",
         "adminSimulation": "Party-Simulation",
@@ -922,6 +923,8 @@
         "foodRunsJoin": "Bei Sammelbestellungen mitbestellen",
         "foodRunsHost": "Sammelbestellungen starten und eigene verwalten",
         "foodRunsManage": "Alle Sammelbestellungen verwalten",
+        "foodRunsRestaurantSave": "Restaurants aus Sammelbestellungen speichern",
+        "restaurantsManage": "Gespeicherte Restaurants verwalten",
         "ordersAdminReport": "Bestellauswertung ansehen",
         "ordersBalanceView": "Guthaben ansehen",
         "ordersBalanceEdit": "Guthaben aufladen, auszahlen und Karten zuordnen",
@@ -1682,7 +1685,9 @@
         "addItem": "Gericht hinzufügen",
         "removeItem": "Gericht entfernen",
         "priceInvalid": "Ein Preis von 0 bis 1000 € mit höchstens zwei Nachkommastellen, z. B. 9,50.",
-        "deadlineFuture": "Der Bestellschluss muss in der Zukunft liegen."
+        "deadlineFuture": "Der Bestellschluss muss in der Zukunft liegen.",
+        "restaurant": "Mit gespeichertem Restaurant starten",
+        "restaurantHint": "Füllt die Karte mit seinen Gerichten. Du kannst sie weiter ändern."
       },
       "menuItemDialog": {
         "header": "Gericht hinzufügen",
@@ -1792,6 +1797,49 @@
       "attendeeChip": "Teilnehmer",
       "reload": "Neu laden",
       "loadMore": "Mehr laden"
+    },
+    "restaurants": {
+      "restaurant": "Restaurant",
+      "name": "Name",
+      "phone": "Telefon",
+      "save": "Als Restaurant speichern",
+      "saveBack": "Zurückspeichern",
+      "saveDialog": {
+        "header": "Als Restaurant speichern",
+        "hint": "Die Gerichte dieser Essensrunde, auch die der Teilnehmer, werden zur Karte des Restaurants."
+      },
+      "saveBackDialog": {
+        "header": "Im Restaurant speichern",
+        "confirm": "Zurückspeichern",
+        "loading": "Restaurant wird geladen...",
+        "unavailable": "Das Restaurant konnte nicht geladen werden, die Karte lässt sich daher nicht vergleichen.",
+        "upToDate": "{name} ist aktuell, die Karte entspricht dieser Essensrunde.",
+        "text": "Die Karte von {name} wird durch die Gerichte dieser Essensrunde ersetzt. Das ändert sich:",
+        "added": "Hinzugefügt",
+        "changed": "Preis geändert",
+        "removed": "Entfernt"
+      },
+      "admin": {
+        "editHeader": "Restaurant bearbeiten",
+        "dishCount": "Gerichte",
+        "updatedAt": "Zuletzt gespeichert",
+        "actions": "Aktionen",
+        "removeText": "{name} entfernen? Essensrunden, die damit gestartet wurden, behalten ihre Gerichte und verlieren die Verknüpfung."
+      },
+      "messages": {
+        "save": {
+          "success": "Das Restaurant ist gespeichert."
+        },
+        "saveBack": {
+          "success": "Das Restaurant ist aktualisiert."
+        },
+        "edit": {
+          "success": "Das Restaurant ist gespeichert."
+        },
+        "remove": {
+          "success": "Das Restaurant ist entfernt."
+        }
+      }
     }
   },
   "feedback": {
@@ -1865,6 +1913,7 @@
       "checkIn": "Einlass",
       "announcementsAdmin": "Ansagen",
       "ordersAdmin": "Bestellungen",
+      "restaurants": "Restaurants",
       "seatingAdmin": "Sitzpläne",
       "games": "Spiele",
       "feedback": "Feedback"
@@ -1990,6 +2039,11 @@
       "foodRunEmpty": "Es hat noch niemand etwas bestellt.",
       "foodRunChanged": "Die Teilnehmenden haben sich laufend geändert, bitte versuche es noch einmal.",
       "foodRunPaidByBalance": "Der Anteil wurde mit Guthaben bezahlt.",
+      "restaurantNameTaken": "Ein anderes Restaurant heißt schon so.",
+      "restaurantMenuEmpty": "Ein Restaurant braucht mindestens ein Gericht auf der Speisekarte.",
+      "restaurantUnknown": "Das Restaurant gibt es nicht mehr.",
+      "foodRunRestaurantLinked": "Die Sammelbestellung gehört schon zu einem Restaurant.",
+      "foodRunRestaurantMissing": "Das Restaurant der Sammelbestellung gibt es nicht mehr.",
       "playerAlreadyLinked": "Dieser Rechner gehört bereits jemand anderem.",
       "simulationUnavailable": "Die Party-Simulation ist ausgeschaltet.",
       "simulationRunning": "Die Party-Simulation läuft bereits.",

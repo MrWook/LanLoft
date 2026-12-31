@@ -50,6 +50,7 @@ export default async function seedPermissions(db: MySql2Database) {
       { id: 45, routeName: 'dutyOffer', permissionGroupId: 2 },
       { id: 46, routeName: 'dutyWithdraw', permissionGroupId: 2 },
       { id: 47, routeName: 'dutyTake', permissionGroupId: 2 },
+      { id: 48, routeName: 'foodRunsRestaurantSave', permissionGroupId: 2 },
     ])
     .execute()
 }

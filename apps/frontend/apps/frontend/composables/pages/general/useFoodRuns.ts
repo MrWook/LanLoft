@@ -51,8 +51,17 @@ export default function useFoodRuns() {
       `${messages}.${message}`,
     )
 
-  const create = async (body: CreateFoodRunBody) => {
-    const payload = await request<{ id: number }>('post', '', body, 'create')
+  // The error handler lets the create dialog react to a restaurant that was deleted meanwhile.
+  const create = async (
+    body: CreateFoodRunBody,
+    onError?: (code: unknown) => boolean,
+  ) => {
+    const payload = await useApiCall<{ id: number }>(
+      apiBasePath,
+      { method: 'post', body },
+      `${messages}.create`,
+      onError,
+    )
     return payload ? payload.id : null
   }
 

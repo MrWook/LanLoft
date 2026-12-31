@@ -113,6 +113,7 @@ const createRun = (
     { menuItemId: 12, name: 'Salami', quantity: 2, notes: ['no onions'] },
   ],
   total: 5050,
+  restaurant: null,
   ...overrides,
 })
 

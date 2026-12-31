@@ -28,6 +28,7 @@ import {
   mdiSeat,
   mdiServer,
   mdiShieldAccount,
+  mdiSilverwareForkKnife,
   mdiTournament,
   mdiTrophy,
   mdiTune,
@@ -198,6 +199,16 @@ export default () => {
           key: 'ordersAdmin',
           props: { to: '/admin/orders', prependIcon: mdiClipboardList },
           needPermission: true,
+        },
+        {
+          id: 42,
+          key: 'restaurants',
+          props: {
+            to: '/admin/restaurants',
+            prependIcon: mdiSilverwareForkKnife,
+          },
+          needPermission: true,
+          permissionRouteName: 'restaurantsManage',
         },
         {
           id: 29,
