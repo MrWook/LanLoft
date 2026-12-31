@@ -1,0 +1,176 @@
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
+import { HelpDeskCategory } from '@repo/shared/src/api/general/helpDesk/helpDeskFields.schema'
+import HelpDeskTicketsTestRepository from '~/tests/db/repositories/HelpDeskTicketsTest'
+import UsersTestRepository from '~/tests/db/repositories/UsersTest'
+import PermissionGroupsTestRepository from '~/tests/db/repositories/PermissionGroupsTest'
+import type { HelpDeskTicketsTable } from '~/src/db/schema/helpDeskTickets'
+import getDrizzleClient, { DrizzleSetup } from '~/tests/setup/getDrizzleClient'
+
+describe('HelpDeskTicketsRepository', () => {
+  let drizzleSetup: DrizzleSetup
+  let repository: HelpDeskTicketsTestRepository
+  let usersRepository: UsersTestRepository
+  let permissionGroupId: number
+  let created: number[] = []
+  let createdUserIds: number[] = []
+  // far from the other specs' dates, as they share the table
+  const at = (time: string) => new Date(`2031-06-15T${time}:00.000Z`)
+
+  const seedUser = async (nickname: string | null = null) => {
+    const user = await usersRepository.seedEntry({
+      permissionGroupId,
+      nickname,
+    })
+    createdUserIds.push(user.id)
+    return user
+  }
+
+  const seed = async (
+    userId: number,
+    overwriteEntry?: Partial<Omit<HelpDeskTicketsTable, 'userId'>>,
+  ) => {
+    const ticket = await repository.seedEntry({
+      createdAt: at('10:00'),
+      ...overwriteEntry,
+      userId,
+    })
+    created.push(ticket.id)
+    return ticket
+  }
+
+  const ownIds = (rows: { id: number }[]) =>
+    rows.map((row) => row.id).filter((id) => created.includes(id))
+
+  beforeAll(async () => {
+    drizzleSetup = await getDrizzleClient()
+    repository = new HelpDeskTicketsTestRepository(drizzleSetup.db)
+    usersRepository = new UsersTestRepository(drizzleSetup.db)
+    permissionGroupId = (
+      await new PermissionGroupsTestRepository(drizzleSetup.db).seedEntry()
+    ).id
+  })
+
+  afterEach(async () => {
+    await repository.deleteEntries(created)
+    for (const id of createdUserIds) {
+      await usersRepository.deleteEntry(id)
+    }
+    created = []
+    createdUserIds = []
+  })
+
+  afterAll(async () => {
+    await drizzleSetup.stop()
+  })
+
+  it("finds only the user's own tickets, newest first", async () => {
+    const a = await seedUser('Asker')
+    const b = await seedUser()
+    const first = await seed(a.id, { createdAt: at('09:00') })
+    await seed(b.id, { createdAt: at('10:00') })
+    const second = await seed(a.id, { createdAt: at('11:00') })
+
+    const rows = await repository.findByUser(a.id)
+
+    expect(ownIds(rows)).toEqual([second.id, first.id])
+    expect(rows[0]).toMatchObject({
+      askerUsername: a.username,
+      askerNickname: 'Asker',
+      claimerUsername: null,
+      claimerNickname: null,
+    })
+  })
+
+  it('lists the unclosed tickets oldest first', async () => {
+    const a = await seedUser()
+    const late = await seed(a.id, { createdAt: at('12:00') })
+    await seed(a.id, { createdAt: at('09:00'), closedAt: at('09:30') })
+    const early = await seed(a.id, { createdAt: at('10:00') })
+
+    const rows = await repository.findUnclosed()
+
+    expect(ownIds(rows)).toEqual([early.id, late.id])
+  })
+
+  it('claims only a ticket nobody holds', async () => {
+    const asker = await seedUser()
+    const u1 = await seedUser('Claimer')
+    const u2 = await seedUser()
+    const ticket = await seed(asker.id)
+
+    expect(await repository.claim(ticket.id, u1.id, at('11:00'))).toBe(true)
+    expect(await repository.claim(ticket.id, u2.id, at('11:05'))).toBe(false)
+
+    expect((await repository.findById(ticket.id))?.claimedByUserId).toBe(u1.id)
+    expect(
+      (await repository.findUnclosed()).find((r) => r.id === ticket.id),
+    ).toMatchObject({
+      claimerUsername: u1.username,
+      claimerNickname: 'Claimer',
+    })
+  })
+
+  it('does not claim a closed ticket', async () => {
+    const asker = await seedUser()
+    const u1 = await seedUser()
+    const ticket = await seed(asker.id)
+
+    await repository.close(ticket.id, at('11:00'))
+
+    expect(await repository.claim(ticket.id, u1.id, at('11:05'))).toBe(false)
+  })
+
+  it('closes once', async () => {
+    const asker = await seedUser()
+    const ticket = await seed(asker.id)
+
+    expect(await repository.close(ticket.id, at('11:00'))).toBe(true)
+    expect(await repository.close(ticket.id, at('11:05'))).toBe(false)
+    expect((await repository.findById(ticket.id))?.closedAt).toEqual(
+      at('11:00'),
+    )
+  })
+
+  it('a ticket whose claimer was deleted is open again', async () => {
+    const asker = await seedUser()
+    const u1 = await seedUser()
+    const u3 = await seedUser()
+    const ticket = await seed(asker.id)
+    await repository.claim(ticket.id, u1.id, at('11:00'))
+    const before = await repository.countOpen()
+
+    await usersRepository.deleteEntry(u1.id)
+
+    expect(await repository.countOpen()).toBe(before + 1)
+    expect(await repository.claim(ticket.id, u3.id, at('11:10'))).toBe(true)
+  })
+
+  it('counts the unclosed tickets of a user', async () => {
+    const a = await seedUser()
+    await seed(a.id)
+    await seed(a.id, { claimedByUserId: null })
+    await seed(a.id, { closedAt: at('11:00') })
+
+    expect(await repository.countUnclosedByUser(a.id)).toBe(2)
+  })
+
+  it('creates a ticket', async () => {
+    const a = await seedUser()
+
+    const id = await repository.create({
+      userId: a.id,
+      category: HelpDeskCategory.NETWORK,
+      text: 'No link',
+      seatLabel: 'A1',
+      createdAt: at('10:00'),
+    })
+    created.push(id)
+
+    expect(await repository.findById(id)).toMatchObject({
+      userId: a.id,
+      text: 'No link',
+      seatLabel: 'A1',
+      closedAt: null,
+    })
+  })
+})

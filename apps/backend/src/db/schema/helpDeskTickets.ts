@@ -1,0 +1,46 @@
+import {
+  mysqlTable,
+  int,
+  varchar,
+  datetime,
+  mysqlEnum,
+  index,
+} from 'drizzle-orm/mysql-core'
+import { HelpDeskCategory } from '@repo/shared/src/api/general/helpDesk/helpDeskFields.schema'
+import usersTable from './users'
+
+// The help requests of the attendees. A ticket is open until an orga claims it and closed once it is solved; its status
+// follows from claimedByUserId and closedAt. The ticket of a deleted asker goes with them, while one whose claimer was
+// deleted is open again.
+const helpDeskTicketsTable = mysqlTable(
+  'helpDeskTickets',
+  {
+    id: int('id').autoincrement().primaryKey(),
+    userId: int('userId')
+      .notNull()
+      .references(() => usersTable.id, {
+        onDelete: 'cascade',
+        onUpdate: 'restrict',
+      }),
+    category: mysqlEnum('category', HelpDeskCategory).notNull(),
+    text: varchar('text', { length: 500 }).notNull(),
+    // the seat of the asker when they filed the ticket, null without one
+    seatLabel: varchar('seatLabel', { length: 16 }),
+    createdAt: datetime('createdAt', { mode: 'date' }).notNull(),
+    claimedByUserId: int('claimedByUserId').references(() => usersTable.id, {
+      onDelete: 'set null',
+      onUpdate: 'restrict',
+    }),
+    claimedAt: datetime('claimedAt', { mode: 'date' }),
+    closedAt: datetime('closedAt', { mode: 'date' }),
+  },
+  (table) => [
+    index('helpDeskTickets_userId_idx').on(table.userId),
+    index('helpDeskTickets_claimedByUserId_idx').on(table.claimedByUserId),
+  ],
+)
+
+export default helpDeskTicketsTable
+
+export type HelpDeskTicketsTable = typeof helpDeskTicketsTable.$inferSelect // return type when queried
+export type HelpDeskTicketsTableNew = typeof helpDeskTicketsTable.$inferInsert // insert type

@@ -321,6 +321,21 @@ class SeatingRepository {
     )
   }
 
+  // Occupants exist only on the active plan's seats, so no plan join is needed
+  async findSeatLabelOf(userId: number): Promise<string | null> {
+    const rows = await this.db
+      .select({ label: seatingSeatsTable.label })
+      .from(seatingOccupantsTable)
+      .innerJoin(
+        seatingSeatsTable,
+        eq(seatingSeatsTable.id, seatingOccupantsTable.seatId),
+      )
+      .where(eq(seatingOccupantsTable.userId, userId))
+      .limit(1)
+      .execute()
+    return rows[0]?.label ?? null
+  }
+
   // Sits the user on a seat of the active plan, freeing their previous one in the same step, or frees their seat
   // (`seatId` null). On a seat someone else holds the user keeps their previous seat.
   async checkIn(userId: number, seatId: number | null): Promise<void> {

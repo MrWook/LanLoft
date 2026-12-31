@@ -436,6 +436,21 @@ describe('SeatingRepository', () => {
     })
   })
 
+  describe('findSeatLabelOf', () => {
+    it('should find the seat label of a seated user and null otherwise', async () => {
+      const plan = await seedPlan({ name: 'seat label' })
+      const { seatIds } = await repository.seedTable(plan.id, {
+        seats: leftSeats,
+      })
+      const seated = await seedUser()
+      const standing = await seedUser()
+      await repository.seatUser(seatIds[1], seated.id)
+
+      expect(await repository.findSeatLabelOf(seated.id)).toBe('2')
+      expect(await repository.findSeatLabelOf(standing.id)).toBeNull()
+    })
+  })
+
   describe('deleting a user', () => {
     it('should free their seat', async () => {
       const plan = await seedPlan()
