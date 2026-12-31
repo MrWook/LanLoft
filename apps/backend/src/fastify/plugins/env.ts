@@ -21,6 +21,7 @@ export enum EnvironmentKey {
   APP_VAPID_PRIVATE_KEY = 'APP_VAPID_PRIVATE_KEY',
   APP_VAPID_SUBJECT = 'APP_VAPID_SUBJECT',
   APP_LAN_SERVER_DB_PATH = 'APP_LAN_SERVER_DB_PATH',
+  APP_VERSION = 'APP_VERSION',
 }
 
 export interface APP_STATIC {
@@ -71,6 +72,7 @@ export interface Config {
   [EnvironmentKey.APP_VAPID_PRIVATE_KEY]?: string
   [EnvironmentKey.APP_VAPID_SUBJECT]?: string
   [EnvironmentKey.APP_LAN_SERVER_DB_PATH]?: string
+  [EnvironmentKey.APP_VERSION]: string
   [EnvironmentKey.APP_STATIC]: APP_STATIC
 }
 
@@ -179,6 +181,8 @@ const schema = {
     APP_VAPID_SUBJECT: { type: 'string' },
     // the lan-server's players.db, read-only; empty or unset leaves the sync off, see helper/LanServerSync.ts
     APP_LAN_SERVER_DB_PATH: { type: 'string' },
+    // the release the image was built from, set by the Dockerfile; 'dev' for a local run
+    APP_VERSION: { type: 'string', default: 'dev' },
   },
 }
 const envConfig: FastifyPluginAsync = async (fastify) => {

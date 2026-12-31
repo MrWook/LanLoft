@@ -76,6 +76,7 @@ jobs:
           platforms: linux/amd64,linux/arm64
           push: true
           tags: ${{ steps.meta.outputs.tags }}
+          build-args: LANLOFT_VERSION=${{ steps.meta.outputs.version }}
 
   # only after both images are pushed, as the setup scripts pin the newest release in a fresh .env
   release:

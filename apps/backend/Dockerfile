@@ -7,6 +7,9 @@ LABEL org.opencontainers.image.licenses=MIT
 
 ENV NODE_ENV=production
 ENV APP_PORT=3000
+# the release version, passed by the release workflow
+ARG LANLOFT_VERSION=dev
+ENV APP_VERSION=$LANLOFT_VERSION
 # the uploads, apart from the assets in src/public, see docker-compose.yml for the volume
 ENV APP_UPLOAD_DIR=/data/uploads
 # mariadb-dump for the database export under Admin → Settings

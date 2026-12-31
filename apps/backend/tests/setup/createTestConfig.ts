@@ -20,6 +20,7 @@ export default function createTestConfig({
     APP_ENV: 'test',
     APP_JWT_SECRET: 'test-secret',
     APP_UPLOAD_DIR: uploadPath,
+    APP_VERSION: 'dev',
     APP_STATIC: {
       jwt: {
         expiresInDays: 3,
