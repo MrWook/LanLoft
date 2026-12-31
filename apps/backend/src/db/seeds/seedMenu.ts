@@ -8,7 +8,7 @@ export default async function seedMenu(db: MySql2Database) {
       { id: 1, titleKey: 'general', isActive: true },
       { id: 2, titleKey: 'rules', isActive: true },
       { id: 3, titleKey: 'faq', isActive: true },
-      { id: 4, titleKey: 'poll', isActive: false },
+      { id: 4, titleKey: 'poll', isActive: true },
       { id: 5, titleKey: 'downloads', isActive: true },
       { id: 6, titleKey: 'seating', isActive: false },
       { id: 7, titleKey: 'orders', isActive: false },

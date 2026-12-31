@@ -7,6 +7,7 @@ const publicPages = [
   '/general/rules',
   '/general/faq',
   '/general/downloads',
+  '/general/poll',
   '/gaming/gameInformation',
   '/gaming/server',
   '/gaming/playing',

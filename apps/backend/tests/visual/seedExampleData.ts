@@ -11,6 +11,9 @@ import gameServersInfoTable from '../../src/db/schema/gameServersInfo'
 import playingTable from '../../src/db/schema/independent/playing'
 import feedbackTable from '../../src/db/schema/independent/feedback'
 import announcementsTable from '../../src/db/schema/independent/announcements'
+import pollTable from '../../src/db/schema/poll/poll'
+import pollItemsTable from '../../src/db/schema/poll/pollItems'
+import pollVotesTable from '../../src/db/schema/poll/pollVotes'
 
 // Content the seed (src/db/seedDb.ts) does not have, so every page of the visual regression tests shows
 // something. Everything is fixed (names, dates, ids) because it ends up in the screenshots.
@@ -272,5 +275,86 @@ export default async function seedExampleData(
         createdAt: new Date('2019-11-22T12:50:00Z'),
       },
     ])
+    .execute()
+
+  // An open poll the admin has not voted on (the voting form), an open one the admin voted on (the results so far)
+  // and a closed one. The backend runs on the real clock, so visual/poll.spec.ts hands the browser the list as a
+  // backend at the fixed clock would answer it.
+  const users = await db
+    .select({ id: usersTable.id, username: usersTable.username })
+    .from(usersTable)
+    .execute()
+  const userId = (username: string) =>
+    users.find((user) => user.username === username)!.id
+
+  await db
+    .insert(pollTable)
+    .values([
+      {
+        id: 1,
+        title: 'Wann soll das Counter-Strike: Source Turnier starten?',
+        description:
+          'Die Uhrzeit mit den meisten Stimmen kommt in den Zeitplan.',
+        expires: new Date('2019-11-22T09:00:00Z'),
+        createdAt: new Date('2019-11-21T19:00:00Z'),
+        multiSelect: false,
+      },
+      {
+        id: 2,
+        title: 'Was gibt es morgen zum Frühstück?',
+        description:
+          'Mehrere Antworten möglich, die Orga kauft heute Abend ein.',
+        expires: new Date('2019-11-22T19:00:00Z'),
+        createdAt: new Date('2019-11-22T08:00:00Z'),
+        multiSelect: true,
+      },
+      {
+        id: 3,
+        title: 'Welches Spiel spielen wir heute Nacht?',
+        description: '',
+        expires: new Date('2019-11-23T00:00:00Z'),
+        createdAt: new Date('2019-11-22T11:00:00Z'),
+        multiSelect: false,
+      },
+    ])
+    .execute()
+
+  await db
+    .insert(pollItemsTable)
+    .values([
+      { id: 1, pollId: 1, name: '12:00 Uhr' },
+      { id: 2, pollId: 1, name: '13:00 Uhr' },
+      { id: 3, pollId: 1, name: '15:00 Uhr' },
+      { id: 4, pollId: 2, name: 'Brötchen' },
+      { id: 5, pollId: 2, name: 'Rührei' },
+      { id: 6, pollId: 2, name: 'Müsli' },
+      { id: 7, pollId: 2, name: 'Pancakes' },
+      { id: 8, pollId: 3, name: 'Counter-Strike: Source' },
+      { id: 9, pollId: 3, name: 'Trackmania Nations Forever' },
+      { id: 10, pollId: 3, name: 'Warcraft 3' },
+      { id: 11, pollId: 3, name: 'Unreal Tournament 2004' },
+    ])
+    .execute()
+
+  const votes = [
+    { pollId: 1, username: 'admin', itemIds: [1] },
+    { pollId: 1, username: 'orga', itemIds: [2] },
+    { pollId: 1, username: 'anna', itemIds: [1] },
+    { pollId: 1, username: 'ben', itemIds: [1] },
+    { pollId: 1, username: 'troll', itemIds: [3] },
+    { pollId: 2, username: 'admin', itemIds: [4, 5] },
+    { pollId: 2, username: 'orga', itemIds: [5] },
+    { pollId: 2, username: 'anna', itemIds: [5, 7] },
+    { pollId: 2, username: 'ben', itemIds: [4] },
+    { pollId: 3, username: 'orga', itemIds: [8] },
+    { pollId: 3, username: 'anna', itemIds: [10] },
+  ]
+  await db
+    .insert(pollVotesTable)
+    .values(
+      votes.flatMap(({ pollId, username, itemIds }) =>
+        itemIds.map((itemId) => ({ pollId, itemId, userId: userId(username) })),
+      ),
+    )
     .execute()
 }

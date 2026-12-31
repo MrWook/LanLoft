@@ -20,9 +20,11 @@ const useApiCall = async <Response>(
   }
 
   // The backend sends its error code (e.g. "markupAlreadyExists"), codes
-  // without a translation (e.g. validation errors) get the generic message
+  // without a translation (e.g. validation errors) get the generic message.
+  // A message path without an error text (e.g. only "Your vote was counted")
+  // keeps the message of the code.
   const getErrorMessage = (code: unknown) => {
-    if (messagePath) {
+    if (messagePath && $i18n.te(`${messagePath}.error`)) {
       return $i18n.t(`${messagePath}.error`)
     }
     const codeMessagePath = `fetch.errors.${String(code)}`

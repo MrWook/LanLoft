@@ -3,6 +3,8 @@ import de from '../support/i18n'
 import { waitForHydration } from '../support/nuxt'
 import { widgetByTitle } from '../support/vuetify'
 import { visual } from './env'
+import { pollCard } from '../support/poll'
+import { openPollPage, unvotedPoll, votedPoll } from './pollPage'
 
 // Every dialog as the admin sees it, opened on its page. The content is the seed plus
 // apps/backend/tests/visual/seedExampleData.ts. Only the dialog is compared, so a change of
@@ -191,6 +193,38 @@ const dialogs: Dialog[] = [
     name: 'download-add',
     path: '/general/downloads',
     open: (page) => openDialog(page, page.getByTestId('dialog-open-add')),
+  },
+  {
+    name: 'poll-add',
+    path: '/general/poll',
+    open: (page) => openDialog(page, page.getByTestId('dialog-open-add')),
+  },
+  {
+    // somebody voted, so it can no longer switch between single and multiple choice
+    name: 'poll-edit',
+    path: '/general/poll',
+    open: async (page) => {
+      const dialog = await openDialog(
+        page,
+        pollCard(page, votedPoll).getByTestId('button-edit'),
+      )
+      await expect(dialog.getByLabel(de.pages.poll.dialog.title)).toHaveValue(
+        votedPoll,
+      )
+      return dialog
+    },
+  },
+  {
+    // only an open poll can be closed, which the page shows with the list of pollPage.ts
+    name: 'poll-close',
+    path: '/',
+    open: async (page) => {
+      await openPollPage(page)
+      return openDialog(
+        page,
+        pollCard(page, unvotedPoll).getByTestId('button-close-poll'),
+      )
+    },
   },
   {
     name: 'user-add',

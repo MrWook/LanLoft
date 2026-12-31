@@ -17,7 +17,7 @@ export const pollTable = mysqlTable('poll', {
   description: text('description').notNull(),
   expires: datetime('expires', { mode: 'date' }).notNull(),
   createdAt: datetime('createdAt', { mode: 'date' }).notNull(),
-  multiSelect: boolean('multiSelect').default(false),
+  multiSelect: boolean('multiSelect').notNull().default(false),
 })
 
 export const pollRelations = relations(pollTable, ({ many }) => ({

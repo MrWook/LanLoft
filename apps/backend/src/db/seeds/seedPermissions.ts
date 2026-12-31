@@ -16,6 +16,7 @@ export default async function seedPermissions(db: MySql2Database) {
       { id: 9, routeName: 'ordersCreate', permissionGroupId: 2 },
       { id: 10, routeName: 'ordersUpdate', permissionGroupId: 2 },
       { id: 11, routeName: 'ordersDelete', permissionGroupId: 2 },
+      { id: 12, routeName: 'pollVote', permissionGroupId: 2 },
     ])
     .execute()
 }

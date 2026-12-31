@@ -9,7 +9,7 @@ export const pollItemsTable = mysqlTable('pollItems', {
   pollId: int('pollId')
     .notNull()
     .references(() => pollTable.id, {
-      onDelete: 'restrict',
+      onDelete: 'cascade',
       onUpdate: 'restrict',
     }),
   name: varchar('name', { length: 191 }).notNull(),

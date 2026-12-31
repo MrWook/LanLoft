@@ -91,6 +91,9 @@ describe('useApiCall', () => {
   })
 
   it('should return null and show the error toast of the message path', async () => {
+    vi.spyOn(useNuxtApp().$i18n, 'te').mockImplementation(
+      (key) => key === 'login.error',
+    )
     fetchMock().mockRejectedValue(fetchError({ code: 'markupNotFound' }))
 
     const result = await useApiCall(
@@ -102,6 +105,21 @@ describe('useApiCall', () => {
     expect(result).toBeNull()
     expect(useToast().type.value).toBe(ToastType.ERROR)
     expect(useToast().message.value).toBe('login.error')
+  })
+
+  it('should show the translated error code when the message path has no error text', async () => {
+    vi.spyOn(useNuxtApp().$i18n, 'te').mockImplementation(
+      (key) => key === 'fetch.errors.pollExpired',
+    )
+    fetchMock().mockRejectedValue(fetchError({ code: 'pollExpired' }))
+
+    await useApiCall(
+      '/general/poll/1/vote',
+      { method: 'post' },
+      'pages.poll.voteMessage',
+    )
+
+    expect(useToast().message.value).toBe('fetch.errors.pollExpired')
   })
 
   it('should show the translated error code of the backend', async () => {

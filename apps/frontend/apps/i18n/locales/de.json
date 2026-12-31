@@ -139,20 +139,45 @@
     },
     "poll": {
       "header": "Abstimmungen",
+      "open": "Laufende Abstimmungen",
+      "closed": "Beendete Abstimmungen",
+      "noPolls": "Es gibt noch keine Abstimmungen.",
+      "endsAt": "Endet am",
+      "endedAt": "Endete am",
+      "voters": "Noch keine Stimme | Eine Person hat abgestimmt | {n} Personen haben abgestimmt",
+      "multiSelect": "Mehrfachauswahl",
+      "voted": "Du hast abgestimmt",
+      "vote": "Abstimmen",
+      "resultsAfterVote": "Die Auswertung siehst du, sobald du abgestimmt hast. Deine Stimme lässt sich danach nicht mehr ändern.",
+      "loginToVote": "Melde dich an, um abzustimmen.",
+      "noVotePermission": "Du darfst bei Abstimmungen nicht mitmachen.",
+      "noVotes": "Es hat niemand abgestimmt.",
+      "votes": "Stimmen",
+      "ownVote": "Deine Wahl",
+      "close": "Jetzt beenden",
+      "closeDialog": {
+        "header": "Abstimmung beenden",
+        "text": "Soll die Abstimmung „{title}“ jetzt enden? Danach kann niemand mehr abstimmen.",
+        "confirm": "Beenden"
+      },
+      "closeMessage": {
+        "success": "Die Abstimmung ist beendet."
+      },
+      "voteMessage": {
+        "success": "Deine Stimme ist gezählt."
+      },
       "dialog": {
         "header": "Abstimmung hinzufügen",
-        "title": "Titel",
+        "editHeader": "Abstimmung bearbeiten",
+        "title": "Frage",
         "description": "Beschreibung",
-        "item": "Auswahl",
-        "multiSelect": "Mehrfachauswahl"
-      },
-      "expiresDay": "Ablauftag",
-      "expiresTime": "Ablaufzeitpunkt",
-      "vote": "Abstimmen",
-      "voting": "Abstimmung",
-      "evaluation": "Auswertung",
-      "errors": {
-        "minItems": "Es müssen mindestens zwei Auswahlmöglichkeiten bereit stehen."
+        "expires": "Endet am",
+        "multiSelect": "Mehrfachauswahl",
+        "multiSelectLocked": "Es wurde schon abgestimmt, deshalb lässt sich das nicht mehr ändern.",
+        "items": "Auswahlmöglichkeiten",
+        "item": "Auswahl {number}",
+        "addItem": "Auswahl hinzufügen",
+        "removeItem": "Auswahl entfernen"
       }
     },
     "playing": {
@@ -392,6 +417,8 @@
       "userBlocked": "Der Benutzer ist blockiert.",
       "userDisabled": "Der Benutzer ist deaktiviert.",
       "pollAlreadyVoted": "Du hast bereits abgestimmt.",
+      "pollExpired": "Die Abstimmung ist schon beendet.",
+      "pollMultiSelectLocked": "Es wurde schon abgestimmt, deshalb lässt sich die Mehrfachauswahl nicht mehr ändern.",
       "gameDoesNotExists": "Das Spiel existiert nicht.",
       "loginInvalid": "Benutzer oder Passwort falsch.",
       "passwordChangeInvalid": "Die Passwörter stimmen nicht überein.",

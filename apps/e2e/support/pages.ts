@@ -2,6 +2,7 @@
 export const editablePages = [
   '/general/rules',
   '/general/downloads',
+  '/general/poll',
   '/gaming/gameInformation',
   '/gaming/server',
   '/gaming/timetable',

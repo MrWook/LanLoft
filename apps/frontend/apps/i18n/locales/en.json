@@ -138,21 +138,46 @@
       "serverInfoMissing": "No further server information available."
     },
     "poll": {
-      "header": "Poll",
+      "header": "Polls",
+      "open": "Open polls",
+      "closed": "Closed polls",
+      "noPolls": "There are no polls yet.",
+      "endsAt": "Ends on",
+      "endedAt": "Ended on",
+      "voters": "No votes yet | One person voted | {n} people voted",
+      "multiSelect": "Multiple choice",
+      "voted": "You voted",
+      "vote": "Vote",
+      "resultsAfterVote": "You see the results once you voted. Your vote can no longer be changed afterwards.",
+      "loginToVote": "Log in to vote.",
+      "noVotePermission": "You are not allowed to take part in polls.",
+      "noVotes": "Nobody voted.",
+      "votes": "votes",
+      "ownVote": "Your choice",
+      "close": "Close now",
+      "closeDialog": {
+        "header": "Close poll",
+        "text": "Close the poll “{title}” now? Nobody can vote afterwards.",
+        "confirm": "Close"
+      },
+      "closeMessage": {
+        "success": "The poll is closed."
+      },
+      "voteMessage": {
+        "success": "Your vote was counted."
+      },
       "dialog": {
         "header": "Add poll",
-        "title": "Title",
+        "editHeader": "Edit poll",
+        "title": "Question",
         "description": "Description",
-        "item": "Select",
-        "multiSelect": "Multiselect"
-      },
-      "expiresDay": "Expiry day",
-      "expiresTime": "Expiry time",
-      "vote": "Vote",
-      "voting": "Voting",
-      "evaluation": "Evaluation",
-      "errors": {
-        "minItems": "At least two choices must be available."
+        "expires": "Ends on",
+        "multiSelect": "Multiple choice",
+        "multiSelectLocked": "People have voted already, so this can no longer be changed.",
+        "items": "Options",
+        "item": "Option {number}",
+        "addItem": "Add option",
+        "removeItem": "Remove option"
       }
     },
     "playing": {
@@ -324,6 +349,8 @@
       "userBlocked": "The user is blocked.",
       "userDisabled": "The user is disabled.",
       "pollAlreadyVoted": "You have already voted.",
+      "pollExpired": "The poll has closed already.",
+      "pollMultiSelectLocked": "People have voted already, so multiple choice can no longer be changed.",
       "gameDoesNotExists": "The game does not exist.",
       "loginInvalid": "User or password incorrect.",
       "passwordChangeInvalid": "The passwords do not match.",

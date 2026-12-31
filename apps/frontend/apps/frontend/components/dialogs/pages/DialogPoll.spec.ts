@@ -1,0 +1,290 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { fireEvent, screen } from '@testing-library/vue'
+import userEvent from '@testing-library/user-event'
+import { type PollEntry } from '@repo/shared/src/api/general/poll/listPolls.schema'
+import { POLL_MAX_ITEMS } from '@repo/shared/src/api/general/poll/pollFields.schema'
+import renderComponent from '~~/tests/utils/renderComponent'
+import DialogPoll from './DialogPoll.vue'
+
+const { apiCreate, apiUpdate } = vi.hoisted(() => ({
+  apiCreate: vi.fn(),
+  apiUpdate: vi.fn(),
+}))
+vi.mock('~/composables/pages/general/usePolls', () => ({
+  default: () => ({ apiCreate, apiUpdate }),
+}))
+
+// Local times, so the expectations work in every timezone
+const now = new Date('2019-11-22T14:00:00')
+const isoDate = (localDateTime: string) => new Date(localDateTime).toISOString()
+
+const poll: PollEntry = {
+  id: 4,
+  title: 'Next game?',
+  description: 'After the break',
+  expires: isoDate('2019-11-22T16:30:00'),
+  createdAt: isoDate('2019-11-22T13:00:00'),
+  multiSelect: false,
+  items: [
+    { id: 1, name: 'CS2', votes: null },
+    { id: 2, name: 'Quake', votes: null },
+    { id: 3, name: 'Worms', votes: null },
+  ],
+  voters: 0,
+  ownVotes: [],
+}
+
+const renderDialog = (data?: PollEntry) => {
+  return renderComponent(DialogPoll, { props: { modelValue: true, data } })
+}
+
+const getTitle = () => screen.getByLabelText('pages.poll.dialog.title')
+const getDescription = () =>
+  screen.getByLabelText('pages.poll.dialog.description')
+const getExpires = () => screen.getByLabelText('pages.poll.dialog.expires')
+const getMultiSelect = () =>
+  screen.getByLabelText('pages.poll.dialog.multiSelect')
+const getItems = () => screen.getAllByLabelText('pages.poll.dialog.item')
+const getRemoveButtons = () =>
+  screen.getAllByRole('button', { name: 'pages.poll.dialog.removeItem' })
+const getAddButton = () =>
+  screen.getByRole('button', { name: 'pages.poll.dialog.addItem' })
+const submit = async (name = 'form.submit') => {
+  await userEvent.click(screen.getByRole('button', { name }))
+}
+
+describe('DialogPoll', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ now, toFake: ['Date'] })
+    apiCreate.mockReset()
+    apiUpdate.mockReset()
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  describe('adding', () => {
+    it('should open an empty form with two items, ending in an hour', async () => {
+      renderDialog()
+
+      expect(
+        await screen.findByText('pages.poll.dialog.header'),
+      ).toBeInTheDocument()
+      expect(getTitle()).toHaveValue('')
+      expect(getDescription()).toHaveValue('')
+      expect(getExpires()).toHaveValue('2019-11-22T15:00')
+      expect(getExpires()).toHaveAttribute('type', 'datetime-local')
+      expect(getMultiSelect()).not.toBeChecked()
+      expect(getMultiSelect()).toBeEnabled()
+      expect(
+        getItems().map((item) => (item as HTMLInputElement).value),
+      ).toEqual(['', ''])
+      expect(screen.getByRole('button', { name: 'form.submit' })).toBeVisible()
+    })
+
+    it('should move a default end that passed while the page stayed open', async () => {
+      const view = renderComponent(DialogPoll, {
+        props: { modelValue: false },
+      })
+      vi.setSystemTime(new Date('2019-11-22T17:30:00'))
+
+      await view.rerender({ modelValue: true })
+
+      expect(getExpires()).toHaveValue('2019-11-22T18:30')
+    })
+
+    it('should keep at least two items', async () => {
+      renderDialog()
+      await screen.findByText('pages.poll.dialog.header')
+
+      expect(getRemoveButtons()).toHaveLength(2)
+      getRemoveButtons().forEach((button) => {
+        expect(button).toBeDisabled()
+      })
+
+      await userEvent.click(getAddButton())
+
+      expect(getItems()).toHaveLength(3)
+      getRemoveButtons().forEach((button) => {
+        expect(button).toBeEnabled()
+      })
+    })
+
+    it('should remove the item of the button', async () => {
+      renderDialog()
+      await screen.findByText('pages.poll.dialog.header')
+      await userEvent.click(getAddButton())
+      await userEvent.type(getItems()[0], 'CS2')
+      await userEvent.type(getItems()[1], 'Quake')
+      await userEvent.type(getItems()[2], 'Worms')
+
+      await userEvent.click(getRemoveButtons()[1])
+
+      expect(
+        getItems().map((item) => (item as HTMLInputElement).value),
+      ).toEqual(['CS2', 'Worms'])
+    })
+
+    it(`should offer at most ${POLL_MAX_ITEMS} items`, async () => {
+      renderDialog()
+      await screen.findByText('pages.poll.dialog.header')
+
+      for (let count = 2; count < POLL_MAX_ITEMS; count += 1) {
+        await userEvent.click(getAddButton())
+      }
+
+      expect(getItems()).toHaveLength(POLL_MAX_ITEMS)
+      expect(getAddButton()).toBeDisabled()
+    })
+
+    it('should require a title and every item, spaces alone do not count', async () => {
+      renderDialog()
+      await screen.findByText('pages.poll.dialog.header')
+      await userEvent.type(getTitle(), '   ')
+      await userEvent.type(getItems()[0], 'CS2')
+
+      await submit()
+
+      expect(await screen.findAllByText('is required.')).toHaveLength(2)
+      expect(apiCreate).not.toHaveBeenCalled()
+    })
+
+    it('should refuse an end in the past', async () => {
+      renderDialog()
+      await screen.findByText('pages.poll.dialog.header')
+      await userEvent.type(getTitle(), 'Next game?')
+      await userEvent.type(getItems()[0], 'CS2')
+      await userEvent.type(getItems()[1], 'Quake')
+      await fireEvent.update(getExpires(), '2019-11-22T13:45')
+
+      await submit()
+
+      expect(
+        await screen.findByText(/^needs to be later than/),
+      ).toBeInTheDocument()
+      expect(apiCreate).not.toHaveBeenCalled()
+    })
+
+    it('should create the poll with trimmed texts, emit it and close', async () => {
+      apiCreate.mockResolvedValue({ id: 8 })
+      const view = renderDialog()
+      await screen.findByText('pages.poll.dialog.header')
+
+      await userEvent.type(getTitle(), ' Next game? ')
+      await userEvent.type(getDescription(), 'After the break ')
+      await fireEvent.update(getExpires(), '2019-11-22T18:30')
+      await userEvent.click(getMultiSelect())
+      await userEvent.type(getItems()[0], 'CS2 ')
+      await userEvent.type(getItems()[1], 'Quake')
+      await submit()
+
+      expect(apiCreate).toHaveBeenCalledOnce()
+      expect(apiCreate).toHaveBeenCalledWith({
+        title: 'Next game?',
+        description: 'After the break',
+        expires: isoDate('2019-11-22T18:30:00'),
+        multiSelect: true,
+        items: ['CS2', 'Quake'],
+      })
+      expect(view.emitted('save')).toEqual([[{ id: 8 }]])
+      expect(view.emitted('update:modelValue')).toEqual([[false]])
+      expect(getTitle()).toHaveValue('')
+    })
+
+    it('should stay open when creating fails', async () => {
+      apiCreate.mockResolvedValue(null)
+      const view = renderDialog()
+      await screen.findByText('pages.poll.dialog.header')
+
+      await userEvent.type(getTitle(), 'Next game?')
+      await userEvent.type(getItems()[0], 'CS2')
+      await userEvent.type(getItems()[1], 'Quake')
+      await submit()
+
+      expect(apiCreate).toHaveBeenCalledOnce()
+      expect(view.emitted('save')).toBeUndefined()
+      expect(view.emitted('update:modelValue')).toBeUndefined()
+      expect(getTitle()).toHaveValue('Next game?')
+    })
+  })
+
+  describe('editing', () => {
+    it('should fill the form with the poll', async () => {
+      renderDialog(poll)
+
+      expect(
+        await screen.findByText('pages.poll.dialog.editHeader'),
+      ).toBeInTheDocument()
+      expect(getTitle()).toHaveValue('Next game?')
+      expect(getDescription()).toHaveValue('After the break')
+      expect(getExpires()).toHaveValue('2019-11-22T16:30')
+      expect(
+        getItems().map((item) => (item as HTMLInputElement).value),
+      ).toEqual(['CS2', 'Quake', 'Worms'])
+      expect(screen.getByRole('button', { name: 'form.edit' })).toBeVisible()
+    })
+
+    it('should send the kept items with their ids and the new ones without', async () => {
+      apiUpdate.mockResolvedValue({ id: 4 })
+      const view = renderDialog(poll)
+      await screen.findByText('pages.poll.dialog.editHeader')
+
+      await userEvent.clear(getItems()[0])
+      await userEvent.type(getItems()[0], 'Counter-Strike 2')
+      await userEvent.click(getRemoveButtons()[1])
+      await userEvent.click(getAddButton())
+      await userEvent.type(getItems()[2], 'Unreal Tournament')
+      await submit('form.edit')
+
+      expect(apiUpdate).toHaveBeenCalledWith(4, {
+        title: 'Next game?',
+        description: 'After the break',
+        expires: poll.expires,
+        multiSelect: false,
+        items: [
+          { id: 1, name: 'Counter-Strike 2' },
+          { id: 3, name: 'Worms' },
+          { name: 'Unreal Tournament' },
+        ],
+      })
+      expect(view.emitted('edit')).toEqual([[{ id: 4 }]])
+      expect(view.emitted('update:modelValue')).toEqual([[false]])
+    })
+
+    it('should keep the end of a poll that ended already', async () => {
+      apiUpdate.mockResolvedValue({ id: 4 })
+      const closedPoll = { ...poll, expires: isoDate('2019-11-22T12:00:00') }
+      renderDialog(closedPoll)
+      await screen.findByText('pages.poll.dialog.editHeader')
+
+      await submit('form.edit')
+
+      expect(apiUpdate).toHaveBeenCalledWith(
+        4,
+        expect.objectContaining({ expires: closedPoll.expires }),
+      )
+    })
+
+    it('should lock the multiple choice once somebody voted', async () => {
+      renderDialog({ ...poll, voters: 3 })
+      await screen.findByText('pages.poll.dialog.editHeader')
+
+      expect(getMultiSelect()).toBeDisabled()
+      expect(
+        screen.getByText('pages.poll.dialog.multiSelectLocked'),
+      ).toBeInTheDocument()
+    })
+
+    it('should leave the multiple choice open while nobody voted', async () => {
+      renderDialog(poll)
+      await screen.findByText('pages.poll.dialog.editHeader')
+
+      expect(getMultiSelect()).toBeEnabled()
+      expect(
+        screen.queryByText('pages.poll.dialog.multiSelectLocked'),
+      ).not.toBeInTheDocument()
+    })
+  })
+})

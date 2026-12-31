@@ -10,6 +10,7 @@ export enum LiveUpdateTopic {
   DOWNLOADS = 'downloads',
   FEEDBACK = 'feedback',
   ANNOUNCEMENTS = 'announcements',
+  POLLS = 'polls',
 }
 
 export interface LiveUpdatesMessage {

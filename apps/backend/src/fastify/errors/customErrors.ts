@@ -10,6 +10,8 @@ export enum ErrorCodes {
   userBlocked = 'userBlocked',
   userDisabled = 'userDisabled',
   pollAlreadyVoted = 'pollAlreadyVoted',
+  pollExpired = 'pollExpired',
+  pollMultiSelectLocked = 'pollMultiSelectLocked',
   gameDoesNotExists = 'gameDoesNotExists',
   loginInvalid = 'loginInvalid',
   passwordChangeInvalid = 'passwordChangeInvalid',
@@ -57,7 +59,14 @@ export const errors: Record<ErrorCodes, ErrorDefinition> = {
     message: 'The user is disabled',
   },
   [ErrorCodes.pollAlreadyVoted]: {
-    message: 'The has user already voted',
+    message: 'The user has already voted',
+  },
+  [ErrorCodes.pollExpired]: {
+    message: 'The poll is closed',
+  },
+  [ErrorCodes.pollMultiSelectLocked]: {
+    message:
+      'The poll has votes already, it can no longer switch between single and multiple choice',
   },
   [ErrorCodes.gameDoesNotExists]: {
     message: 'The game does not exists',
