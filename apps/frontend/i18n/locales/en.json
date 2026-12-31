@@ -2838,7 +2838,7 @@
     },
     "account": "Account",
     "offline": "Live updates are down, the page refreshes every few seconds",
-    "offlineBanner": "Offline: shown as of {time}",
+    "offlineBanner": "Offline: last loaded {time}",
     "offlineBannerNoTime": "Offline: shown as last loaded",
     "skipToContent": "Skip to content",
     "search": {

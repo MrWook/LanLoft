@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url'
 import vuetify, { transformAssetUrls } from 'vite-plugin-vuetify'
 import manifest from './config/manifest'
 import head from './config/head'
@@ -110,10 +111,24 @@ export default defineNuxtConfig({
       additionalManifestEntries: [
         {
           url: '/offline.html',
-          revision: fileRevision(`${__dirname}/public/offline.html`),
+          revision: fileRevision(
+            fileURLToPath(new URL('./public/offline.html', import.meta.url)),
+          ),
         },
       ],
       runtimeCaching: [
+        {
+          // The plugin precaches no chunk of the app, so a cached page would hydrate only from the browser's HTTP cache,
+          // which lacks a lazy chunk never loaded and the chunks of a build the cache evicted. The files carry a content
+          // hash in their name, so a cached copy never goes stale.
+          urlPattern: /\/_nuxt\/.*\.(?:js|css)$/,
+          handler: 'CacheFirst',
+          options: {
+            cacheName: 'nuxt-assets',
+            expiration: { maxEntries: 300 },
+            cacheableResponse: { statuses: [200] },
+          },
+        },
         {
           // The server-rendered HTML of the info pages opens from the cache once visited. The pattern is derived from
           // the paths of the banner, as a function could not carry them into sw.js.

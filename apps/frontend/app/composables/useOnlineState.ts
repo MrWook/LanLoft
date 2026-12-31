@@ -11,6 +11,13 @@ import { useEventListener } from '@vueuse/core'
 // How long the socket may stay down before the page counts as offline: it opens a moment after the load and a short
 // drop reconnects on its own (the same delay as the warning icon of the header).
 export const SOCKET_DOWN_DELAY = 5000
+// How long the page waits for the first connection of the socket before it asks the server itself, and how often it
+// asks again while that fails.
+export const PROBE_DELAY = 5000
+export const PROBE_RETRY_DELAY = 15000
+// A small public read of the api. It lies outside the paths of the worker's cache (nuxt.config.ts), so the answer comes
+// from the network or not at all.
+const PROBE_ROUTE = '/api/types'
 const RENDERED_AT_META = 'lanloft-rendered-at'
 
 // The time the server rendered the page, from the meta tag of plugins/renderedAt.server.ts. A page that opens from the
@@ -26,8 +33,9 @@ const readRenderedAt = (): string | null => {
 // unmounts its component leaves none behind.
 const scopes = new WeakMap<object, EffectScope>()
 
-// Whether the page is cut off from the server: the browser says so, or the live updates stayed down for a while. The
-// state is shared, so the banner, the buttons that lock and the api calls all see the same answer, and the page
+// Whether the page is cut off from the server: the browser says so, the live updates stayed down for a while, or the
+// socket never opened and a request to the server fails too (the worker served the page from its cache while the server
+// restarts or the Wi-Fi has no way out). The state is shared, so the banner, the buttons that lock and the api calls all see the same answer, and the page
 // refreshes once when both are back, not once per source.
 const useOnlineState = () => {
   const isBrowserOnline = useState('online-state-browser', () => true)
@@ -39,8 +47,11 @@ const useOnlineState = () => {
   // A proxy without websocket support never opens the socket and the page polls instead, so a socket that never
   // connected says nothing, like in useOfflineSince. Only a socket that dropped counts.
   const hasSocketConnected = useState('online-state-socket-seen', () => false)
+  const isProbeFailed = useState('online-state-probe-failed', () => false)
   const users = useState('online-state-users', () => 0)
-  const isOffline = computed(() => !isBrowserOnline.value || isSocketDown.value)
+  const isOffline = computed(
+    () => !isBrowserOnline.value || isSocketDown.value || isProbeFailed.value,
+  )
 
   // the server renders online, the connection lives in the browser
   if (!import.meta.server && getCurrentScope()) {
@@ -58,14 +69,47 @@ const useOnlineState = () => {
           isBrowserOnline.value = false
         })
 
+        // One request, not a socket: any answer of the server, even an error, shows that it can be reached (a proxy without
+        // websocket support answers, and the page polls then). Only a request that gets no response counts as offline.
+        let probeTimer: ReturnType<typeof setTimeout> | undefined
+        const lifetime = { isStopped: false }
+        const probe = async () => {
+          let isReachable = true
+          try {
+            await fetch(`${useRuntimeConfig().public.apiUrl}${PROBE_ROUTE}`, {
+              cache: 'no-store',
+              credentials: 'include',
+            })
+          } catch {
+            isReachable = false
+          }
+          // the socket opened or the page closed while the request ran
+          if (lifetime.isStopped || hasSocketConnected.value) {
+            return
+          }
+          isProbeFailed.value = !isReachable
+          if (!isReachable) {
+            probeTimer = setTimeout(() => {
+              void probe()
+            }, PROBE_RETRY_DELAY)
+          }
+        }
+        if (!$liveUpdates.isConnected.value) {
+          probeTimer = setTimeout(() => {
+            void probe()
+          }, PROBE_DELAY)
+        }
+
         let timer: ReturnType<typeof setTimeout> | undefined
         watch(
           $liveUpdates.isConnected,
           (isConnected) => {
             clearTimeout(timer)
             if (isConnected) {
+              clearTimeout(probeTimer)
               hasSocketConnected.value = true
               isSocketDown.value = false
+              isProbeFailed.value = false
               return
             }
             if (!hasSocketConnected.value) {
@@ -78,7 +122,9 @@ const useOnlineState = () => {
           { immediate: true },
         )
         onScopeDispose(() => {
+          lifetime.isStopped = true
           clearTimeout(timer)
+          clearTimeout(probeTimer)
         })
 
         watch(isOffline, (isNowOffline, wasOffline) => {

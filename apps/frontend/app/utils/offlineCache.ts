@@ -15,6 +15,7 @@ export const clearOfflinePages = async (): Promise<void> => {
   }
 }
 
+// The id of the user who logged in on this browser last, or null when none did or the storage is blocked.
 const readLastUser = (): string | null => {
   try {
     return localStorage.getItem(LAST_USER_KEY)
@@ -50,8 +51,9 @@ export const forgetOfflineUserIfKnown = async (): Promise<void> => {
   }
 }
 
-// A login of the same user keeps the pages (a session that expired, a reload), another user must not open the first
-// one's pages offline. The id survives a reload in localStorage.
+// A login of the same user keeps the pages (a reload, a login after the session expired), another user must not open the
+// first one's pages offline. The id survives a reload in localStorage. A browser that blocks the storage knows no earlier
+// user, so every login clears the pages there.
 export const switchOfflineUser = async (userId: number): Promise<void> => {
   const isSameUser = readLastUser() === String(userId)
   writeLastUser(userId)

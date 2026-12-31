@@ -63,9 +63,9 @@ Push notifications need HTTPS. LanLoft makes the keys itself. See
 
 ## A page says "Offline"
 
-The device lost the connection to LanLoft, or the live updates stayed down for a few seconds. The rules, FAQ, timetable,
+The device lost the connection to LanLoft, the live updates stayed down for a few seconds, or LanLoft could not be reached while the device still reports a network (the page then checks once, a few seconds after it opened, and again every 15 seconds). The rules, FAQ, timetable,
 seating plan, attendees, downloads, game servers, game guides and the poll then open from what the device saw on its
-last visit, marked "Offline: shown as of 21:14". Voting, picking a seat and following a game are locked until the
+last visit, marked "Offline: last loaded 21:14". Voting, picking a seat and following a game are locked until the
 connection is back, and the page refreshes by itself then. Every other page, and a page the device never visited, shows
 "You are offline" with a button to try again.
 

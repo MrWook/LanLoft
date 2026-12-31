@@ -4,11 +4,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, nextTick } from 'vue'
 import { mount, type VueWrapper } from '@vue/test-utils'
 import { setLiveUpdatesConnected } from '~~/tests/utils/liveUpdates'
-import useOnlineState, { SOCKET_DOWN_DELAY } from './useOnlineState'
+import useOnlineState, {
+  PROBE_DELAY,
+  PROBE_RETRY_DELAY,
+  SOCKET_DOWN_DELAY,
+} from './useOnlineState'
 
 describe('useOnlineState', () => {
   let wrappers: VueWrapper[] = []
   let isBrowserOnline = true
+  const fetchMock = vi.fn<typeof fetch>()
 
   const mountComposable = () => {
     let state!: ReturnType<typeof useOnlineState>
@@ -35,6 +40,9 @@ describe('useOnlineState', () => {
     vi.spyOn(navigator, 'onLine', 'get').mockImplementation(
       () => isBrowserOnline,
     )
+    fetchMock.mockReset()
+    fetchMock.mockResolvedValue(new Response('{}'))
+    vi.stubGlobal('fetch', fetchMock)
     setLiveUpdatesConnected(true)
     document.head.innerHTML = ''
   })
@@ -46,6 +54,7 @@ describe('useOnlineState', () => {
     wrappers = []
     vi.useRealTimers()
     vi.restoreAllMocks()
+    vi.unstubAllGlobals()
   })
 
   it('should be online while the browser and the socket are', () => {
@@ -155,5 +164,89 @@ describe('useOnlineState', () => {
     const { renderedAt } = mountComposable()
 
     expect(renderedAt.value).toBeNull()
+  })
+
+  describe('a page that opened while the server is out of reach', () => {
+    const waitForProbe = async () => {
+      await vi.advanceTimersByTimeAsync(PROBE_DELAY)
+    }
+
+    it('should be offline when the socket never connects and the probe fails', async () => {
+      fetchMock.mockRejectedValue(new TypeError('Failed to fetch'))
+      setLiveUpdatesConnected(false)
+      const { isOffline } = mountComposable()
+      await vi.advanceTimersByTimeAsync(PROBE_DELAY - 1)
+      expect(fetchMock).not.toHaveBeenCalled()
+      expect(isOffline.value).toBe(false)
+
+      await vi.advanceTimersByTimeAsync(1)
+
+      expect(fetchMock).toHaveBeenCalledExactlyOnceWith(
+        'http://localhost:3000/api/types',
+        expect.objectContaining({ cache: 'no-store' }),
+      )
+      expect(isOffline.value).toBe(true)
+    })
+
+    it('should probe again while the page is offline', async () => {
+      fetchMock.mockRejectedValue(new TypeError('Failed to fetch'))
+      setLiveUpdatesConnected(false)
+      const { isOffline } = mountComposable()
+      await waitForProbe()
+
+      await vi.advanceTimersByTimeAsync(PROBE_RETRY_DELAY)
+      expect(fetchMock).toHaveBeenCalledTimes(2)
+
+      fetchMock.mockResolvedValue(new Response('{}'))
+      await vi.advanceTimersByTimeAsync(PROBE_RETRY_DELAY)
+
+      expect(fetchMock).toHaveBeenCalledTimes(3)
+      expect(isOffline.value).toBe(false)
+      expect(refreshNuxtData).toHaveBeenCalledOnce()
+      await vi.advanceTimersByTimeAsync(PROBE_RETRY_DELAY * 2)
+      expect(fetchMock).toHaveBeenCalledTimes(3)
+    })
+
+    // a proxy without websocket support answers, the page polls instead
+    it('should be online when the server answers with an error', async () => {
+      fetchMock.mockResolvedValue(new Response('', { status: 500 }))
+      setLiveUpdatesConnected(false)
+      const { isOffline } = mountComposable()
+
+      await waitForProbe()
+
+      expect(fetchMock).toHaveBeenCalledOnce()
+      expect(isOffline.value).toBe(false)
+      await vi.advanceTimersByTimeAsync(PROBE_RETRY_DELAY * 2)
+      expect(fetchMock).toHaveBeenCalledOnce()
+    })
+
+    it('should be online and refresh once when the socket opens later', async () => {
+      fetchMock.mockRejectedValue(new TypeError('Failed to fetch'))
+      setLiveUpdatesConnected(false)
+      const { isOffline } = mountComposable()
+      await waitForProbe()
+      expect(isOffline.value).toBe(true)
+
+      setLiveUpdatesConnected(true)
+      await nextTick()
+
+      expect(isOffline.value).toBe(false)
+      expect(refreshNuxtData).toHaveBeenCalledOnce()
+      await vi.advanceTimersByTimeAsync(PROBE_RETRY_DELAY * 2)
+      expect(fetchMock).toHaveBeenCalledOnce()
+    })
+
+    it('should not probe when the socket connects first', async () => {
+      setLiveUpdatesConnected(false)
+      mountComposable()
+      await vi.advanceTimersByTimeAsync(PROBE_DELAY - 1)
+      setLiveUpdatesConnected(true)
+      await nextTick()
+
+      await vi.advanceTimersByTimeAsync(PROBE_DELAY * 4)
+
+      expect(fetchMock).not.toHaveBeenCalled()
+    })
   })
 })

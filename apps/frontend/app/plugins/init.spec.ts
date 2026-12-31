@@ -2,9 +2,13 @@ import { describe, expect, it, vi } from 'vitest'
 import useApiCall from '~/composables/utils/useApiCall'
 import useUser from '~/composables/useUser'
 import { dropPushSubscription } from '~/composables/utils/useNotificationOptIn'
+import { forgetOfflineUserIfKnown } from '~/utils/offlineCache'
 import init from './init'
 
 vi.mock('~/composables/utils/useApiCall')
+vi.mock('~/utils/offlineCache', () => ({
+  forgetOfflineUserIfKnown: vi.fn(),
+}))
 vi.mock('~/composables/utils/useNotificationOptIn', () => ({
   dropPushSubscription: vi.fn(),
   forgetNotifications: vi.fn(),
@@ -32,5 +36,20 @@ describe('init plugin', () => {
     await init(useNuxtApp())
 
     expect(dropPushSubscription).not.toHaveBeenCalled()
+  })
+
+  // the server has no localStorage and no Cache API, so only the browser can clear the pages of an ended session
+  it('should clear the offline pages of a session that ended when nobody is logged in', async () => {
+    await init(useNuxtApp())
+
+    expect(forgetOfflineUserIfKnown).toHaveBeenCalledOnce()
+  })
+
+  it('should keep the offline pages of the user who is logged in', async () => {
+    useUser().user.value.isLoggedIn = true
+
+    await init(useNuxtApp())
+
+    expect(forgetOfflineUserIfKnown).not.toHaveBeenCalled()
   })
 })
