@@ -6,4 +6,5 @@ export const editablePages = [
   '/gaming/gameInformation',
   '/gaming/server',
   '/gaming/timetable',
+  '/gaming/tournaments',
 ]

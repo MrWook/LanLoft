@@ -12,6 +12,7 @@ const publicPages = [
   '/gaming/server',
   '/gaming/playing',
   '/gaming/timetable',
+  '/gaming/tournaments',
 ]
 
 test('home page renders the layout', async ({ page }) => {
@@ -33,6 +34,21 @@ test('sidebar navigates to the rules page', async ({ page }) => {
   await sidebar.getByText(de.menu.general.rules, { exact: true }).click()
 
   await expect(page).toHaveURL('/general/rules')
+})
+
+test('sidebar navigates to the tournaments page', async ({ page }) => {
+  await page.goto('/')
+  await waitForHydration(page)
+
+  await page
+    .getByTestId('layout-sidebar')
+    .getByText(de.menu.gaming.tournaments, { exact: true })
+    .click()
+
+  await expect(page).toHaveURL('/gaming/tournaments')
+  await expect(page.getByTestId('page-header-title')).toHaveText(
+    de.menu.gaming.tournaments,
+  )
 })
 
 for (const path of publicPages) {
