@@ -3,7 +3,7 @@
     v-if="isShown && balance !== null"
     nuxt
     to="/general/orders"
-    :aria-label="$t('pages.weekend.balance')"
+    :aria-label="`${$t('pages.weekend.balance')}: ${$n(balance / 100, 'currency')}`"
     :title="$t('pages.weekend.balance')"
     data-testid="header-balance"
   >

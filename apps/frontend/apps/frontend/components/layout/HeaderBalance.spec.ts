@@ -12,7 +12,7 @@ import HeaderBalance from './HeaderBalance.vue'
 
 vi.mock('~/composables/utils/useApiCall')
 
-// the chip is a router link, which has no href without a router
+// The chip is a router link, which has no href without a router.
 const renderWithRouter = () => {
   return renderComponent(HeaderBalance, {
     global: {
@@ -51,9 +51,20 @@ describe('HeaderBalance', () => {
     await flushPromises()
 
     const chip = screen.getByTestId('header-balance')
-    // the test's $n returns the format and the number
+    // The test's $n returns the format and the number.
     expect(chip).toHaveTextContent('currency 15.5')
     expect(chip).toHaveAttribute('href', '/general/orders')
+  })
+
+  it('should announce the amount with the label', async () => {
+    renderWithRouter()
+    await flushPromises()
+
+    expect(
+      screen.getByRole('link', {
+        name: 'pages.weekend.balance: currency 15.5',
+      }),
+    ).toBeInTheDocument()
   })
 
   it('should show nothing without a balance to show', async () => {
