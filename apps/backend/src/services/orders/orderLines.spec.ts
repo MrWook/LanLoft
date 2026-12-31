@@ -1,0 +1,400 @@
+import { describe, expect, it } from 'vitest'
+import {
+  OrderLineKind,
+  OrderStatus,
+} from '@repo/shared/src/api/general/orders/orderTypes'
+import type { RequestedOrderLine } from '@repo/shared/src/api/general/orders/placeOrder.schema'
+import { ErrorCodes } from '../../fastify/errors/customErrors'
+import OrderError from './OrderError'
+import {
+  type CatalogBundleRow,
+  type CatalogItemRow,
+  type StoredLine,
+  bundleAvailability,
+  itemTotals,
+  mergeLines,
+  priceOrder,
+  stockToReturn,
+} from './orderLines'
+
+const cola: CatalogItemRow = {
+  id: 1,
+  name: 'Cola',
+  price: 250,
+  stock: 5,
+  isActive: true,
+}
+const pizza: CatalogItemRow = {
+  id: 2,
+  name: 'Pizza',
+  price: 800,
+  stock: null,
+  isActive: true,
+}
+const chips: CatalogItemRow = {
+  id: 3,
+  name: 'Chips',
+  price: 150,
+  stock: 0,
+  isActive: false,
+}
+const items = [cola, pizza, chips]
+
+const menu: CatalogBundleRow = {
+  id: 10,
+  name: 'Menu',
+  price: 1000,
+  isActive: true,
+  contents: [
+    { itemId: 2, quantity: 1 },
+    { itemId: 1, quantity: 2 },
+  ],
+}
+const retired: CatalogBundleRow = {
+  id: 11,
+  name: 'Retired',
+  price: 500,
+  isActive: false,
+  contents: [{ itemId: 2, quantity: 1 }],
+}
+const chipsBundle: CatalogBundleRow = {
+  id: 12,
+  name: 'Snack',
+  price: 400,
+  isActive: true,
+  contents: [{ itemId: 3, quantity: 1 }],
+}
+const bundles = [menu, retired, chipsBundle]
+
+const item = (id: number, quantity: number): RequestedOrderLine => ({
+  kind: OrderLineKind.ITEM,
+  id,
+  quantity,
+})
+const bundle = (id: number, quantity: number): RequestedOrderLine => ({
+  kind: OrderLineKind.BUNDLE,
+  id,
+  quantity,
+})
+
+// The code an OrderError carries, so a spec tells the refusals apart
+const codeOfRefusal = (place: () => unknown) => {
+  try {
+    place()
+  } catch (error) {
+    if (error instanceof OrderError) {
+      return error.code
+    }
+
+    throw error
+  }
+
+  return undefined
+}
+
+describe('mergeLines', () => {
+  it('sums the quantities of the same kind and id, in the order first seen', () => {
+    expect(mergeLines([item(1, 2), bundle(10, 1), item(1, 1)])).toEqual([
+      item(1, 3),
+      bundle(10, 1),
+    ])
+  })
+
+  it('keeps an item and a bundle of the same id apart', () => {
+    expect(mergeLines([item(10, 1), bundle(10, 1)])).toEqual([
+      item(10, 1),
+      bundle(10, 1),
+    ])
+  })
+
+  it('does not change the lines it is given', () => {
+    const lines = [item(1, 2), item(1, 1)]
+
+    mergeLines(lines)
+
+    expect(lines).toEqual([item(1, 2), item(1, 1)])
+  })
+})
+
+describe('priceOrder', () => {
+  it('prices the lines and counts the demand per item', () => {
+    const priced = priceOrder([item(1, 2), bundle(10, 1)], items, bundles)
+
+    expect(priced.lines).toEqual([
+      {
+        itemId: 1,
+        itemGroupId: null,
+        name: 'Cola',
+        price: 250,
+        quantity: 2,
+        contents: null,
+      },
+      {
+        itemId: null,
+        itemGroupId: 10,
+        name: 'Menu',
+        price: 1000,
+        quantity: 1,
+        contents: [
+          { itemId: 2, name: 'Pizza', quantity: 1 },
+          { itemId: 1, name: 'Cola', quantity: 2 },
+        ],
+      },
+    ])
+    expect(priced.demand).toEqual(
+      new Map([
+        [1, 4],
+        [2, 1],
+      ]),
+    )
+  })
+
+  it('merges the lines of the same item before it prices them', () => {
+    const priced = priceOrder([item(2, 1), item(2, 2)], items, bundles)
+
+    expect(priced.lines).toHaveLength(1)
+    expect(priced.lines[0].quantity).toBe(3)
+  })
+
+  it.each([
+    ['an inactive item', item(3, 1)],
+    ['an item that does not exist', item(99, 1)],
+    ['a bundle that does not exist', bundle(99, 1)],
+    ['an inactive bundle', bundle(11, 1)],
+  ])('refuses %s as unavailable', (_name, line) => {
+    expect(codeOfRefusal(() => priceOrder([line], items, bundles))).toBe(
+      ErrorCodes.orderItemUnavailable,
+    )
+  })
+
+  it('refuses an unavailable line even when another line is out of stock', () => {
+    expect(
+      codeOfRefusal(() =>
+        priceOrder([item(1, 6), item(99, 1)], items, bundles),
+      ),
+    ).toBe(ErrorCodes.orderItemUnavailable)
+  })
+
+  it.each([
+    ['more of an item than its stock', [item(1, 6)]],
+    [
+      'an item and bundles that together pass its stock',
+      [item(1, 2), bundle(10, 2)],
+    ],
+  ])('refuses %s as out of stock', (_name, lines) => {
+    expect(codeOfRefusal(() => priceOrder(lines, items, bundles))).toBe(
+      ErrorCodes.orderOutOfStock,
+    )
+  })
+
+  it('accepts a demand that equals the stock', () => {
+    const priced = priceOrder([item(1, 1), bundle(10, 2)], items, bundles)
+
+    expect(priced.demand.get(1)).toBe(5)
+  })
+
+  it('counts the lines of one item merged against its stock', () => {
+    expect(
+      codeOfRefusal(() => priceOrder([item(1, 3), item(1, 3)], items, bundles)),
+    ).toBe(ErrorCodes.orderOutOfStock)
+  })
+
+  it('does not limit an item without a stock', () => {
+    const priced = priceOrder(
+      [item(2, 20), item(2, 20), item(2, 20)],
+      items,
+      bundles,
+    )
+
+    expect(priced.demand.get(2)).toBe(60)
+  })
+
+  it('refuses a bundle holding an inactive item that is sold out as out of stock', () => {
+    expect(
+      codeOfRefusal(() => priceOrder([bundle(12, 1)], items, bundles)),
+    ).toBe(ErrorCodes.orderOutOfStock)
+  })
+
+  it('does not refuse a bundle for an inactive item that has stock to give', () => {
+    const switchedOff = { ...pizza, isActive: false }
+
+    const priced = priceOrder([bundle(10, 1)], [cola, switchedOff], bundles)
+
+    expect(priced.lines[0].contents).toEqual([
+      { itemId: 2, name: 'Pizza', quantity: 1 },
+      { itemId: 1, name: 'Cola', quantity: 2 },
+    ])
+  })
+
+  it('refuses a bundle holding an item the rows do not hold as unavailable', () => {
+    expect(
+      codeOfRefusal(() => priceOrder([bundle(10, 1)], [cola], bundles)),
+    ).toBe(ErrorCodes.orderItemUnavailable)
+  })
+})
+
+describe('stockToReturn', () => {
+  it('gives back direct lines by item and bundle lines through their contents', () => {
+    const lines: StoredLine[] = [
+      { itemId: 1, name: 'Cola', quantity: 2, contents: null },
+      {
+        itemId: null,
+        name: 'Menu',
+        quantity: 3,
+        contents: [
+          { itemId: 2, name: 'Pizza', quantity: 1 },
+          { itemId: 1, name: 'Cola', quantity: 2 },
+        ],
+      },
+      { itemId: null, name: 'Mate', quantity: 4, contents: null },
+    ]
+
+    expect(stockToReturn(lines)).toEqual(
+      new Map([
+        [1, 8],
+        [2, 3],
+      ]),
+    )
+  })
+
+  it('is empty for no lines', () => {
+    expect(stockToReturn([])).toEqual(new Map())
+  })
+})
+
+describe('bundleAvailability', () => {
+  it('is the least number of bundles the limited items allow', () => {
+    expect(
+      bundleAvailability([
+        { quantity: 2, stock: 5 },
+        { quantity: 1, stock: null },
+      ]),
+    ).toBe(2)
+    expect(
+      bundleAvailability([
+        { quantity: 2, stock: 5 },
+        { quantity: 3, stock: 3 },
+      ]),
+    ).toBe(1)
+  })
+
+  it('is null when every item is unlimited', () => {
+    expect(
+      bundleAvailability([
+        { quantity: 2, stock: null },
+        { quantity: 1, stock: null },
+      ]),
+    ).toBeNull()
+  })
+
+  it('is 0 when an item is sold out', () => {
+    expect(
+      bundleAvailability([
+        { quantity: 1, stock: 0 },
+        { quantity: 1, stock: null },
+      ]),
+    ).toBe(0)
+  })
+})
+
+describe('itemTotals', () => {
+  const menuContents = [
+    { itemId: 2, name: 'Pizza', quantity: 1 },
+    { itemId: 1, name: 'Cola', quantity: 2 },
+  ]
+
+  it('counts a bundle as its contents and ignores the rejected and canceled lines', () => {
+    const totals = itemTotals([
+      {
+        itemId: 1,
+        name: 'Cola',
+        quantity: 2,
+        contents: null,
+        status: OrderStatus.ORDERED,
+      },
+      {
+        itemId: null,
+        name: 'Menu',
+        quantity: 1,
+        contents: menuContents,
+        status: OrderStatus.READY,
+      },
+      {
+        itemId: 1,
+        name: 'Cola',
+        quantity: 5,
+        contents: null,
+        status: OrderStatus.CANCELED,
+      },
+      {
+        itemId: 1,
+        name: 'Cola',
+        quantity: 7,
+        contents: null,
+        status: OrderStatus.REJECTED,
+      },
+    ])
+
+    expect(totals).toEqual([
+      { itemId: 1, name: 'Cola', ordered: 2, ready: 2, done: 0 },
+      { itemId: 2, name: 'Pizza', ordered: 0, ready: 1, done: 0 },
+    ])
+  })
+
+  it('counts the done lines', () => {
+    const totals = itemTotals([
+      {
+        itemId: 2,
+        name: 'Pizza',
+        quantity: 3,
+        contents: null,
+        status: OrderStatus.DONE,
+      },
+    ])
+
+    expect(totals).toEqual([
+      { itemId: 2, name: 'Pizza', ordered: 0, ready: 0, done: 3 },
+    ])
+  })
+
+  it('groups a line without an item by its name', () => {
+    const totals = itemTotals([
+      {
+        itemId: null,
+        name: 'Mate',
+        quantity: 2,
+        contents: null,
+        status: OrderStatus.ORDERED,
+      },
+      {
+        itemId: null,
+        name: 'Mate',
+        quantity: 1,
+        contents: null,
+        status: OrderStatus.DONE,
+      },
+    ])
+
+    expect(totals).toEqual([
+      { itemId: null, name: 'Mate', ordered: 2, ready: 0, done: 1 },
+    ])
+  })
+
+  it('sorts the totals by name', () => {
+    const totals = itemTotals(
+      ['Pizza', 'Cola', 'Mate'].map((name, index) => ({
+        itemId: index + 1,
+        name,
+        quantity: 1,
+        contents: null,
+        status: OrderStatus.ORDERED,
+      })),
+    )
+
+    expect(totals.map((total) => total.name)).toEqual(['Cola', 'Mate', 'Pizza'])
+  })
+
+  it('is empty for no lines', () => {
+    expect(itemTotals([])).toEqual([])
+  })
+})

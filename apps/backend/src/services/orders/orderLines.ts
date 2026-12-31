@@ -1,0 +1,227 @@
+import {
+  OrderLineKind,
+  OrderStatus,
+} from '@repo/shared/src/api/general/orders/orderTypes'
+import type { OrderLineContent } from '@repo/shared/src/api/general/orders/orderCatalog.schema'
+import type { RequestedOrderLine } from '@repo/shared/src/api/general/orders/placeOrder.schema'
+import type { ItemTotal } from '@repo/shared/src/api/admin/orders/orderReport.schema'
+import { ErrorCodes } from '../../fastify/errors/customErrors'
+import OrderError from './OrderError'
+
+export interface CatalogItemRow {
+  id: number
+  name: string
+  price: number
+  // null: unlimited
+  stock: number | null
+  isActive: boolean
+}
+
+export interface CatalogBundleRow {
+  id: number
+  name: string
+  price: number
+  isActive: boolean
+  contents: { itemId: number; quantity: number }[]
+}
+
+// An order line as it is stored: the name and the price are the ones of the day it was placed. A direct line has an
+// itemId, a bundle line an itemGroupId and the contents the bundle held.
+export interface PricedLine {
+  itemId: number | null
+  itemGroupId: number | null
+  name: string
+  price: number
+  quantity: number
+  contents: OrderLineContent[] | null
+}
+
+// What the stock and the report need of a stored line. The itemId is null for a bundle line and for a line whose item
+// was deleted since.
+export interface StoredLine {
+  itemId: number | null
+  name: string
+  quantity: number
+  contents: OrderLineContent[] | null
+}
+
+const addTo = (map: Map<number, number>, itemId: number, quantity: number) => {
+  map.set(itemId, (map.get(itemId) ?? 0) + quantity)
+}
+
+// The same item or bundle twice in a cart is one line, in the order it was first seen
+export const mergeLines = (
+  lines: RequestedOrderLine[],
+): RequestedOrderLine[] => {
+  const merged = new Map<string, RequestedOrderLine>()
+
+  for (const line of lines) {
+    const key = `${line.kind}:${line.id}`
+    const known = merged.get(key)
+
+    if (known) {
+      known.quantity += line.quantity
+    } else {
+      merged.set(key, { ...line })
+    }
+  }
+
+  return [...merged.values()]
+}
+
+// Prices the cart from the catalog rows: the price, the name and the contents come from the rows, never from the
+// request. `items` holds every item of the bundles too, active or not: a switched-off item does not refuse a bundle
+// that holds it, only its stock does. The demand is how many of each item the order takes from the stock.
+export const priceOrder = (
+  lines: RequestedOrderLine[],
+  items: CatalogItemRow[],
+  bundles: CatalogBundleRow[],
+): { lines: PricedLine[]; demand: Map<number, number> } => {
+  const itemsById = new Map(items.map((item) => [item.id, item]))
+  const bundlesById = new Map(bundles.map((bundle) => [bundle.id, bundle]))
+  const priced: PricedLine[] = []
+  const demand = new Map<number, number>()
+
+  for (const line of mergeLines(lines)) {
+    if (line.kind === OrderLineKind.ITEM) {
+      const item = itemsById.get(line.id)
+
+      if (!item?.isActive) {
+        throw new OrderError(ErrorCodes.orderItemUnavailable)
+      }
+
+      priced.push({
+        itemId: item.id,
+        itemGroupId: null,
+        name: item.name,
+        price: item.price,
+        quantity: line.quantity,
+        contents: null,
+      })
+      addTo(demand, item.id, line.quantity)
+    } else {
+      const bundle = bundlesById.get(line.id)
+
+      if (!bundle?.isActive) {
+        throw new OrderError(ErrorCodes.orderItemUnavailable)
+      }
+
+      const contents = bundle.contents.map((content) => {
+        const item = itemsById.get(content.itemId)
+
+        if (!item) {
+          throw new OrderError(ErrorCodes.orderItemUnavailable)
+        }
+
+        addTo(demand, item.id, line.quantity * content.quantity)
+
+        return { itemId: item.id, name: item.name, quantity: content.quantity }
+      })
+
+      priced.push({
+        itemId: null,
+        itemGroupId: bundle.id,
+        name: bundle.name,
+        price: bundle.price,
+        quantity: line.quantity,
+        contents,
+      })
+    }
+  }
+
+  // Checked after every line is known, so a line that is not available is refused before a stock that runs out
+  for (const [itemId, quantity] of demand) {
+    const stock = itemsById.get(itemId)?.stock
+
+    if (stock !== null && stock !== undefined && quantity > stock) {
+      throw new OrderError(ErrorCodes.orderOutOfStock)
+    }
+  }
+
+  return { lines: priced, demand }
+}
+
+// What a canceled order gives back to the stock, per item: the direct lines and the contents of the bundle lines
+export const stockToReturn = (lines: StoredLine[]): Map<number, number> => {
+  const returned = new Map<number, number>()
+
+  for (const line of lines) {
+    if (line.contents) {
+      for (const content of line.contents) {
+        addTo(returned, content.itemId, content.quantity * line.quantity)
+      }
+    } else if (line.itemId !== null) {
+      addTo(returned, line.itemId, line.quantity)
+    }
+  }
+
+  return returned
+}
+
+// How many bundles the stock of its items allows, null when none of them is limited
+export const bundleAvailability = (
+  contents: { quantity: number; stock: number | null }[],
+): number | null => {
+  let available: number | null = null
+
+  for (const { quantity, stock } of contents) {
+    if (stock !== null) {
+      const bundles = Math.floor(stock / quantity)
+
+      available = available === null ? bundles : Math.min(available, bundles)
+    }
+  }
+
+  return available
+}
+
+// How many of each item the orders hold that are still ordered, ready or done, from the snapshots of the lines. A line
+// whose item was deleted since (itemId null) is grouped by its name. Sorted by name, compared as German text so the
+// order does not depend on the locale of the server.
+export const itemTotals = (
+  lines: (StoredLine & { status: OrderStatus })[],
+): ItemTotal[] => {
+  const totals = new Map<string, ItemTotal>()
+
+  const count = (
+    itemId: number | null,
+    name: string,
+    quantity: number,
+    status: OrderStatus.ORDERED | OrderStatus.READY | OrderStatus.DONE,
+  ) => {
+    const key = itemId === null ? `name:${name}` : `item:${itemId}`
+    let total = totals.get(key)
+
+    if (!total) {
+      total = { itemId, name, ordered: 0, ready: 0, done: 0 }
+      totals.set(key, total)
+    }
+
+    total[status] += quantity
+  }
+
+  for (const line of lines) {
+    if (
+      line.status !== OrderStatus.ORDERED &&
+      line.status !== OrderStatus.READY &&
+      line.status !== OrderStatus.DONE
+    ) {
+      continue
+    }
+
+    if (line.contents) {
+      for (const content of line.contents) {
+        count(
+          content.itemId,
+          content.name,
+          content.quantity * line.quantity,
+          line.status,
+        )
+      }
+    } else {
+      count(line.itemId, line.name, line.quantity, line.status)
+    }
+  }
+
+  return [...totals.values()].sort((a, b) => a.name.localeCompare(b.name, 'de'))
+}
