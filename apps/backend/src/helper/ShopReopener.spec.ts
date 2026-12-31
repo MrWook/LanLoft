@@ -119,6 +119,36 @@ describe('ShopReopener', () => {
     )
   })
 
+  it('does not notify at a window start that adjoins the previous window', async () => {
+    const { notify, reopener } = setup({
+      shopOpeningHours: '12:30-13:00,13:00-14:00',
+    })
+    await reopener.start()
+
+    await vi.advanceTimersByTimeAsync(minutes(90))
+    await reopener.stop()
+
+    expect(notify).toHaveBeenCalledExactlyOnceWith(
+      [4, 5],
+      NotificationKey.SHOP_REOPENED,
+    )
+  })
+
+  it('does not notify at midnight between two adjoining windows', async () => {
+    const { notify, reopener } = setup({
+      shopOpeningHours: '18:00-00:00,00:00-02:00',
+    })
+    await reopener.start()
+
+    await vi.advanceTimersByTimeAsync(minutes(12 * 60 + 30))
+    await reopener.stop()
+
+    expect(notify).toHaveBeenCalledExactlyOnceWith(
+      [4, 5],
+      NotificationKey.SHOP_REOPENED,
+    )
+  })
+
   it('does not notify at a window start while the switch is on', async () => {
     const { notify, reopener } = setup({
       shopOpeningHours: '12:30-14:00',

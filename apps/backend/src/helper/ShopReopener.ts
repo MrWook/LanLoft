@@ -99,7 +99,15 @@ export default class ShopReopener {
         settings.timeZone,
       )
       if (start !== null && start.getTime() <= now.getTime()) {
-        await this.announceReopening(start, now)
+        // A window that starts where another ends (10:00-14:00,14:00-18:00) never closed the shop, so nothing reopens
+        const wasOpen = isShopOpen(
+          settings,
+          new Date(start.getTime() - 1),
+          settings.timeZone,
+        )
+        if (!wasOpen) {
+          await this.announceReopening(start, now)
+        }
       }
     } catch (error) {
       log?.error({ err: error }, 'Reopening the shop failed')
