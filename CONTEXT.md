@@ -240,6 +240,10 @@ An attendee's purchase of Items and/or Item groups, tracked through a status lif
 **Order item**:
 A single line (an Item or Item group, with quantity and price) within an Order; a snapshot that keeps its name, price and contents when the catalog changes.
 
+**Discount**:
+A lower price for everyone on chosen Items, Item groups or Item tags, a share off or a fixed price, between a start and an end and optionally only in a daily window; an Order item keeps the list price next to the price charged.
+_Avoid_: Promotion, coupon (a sale is one at the counter)
+
 **Payment method**:
 How an Order is paid: manual (cash or whatever the counter takes) or balance.
 

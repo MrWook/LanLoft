@@ -67,6 +67,8 @@ it. The **Menu** tab of the [settings](./settings#menu-selection) switches off e
   shopping list.
 - **[Balances and cards](./orders#balances-and-cards):** prepaid balances on a card or wristband (NFC, or any ID typed in), topped up and paid out
   at the counter.
+- **[Discounts](./orders#discounts):** a share off or a fixed price for items, bundles or tags, for a time range or
+  the same hours every day, with a ready announcement.
 - **[Report](./orders#the-report):** what sold, the revenue and the open balances.
 
 ## Organisation

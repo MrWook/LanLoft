@@ -100,8 +100,32 @@ An account with money left can't be deleted, and the [archive](./after-the-party
 balances. Pay everyone out at the end of the party.
 :::
 
+## Discounts
+
+The **Discounts** tab lowers prices for everyone for a while, e.g. a happy hour on drinks or a pizza night. Add a
+discount with a **Name**, which attendees read, and a **Type**:
+
+- **Percent off** takes a share off the price, e.g. 20 %.
+- **Fixed price** sets the price, e.g. a bundle for 6,50 €.
+
+It runs from **Starts** to **Ends**. Fill in **Daily from** and **Daily until** as well to limit it to the same
+hours every day, e.g. 22:00 to 23:00; a window past midnight works too. Under **Items**, **Bundles** and **Tags**
+choose what it applies to, e.g. the tag caffeine for every energy drink. Switch off **Active** to pause it. When two
+discounts apply to an item at once, the lower price wins.
+
+In the shop, in the cart and at the counter a discounted item shows its usual price struck out and the discount's
+name. The prices change by themselves when a discount starts or ends, without a reload. When the price changed after
+an attendee loaded the page, the order is refused: the shop loads the prices again, keeps the cart, and the attendee
+checks the total and orders again.
+
+**Announce** (the megaphone) next to a discount opens a new
+[announcement](./announcements-screen#send-an-announcement) with the text filled in, e.g. "Happy hour: Cola −20 % until
+23:00". Change it if you like and choose who gets it.
+
 ## The report
 
 The **Report** tab shows what sold, the revenue and the balances: what attendees still have and what is still owed.
+The **Discount given** column says how much the discounts took off per payment method, and a section per discount
+lists how many units sold at a lower price and how much that gave away.
 
 ![The report](../../e2e/visual/__screenshots__/darwin/pages/admin-orders-report.png)
