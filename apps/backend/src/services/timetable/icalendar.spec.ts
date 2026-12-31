@@ -55,6 +55,28 @@ describe('toICalendar', () => {
     expect(build('x', 'Bring a pen')).toContain('DESCRIPTION:Bring a pen\r\n')
   })
 
+  it('omits DTEND for an event without an end', () => {
+    const ics = toICalendar(
+      {
+        name: 'Party',
+        events: [
+          {
+            uid: 'tournament-3-1@lan.example',
+            title: 'LAN Cup',
+            details: null,
+            start: new Date('2026-11-21T18:00:00Z'),
+            end: null,
+            lastModified: new Date('2026-11-20T09:00:00Z'),
+          },
+        ],
+      },
+      now,
+    )
+
+    expect(ics).toContain('DTSTART:20261121T180000Z\r\nSUMMARY:LAN Cup\r\n')
+    expect(ics).not.toContain('DTEND')
+  })
+
   it('folds without splitting a multi-byte character', () => {
     const title = 'ü'.repeat(80)
     const ics = build(title)

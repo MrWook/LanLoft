@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, screen, waitFor } from '@testing-library/vue'
 import { defineComponent } from 'vue'
-import type { TimetableEntry } from '@repo/shared/src/api/gaming/timetable/listTimetable.schema'
+import type { TimetableActivity } from '@repo/shared/src/api/gaming/timetable/listTimetable.schema'
 import type { AnnouncementEntry } from '@repo/shared/src/api/general/announcements/listAnnouncements.schema'
 import type {
   ListPollsPayloadSchema,
@@ -42,14 +42,16 @@ vi.mock('~/utils/playChime', () => ({
 
 const now = new Date('2019-11-22T13:00:00.000Z')
 
-const running: TimetableEntry = {
+const running: TimetableActivity = {
+  kind: 'entry',
   id: 1,
   title: 'CS2 Tournament',
   details: '',
   start: '2019-11-22T10:00:00.000Z',
   end: '2019-11-22T15:00:00.000Z',
 }
-const upcoming: TimetableEntry = {
+const upcoming: TimetableActivity = {
+  kind: 'entry',
   id: 2,
   title: 'Quake Duel',
   details: '',
@@ -120,7 +122,7 @@ const dutyCalls = () =>
     .mock.calls.filter(([url]) => url === '/general/duty/now').length
 
 interface Data {
-  timetable: TimetableEntry[]
+  timetable: TimetableActivity[]
   announcements: AnnouncementEntry[]
   tournaments: CurrentTournamentsPayloadSchema
   playing: GamesListPayloadSchema

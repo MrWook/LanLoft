@@ -63,6 +63,12 @@ export interface TournamentListRow extends TournamentsTable {
 export const isNotDraft = () =>
   ne(tournamentsTable.status, TournamentStatus.DRAFT)
 
+// The fields of a tournament that the timetable and its ics feed show
+export type TimetableTournamentRow = Pick<
+  TournamentsTable,
+  'id' | 'name' | 'startsAt' | 'status' | 'gameName' | 'updatedAt'
+>
+
 class TournamentRepository {
   constructor(protected db: MySql2Database) {
     this.db = db
@@ -84,6 +90,24 @@ class TournamentRepository {
       )
       .where(includeDrafts ? undefined : isNotDraft())
       .groupBy(tournamentsTable.id, gamesTable.etiId)
+      .orderBy(asc(tournamentsTable.startsAt), asc(tournamentsTable.id))
+      .execute()
+  }
+
+  // The tournaments the timetable lists: every one but the drafts, a finished one included, so the timetable keeps
+  // what took place
+  async listForTimetable(): Promise<TimetableTournamentRow[]> {
+    return await this.db
+      .select({
+        id: tournamentsTable.id,
+        name: tournamentsTable.name,
+        startsAt: tournamentsTable.startsAt,
+        status: tournamentsTable.status,
+        gameName: tournamentsTable.gameName,
+        updatedAt: tournamentsTable.updatedAt,
+      })
+      .from(tournamentsTable)
+      .where(isNotDraft())
       .orderBy(asc(tournamentsTable.startsAt), asc(tournamentsTable.id))
       .execute()
   }

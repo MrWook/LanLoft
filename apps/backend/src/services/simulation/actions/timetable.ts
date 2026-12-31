@@ -1,5 +1,8 @@
 import { addMinutes } from 'date-fns'
-import type { ListTimetablePayloadSchema } from '@repo/shared/src/api/gaming/timetable/listTimetable.schema'
+import {
+  isTimetableActivity,
+  type ListTimetablePayloadSchema,
+} from '@repo/shared/src/api/gaming/timetable/listTimetable.schema'
 import type { CreateTimetablePayloadSchema } from '@repo/shared/src/api/gaming/timetable/createTimetable.schema'
 import {
   isSuccess,
@@ -47,7 +50,9 @@ const timetable: SimulationAction = {
     }
 
     const now = new Date()
+    // The list also holds the starts of the tournaments, which the simulation does not plan
     const own = (list.data as ListTimetablePayloadSchema)
+      .filter(isTimetableActivity)
       .filter(
         (entry) =>
           SIM_TIMETABLE_TITLES.includes(entry.title) &&

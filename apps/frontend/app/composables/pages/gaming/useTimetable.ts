@@ -1,10 +1,14 @@
 import useApiCall from '~/composables/utils/useApiCall'
 import usePermissions from '~/composables/usePermissions'
-import type {
-  ListTimetablePayloadSchema,
-  TimetableEntry,
+import {
+  isTimetableActivity,
+  type ListTimetablePayloadSchema,
+  type TimetableActivity,
 } from '@repo/shared/src/api/gaming/timetable/listTimetable.schema'
-import type { CreateTimetablePayloadSchema } from '@repo/shared/src/api/gaming/timetable/createTimetable.schema'
+import type {
+  CreateTimetableBodySchema,
+  CreateTimetablePayloadSchema,
+} from '@repo/shared/src/api/gaming/timetable/createTimetable.schema'
 import type {
   EditTimetableBodySchema,
   EditTimetablePayloadSchema,
@@ -15,11 +19,16 @@ import type { RemoveTimetableParamsSchema } from '@repo/shared/src/api/gaming/ti
 export default function useTimetable() {
   const apiBasePath = '/gaming/timetable'
 
-  const apiList = async () => {
-    return await useApiCall<ListTimetablePayloadSchema>(apiBasePath, {})
+  // The list also holds the starts of the tournaments, which the pages don't show yet, so they get the entries only
+  const apiList = async (): Promise<TimetableActivity[] | null> => {
+    const payload = await useApiCall<ListTimetablePayloadSchema>(
+      apiBasePath,
+      {},
+    )
+    return payload ? payload.filter(isTimetableActivity) : null
   }
 
-  const apiCreate = async (body: Omit<TimetableEntry, 'id'>) => {
+  const apiCreate = async (body: CreateTimetableBodySchema) => {
     return await useApiCall<CreateTimetablePayloadSchema>(apiBasePath, {
       method: 'post',
       body,

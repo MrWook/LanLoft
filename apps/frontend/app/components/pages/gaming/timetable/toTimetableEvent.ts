@@ -1,5 +1,5 @@
 import { isAfter, isBefore } from 'date-fns'
-import type { TimetableEntry } from '@repo/shared/src/api/gaming/timetable/listTimetable.schema'
+import type { TimetableActivity } from '@repo/shared/src/api/gaming/timetable/listTimetable.schema'
 import type { TimetableEvent } from '~/components/pages/gaming/timetable/formTimetable/formTimetable.props'
 import timetableEventColors, {
   type TimetableEventStatus,
@@ -39,7 +39,7 @@ export const withTimetableEventStatus = (
 
 // An entry of the api as the timetable shows it, with its status as of now
 const toTimetableEvent = (
-  entry: TimetableEntry,
+  entry: TimetableActivity,
   { editable, deletable }: Permissions,
   now = new Date(),
 ): TimetableEvent => {

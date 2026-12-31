@@ -92,3 +92,17 @@ describe('custom panels in the screenPanels setting', () => {
     expect(customPanelId('custom:12')).toBe(12)
   })
 })
+
+describe('timetableShowTournaments', () => {
+  const isAccepted = (timetableShowTournaments: string) =>
+    Value.Check(editableSettingsTypebox, { timetableShowTournaments })
+
+  it('accepts the flag', () => {
+    expect(isAccepted('true')).toBe(true)
+    expect(isAccepted('false')).toBe(true)
+  })
+
+  it('refuses anything else', () => {
+    expect(isAccepted('yes')).toBe(false)
+  })
+})

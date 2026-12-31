@@ -104,7 +104,8 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
               })
             }
 
-            return fields
+            // The ics feed tells a calendar client by it that the start or the name changed
+            return { ...fields, updatedAt: new Date() }
           },
         )
       } catch (error) {

@@ -37,10 +37,12 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         'tournamentCreate',
       )
 
+      const now = new Date()
       return await tournamentRepository.create({
         ...fields,
         status: TournamentStatus.DRAFT,
-        createdAt: new Date(),
+        createdAt: now,
+        updatedAt: now,
       })
     },
   )

@@ -39,13 +39,13 @@
 </template>
 
 <script lang="ts" setup>
-import type { TimetableEntry } from '@repo/shared/src/api/gaming/timetable/listTimetable.schema'
+import type { TimetableActivity } from '@repo/shared/src/api/gaming/timetable/listTimetable.schema'
 import useTimeZone from '~/composables/useTimeZone'
 import formatScreenTimeRange from '~/utils/formatScreenTimeRange'
 
 interface Props {
-  running: TimetableEntry[]
-  next: TimetableEntry | null
+  running: TimetableActivity[]
+  next: TimetableActivity | null
   // the screen's clock, a time of another day gets its day
   now: Date
 }
@@ -60,7 +60,7 @@ const hidden = computed(() => props.running.length - shown.value.length)
 const { inTimeZone } = useTimeZone()
 const { d } = useI18n()
 // with the day when it is not today's, e.g. a night that runs past midnight or a "next" of tomorrow morning
-const timeRange = (entry: TimetableEntry) =>
+const timeRange = (entry: TimetableActivity) =>
   formatScreenTimeRange({
     start: entry.start,
     end: entry.end,

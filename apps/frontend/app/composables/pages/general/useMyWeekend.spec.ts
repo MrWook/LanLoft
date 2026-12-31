@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, Suspense, type Ref } from 'vue'
 import { flushPromises } from '@vue/test-utils'
 import { render } from '@testing-library/vue'
-import type { TimetableEntry } from '@repo/shared/src/api/gaming/timetable/listTimetable.schema'
+import type { TimetableActivity } from '@repo/shared/src/api/gaming/timetable/listTimetable.schema'
 import type { TournamentMatchSummary } from '@repo/shared/src/api/gaming/tournaments/currentTournaments.schema'
 import {
   TournamentMatchStage,
@@ -51,7 +51,8 @@ const match: TournamentMatchSummary = {
   teams: [],
 }
 
-const entry: TimetableEntry = {
+const entry: TimetableActivity = {
+  kind: 'entry',
   id: 3,
   title: 'Dinner',
   details: '',

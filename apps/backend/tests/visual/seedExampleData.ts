@@ -993,6 +993,7 @@ const seedTournaments = async (
       exampleTournaments.map(({ teams: _teams, ...tournament }) => ({
         ...tournament,
         status: TournamentStatus.REGISTRATION,
+        updatedAt: tournament.createdAt,
       })),
     )
     .execute()

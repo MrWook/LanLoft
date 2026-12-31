@@ -76,7 +76,7 @@ import DialogTimetableEvent from '~/components/pages/gaming/timetable/DialogTime
 import useTimetable from '~/composables/pages/gaming/useTimetable'
 import useConfirmationDialog from '~/composables/utils/useConfirmationDialog'
 import useEditAddDialog from '~/composables/utils/useEditAddDialog'
-import type { TimetableEntry } from '@repo/shared/src/api/gaming/timetable/listTimetable.schema'
+import type { TimetableActivity } from '@repo/shared/src/api/gaming/timetable/listTimetable.schema'
 import pollInterval from '~/utils/pollInterval'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import useHighlight from '~/composables/utils/useHighlight'
@@ -90,7 +90,9 @@ useHead({
 const $timetable = useTimetable()
 
 const events = ref<TimetableEvent[]>([])
-const parseBackendEventToCalendar = (entry: TimetableEntry): TimetableEvent => {
+const parseBackendEventToCalendar = (
+  entry: TimetableActivity,
+): TimetableEvent => {
   return toTimetableEvent(entry, {
     editable: $timetable.isAllowedToUpdate.value,
     deletable: $timetable.isAllowedToDelete.value,
@@ -148,13 +150,13 @@ const onRemind = async (event: TimetableEvent) => {
 }
 
 const { openEditAddDialog, openAdd, isDialogEditAddOpen, editData } =
-  useEditAddDialog<TimetableEntry>()
+  useEditAddDialog<TimetableActivity>()
 
-const onAdded = (newEvent: TimetableEntry) => {
+const onAdded = (newEvent: TimetableActivity) => {
   events.value.push(parseBackendEventToCalendar(newEvent))
 }
 
-const onEdited = (event: TimetableEntry) => {
+const onEdited = (event: TimetableActivity) => {
   const foundEventIndex = events.value.findIndex((entry) => {
     return entry.id === event.id
   })
@@ -165,6 +167,7 @@ const onEdited = (event: TimetableEntry) => {
 }
 const onEditEvent = (event: TimetableEvent) => {
   editData.value = {
+    kind: 'entry',
     id: event.id,
     title: event.title,
     details: event.content,

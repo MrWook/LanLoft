@@ -93,6 +93,7 @@ describe('POST /gaming/tournaments', () => {
       rules: 'Be nice',
       settings: { bestOf: 3 },
       createdAt: new Date('2019-11-22T13:00:00.000Z'),
+      updatedAt: new Date('2019-11-22T13:00:00.000Z'),
     })
   })
 

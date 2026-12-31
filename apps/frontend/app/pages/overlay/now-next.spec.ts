@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { screen } from '@testing-library/vue'
-import type { TimetableEntry } from '@repo/shared/src/api/gaming/timetable/listTimetable.schema'
+import type { TimetableActivity } from '@repo/shared/src/api/gaming/timetable/listTimetable.schema'
 import { renderAsyncComponent } from '~~/tests/utils/renderComponent'
 import useApiCall from '~/composables/utils/useApiCall'
 import NowNextPage from './now-next.vue'
@@ -15,7 +15,7 @@ const entry = (
   title: string,
   start: string,
   end: string,
-): TimetableEntry => ({ id, title, details: '', start, end })
+): TimetableActivity => ({ kind: 'entry', id, title, details: '', start, end })
 
 const cs2 = entry(
   1,

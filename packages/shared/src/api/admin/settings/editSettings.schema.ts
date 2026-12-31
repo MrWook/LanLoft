@@ -95,6 +95,8 @@ export const editableSettingsTypebox = Type.Object(
     screenQrCorner: Type.Optional(flagTypebox),
     // whether a team of a tournament and a game search get a chat group of their members
     chatFeatureGroups: Type.Optional(flagTypebox),
+    // whether the timetable lists the starts of the tournaments next to its own entries
+    timetableShowTournaments: Type.Optional(flagTypebox),
     // the id of the read-only chat room that announcements to everyone are posted into, empty for none; the route
     // refuses a room that doesn't exist or is not read-only
     announcementsChatRoomId: Type.Optional(

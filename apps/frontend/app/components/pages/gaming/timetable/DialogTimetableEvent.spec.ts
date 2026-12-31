@@ -4,7 +4,7 @@ import { computed, defineComponent, h, type PropType } from 'vue'
 import { VTextField } from 'vuetify/components'
 import { screen, waitFor } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
-import type { TimetableEntry } from '@repo/shared/src/api/gaming/timetable/listTimetable.schema'
+import type { TimetableActivity } from '@repo/shared/src/api/gaming/timetable/listTimetable.schema'
 import renderComponent from '~~/tests/utils/renderComponent'
 import useTimetable from '~/composables/pages/gaming/useTimetable'
 import useSettings from '~/composables/useSettings'
@@ -17,7 +17,8 @@ vi.mock('~/composables/pages/gaming/useTimetable', () => ({
 const lanPartyStart = new Date('2026-10-16T16:00:00.000Z')
 const lanPartyEnd = new Date('2026-10-18T12:00:00.000Z')
 
-const event: TimetableEntry = {
+const event: TimetableActivity = {
+  kind: 'entry',
   id: 5,
   title: 'Tournament',
   details: 'Bring your own mouse',
@@ -72,7 +73,7 @@ const mockTimetable = () => {
   return $timetable
 }
 
-const renderDialog = (data?: TimetableEntry) => {
+const renderDialog = (data?: TimetableActivity) => {
   return renderComponent(DialogTimetableEvent, {
     props: { modelValue: true, data },
     global: {
@@ -145,7 +146,9 @@ describe('DialogTimetableEvent', () => {
       end: event.end,
     }
     expect($timetable.apiCreate).toHaveBeenCalledExactlyOnceWith(created)
-    expect(view.emitted('save')).toEqual([[{ ...created, id: 7 }]])
+    expect(view.emitted('save')).toEqual([
+      [{ ...created, kind: 'entry', id: 7 }],
+    ])
     expect(view.emitted('update:modelValue')).toEqual([[false]])
     expect(getTitle()).toHaveValue('')
     expect(getDetails()).toHaveValue('')

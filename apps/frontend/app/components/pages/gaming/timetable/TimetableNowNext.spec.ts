@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed } from 'vue'
 import { screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
-import type { TimetableEntry } from '@repo/shared/src/api/gaming/timetable/listTimetable.schema'
+import type { TimetableActivity } from '@repo/shared/src/api/gaming/timetable/listTimetable.schema'
 import { renderAsyncComponent } from '~~/tests/utils/renderComponent'
 import { flushPromises } from '@vue/test-utils'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
@@ -26,7 +26,7 @@ const entry = (
   title: string,
   start: string,
   end: string,
-): TimetableEntry => ({ id, title, details: '', start, end })
+): TimetableActivity => ({ kind: 'entry', id, title, details: '', start, end })
 
 // handed over out of order, as the api does not sort them
 const entries = [
@@ -51,7 +51,7 @@ const entries = [
   ),
 ]
 
-const mockTimetable = (list: TimetableEntry[] | null = entries) => {
+const mockTimetable = (list: TimetableActivity[] | null = entries) => {
   const $timetable = {
     apiList: vi.fn().mockResolvedValue(list),
     apiListReminders: vi.fn(),

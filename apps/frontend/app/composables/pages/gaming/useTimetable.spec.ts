@@ -15,13 +15,34 @@ const body = {
 }
 
 describe('useTimetable', () => {
-  it.each([
-    [
-      'list',
-      (timetable: Timetable) => timetable.apiList(),
+  it('should list the entries without the tournaments', async () => {
+    const entry = { kind: 'entry', id: 3, ...body }
+    vi.mocked(useApiCall).mockResolvedValue([
+      entry,
+      {
+        kind: 'tournament',
+        tournamentId: 5,
+        title: 'CS2 Cup',
+        start: '2026-10-16T19:00:00.000Z',
+        checkInOpen: false,
+        gameName: null,
+      },
+    ])
+
+    expect(await useTimetable().apiList()).toEqual([entry])
+    expect(vi.mocked(useApiCall).mock.calls[0].slice(0, 2)).toEqual([
       '/gaming/timetable',
       {},
-    ],
+    ])
+  })
+
+  it('should hand on a failed list', async () => {
+    vi.mocked(useApiCall).mockResolvedValue(null)
+
+    expect(await useTimetable().apiList()).toBeNull()
+  })
+
+  it.each([
     [
       'create',
       (timetable: Timetable) => timetable.apiCreate(body),

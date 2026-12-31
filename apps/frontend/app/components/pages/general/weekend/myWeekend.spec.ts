@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { TimetableEntry } from '@repo/shared/src/api/gaming/timetable/listTimetable.schema'
+import type { TimetableActivity } from '@repo/shared/src/api/gaming/timetable/listTimetable.schema'
 import type { DutyShiftEntry } from '@repo/shared/src/api/general/duty/listDuty.schema'
 import type { BoardPostEntry } from '@repo/shared/src/api/general/board/listBoard.schema'
 import type { ListSeatingPayloadSchema } from '@repo/shared/src/api/general/seating/seatingPlan.schema'
@@ -22,7 +22,8 @@ const now = new Date('2026-06-05T12:00:00.000Z')
 const at = (hours: number) =>
   new Date(now.getTime() + hours * 3_600_000).toISOString()
 
-const entry = (id: number, start: number, end: number): TimetableEntry => ({
+const entry = (id: number, start: number, end: number): TimetableActivity => ({
+  kind: 'entry',
   id,
   title: `Entry ${id}`,
   details: '',

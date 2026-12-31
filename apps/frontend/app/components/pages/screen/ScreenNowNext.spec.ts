@@ -1,20 +1,22 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest'
 import { screen, within } from '@testing-library/vue'
-import type { TimetableEntry } from '@repo/shared/src/api/gaming/timetable/listTimetable.schema'
+import type { TimetableActivity } from '@repo/shared/src/api/gaming/timetable/listTimetable.schema'
 import renderComponent from '~~/tests/utils/renderComponent'
 import useSettings from '~/composables/useSettings'
 import ScreenNowNext from './ScreenNowNext.vue'
 
 // UTC instants, the party is in Berlin, one hour ahead in November
-const running: TimetableEntry = {
+const running: TimetableActivity = {
+  kind: 'entry',
   id: 1,
   title: 'CS2 Tournament',
   details: 'Finals in hall A',
   start: '2019-11-22T10:00:00.000Z',
   end: '2019-11-22T15:00:00.000Z',
 }
-const next: TimetableEntry = {
+const next: TimetableActivity = {
+  kind: 'entry',
   id: 2,
   title: 'Quake Duel',
   details: '',

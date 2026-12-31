@@ -146,7 +146,27 @@ describe('PUT /gaming/tournaments/:id', () => {
         description: 'Bring your own mouse',
         rules: 'Be nice',
         settings: { bestOf: 3 },
+        updatedAt: expect.any(Date) as Date,
       },
+    ])
+  })
+
+  it('sets updatedAt', async () => {
+    vi.useFakeTimers({
+      now: new Date('2026-11-21T12:00:00Z'),
+      toFake: ['Date'],
+    })
+    mockGame()
+    const { changes } = mockUpdate(stored({ name: 'LAN Cup' }))
+
+    const response = await inject(body)
+    vi.useRealTimers()
+
+    expect(response.statusCode).toBe(200)
+    expect(changes).toEqual([
+      expect.objectContaining({
+        updatedAt: new Date('2026-11-21T12:00:00Z'),
+      }),
     ])
   })
 

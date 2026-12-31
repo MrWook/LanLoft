@@ -29,6 +29,7 @@ describe('toTimetableEvent', () => {
 
     const event = toTimetableEvent(
       {
+        kind: 'entry',
         id: 3,
         title: 'Tournament',
         details: 'Bring your own mouse',

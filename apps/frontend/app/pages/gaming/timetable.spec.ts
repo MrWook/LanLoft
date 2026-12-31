@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, defineComponent, h, ref, type PropType } from 'vue'
 import { screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
-import type { TimetableEntry } from '@repo/shared/src/api/gaming/timetable/listTimetable.schema'
+import type { TimetableActivity } from '@repo/shared/src/api/gaming/timetable/listTimetable.schema'
 import { renderAsyncComponent } from '~~/tests/utils/renderComponent'
 import { flushPromises } from '@vue/test-utils'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
@@ -22,8 +22,9 @@ vi.mock('~/composables/pages/gaming/useTimetable', () => ({
 
 const now = new Date('2026-10-16T14:00:00.000Z')
 
-const entries: TimetableEntry[] = [
+const entries: TimetableActivity[] = [
   {
+    kind: 'entry',
     id: 1,
     title: 'Opening',
     details: 'Welcome',
@@ -31,6 +32,7 @@ const entries: TimetableEntry[] = [
     end: '2026-10-16T11:00:00.000Z',
   },
   {
+    kind: 'entry',
     id: 2,
     title: 'CS2 Tournament',
     details: 'Bring a team',
@@ -38,6 +40,7 @@ const entries: TimetableEntry[] = [
     end: '2026-10-16T16:00:00.000Z',
   },
   {
+    kind: 'entry',
     id: 3,
     title: 'Quake Duel',
     details: '',
@@ -46,7 +49,8 @@ const entries: TimetableEntry[] = [
   },
 ]
 
-const addedEntry: TimetableEntry = {
+const addedEntry: TimetableActivity = {
+  kind: 'entry',
   id: 4,
   title: 'Pizza',
   details: 'Margherita',
@@ -54,7 +58,8 @@ const addedEntry: TimetableEntry = {
   end: '2026-10-16T21:00:00.000Z',
 }
 
-const editedEntry: TimetableEntry = {
+const editedEntry: TimetableActivity = {
+  kind: 'entry',
   id: 2,
   title: 'CS2 Finals',
   details: 'Best of three',

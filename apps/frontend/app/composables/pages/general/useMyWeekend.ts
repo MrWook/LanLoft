@@ -1,5 +1,5 @@
 import type { Ref } from 'vue'
-import type { TimetableEntry } from '@repo/shared/src/api/gaming/timetable/listTimetable.schema'
+import type { TimetableActivity } from '@repo/shared/src/api/gaming/timetable/listTimetable.schema'
 import type { TournamentMatchSummary } from '@repo/shared/src/api/gaming/tournaments/currentTournaments.schema'
 import type { BoardPostEntry } from '@repo/shared/src/api/general/board/listBoard.schema'
 import type { DutyShiftEntry } from '@repo/shared/src/api/general/duty/listDuty.schema'
@@ -118,7 +118,7 @@ export default async function useMyWeekend() {
     [],
   )
   const reminderIds = useLastLoaded<number[]>(remindersLoad.data, [])
-  const timetable = useLastLoaded<TimetableEntry[]>(timetableLoad.data, [])
+  const timetable = useLastLoaded<TimetableActivity[]>(timetableLoad.data, [])
   const ordersData = useLastLoaded<OrderEntry[]>(ordersLoad.data, [])
   const shifts = useLastLoaded<DutyShiftEntry[]>(dutyLoad.data, [])
   const posts = useLastLoaded<BoardPostEntry[]>(boardLoad.data, [])

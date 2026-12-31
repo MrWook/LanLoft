@@ -147,6 +147,7 @@ describe('GamesRepository', () => {
           rules: '',
           settings: {},
           createdAt: new Date(),
+          updatedAt: new Date(),
         })
         .$returningId()
       return id
