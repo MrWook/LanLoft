@@ -1,0 +1,78 @@
+<template>
+  <VRow>
+    <ButtonBack to="/gaming/games" />
+    <VCol cols="12" :lg="viewSize">
+      <LayoutWidget :enable-header="false">
+        <template #widget-content>
+          <MarkdownView v-model="content" />
+        </template>
+      </LayoutWidget>
+    </VCol>
+    <VCol
+      v-if="$gameInformation.isAllowedToUpdate"
+      cols="12"
+      lg="6"
+      data-testid="template-markdown-update"
+    >
+      <LayoutWidgetForm
+        :title="$t(`pages.markdown.update`)"
+        :btn-secondary-show="false"
+        :enable-content-actions="true"
+        @primary="onSave"
+      >
+        <FormTextArea v-model="content" />
+      </LayoutWidgetForm>
+    </VCol>
+  </VRow>
+</template>
+
+<script lang="ts" setup>
+import useGameInformation from '~/composables/pages/gaming/useGameInformation'
+import MarkdownView from '~/components/common/MarkdownView.vue'
+import FormTextArea from '~/components/common/form/FormTextArea.vue'
+import ButtonBack from '~/components/common/buttons/ButtonBack.vue'
+import useSettings from '~/composables/useSettings'
+
+const $i18n = useI18n()
+const route = useRoute()
+const slug = route.params.slug as string
+
+const $gameInformation = useGameInformation()
+const { settings } = useSettings()
+
+const { data } = await useAsyncData('game-details', async () => {
+  return await $gameInformation.apiDetail(slug, settings.value.config.language)
+})
+
+useHead({
+  title: computed(() => {
+    return data.value?.name
+      ? `${data.value.name} - ${$i18n.t('menu.gaming.games')}`
+      : $i18n.t('menu.gaming.games')
+  }),
+})
+
+const viewSize = computed(() => {
+  return $gameInformation.isAllowedToUpdate.value ? 6 : 12
+})
+
+const content = ref('')
+const id = ref<number | null>(null)
+
+watch(
+  data,
+  (newValue) => {
+    if (newValue) {
+      content.value = newValue.content
+      id.value = newValue.id
+    }
+  },
+  { immediate: true },
+)
+
+const onSave = async () => {
+  if (id.value) {
+    await $gameInformation.apiUpdateContent(id.value, content.value)
+  }
+}
+</script>

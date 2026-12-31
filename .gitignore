@@ -45,3 +45,5 @@ yarn-error.log*
 .drizzle
 apps/backend/src/public/files
 apps/backend/src/public/images
+
+.cursor/specs

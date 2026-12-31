@@ -75,6 +75,13 @@ class GameInformationRepository {
       })
       .where(eq(gameInformationTable.id, id))
   }
+
+  async updateContent(id: number, content: string) {
+    await this.db
+      .update(gameInformationTable)
+      .set({ content })
+      .where(eq(gameInformationTable.id, id))
+  }
 }
 
 export default GameInformationRepository

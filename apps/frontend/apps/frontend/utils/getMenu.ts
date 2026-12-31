@@ -51,7 +51,7 @@ export default () => {
         {
           id: 9,
           key: 'games',
-          props: { to: '/gaming/game-information', appendIcon: 'mdi-gamepad' },
+          props: { to: '/gaming/games', appendIcon: 'mdi-gamepad' },
         },
         {
           id: 10,

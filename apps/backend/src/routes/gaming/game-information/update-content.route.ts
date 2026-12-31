@@ -1,0 +1,45 @@
+import { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox'
+import {
+  updateContentParamsSchema,
+  updateContentBodySchema,
+  updateContentPayloadSchema,
+} from '@repo/shared/src/api/gaming/gameInformation/updateContent.schema'
+import GameInformationRepository from '../../../db/repository/GameInformation'
+
+const routes: FastifyPluginAsyncTypebox = async (fastify) => {
+  const schema = {
+    description: 'Update game content',
+    tags: ['games'],
+    params: updateContentParamsSchema,
+    body: updateContentBodySchema,
+    response: {
+      200: updateContentPayloadSchema,
+      404: { $ref: 'HttpError' },
+    },
+  }
+
+  fastify.put(
+    '/:id/content',
+    {
+      schema,
+      config: {
+        isPermissionNeeded: true,
+        name: 'gameInformationUpdateContent',
+      },
+    },
+    async (request) => {
+      const gameInformationRepository = new GameInformationRepository(
+        fastify.db,
+      )
+
+      await gameInformationRepository.updateContent(
+        request.params.id,
+        request.body.content,
+      )
+
+      return { id: request.params.id }
+    },
+  )
+}
+
+export default routes
