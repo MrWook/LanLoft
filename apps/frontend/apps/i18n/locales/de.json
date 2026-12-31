@@ -751,6 +751,59 @@
       }
     },
     "ordersAdmin": {
+      "tabs": {
+        "queue": "Bestellungen",
+        "items": "Artikel",
+        "bundles": "Pakete",
+        "paymentMethods": "Zahlungsarten",
+        "report": "Auswertung"
+      },
+      "status": "Status",
+      "actions": "Aktionen",
+      "validation": {
+        "required": "Das ist ein Pflichtfeld.",
+        "priceInvalid": "Gib einen Preis von {min} bis {max} € an, mit höchstens zwei Nachkommastellen.",
+        "stockInvalid": "Gib eine ganze Zahl von {min} bis {max} an oder lass das Feld leer.",
+        "quantityInvalid": "Gib eine ganze Zahl von {min} bis {max} an.",
+        "contentsRequired": "Ein Paket braucht mindestens einen Artikel."
+      },
+      "items": {
+        "header": "Artikel hinzufügen",
+        "editHeader": "Artikel bearbeiten",
+        "unlimited": "Unbegrenzt",
+        "name": "Name",
+        "description": "Beschreibung",
+        "price": "Preis (€)",
+        "stock": "Bestand",
+        "stockHint": "Leer = unbegrenzt, 0 = ausverkauft",
+        "isActive": "Im Angebot",
+        "isInactive": "Nicht im Angebot",
+        "image": "Bild",
+        "removeImage": "Bild entfernen"
+      },
+      "bundles": {
+        "header": "Paket hinzufügen",
+        "editHeader": "Paket bearbeiten",
+        "name": "Name",
+        "description": "Beschreibung",
+        "price": "Preis (€)",
+        "isActive": "Im Angebot",
+        "isInactive": "Nicht im Angebot",
+        "image": "Bild",
+        "removeImage": "Bild entfernen",
+        "contents": "Inhalt",
+        "item": "Artikel",
+        "addContent": "Artikel hinzufügen",
+        "removeContent": "Artikel entfernen",
+        "quantity": "Anzahl"
+      },
+      "paymentMethods": {
+        "header": "Zahlungsart hinzufügen",
+        "editHeader": "Zahlungsart bearbeiten",
+        "name": "Name",
+        "isActive": "Aktiv",
+        "isInactive": "Inaktiv"
+      },
       "messages": {
         "status": {
           "success": "Status geändert."

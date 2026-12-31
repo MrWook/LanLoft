@@ -801,6 +801,59 @@
       }
     },
     "ordersAdmin": {
+      "tabs": {
+        "queue": "Orders",
+        "items": "Items",
+        "bundles": "Bundles",
+        "paymentMethods": "Payment methods",
+        "report": "Report"
+      },
+      "status": "Status",
+      "actions": "Actions",
+      "validation": {
+        "required": "This field is required.",
+        "priceInvalid": "Enter a price from {min} to {max} € with at most two decimals.",
+        "stockInvalid": "Enter a whole number from {min} to {max}, or leave the field empty.",
+        "quantityInvalid": "Enter a whole number from {min} to {max}.",
+        "contentsRequired": "A bundle needs at least one item."
+      },
+      "items": {
+        "header": "Add item",
+        "editHeader": "Edit item",
+        "unlimited": "Unlimited",
+        "name": "Name",
+        "description": "Description",
+        "price": "Price (€)",
+        "stock": "Stock",
+        "stockHint": "Empty = unlimited, 0 = sold out",
+        "isActive": "On offer",
+        "isInactive": "Not on offer",
+        "image": "Image",
+        "removeImage": "Remove image"
+      },
+      "bundles": {
+        "header": "Add bundle",
+        "editHeader": "Edit bundle",
+        "name": "Name",
+        "description": "Description",
+        "price": "Price (€)",
+        "isActive": "On offer",
+        "isInactive": "Not on offer",
+        "image": "Image",
+        "removeImage": "Remove image",
+        "contents": "Contents",
+        "item": "Item",
+        "addContent": "Add item",
+        "removeContent": "Remove item",
+        "quantity": "Quantity"
+      },
+      "paymentMethods": {
+        "header": "Add payment method",
+        "editHeader": "Edit payment method",
+        "name": "Name",
+        "isActive": "Active",
+        "isInactive": "Inactive"
+      },
       "messages": {
         "status": {
           "success": "Status changed."
