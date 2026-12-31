@@ -26,6 +26,7 @@ import tournamentTeamMembersTable from '../../src/db/schema/tournament/tournamen
 import TournamentMatchesRepository from '../../src/db/repository/TournamentMatches'
 import BalanceRepository from '../../src/db/repository/Balance'
 import OrdersRepository from '../../src/db/repository/Orders'
+import auditLogTable from '../../src/db/schema/auditLog'
 import menuTable from '../../src/db/schema/independent/menu'
 import partiesTable from '../../src/db/schema/independent/parties'
 import gameSearchTable from '../../src/db/schema/gameSearch'
@@ -541,6 +542,7 @@ export default async function seedExampleData(
   await seedFoodRuns(db, userId)
   await seedGameServerHistory(db)
   await seedParties(db)
+  await seedAuditLog(db, userId)
 }
 
 // A member of an example team: a guest by name or a user by username
@@ -1889,5 +1891,65 @@ const seedParties = async (db: MySql2Database) => {
         attendees: { registered: 18, checkedIn: 16 },
       },
     })
+    .execute()
+}
+
+// A few rows of the audit log before the fixed clock of the screenshots (the instants are UTC). The page opens on the
+// staff, so the attendee's row only shows once its scope is switched. Menu 38 shows the page.
+const seedAuditLog = async (
+  db: MySql2Database,
+  userId: (username: string) => number,
+) => {
+  const entries = [
+    {
+      id: 1,
+      createdAt: new Date('2019-11-22T09:15:00Z'),
+      username: 'orga',
+      method: 'PUT',
+      routeName: 'ordersAdminUpdate',
+      url: '/api/admin/orders/:id/status',
+      scope: 'staff' as const,
+      targetId: 3,
+      change: '{"status":{"from":"open","to":"ready"}}',
+    },
+    {
+      id: 2,
+      createdAt: new Date('2019-11-22T10:40:00Z'),
+      username: 'admin',
+      method: 'POST',
+      routeName: 'ordersBalanceEdit',
+      url: '/api/admin/orders/balance/:userId/transactions',
+      scope: 'staff' as const,
+      targetId: userId('anna'),
+      change: '{"amount":500,"balance":{"from":1000,"to":1500}}',
+    },
+    {
+      id: 3,
+      createdAt: new Date('2019-11-22T11:25:00Z'),
+      username: 'admin',
+      method: 'DELETE',
+      routeName: 'tournamentDelete',
+      url: '/api/gaming/tournaments/:id',
+      scope: 'staff' as const,
+      targetId: 9,
+      change: null,
+    },
+    {
+      id: 4,
+      createdAt: new Date('2019-11-22T12:10:00Z'),
+      username: 'ben',
+      method: 'POST',
+      routeName: 'boardCreate',
+      url: '/api/general/board',
+      scope: 'attendee' as const,
+      targetId: 2,
+      change: '{"kind":"lost","title":"Schlüsselbund"}',
+    },
+  ]
+  await db
+    .insert(auditLogTable)
+    .values(
+      entries.map((entry) => ({ ...entry, userId: userId(entry.username) })),
+    )
     .execute()
 }

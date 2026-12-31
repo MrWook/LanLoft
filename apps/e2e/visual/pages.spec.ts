@@ -167,6 +167,17 @@ const pages: {
     path: '/admin/seating/1',
     readyTestId: 'seating-editor-tools',
   },
+  // the audit log rows of seedExampleData.ts, on the staff scope
+  {
+    name: 'admin-audit-log',
+    path: '/admin/audit-log',
+    // the table and the cards both render, only the visible one says the log loaded
+    prepare: async (page) => {
+      await expect(
+        page.locator('[data-testid="audit-log-action"]:visible').first(),
+      ).toBeVisible()
+    },
+  },
   { name: 'profile', path: '/profile', readyTestId: 'profile-card' },
   // the error page, shown for every page that does not exist
   { name: 'error-not-found', path: '/visual-unknown-page' },
