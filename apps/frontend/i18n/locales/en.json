@@ -1006,7 +1006,8 @@
           "timetable": "Timetable entries",
           "duty": "Duty shifts",
           "dutySwap": "Shift swaps",
-          "feedback": "Feedback"
+          "feedback": "Feedback",
+          "gameServer": "Game servers"
         },
         "noActionsYet": "No actions yet.",
         "actionsHeader": "Actions so far"

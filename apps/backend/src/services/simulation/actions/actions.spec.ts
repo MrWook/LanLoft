@@ -12,6 +12,7 @@ import checkIn from './checkIn'
 import duty, { rememberSimShift, SIM_DUTY_TITLES } from './duty'
 import dutySwap from './dutySwap'
 import { SIM_FEEDBACK } from './feedback'
+import gameServer from './gameServer'
 import poll from './poll'
 import timetable, { SIM_TIMETABLE_TITLES } from './timetable'
 import foodRun from './foodRun'
@@ -27,6 +28,9 @@ import UsersRepository from '~/src/db/repository/Users'
 import TournamentRepository from '~/src/db/repository/Tournament'
 import foodRunLinesTable from '~/src/db/schema/foodRuns/foodRunLines'
 import foodRunMenuItemsTable from '~/src/db/schema/foodRuns/foodRunMenuItems'
+import gameServersTable from '~/src/db/schema/gameServers'
+import gameServersInfoTable from '~/src/db/schema/gameServersInfo'
+import gameServerStatusEventsTable from '~/src/db/schema/gameServerStatusEvents'
 import usersTable from '~/src/db/schema/users'
 import createIsolatedDatabase, {
   ISOLATED_DATABASE_TIMEOUT,
@@ -336,6 +340,64 @@ describe('simulation actions', () => {
     expect(simulated.length).toBeGreaterThan(0)
     expect(simulated.some((row) => row.username === '')).toBe(true)
     expect(simulated.some((row) => row.username !== '')).toBe(true)
+  })
+
+  it('gameServer reports every simulated server and fills their history', async () => {
+    const readServers = async () =>
+      await fastify.db
+        .select()
+        .from(gameServersTable)
+        .leftJoin(
+          gameServersInfoTable,
+          eq(gameServersTable.id, gameServersInfoTable.serverId),
+        )
+    const before = await readServers()
+    const realInfoBefore = before
+      .filter((row) => !row.gameServers.isSimulated)
+      .map((row) => row.gameServerInfo)
+
+    for (let call = 0; call < 20; call++) {
+      expect(await gameServer.run(context)).toBe('done')
+    }
+
+    const rows = await readServers()
+    const simulated = rows.filter((row) => row.gameServers.isSimulated)
+    expect(simulated.length).toBeGreaterThan(0)
+    const names = new Set(
+      (await new UsersRepository(fastify.db).findAll())
+        .filter((user) => user.isSimulated)
+        .flatMap((user) => [user.username, user.nickname]),
+    )
+    for (const { gameServerInfo: info } of simulated) {
+      expect(info).not.toBeNull()
+      const players = JSON.parse(info?.players ?? '[]') as { name: string }[]
+      expect(players.length).toBeLessThanOrEqual(info?.maxPlayers ?? 0)
+      for (const player of players) {
+        expect(names.has(player.name)).toBe(true)
+      }
+    }
+    expect(
+      rows
+        .filter((row) => !row.gameServers.isSimulated)
+        .map((row) => row.gameServerInfo),
+    ).toEqual(realInfoBefore)
+    const events = await fastify.db.select().from(gameServerStatusEventsTable)
+    expect(events.length).toBeGreaterThan(0)
+  }, 60_000)
+
+  it('gameServer skips without simulated servers', async () => {
+    const servers = await fastify.db
+      .select()
+      .from(gameServersTable)
+      .where(eq(gameServersTable.isSimulated, true))
+    await fastify.db
+      .delete(gameServersTable)
+      .where(eq(gameServersTable.isSimulated, true))
+    try {
+      expect(await gameServer.run(context)).toBe('skipped')
+    } finally {
+      await fastify.db.insert(gameServersTable).values(servers)
+    }
   })
 
   it('an action skips when its user was deleted meanwhile', async () => {

@@ -938,7 +938,8 @@
           "timetable": "Zeitplaneinträge",
           "duty": "Dienstschichten",
           "dutySwap": "Schichttausche",
-          "feedback": "Feedback"
+          "feedback": "Feedback",
+          "gameServer": "Gameserver"
         },
         "noActionsYet": "Noch keine Aktionen.",
         "actionsHeader": "Bisherige Aktionen"

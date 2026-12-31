@@ -6,6 +6,7 @@ import dutySwap from './dutySwap'
 import feedback from './feedback'
 import foodRun from './foodRun'
 import gameSearch from './gameSearch'
+import gameServer from './gameServer'
 import handleOrder from './handleOrder'
 import helpDesk from './helpDesk'
 import order from './order'
@@ -21,6 +22,7 @@ export const SIMULATION_ACTIONS: SimulationAction[] = [
   checkIn,
   takeSeat,
   playGame,
+  gameServer,
   order,
   handleOrder,
   foodRun,
