@@ -19,7 +19,8 @@ import itemGroupAssociationsTable from '../schema/orders/itemGroupAssociations'
 import paymentMethodsTable from '../schema/orders/paymentMethods'
 import balanceTransactionsTable from '../schema/orders/balanceTransactions'
 import usersTable from '../schema/users'
-import BalanceRepository from './Balance'
+import BalanceRepository, { centsOf } from './Balance'
+import isMissingReference from '../isMissingReference'
 import OrderError from '../../services/orders/OrderError'
 import {
   type CatalogBundleRow,
@@ -53,6 +54,10 @@ type Transaction = Parameters<Parameters<MySql2Database['transaction']>[0]>[0]
 
 // The orders the report counts: the ones still to prepare and the ones handed out
 const REPORTED_STATUSES = [...OPEN_ORDER_STATUSES, OrderStatus.DONE]
+
+// The orders' foreign key on their payment method
+const PAYMENT_METHOD_FOREIGN_KEY =
+  'orders_paymentMethodId_paymentMethods_id_fkey'
 
 const uniqueAscending = (ids: number[]) =>
   [...new Set(ids)].sort((a, b) => a - b)
@@ -110,8 +115,8 @@ class OrdersRepository {
 
   // A sale at the counter: an order that is done, paid and locked at once, of the card's user or of nobody. A balance
   // method charges the card's user, booked by the staff user; a manual one is paid on the spot. Finds the card's user
-  // before the transaction, which then locks the user's row before the bundles and the items, as place does. Resolves
-  // the user's balance after the sale, null without a user.
+  // before the transaction, which then locks the user's row before the bundles and the items, as place does, and makes
+  // sure the card is still theirs. Resolves the user's balance after the sale, null without a user.
   async sell(
     staffUserId: number,
     sale: {
@@ -143,6 +148,15 @@ class OrdersRepository {
         }
         if (userId !== null) {
           await balances.lockUser(transaction, userId)
+          // The card was looked up before the lock and may have gone to someone else meanwhile: a sale charges nobody
+          // but the card's holder. The lock keeps the user from linking another card until the sale is stored.
+          const holderId =
+            sale.cardUid === undefined
+              ? null
+              : await balances.findUserIdByCard(sale.cardUid, transaction)
+          if (holderId !== userId) {
+            throw new OrderError(ErrorCodes.orderCardUnknown)
+          }
         }
 
         const { id, total } = await this.insertPricedOrder(
@@ -602,19 +616,7 @@ class OrdersRepository {
       }
     }
 
-    const [{ id }] = await transaction
-      .insert(ordersTable)
-      .values({
-        userId: order.userId,
-        paymentMethodId: order.paymentMethodId,
-        status: order.status,
-        isLocked: order.isLocked,
-        isPaid: order.isPaid,
-        note: order.note,
-        createdAt: now,
-        statusChangedAt: now,
-      })
-      .$returningId()
+    const id = await this.insertOrder(transaction, order, now)
     // an item line names only its item, a bundle line only its bundle: the database has no check for it
     await transaction
       .insert(orderItemsTable)
@@ -631,6 +633,43 @@ class OrdersRepository {
       )
       .execute()
     return { id, total: orderTotal(lines) }
+  }
+
+  // Stores the order's row and resolves its id. The payment method was found on offer without a lock, so the admin may
+  // have deleted it since (no order used it yet), which the foreign key refuses: that is a method no longer on offer.
+  private async insertOrder(
+    transaction: Transaction,
+    order: {
+      userId: number | null
+      paymentMethodId: number
+      status: OrderStatus
+      isLocked: boolean
+      isPaid: boolean
+      note: string
+    },
+    now: Date,
+  ): Promise<number> {
+    try {
+      const [{ id }] = await transaction
+        .insert(ordersTable)
+        .values({
+          userId: order.userId,
+          paymentMethodId: order.paymentMethodId,
+          status: order.status,
+          isLocked: order.isLocked,
+          isPaid: order.isPaid,
+          note: order.note,
+          createdAt: now,
+          statusChangedAt: now,
+        })
+        .$returningId()
+      return id
+    } catch (error) {
+      if (isMissingReference(error, PAYMENT_METHOD_FOREIGN_KEY)) {
+        throw new OrderError(ErrorCodes.orderPaymentMethodUnavailable)
+      }
+      throw error
+    }
   }
 
   // Pays the order from the user's balance with a payment the booker booked; refused when the balance is below the
@@ -701,18 +740,13 @@ class OrdersRepository {
       .execute()
   }
 
-  // The sum of the order's payments and refunds: below 0 while it is charged on the balance, 0 otherwise. The database
-  // sums into a decimal, which the driver hands over as a string.
+  // The sum of the order's payments and refunds: below 0 while it is charged on the balance, 0 otherwise
   private async netOfTransactions(
     transaction: Transaction,
     orderId: number,
   ): Promise<number> {
     const [{ net }] = await transaction
-      .select({
-        net: sql<number>`coalesce(sum(${balanceTransactionsTable.amount}), 0)`.mapWith(
-          Number,
-        ),
-      })
+      .select({ net: centsOf(balanceTransactionsTable.amount) })
       .from(balanceTransactionsTable)
       .where(eq(balanceTransactionsTable.orderId, orderId))
       .execute()

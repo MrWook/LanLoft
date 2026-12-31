@@ -25,7 +25,7 @@ type Transaction = Parameters<Parameters<MySql2Database['transaction']>[0]>[0]
 const TRANSACTIONS_SHOWN = 50
 
 // The sum of cents, 0 for no rows; the database sums into a decimal, which the driver hands over as a string
-const centsOf = (amounts: SQLWrapper) =>
+export const centsOf = (amounts: SQLWrapper) =>
   sql<number>`coalesce(sum(${amounts}), 0)`.mapWith(Number)
 
 // A user's balance is the sum of their transactions: a top-up and a refund add to it, a payout and a payment take from
@@ -104,14 +104,18 @@ class BalanceRepository {
     }
   }
 
-  // The user holding the card, whatever the notation of the uid; null for an invalid or unknown uid
-  async findUserIdByCard(uid: string): Promise<number | null> {
+  // The user holding the card, whatever the notation of the uid; null for an invalid or unknown uid. Within a
+  // transaction, pass it to read what that transaction sees.
+  async findUserIdByCard(
+    uid: string,
+    db: MySql2Database | Transaction = this.db,
+  ): Promise<number | null> {
     const normalized = normalizeCardUid(uid)
     if (normalized === null) {
       return null
     }
 
-    const cards = await this.db
+    const cards = await db
       .select({ userId: balanceCardsTable.userId })
       .from(balanceCardsTable)
       .where(eq(balanceCardsTable.uid, normalized))

@@ -1801,8 +1801,10 @@ describe('OrdersRepository', () => {
 
     // Ruling R27: a change that may refund locks the user's row before the order's and the items', as a place of the
     // same user does before the items, so neither waits for the other in a circle. The place starts a little later in
-    // every round, so it meets the change at another step each time.
-    it.each([
+    // every round, so it meets the change at another step each time. A place of a manual method charges nothing and
+    // still locks the user's row: its order's foreign key would otherwise lock that row only after the items, the
+    // reverse of the change.
+    const refundingChanges = [
       [
         'cancel',
         (id: number, userId: number) =>
@@ -1824,28 +1826,43 @@ describe('OrdersRepository', () => {
           await poolRepository.remove(id, nowInSeconds(), staff.id)
         },
       ],
-    ])(
-      'should %s a balance order while its user places another of the same item without a deadlock, ten times',
-      async (_change, change) => {
-        const paymentMethodId = await seedPaymentMethod({
+    ] as const
+    it.each(
+      refundingChanges.flatMap(([name, change]) =>
+        [PaymentMethodKind.BALANCE, PaymentMethodKind.MANUAL].map(
+          (kind) => [name, kind, change] as const,
+        ),
+      ),
+    )(
+      'should %s a balance order while its user places another of the same item with a %s method without a deadlock, ten times',
+      async (_change, placedKind, change) => {
+        const balanceMethodId = await seedPaymentMethod({
           kind: PaymentMethodKind.BALANCE,
         })
+        const placedMethodId =
+          placedKind === PaymentMethodKind.BALANCE
+            ? balanceMethodId
+            : await seedPaymentMethod({ kind: placedKind })
         const colaId = await seedItem({ price: 100, stock: 100 })
         const user = await seedUser()
         await balances.seedTransaction(user.id, 10_000)
-        const order = {
-          paymentMethodId,
-          note: '',
-          lines: [item(colaId, 1)],
-        }
+        const lines = [item(colaId, 1)]
 
         for (let round = 0; round < 10; round++) {
-          const { id } = await place(user.id, order, nowInSeconds())
+          const { id } = await place(
+            user.id,
+            { paymentMethodId: balanceMethodId, note: '', lines },
+            nowInSeconds(),
+          )
 
           const [changed, placed] = await Promise.allSettled([
             change(id, user.id),
             new Promise((resolve) => setTimeout(resolve, round % 5)).then(() =>
-              poolRepository.place(user.id, order, nowInSeconds()),
+              poolRepository.place(
+                user.id,
+                { paymentMethodId: placedMethodId, note: '', lines },
+                nowInSeconds(),
+              ),
             ),
           ])
 
@@ -1858,8 +1875,11 @@ describe('OrdersRepository', () => {
           }).toEqual({ changed: true, placed: true })
         }
 
-        // each round charged 100 twice and refunded 100 once
-        expect(await balances.balanceOf(user.id)).toBe(10_000 - 10 * 100)
+        // each round charged 100 for the balance order and refunded it, and charged 100 more for a balance place
+        const placedCharges = placedKind === PaymentMethodKind.BALANCE ? 10 : 0
+        expect(await balances.balanceOf(user.id)).toBe(
+          10_000 - placedCharges * 100,
+        )
         expect(await catalog.findItemStock(colaId)).toBe(100 - 10)
       },
     )
@@ -1906,6 +1926,112 @@ describe('OrdersRepository', () => {
       ])
       expect(await catalog.findItemStock(colaId)).toBe(5)
     })
+
+    // Ruling R14: the place finds the payment method on offer without a lock, so the admin can delete one that no
+    // order uses yet before the order is stored. The order's foreign key then refuses it, which the place answers like
+    // a method that isn't on offer.
+    it('should refuse an order whose payment method is deleted after the place found it on offer', async () => {
+      const user = await seedUser()
+      const paymentMethodId = await seedPaymentMethod()
+      const colaId = await seedItem({ stock: 5 })
+      // deletes the method on a connection of its own, as the admin would, between the check and the insert
+      const poolCatalog = new OrderCatalogTestRepository(
+        drizzle({ client: pool }),
+      )
+      const lockUser = BalanceRepository.prototype.lockUser.bind(balances)
+      const lockUserSpy = vi
+        .spyOn(BalanceRepository.prototype, 'lockUser')
+        .mockImplementationOnce(async (transaction, userId) => {
+          await poolCatalog.deletePaymentMethods([paymentMethodId])
+          await lockUser(transaction, userId)
+        })
+
+      try {
+        await expectOrderError(
+          repository.place(
+            user.id,
+            { paymentMethodId, note: '', lines: [item(colaId, 2)] },
+            nowInSeconds(),
+          ),
+          ErrorCodes.orderPaymentMethodUnavailable,
+        )
+        expect(lockUserSpy).toHaveBeenCalledOnce()
+      } finally {
+        lockUserSpy.mockRestore()
+      }
+
+      expect(await ordersPaidWith(paymentMethodId)).toEqual([])
+      expect(await catalog.findItemStock(colaId)).toBe(5)
+    })
+
+    // The counter looks the card up before the sale's transaction, which then locks the card's user. A card that went
+    // to someone else or was unlinked in between charges nobody: the sale is refused like an unknown card.
+    it.each([
+      [
+        'went to another user',
+        PaymentMethodKind.BALANCE,
+        async (
+          poolBalances: BalanceRepository,
+          uid: string,
+          otherId: number,
+        ) => {
+          await poolBalances.linkCard(otherId, uid, nowInSeconds())
+        },
+      ],
+      [
+        'went to another user',
+        PaymentMethodKind.MANUAL,
+        async (
+          poolBalances: BalanceRepository,
+          uid: string,
+          otherId: number,
+        ) => {
+          await poolBalances.linkCard(otherId, uid, nowInSeconds())
+        },
+      ],
+      ['was unlinked', PaymentMethodKind.BALANCE, async () => undefined],
+    ])(
+      'should refuse a sale to a card that %s before the sale locked its holder (%s method)',
+      async (_, kind, relink) => {
+        const paymentMethodId = await seedPaymentMethod({ kind })
+        const colaId = await seedItem({ price: 250, stock: 5 })
+        const anna = await seedUser()
+        const ben = await seedUser()
+        await balances.seedTransaction(anna.id, 1000)
+        await balances.seedTransaction(ben.id, 1000)
+        const uid = uniqueCardUid()
+        await balances.linkCard(anna.id, uid, nowInSeconds())
+        // moves the card on a connection of its own, as the counter would, right before the lock
+        const poolBalances = new BalanceRepository(drizzle({ client: pool }))
+        const lockUser = BalanceRepository.prototype.lockUser.bind(balances)
+        const lockUserSpy = vi
+          .spyOn(BalanceRepository.prototype, 'lockUser')
+          .mockImplementationOnce(async (transaction, userId) => {
+            await poolBalances.unlinkCard(anna.id)
+            await relink(poolBalances, uid, ben.id)
+            await lockUser(transaction, userId)
+          })
+
+        try {
+          await expectOrderError(
+            repository.sell(
+              staff.id,
+              { paymentMethodId, lines: [item(colaId, 1)], cardUid: uid },
+              nowInSeconds(),
+            ),
+            ErrorCodes.orderCardUnknown,
+          )
+          expect(lockUserSpy).toHaveBeenCalledWith(expect.anything(), anna.id)
+        } finally {
+          lockUserSpy.mockRestore()
+        }
+
+        expect(await ordersPaidWith(paymentMethodId)).toEqual([])
+        expect(await balances.balanceOf(anna.id)).toBe(1000)
+        expect(await balances.balanceOf(ben.id)).toBe(1000)
+        expect(await catalog.findItemStock(colaId)).toBe(5)
+      },
+    )
   })
 })
 
