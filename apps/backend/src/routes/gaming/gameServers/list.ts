@@ -13,7 +13,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   })
   const schema = {
     description: 'List game servers',
-    tags: ['GameServer'],
+    tags: ['GameServers'],
     response: {
       200: Type.Object({
         id: Type.Number(),

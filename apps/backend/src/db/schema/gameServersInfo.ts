@@ -23,7 +23,7 @@ const gameServersInfoTable = mysqlTable('gameServerInfo', {
 export const gameServersInfoRelations = relations(
   gameServersInfoTable,
   ({ one }) => ({
-    gameServer: one(gameServersTable, {
+    gameServers: one(gameServersTable, {
       fields: [gameServersInfoTable.serverId],
       references: [gameServersTable.id],
     }),

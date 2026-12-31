@@ -8,7 +8,7 @@ import {
 import { createInsertSchema, createSelectSchema } from 'drizzle-typebox'
 import { Type } from '@fastify/type-provider-typebox'
 
-const gameServersTable = mysqlTable('gameServer', {
+const gameServersTable = mysqlTable('gameServers', {
   id: int('id').autoincrement().primaryKey(),
   gameName: varchar('gameName', { length: 191 }).notNull(),
   ip: varchar('ip', { length: 191 }).notNull(),

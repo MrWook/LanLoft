@@ -4,8 +4,11 @@ import GamedigGameServerPoll from '../../../helper/GamedigGameServerPoll'
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   const schema = {
-    description: 'Create game server entry',
-    tags: ['GameServer'],
+    description: 'Edit game server entry',
+    tags: ['GameServers'],
+    params: Type.Object({
+      id: Type.Number(),
+    }),
     body: Type.Object({
       gameName: Type.String(),
       ip: Type.String(),
@@ -20,14 +23,14 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     },
   }
 
-  fastify.post(
-    '/game-server',
-    { schema, config: { isPermissionNeeded: true, name: 'gameServerCreate' } },
+  fastify.put(
+    '/game-server/:id',
+    { schema, config: { isPermissionNeeded: true, name: 'gameServerEdit' } },
     async (request) => {
       const gameServersRepository = new GameServersRepository(fastify.db)
 
       // eslint-disable-next-line @typescript-eslint/no-confusing-void-expression
-      const result = await gameServersRepository.create({
+      await gameServersRepository.update(request.params.id, {
         ...request.body,
         port: request.body.port ?? '',
       })
@@ -36,13 +39,10 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         const gamedigGameServerPoll = new GamedigGameServerPoll(
           gameServersRepository,
         )
-
         // ignore promise as we just want to update it in the background
         // eslint-disable-next-line @typescript-eslint/no-floating-promises
         gamedigGameServerPoll.handlePolling()
       }
-
-      return result
     },
   )
 }

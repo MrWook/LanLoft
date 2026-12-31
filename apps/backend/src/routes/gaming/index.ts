@@ -1,10 +1,10 @@
 import type { FastifyPluginAsync } from 'fastify'
 import routeEti from './playing/eti'
 import routeGamesList from './playing/gamesList'
-import routeGameServerCreate from './gameServer/create'
-import routeGameServerEdit from './gameServer/edit'
-import routeGameServerList from './gameServer/list'
-import routeGameServerRemove from './gameServer/remove'
+import routeGameServerCreate from './gameServers/create'
+import routeGameServerEdit from './gameServers/edit'
+import routeGameServerList from './gameServers/list'
+import routeGameServerRemove from './gameServers/remove'
 
 // Register plugins
 const routesRegister: FastifyPluginAsync = async (fastify) => {

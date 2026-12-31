@@ -5,7 +5,7 @@ import emptyResponseTypebox from '../../../helper/emptyResponseTypebox'
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   const schema = {
     description: 'Remove game server entry',
-    tags: ['GameServer'],
+    tags: ['GameServers'],
     params: Type.Object({
       id: Type.Number(),
     }),
