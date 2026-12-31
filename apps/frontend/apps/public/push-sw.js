@@ -44,12 +44,9 @@ self.addEventListener('notificationclick', (event) => {
         if (!client) {
           return self.clients.openWindow(url)
         }
-        // Navigating rejects for clients this worker does not control, and the click must still end in a visible window.
-        return client
-          .focus()
-          .then(() => client.navigate(url))
-          .then((navigated) => navigated || self.clients.openWindow(url))
-          .catch(() => self.clients.openWindow(url))
+        // Only focusing keeps the page the attendee is on, a navigation would reload it. Focusing rejects for clients
+        // this worker may not control, and the click must still end in a visible window.
+        return client.focus().catch(() => self.clients.openWindow(url))
       }),
   )
 })

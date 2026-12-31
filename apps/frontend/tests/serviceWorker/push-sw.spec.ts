@@ -124,14 +124,13 @@ describe('push-sw', () => {
     )
   })
 
-  it('opens a window when navigating the client rejects', async () => {
+  it('opens a window when focusing the client rejects', async () => {
     const client: TestClient = {
       url: 'https://lan.example/timetable',
       focus: vi.fn(),
       navigate: vi.fn(),
     }
-    vi.mocked(client.focus).mockResolvedValue(client)
-    vi.mocked(client.navigate).mockRejectedValue(new TypeError('Not allowed'))
+    vi.mocked(client.focus).mockRejectedValue(new TypeError('Not allowed'))
     matchAll.mockResolvedValue([client])
 
     await dispatch('notificationclick', {
@@ -157,14 +156,13 @@ describe('push-sw', () => {
     expect(openWindow).toHaveBeenCalledWith('https://lan.example/orders')
   })
 
-  it('closes the notification and focuses an open client of the app', async () => {
+  it('closes the notification and only focuses an open client of the app', async () => {
     const client: TestClient = {
       url: 'https://lan.example/timetable',
       focus: vi.fn(),
       navigate: vi.fn(),
     }
     vi.mocked(client.focus).mockResolvedValue(client)
-    vi.mocked(client.navigate).mockResolvedValue(client)
     matchAll.mockResolvedValue([client])
     const close = vi.fn()
 
@@ -173,7 +171,8 @@ describe('push-sw', () => {
     })
 
     expect(close).toHaveBeenCalled()
-    expect(client.navigate).toHaveBeenCalledWith('https://lan.example/orders')
+    // navigating would reload the open tab and lose what the attendee is doing in it
+    expect(client.navigate).not.toHaveBeenCalled()
     expect(client.focus).toHaveBeenCalled()
     expect(openWindow).not.toHaveBeenCalled()
   })
