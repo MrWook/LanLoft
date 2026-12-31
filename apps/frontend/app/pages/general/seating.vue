@@ -32,6 +32,7 @@
           class="seating-page__search"
           :seats="seats"
           @select="onSearch"
+          @clear="highlightedSeatKey = null"
         />
         <VBtn
           v-if="ownSeat"
@@ -62,6 +63,7 @@
             </template>
           </SeatingViewport>
         </VCard>
+        <SeatingLegend class="mt-2" :has-own-seat="!!ownSeat" />
       </VCol>
     </template>
 
@@ -75,6 +77,7 @@
         v-if="popoverSeat"
         :seat="popoverSeat"
         :own-user-id="user.userId"
+        :own-seat-label="ownSeat?.label ?? null"
         :is-allowed-to-check-in="$seating.isAllowedToCheckIn.value"
         :is-allowed-to-assign="$seating.isAllowedToAssign.value"
         :users="attendees"
@@ -90,6 +93,7 @@
 <script lang="ts" setup>
 import { mdiAccountCircle, mdiSeat } from '@mdi/js'
 import LoadFailed from '~/components/common/LoadFailed.vue'
+import SeatingLegend from '~/components/pages/general/seating/SeatingLegend.vue'
 import SeatingPlanDrawing from '~/components/pages/general/seating/SeatingPlanDrawing.vue'
 import SeatingSearch from '~/components/pages/general/seating/SeatingSearch.vue'
 import SeatingSeatPopover from '~/components/pages/general/seating/SeatingSeatPopover.vue'
@@ -100,6 +104,7 @@ import useLastLoaded from '~/composables/utils/useLastLoaded'
 import useLoadFailed from '~/composables/utils/useLoadFailed'
 import useLiveUpdates from '~/composables/utils/useLiveUpdates'
 import useUser from '~/composables/useUser'
+import { seatingAttendees } from '~/utils/seating/attendees'
 import { toDraft } from '~/utils/seating/draft'
 import {
   planBounds,
@@ -108,7 +113,6 @@ import {
 } from '~/utils/seating/geometry'
 import type { ListUserPayloadSchema } from '@repo/shared/src/api/admin/users/listUser.schema'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
-import { UserStatus } from '@repo/shared/src/api/userTypes'
 
 // pixels per cm below which the names would be too small to read
 const NAME_MIN_SCALE = 0.4
@@ -205,12 +209,7 @@ const closePopover = () => {
 // The desk picks from the attendees who can log in, loaded on every opening so someone added meanwhile is there
 const $users = useUsers()
 const users = ref<ListUserPayloadSchema>([])
-const attendees = computed(() =>
-  users.value
-    .filter(({ status }) => status === UserStatus.ACTIVE)
-    .map(({ id, username }) => ({ id, username }))
-    .sort((first, second) => first.username.localeCompare(second.username)),
-)
+const attendees = computed(() => seatingAttendees(users.value, seats.value))
 const loadUsers = async () => {
   if ($seating.isAllowedToAssign.value && $users.isAllowedToList.value) {
     // a failed load keeps the attendees of the last opening, its error toast says what went wrong

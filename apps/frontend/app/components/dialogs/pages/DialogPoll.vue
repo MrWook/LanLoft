@@ -62,9 +62,20 @@
       </VRow>
 
       <fieldset class="poll-dialog__items">
-        <legend class="text-subtitle-1 mb-2">
+        <legend class="text-subtitle-1">
           {{ $t('pages.poll.dialog.items') }}
         </legend>
+        <p
+          class="text-caption text-medium-emphasis mb-2"
+          data-testid="poll-dialog-item-limits"
+        >
+          {{
+            $t('pages.poll.dialog.itemLimits', {
+              min: POLL_MIN_ITEMS,
+              max: POLL_MAX_ITEMS,
+            })
+          }}
+        </p>
         <VTextField
           v-for="(item, index) in model.items"
           :key="item.key"
@@ -96,6 +107,20 @@
         >
           {{ $t('pages.poll.dialog.addItem') }}
         </VBtn>
+        <VAlert
+          v-if="removedVotedNames.length"
+          type="warning"
+          variant="tonal"
+          density="compact"
+          class="mt-2"
+          data-testid="poll-dialog-removed-votes"
+        >
+          {{
+            $t('pages.poll.dialog.removedVotes', {
+              names: removedVotedNames.join(', '),
+            })
+          }}
+        </VAlert>
       </fieldset>
     </template>
   </DialogEditAdd>
@@ -197,6 +222,19 @@ const addItem = () => {
 const removeItem = (index: number) => {
   model.value.items.splice(index, 1)
 }
+
+// The votes of a removed item go with it (the database cascades), so the dialog says so before the save. The counts
+// stay hidden from an editor who has not voted on an open poll, then any vote of the poll may be one for the item.
+const removedVotedNames = computed(() => {
+  const { data } = props
+  if (!data || data.voters === 0) {
+    return []
+  }
+  const keptIds = new Set(model.value.items.map(({ id }) => id))
+  return data.items
+    .filter(({ id, votes }) => !keptIds.has(id) && (votes ?? 1) > 0)
+    .map(({ name }) => name)
+})
 
 const toBody = () => ({
   title: model.value.title.trim(),

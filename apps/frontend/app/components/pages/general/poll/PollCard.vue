@@ -204,6 +204,17 @@ const chosenItemIds = computed(() => {
   return selectedItemId.value === null ? [] : [selectedItemId.value]
 })
 
+// The card outlives a logout and the next login on a shared machine, and the vote sent and the choices belonged to the
+// user before, whose "You voted" would hide the choices from the next one.
+watch(
+  () => user.value.userId,
+  () => {
+    isVoteSent.value = false
+    selectedItemId.value = null
+    selectedItemIds.value = []
+  },
+)
+
 const isVoting = ref(false)
 const vote = async () => {
   if (isVoting.value || chosenItemIds.value.length === 0) {

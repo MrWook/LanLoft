@@ -23,8 +23,8 @@ const takenSeat: DraftSeat = {
 }
 
 const users = [
-  { id: 3, username: 'alyx' },
-  { id: 5, username: 'gordon' },
+  { id: 3, username: 'alyx', nickname: null, seatLabel: null },
+  { id: 5, username: 'gordon', nickname: null, seatLabel: null },
 ]
 
 type Props = InstanceType<typeof SeatingSeatPopover>['$props']
@@ -102,6 +102,84 @@ describe('SeatingSeatPopover', () => {
     await userEvent.click(assign)
 
     expect(view.emitted('assign')).toEqual([[11, 5]])
+  })
+
+  it('should name the attendees by their nickname with the username and the seat they hold below', async () => {
+    renderPopover({
+      isAllowedToAssign: true,
+      users: [
+        { id: 3, username: 'alyx', nickname: 'Zed', seatLabel: 'A2' },
+        { id: 5, username: 'gordon', nickname: null, seatLabel: null },
+      ],
+    })
+
+    await userEvent.click(
+      screen.getByRole('combobox', { name: 'pages.seating.attendee' }),
+    )
+    const options = await screen.findAllByRole('option')
+
+    expect(
+      options.map(
+        (option) => option.querySelector('.v-list-item-title')?.textContent,
+      ),
+    ).toEqual(['Zed', 'gordon'])
+    expect(options[0].querySelector('.v-list-item-subtitle')?.textContent).toBe(
+      'alyx · pages.seating.seat',
+    )
+  })
+
+  it('should find an attendee by the username behind the nickname', async () => {
+    renderPopover({
+      isAllowedToAssign: true,
+      users: [
+        { id: 3, username: 'alyx', nickname: 'Zed', seatLabel: null },
+        { id: 5, username: 'gordon', nickname: null, seatLabel: null },
+      ],
+    })
+
+    await userEvent.type(
+      screen.getByRole('combobox', { name: 'pages.seating.attendee' }),
+      'aly',
+    )
+
+    expect(
+      (await screen.findAllByRole('option')).map(
+        (option) => option.querySelector('.v-list-item-title')?.textContent,
+      ),
+    ).toEqual(['Zed'])
+  })
+
+  it('should tell the desk that assigning a seated attendee moves them', async () => {
+    renderPopover({
+      isAllowedToAssign: true,
+      users: [{ id: 3, username: 'alyx', nickname: 'Zed', seatLabel: 'A2' }],
+    })
+
+    expect(screen.queryByTestId('seat-assign-moves')).not.toBeInTheDocument()
+    await userEvent.click(
+      screen.getByRole('combobox', { name: 'pages.seating.attendee' }),
+    )
+    await userEvent.click(await screen.findByRole('option', { name: /Zed/ }))
+
+    expect(screen.getByTestId('seat-assign-moves')).toHaveTextContent(
+      'pages.seating.assignMoves {"name":"Zed","label":"A2"}',
+    )
+  })
+
+  it('should offer a viewer with a seat to move here and name the seat they leave', async () => {
+    const view = renderPopover({ isAllowedToCheckIn: true, ownSeatLabel: 'A2' })
+
+    expect(screen.getByTestId('seat-move-hint')).toHaveTextContent(
+      'pages.seating.moveHint {"label":"A2"}',
+    )
+    expect(
+      screen.queryByRole('button', { name: 'pages.seating.sitHere' }),
+    ).not.toBeInTheDocument()
+    await userEvent.click(
+      screen.getByRole('button', { name: 'pages.seating.moveHere' }),
+    )
+
+    expect(view.emitted('checkIn')).toEqual([[11]])
   })
 
   it('should let the desk clear a taken seat', async () => {

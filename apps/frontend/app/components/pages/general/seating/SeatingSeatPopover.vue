@@ -18,11 +18,32 @@
         v-model="userId"
         class="mt-3"
         :items="userOptions"
+        item-props
+        :custom-filter="matchesUser"
         :label="$t('pages.seating.attendee')"
         density="compact"
         hide-details
         auto-select-first
       />
+      <p
+        v-if="pickedUser?.seatLabel"
+        class="text-caption mt-2"
+        data-testid="seat-assign-moves"
+      >
+        {{
+          $t('pages.seating.assignMoves', {
+            name: pickedUser.name,
+            label: pickedUser.seatLabel,
+          })
+        }}
+      </p>
+      <p
+        v-if="actions.includes('sitHere') && ownSeatLabel"
+        class="text-caption mt-2"
+        data-testid="seat-move-hint"
+      >
+        {{ $t('pages.seating.moveHint', { label: ownSeatLabel }) }}
+      </p>
 
       <p
         v-if="isConfirmingClear && seat.occupant"
@@ -64,7 +85,9 @@
         variant="flat"
         @click="$emit('checkIn', seatId)"
       >
-        {{ $t('pages.seating.sitHere') }}
+        {{
+          $t(ownSeatLabel ? 'pages.seating.moveHere' : 'pages.seating.sitHere')
+        }}
       </VBtn>
       <VBtn v-if="actions.includes('leave')" @click="$emit('leave')">
         {{ $t('pages.seating.leave') }}
@@ -88,17 +111,20 @@
 <script lang="ts" setup>
 import { nextTick, type ComponentPublicInstance } from 'vue'
 import { occupantName, type DraftSeat } from '~/utils/seating/draft'
+import type { SeatingAttendee } from '~/utils/seating/attendees'
 
 interface Props {
   seat: DraftSeat
   ownUserId: number | null
   isAllowedToCheckIn: boolean
   isAllowedToAssign: boolean
-  // the attendees the desk can seat, in the order to offer them
-  users: { id: number; username: string }[]
+  // the label of the viewer's own seat, as sitting down elsewhere moves them from it
+  ownSeatLabel?: string | null
+  // the attendees the desk can seat, in the order to offer them, each with the seat they hold
+  users: readonly SeatingAttendee[]
 }
 
-const props = defineProps<Props>()
+const props = withDefaults(defineProps<Props>(), { ownSeatLabel: null })
 const $emit = defineEmits<{
   checkIn: [seatId: number]
   leave: []
@@ -143,9 +169,39 @@ watch(
 )
 
 const userId = ref<number | null>(null)
+const $i18n = useI18n()
+// The desk knows people by the name they go by, so that leads, with the username and the seat someone holds below:
+// assigning a seated person moves them.
 const userOptions = computed(() =>
-  props.users.map(({ id, username }) => ({ title: username, value: id })),
+  props.users.map((user) => ({
+    title: user.nickname ?? user.username,
+    subtitle: [
+      ...(user.nickname ? [user.username] : []),
+      ...(user.seatLabel
+        ? [$i18n.t('pages.seating.seat', { label: user.seatLabel })]
+        : []),
+    ].join(' · '),
+    value: user.id,
+    terms: [user.username, user.nickname ?? ''],
+  })),
 )
+// Vuetify would match the title only, which hides the username behind a nickname
+const matchesUser = (
+  _value: string,
+  query: string,
+  item?: { raw: { terms: string[] } },
+): boolean => {
+  const needle = query.trim().toLowerCase()
+  return (
+    item?.raw.terms.some((term) => term.toLowerCase().includes(needle)) ?? false
+  )
+}
+const pickedUser = computed(() => {
+  const user = props.users.find(({ id }) => id === userId.value)
+  return user
+    ? { name: user.nickname ?? user.username, seatLabel: user.seatLabel }
+    : undefined
+})
 // another seat starts with an empty picker and no open question
 watch(
   () => props.seat.key,

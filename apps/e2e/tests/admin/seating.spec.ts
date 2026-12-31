@@ -159,7 +159,7 @@ test.describe.serial('seating plan', () => {
     )
 
     await seatButton(attendee, '2').click()
-    await attendee.getByRole('button', { name: labels.sitHere }).click()
+    await attendee.getByRole('button', { name: labels.moveHere }).click()
     await expect(seatButton(page, '2')).toHaveAttribute(
       'aria-label',
       seatTaken('2', username),

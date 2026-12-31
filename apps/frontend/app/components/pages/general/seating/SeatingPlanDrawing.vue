@@ -317,10 +317,21 @@ const shorten = (name: string) =>
   }
 }
 
-.seat--highlighted .seat__chair,
-.seat:focus-visible .seat__chair {
-  stroke: rgb(var(--v-theme-warning));
+// The found seat and the keyboard focus look different, so tabbing through the plan never hides which seat a search
+// found. Neither uses the yellow of a taken seat.
+.seat--highlighted .seat__chair {
+  stroke: rgb(var(--v-theme-info));
   stroke-width: 10;
+}
+
+.seat:focus-visible {
+  outline: none;
+}
+
+.seat:focus-visible .seat__chair {
+  stroke: rgb(var(--v-theme-on-surface));
+  stroke-width: 6;
+  stroke-dasharray: 12 8;
 }
 
 .seat--highlighted .seat__chair {

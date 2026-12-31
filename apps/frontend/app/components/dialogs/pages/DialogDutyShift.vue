@@ -21,11 +21,17 @@
           />
         </VCol>
         <VCol cols="12">
-          <VSelect
+          <!-- searchable, as a party has a hundred users; cleared, the shift is free for anyone to take -->
+          <VAutocomplete
             v-model="model.userId"
             name="userId"
             :label="$t('pages.duty.dialog.user')"
+            :placeholder="$t('pages.duty.dialog.unassigned')"
+            persistent-placeholder
             :items="userItems"
+            item-title="displayName"
+            item-value="id"
+            clearable
             data-testid="duty-dialog-user"
           />
         </VCol>
@@ -42,6 +48,7 @@
         </VCol>
         <VCol cols="12" sm="6">
           <VTextField
+            ref="endField"
             v-model="model.end"
             name="end"
             type="datetime-local"
@@ -125,6 +132,20 @@ const ruleEndAfterStart = (value: string) =>
   new Date(value) > new Date(model.value.start) ||
   $i18n.t('pages.duty.dialog.endAfterStart')
 
+// A field is validated when its own value changes, so an error under the end would stay after the start is moved
+// before it, and a start moved past the end would show none until the save.
+const endField = useTemplateRef<{ validate: () => Promise<string[]> }>(
+  'endField',
+)
+watch(
+  () => model.value.start,
+  () => {
+    if (model.value.end) {
+      void endField.value?.validate()
+    }
+  },
+)
+
 // The names come from the duty route, which the planners may read, not from the user admin list, which a planner
 // who is no admin is refused.
 const $duty = useDuty()
@@ -150,14 +171,9 @@ watch(
 // the shift itself, otherwise the field would show a bare id.
 const userItems = computed(() => {
   const assigned = props.data?.user
-  const list =
-    assigned && !users.value.some(({ id }) => id === assigned.id)
-      ? [...users.value, assigned]
-      : users.value
-  return [
-    { value: null, title: $i18n.t('pages.duty.dialog.unassigned') },
-    ...list.map(({ id, displayName }) => ({ value: id, title: displayName })),
-  ]
+  return assigned && !users.value.some(({ id }) => id === assigned.id)
+    ? [...users.value, assigned]
+    : users.value
 })
 
 const toBody = () => ({

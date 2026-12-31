@@ -50,6 +50,7 @@
                 :class="{
                   'duty-shift--running': isRunning(shift),
                   'duty-shift--own': isOwn(shift),
+                  'duty-shift--ended': isEnded(shift),
                 }"
                 data-testid="duty-shift"
               >
@@ -59,7 +60,14 @@
                 <div class="duty-shift__main">
                   <div class="text-subtitle-1">{{ shift.title }}</div>
                   <div class="text-body-2">
-                    {{ shift.user?.displayName ?? $t('pages.duty.open') }}
+                    <span v-if="shift.user">{{ shift.user.displayName }}</span>
+                    <span
+                      v-else
+                      class="text-medium-emphasis"
+                      data-testid="duty-unassigned"
+                    >
+                      {{ $t('pages.duty.open') }}
+                    </span>
                     <VChip
                       v-if="isOwn(shift)"
                       color="secondary"
@@ -80,14 +88,22 @@
                 <div class="duty-shift__actions">
                   <VChip
                     v-if="isRunning(shift)"
-                    color="primary"
+                    color="info"
                     size="small"
                     data-testid="duty-running-chip"
                   >
                     {{ $t('pages.duty.running') }}
                   </VChip>
                   <VChip
-                    v-if="shift.offered"
+                    v-if="isEnded(shift)"
+                    variant="outlined"
+                    size="small"
+                    data-testid="duty-ended-chip"
+                  >
+                    {{ $t('pages.duty.ended') }}
+                  </VChip>
+                  <VChip
+                    v-if="isUpForGrabs(shift)"
                     color="warning"
                     size="small"
                     data-testid="duty-offered-chip"
@@ -241,6 +257,7 @@ const isRunning = ({ start, end }: DutyShiftEntry) =>
 
 const { user } = useUser()
 const isUpcoming = ({ start }: DutyShiftEntry) => new Date(start) > now.value
+const isEnded = ({ end }: DutyShiftEntry) => new Date(end) <= now.value
 const isOwn = ({ user: holder }: DutyShiftEntry) =>
   holder !== null && holder.id === user.value.userId
 const canOffer = (shift: DutyShiftEntry) =>
@@ -259,6 +276,11 @@ const canTake = (shift: DutyShiftEntry) =>
   isUpcoming(shift) &&
   !isOwn(shift) &&
   (shift.user === null || shift.offered)
+
+// One signal for a shift someone may still take: a free or offered one that has not started, as the server refuses
+// a take once the shift runs.
+const isUpForGrabs = (shift: DutyShiftEntry) =>
+  isUpcoming(shift) && (shift.offered || shift.user === null)
 
 // A day whose every shift has ended is history, which the plan folds away so today comes first.
 const isOverDay = (shifts: DutyShiftEntry[]) =>
@@ -316,8 +338,13 @@ const formatTime = (iso: string) =>
 }
 
 .duty-shift--running {
-  border-left-color: rgb(var(--v-theme-primary));
-  background: rgba(var(--v-theme-primary), 0.12);
+  border-left-color: rgb(var(--v-theme-info));
+  background: rgba(var(--v-theme-info), 0.12);
+}
+
+// an ended shift steps back, the chip says why
+.duty-shift--ended {
+  opacity: 0.6;
 }
 
 .duty-shift__main {

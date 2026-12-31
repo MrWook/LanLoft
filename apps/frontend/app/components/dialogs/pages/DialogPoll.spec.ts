@@ -95,6 +95,14 @@ describe('DialogPoll', () => {
       expect(getExpires()).toHaveValue('2019-11-22T18:30')
     })
 
+    it('should name the limits of the items', () => {
+      renderDialog()
+
+      expect(screen.getByTestId('poll-dialog-item-limits')).toHaveTextContent(
+        'pages.poll.dialog.itemLimits',
+      )
+    })
+
     it('should keep at least two items', async () => {
       renderDialog()
       await screen.findByText('pages.poll.dialog.header')
@@ -286,6 +294,68 @@ describe('DialogPoll', () => {
       expect(getMultiSelect()).toBeEnabled()
       expect(
         screen.queryByText('pages.poll.dialog.multiSelectLocked'),
+      ).not.toBeInTheDocument()
+    })
+
+    it('should warn that removing a voted item deletes its votes', async () => {
+      renderComponent(DialogPoll, {
+        props: {
+          modelValue: true,
+          data: {
+            ...poll,
+            voters: 3,
+            items: [
+              { id: 1, name: 'CS2', votes: 2 },
+              { id: 2, name: 'Quake', votes: 0 },
+              { id: 3, name: 'Worms', votes: 1 },
+            ],
+            ownVotes: [1],
+          },
+        },
+        global: {
+          mocks: {
+            $t: (key: string, params?: Record<string, unknown>) =>
+              params ? `${key} ${JSON.stringify(params)}` : key,
+          },
+        },
+      })
+      await screen.findByText('pages.poll.dialog.editHeader')
+      expect(
+        screen.queryByTestId('poll-dialog-removed-votes'),
+      ).not.toBeInTheDocument()
+
+      // Quake has no votes, so removing it alone warns about nothing
+      await userEvent.click(getRemoveButtons()[1])
+      expect(
+        screen.queryByTestId('poll-dialog-removed-votes'),
+      ).not.toBeInTheDocument()
+
+      await userEvent.click(getAddButton())
+      await userEvent.click(getRemoveButtons()[0])
+      expect(screen.getByTestId('poll-dialog-removed-votes')).toHaveTextContent(
+        'pages.poll.dialog.removedVotes {"names":"CS2"}',
+      )
+    })
+
+    it('should warn for any removed item while the counts are hidden', async () => {
+      renderDialog({ ...poll, voters: 2 })
+      await screen.findByText('pages.poll.dialog.editHeader')
+
+      await userEvent.click(getRemoveButtons()[2])
+
+      expect(
+        screen.getByTestId('poll-dialog-removed-votes'),
+      ).toBeInTheDocument()
+    })
+
+    it('should not warn while nobody voted', async () => {
+      renderDialog(poll)
+      await screen.findByText('pages.poll.dialog.editHeader')
+
+      await userEvent.click(getRemoveButtons()[2])
+
+      expect(
+        screen.queryByTestId('poll-dialog-removed-votes'),
       ).not.toBeInTheDocument()
     })
   })

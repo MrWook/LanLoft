@@ -290,7 +290,9 @@
         "items": "Auswahlmöglichkeiten",
         "item": "Auswahl {number}",
         "addItem": "Auswahl hinzufügen",
-        "removeItem": "Auswahl entfernen"
+        "removeItem": "Auswahl entfernen",
+        "itemLimits": "{min} bis {max} Auswahlmöglichkeiten.",
+        "removedVotes": "Das Speichern löscht die Stimmen für die entfernten Auswahlmöglichkeiten: {names}"
       }
     },
     "tournaments": {
@@ -1506,6 +1508,9 @@
       "free": "Platz {label} ist frei",
       "seat": "Platz {label}",
       "sitHere": "Hier sitzen",
+      "moveHere": "Hierher wechseln",
+      "moveHint": "Du verlässt Platz {label}.",
+      "assignMoves": "{name} sitzt auf Platz {label} und wechselt hierher.",
       "leave": "Platz verlassen",
       "attendee": "Teilnehmer",
       "assign": "Zuweisen",
@@ -1513,6 +1518,14 @@
       "zoomIn": "Vergrößern",
       "zoomOut": "Verkleinern",
       "fit": "Ganzen Plan zeigen",
+      "wheelHint": "Strg (⌘ auf dem Mac) halten und scrollen, um den Plan zu zoomen",
+      "touchHint": "Den Plan mit zwei Fingern verschieben und zoomen",
+      "legend": {
+        "free": "Frei",
+        "taken": "Besetzt",
+        "own": "Dein Platz",
+        "found": "Gefunden"
+      },
       "messages": {
         "checkIn": {
           "success": "Du sitzt jetzt hier."
@@ -1916,14 +1929,15 @@
       },
       "header": "Dienstplan",
       "noShifts": "Es sind noch keine Schichten geplant.",
-      "open": "Noch offen",
+      "open": "Niemand eingeteilt",
       "running": "Läuft gerade",
+      "ended": "Vorbei",
       "dialog": {
         "header": "Neue Schicht",
         "editHeader": "Schicht bearbeiten",
         "title": "Titel",
         "user": "Zuständig",
-        "unassigned": "Noch offen",
+        "unassigned": "Niemand, alle können sie übernehmen",
         "start": "Beginn",
         "end": "Ende",
         "note": "Notiz",

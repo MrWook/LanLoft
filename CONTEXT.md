@@ -132,10 +132,10 @@ _Avoid_: Demo, load test
 ### Poll
 
 **Poll**:
-A question posed to attendees with an expiry and a flag for whether more than one option may be selected.
+A question posed to attendees with an expiry and a flag for whether more than one Poll item may be selected.
 
 **Poll item**:
-One selectable option belonging to a Poll.
+One selectable entry belonging to a Poll; the UI calls it a choice ("Add choice", de "Auswahl").
 _Avoid_: Poll option, answer
 
 **Poll vote**:

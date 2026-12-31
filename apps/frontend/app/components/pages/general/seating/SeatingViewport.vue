@@ -8,9 +8,19 @@
       @pointerdown="onPointerdown"
       @pointermove="onPointermove"
       @pointerup="onPointerup"
-      @pointercancel="onPointerup"
+      @pointercancel="onPointercancel"
     >
       <slot :view-box="viewBox" />
+    </div>
+    <!-- the live region stays in the page, as a screen reader announces a change inside it, not a region that appears -->
+    <div class="seating-viewport__status" role="status">
+      <div
+        v-if="hint"
+        class="seating-viewport__hint text-body-2"
+        data-testid="seating-viewport-hint"
+      >
+        {{ $t(HINT_KEYS[hint]) }}
+      </div>
     </div>
     <div class="seating-viewport__controls">
       <VBtn
@@ -40,6 +50,7 @@
 
 <script lang="ts" setup>
 import { mdiFitToScreenOutline, mdiMinus, mdiPlus } from '@mdi/js'
+import { useTimeoutFn } from '@vueuse/core'
 import type { Bounds } from '~/utils/seating/geometry'
 
 interface Props {
@@ -159,10 +170,35 @@ const toPlan = (clientX: number, clientY: number) => {
   }
 }
 
+// The plan fills most of the page, so a plain wheel or one finger scrolls the page past it rather than trapping the
+// viewer in it. A short hint names the gesture that moves the plan instead.
+const HINT_KEYS = {
+  wheel: 'pages.seating.wheelHint',
+  touch: 'pages.seating.touchHint',
+} as const
+const HINT_MS = 2000
+const hint = ref<keyof typeof HINT_KEYS | null>(null)
+const { start: startHintTimer } = useTimeoutFn(
+  () => {
+    hint.value = null
+  },
+  HINT_MS,
+  { immediate: false },
+)
+const showHint = (kind: keyof typeof HINT_KEYS) => {
+  hint.value = kind
+  startHintTimer()
+}
+
+// Ctrl or Cmd with the wheel zooms, and a trackpad's pinch arrives as a wheel with ctrlKey
 useEventListener(
   area,
   'wheel',
   (event: WheelEvent) => {
+    if (!event.ctrlKey && !event.metaKey) {
+      showHint('wheel')
+      return
+    }
     event.preventDefault()
     zoomAt(
       Math.exp(-event.deltaY * 0.002),
@@ -172,7 +208,20 @@ useEventListener(
   { passive: false },
 )
 
-// One pointer pans, two pinch
+// The area lets the browser pan the page with one finger (touch-action), so two fingers are kept from scrolling or
+// zooming the page here: they move and zoom the plan.
+useEventListener(
+  area,
+  'touchmove',
+  (event: TouchEvent) => {
+    if (event.touches.length > 1) {
+      event.preventDefault()
+    }
+  },
+  { passive: false },
+)
+
+// A mouse or pen drags with one pointer, while touch takes two fingers to pinch and move
 const pointers = new Map<number, { x: number; y: number }>()
 const isDragging = ref(false)
 let pressedAt = { x: 0, y: 0 }
@@ -194,6 +243,12 @@ const onPointermove = (event: PointerEvent) => {
   const current = { x: event.clientX, y: event.clientY }
 
   if (pointers.size === 1) {
+    if (event.pointerType === 'touch') {
+      // The browser scrolls the page with this finger. Its position is kept, so a second finger pinches from where
+      // this one is now.
+      pointers.set(event.pointerId, current)
+      return
+    }
     if (
       !isDragging.value &&
       Math.hypot(current.x - pressedAt.x, current.y - pressedAt.y) <
@@ -220,10 +275,24 @@ const onPointermove = (event: PointerEvent) => {
     const after = Math.hypot(current.x - other.x, current.y - other.y)
     if (before > 0) {
       wasDragged = true
-      zoomAt(
-        after / before,
-        toPlan((current.x + other.x) / 2, (current.y + other.y) / 2),
-      )
+      const previousMiddle = {
+        x: (previous.x + other.x) / 2,
+        y: (previous.y + other.y) / 2,
+      }
+      const middle = {
+        x: (current.x + other.x) / 2,
+        y: (current.y + other.y) / 2,
+      }
+      // The point of the plan between the fingers stays between them, so the plan follows the fingers as they move
+      // together and grows or shrinks as they spread.
+      const anchor = toPlan(previousMiddle.x, previousMiddle.y)
+      hasMoved.value = true
+      viewWidth.value = clampWidth(viewWidth.value / (after / before))
+      const shifted = toPlan(middle.x, middle.y)
+      center.value = clampCenter({
+        x: center.value.x + anchor.x - shifted.x,
+        y: center.value.y + anchor.y - shifted.y,
+      })
     }
   }
   pointers.set(event.pointerId, current)
@@ -234,6 +303,14 @@ const onPointerup = (event: PointerEvent) => {
   if (pointers.size === 0) {
     isDragging.value = false
   }
+}
+
+// The browser cancels a lone finger once it scrolls the page with it, which is when the viewer may have meant the plan
+const onPointercancel = (event: PointerEvent) => {
+  if (event.pointerType === 'touch' && pointers.size === 1) {
+    showHint('touch')
+  }
+  onPointerup(event)
 }
 
 // A drag that ends on a chair is no tap on it. Not a listener of Vue's: Vue skips a handler attached no earlier than
@@ -262,12 +339,27 @@ defineExpose({ focus, fit })
 .seating-viewport__area {
   height: 100%;
   overflow: hidden;
-  touch-action: none;
+  // one finger scrolls the page, two are handled here (the touchmove listener keeps the browser out of them)
+  touch-action: pan-x pan-y;
   cursor: grab;
 }
 
 .seating-viewport__area--dragging {
   cursor: grabbing;
+}
+
+.seating-viewport__hint {
+  position: absolute;
+  bottom: 12px;
+  left: 50%;
+  max-width: calc(100% - 24px);
+  padding: 6px 12px;
+  border-radius: 4px;
+  background: rgba(var(--v-theme-surface-variant), 0.92);
+  color: rgb(var(--v-theme-on-surface-variant));
+  text-align: center;
+  transform: translateX(-50%);
+  pointer-events: none;
 }
 
 .seating-viewport__controls {

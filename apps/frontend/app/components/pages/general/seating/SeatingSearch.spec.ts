@@ -78,4 +78,27 @@ describe('SeatingSearch', () => {
 
     expect(view.emitted('select')).toEqual([['s1']])
   })
+
+  it('should lead to the seat again when the same person is picked once more', async () => {
+    const view = renderComponent(SeatingSearch, { props: { seats } })
+
+    await openSearch()
+    await userEvent.click(await screen.findByRole('option', { name: /gordon/ }))
+    await openSearch()
+    await userEvent.click(await screen.findByRole('option', { name: /gordon/ }))
+
+    expect(view.emitted('select')).toEqual([['s1'], ['s1']])
+  })
+
+  it('should drop the highlight once the field is cleared', async () => {
+    const view = renderComponent(SeatingSearch, { props: { seats } })
+
+    await openSearch()
+    await userEvent.click(await screen.findByRole('option', { name: /gordon/ }))
+    await userEvent.click(
+      screen.getByRole('button', { name: /clear/i, hidden: true }),
+    )
+
+    expect(view.emitted('clear')).toEqual([[]])
+  })
 })

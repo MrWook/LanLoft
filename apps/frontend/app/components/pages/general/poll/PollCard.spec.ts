@@ -2,6 +2,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { screen, within } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
+import { nextTick } from 'vue'
 import type { PollEntry } from '@repo/shared/src/api/general/poll/listPolls.schema'
 import renderComponent from '~~/tests/utils/renderComponent'
 import grantPermissions from '~~/tests/utils/grantPermissions'
@@ -178,6 +179,27 @@ describe('PollCard', () => {
       expect(screen.queryByRole('radio')).not.toBeInTheDocument()
       expect(screen.queryByTestId('poll-vote')).not.toBeInTheDocument()
       expect(screen.getByTestId('poll-voted')).toBeInTheDocument()
+    })
+
+    it('should offer the choices again to the next user on the same machine', async () => {
+      grantPermissions('pollVote')
+      apiVote.mockResolvedValue(true)
+      const { user } = useUser()
+      user.value.userId = 1
+      renderCard()
+
+      await userEvent.click(screen.getByLabelText('CS2'))
+      await userEvent.click(voteButton())
+      expect(screen.getByTestId('poll-voted')).toBeInTheDocument()
+
+      // a logout and the next login keep the page, so the card sees only the user change
+      user.value.userId = 2
+      await nextTick()
+
+      expect(screen.queryByTestId('poll-voted')).not.toBeInTheDocument()
+      expect(screen.getAllByRole('radio')).toHaveLength(2)
+      expect(screen.getByLabelText('CS2')).not.toBeChecked()
+      expect(voteButton()).toBeDisabled()
     })
 
     it('should offer several choices of a multiple choice poll', async () => {

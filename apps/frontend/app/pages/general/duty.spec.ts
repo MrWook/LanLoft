@@ -97,6 +97,57 @@ describe('duty page', () => {
     expect(later.classList.contains('duty-shift--running')).toBe(false)
   })
 
+  it('marks the ended shifts and keeps the running one apart from an offer', async () => {
+    mockList([
+      shift(1, '2019-11-22T10:00:00.000Z', '2019-11-22T12:00:00.000Z', {
+        offered: true,
+      }),
+      shift(2, '2019-11-22T13:00:00.000Z', '2019-11-22T15:00:00.000Z', {
+        offered: true,
+      }),
+    ])
+    await renderAsyncComponent(DutyPage)
+    await screen.findByText('Shift 1')
+
+    const [over, running] = screen.getAllByTestId('duty-shift')
+    // the server refuses to hand over a running shift, so its offer is no longer up for grabs either
+    expect(within(running).queryByTestId('duty-offered-chip')).toBeNull()
+    expect(over.classList.contains('duty-shift--ended')).toBe(true)
+    expect(within(over).getByTestId('duty-ended-chip')).toBeTruthy()
+    // an offer that nobody took before the end is no longer up for grabs
+    expect(within(over).queryByTestId('duty-offered-chip')).toBeNull()
+    expect(running.classList.contains('duty-shift--ended')).toBe(false)
+    expect(within(running).queryByTestId('duty-ended-chip')).toBeNull()
+    expect(
+      within(running).getByTestId('duty-running-chip').classList,
+    ).toContain('text-info')
+  })
+
+  it('marks a free upcoming shift up for grabs, a free started or ended one not', async () => {
+    mockList([
+      shift(1, '2019-11-22T10:00:00.000Z', '2019-11-22T12:00:00.000Z', {
+        user: null,
+      }),
+      // starts right now, so it already runs
+      shift(3, now.toISOString(), '2019-11-22T15:00:00.000Z', { user: null }),
+      shift(2, '2019-11-22T16:00:00.000Z', '2019-11-22T18:00:00.000Z', {
+        user: null,
+      }),
+    ])
+    await renderAsyncComponent(DutyPage)
+    await screen.findByText('Shift 1')
+
+    const [over, starting, upcoming] = screen.getAllByTestId('duty-shift')
+    expect(within(starting).getByTestId('duty-running-chip')).toBeTruthy()
+    expect(within(starting).queryByTestId('duty-offered-chip')).toBeNull()
+    expect(within(over).getByTestId('duty-unassigned')).toHaveTextContent(
+      'pages.duty.open',
+    )
+    expect(within(over).queryByTestId('duty-offered-chip')).toBeNull()
+    expect(within(upcoming).getByTestId('duty-unassigned')).toBeTruthy()
+    expect(within(upcoming).getByTestId('duty-offered-chip')).toBeTruthy()
+  })
+
   it('the add button shows only with dutyCreate', async () => {
     mockList([])
     const view = await renderAsyncComponent(DutyPage)
@@ -269,7 +320,7 @@ describe('duty page', () => {
       expect(await screen.findByTestId('duty-take')).toBeTruthy()
     })
 
-    it('keeps the chip but no take on an offered shift that started', async () => {
+    it('drops the chip and the take once an offered shift started', async () => {
       mockList([
         shift(3, '2019-11-22T12:00:00.000Z', '2019-11-22T18:00:00.000Z', {
           user: { id: 9, displayName: 'Eli' },
@@ -277,8 +328,10 @@ describe('duty page', () => {
         }),
       ])
       await renderAsyncComponent(DutyPage)
+      await screen.findByText('Shift 3')
 
-      expect(await screen.findByTestId('duty-offered-chip')).toBeTruthy()
+      // the server refuses a take once the shift runs, so the chip would promise what nobody can do
+      expect(screen.queryByTestId('duty-offered-chip')).toBeNull()
       expect(screen.queryByTestId('duty-take')).toBeNull()
     })
 

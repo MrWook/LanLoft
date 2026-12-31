@@ -35,10 +35,15 @@ You can keep several plans, e.g. one per hall you rent.
 
 ## During the party
 
-- Attendees open **Info → Seating plan**, click a free seat and **Sit here**. **Leave seat** frees it again.
-- At the check-in desk, the `entrance` group clicks a seat, picks the **Attendee** and clicks **Assign**.
+- Attendees open **Info → Seating plan**, click a free seat and **Sit here**. Someone who already sits sees **Move
+  here** instead, with the seat they leave. **Leave seat** frees a seat again.
+- At the check-in desk, the `entrance` group clicks a seat, picks the **Attendee** (by nickname or username, each with
+  their current seat) and clicks **Assign**. If they already sit somewhere, the dialog says they move here.
 - On a taken seat, the desk clicks **Clear** and confirms **Clear the seat**, which names who is taken off.
-- **Find a person or seat** searches the plan.
+- **Find a person or seat** searches the plan and marks the result in blue; picking it again centres it once more.
+- The legend below the plan explains the colours: free, taken, your seat and found.
+- To zoom, hold Ctrl (⌘ on a Mac) and scroll, or use the buttons; on a phone, move and zoom with two fingers, so one
+  finger still scrolls the page.
 - **Clear every seat** in the list of plans frees all seats at once.
 
 ![The seating plan](../../e2e/visual/__screenshots__/darwin/pages/seating.png)

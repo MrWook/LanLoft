@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
-import { defineComponent, h, ref } from 'vue'
+import { defineComponent, h, nextTick, ref } from 'vue'
 import { fireEvent, screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import renderComponent from '~~/tests/utils/renderComponent'
@@ -147,5 +147,183 @@ describe('SeatingViewport', () => {
 
     // the click that ends the drag only
     expect(onTap).toHaveBeenCalledOnce()
+  })
+
+  it('should leave a plain wheel to the page and say how to zoom', async () => {
+    renderViewport()
+    const area = screen.getByTestId('seating-viewport')
+    // the listeners attach once the area is mounted
+    await nextTick()
+
+    // a screen reader announces what changes inside a live region that is already there
+    const status = screen.getByRole('status')
+    expect(status).toBeEmptyDOMElement()
+
+    const event = new WheelEvent('wheel', {
+      deltaY: -100,
+      cancelable: true,
+    })
+    area.dispatchEvent(event)
+    await nextTick()
+
+    expect(event.defaultPrevented).toBe(false)
+    expect(viewBox()).toEqual([-55, -55, 1310, 2070])
+    expect(status).toHaveTextContent('pages.seating.wheelHint')
+  })
+
+  it.each([
+    ['Ctrl', { ctrlKey: true }],
+    ['Cmd', { metaKey: true }],
+  ])('should zoom with %s and the wheel', async (_key, modifier) => {
+    renderViewport()
+    const area = screen.getByTestId('seating-viewport')
+    // the listeners attach once the area is mounted
+    await nextTick()
+
+    const event = new WheelEvent('wheel', {
+      deltaY: -100,
+      cancelable: true,
+      ...modifier,
+    })
+    area.dispatchEvent(event)
+    await nextTick()
+
+    expect(event.defaultPrevented).toBe(true)
+    expect(viewBox()[2]).toBeLessThan(1310)
+    expect(
+      screen.queryByTestId('seating-viewport-hint'),
+    ).not.toBeInTheDocument()
+  })
+
+  it('should leave one finger to the page and say to use two', async () => {
+    renderViewport()
+    const area = screen.getByTestId('seating-viewport')
+    // the listeners attach once the area is mounted
+    await nextTick()
+
+    await fireEvent.pointerDown(area, {
+      pointerId: 1,
+      pointerType: 'touch',
+      clientX: 0,
+      clientY: 0,
+    })
+    await fireEvent.pointerMove(area, {
+      pointerId: 1,
+      pointerType: 'touch',
+      clientX: 0,
+      clientY: 80,
+    })
+    expect(viewBox()).toEqual([-55, -55, 1310, 2070])
+
+    // the browser scrolls the page with the finger
+    await fireEvent.pointerCancel(area, { pointerId: 1, pointerType: 'touch' })
+
+    expect(screen.getByTestId('seating-viewport-hint')).toHaveTextContent(
+      'pages.seating.touchHint',
+    )
+  })
+
+  it('should keep two fingers from scrolling the page', async () => {
+    renderViewport()
+    const area = screen.getByTestId('seating-viewport')
+    // the listeners attach once the area is mounted
+    await nextTick()
+    const touch = (count: number) => {
+      const event = new Event('touchmove', { cancelable: true })
+      Object.defineProperty(event, 'touches', {
+        value: Array.from({ length: count }),
+      })
+      area.dispatchEvent(event)
+      return event.defaultPrevented
+    }
+
+    expect(touch(1)).toBe(false)
+    expect(touch(2)).toBe(true)
+  })
+
+  it('should move the plan with two fingers that move together', async () => {
+    renderViewport()
+    const area = screen.getByTestId('seating-viewport')
+    // the listeners attach once the area is mounted
+    await nextTick()
+    const touch = { pointerType: 'touch' }
+
+    await fireEvent.pointerDown(area, {
+      ...touch,
+      pointerId: 1,
+      clientX: 0,
+      clientY: 0,
+    })
+    await fireEvent.pointerDown(area, {
+      ...touch,
+      pointerId: 2,
+      clientX: 100,
+      clientY: 0,
+    })
+    await fireEvent.pointerMove(area, {
+      ...touch,
+      pointerId: 1,
+      clientX: 25,
+      clientY: -50,
+    })
+    await fireEvent.pointerMove(area, {
+      ...touch,
+      pointerId: 2,
+      clientX: 125,
+      clientY: -50,
+    })
+
+    // The fingers end as far apart as they started, 25 px right and 50 px up. The scale is 1 px per cm without a
+    // size, so the plan moved with them by as many cm.
+    const [x, y, width, height] = viewBox()
+    expect(width).toBeCloseTo(1310)
+    expect(x + width / 2).toBeCloseTo(600 - 25)
+    expect(y + height / 2).toBeCloseTo(980 + 50)
+  })
+
+  it('should pinch from where a finger moved before the second one came', async () => {
+    renderViewport()
+    const area = screen.getByTestId('seating-viewport')
+    // the listeners attach once the area is mounted
+    await nextTick()
+    const touch = { pointerType: 'touch' }
+
+    await fireEvent.pointerDown(area, {
+      ...touch,
+      pointerId: 1,
+      clientX: 0,
+      clientY: 0,
+    })
+    // too short a way for the browser to scroll the page, so the finger stays
+    await fireEvent.pointerMove(area, {
+      ...touch,
+      pointerId: 1,
+      clientX: 0,
+      clientY: 10,
+    })
+    await fireEvent.pointerDown(area, {
+      ...touch,
+      pointerId: 2,
+      clientX: 100,
+      clientY: 10,
+    })
+    await fireEvent.pointerMove(area, {
+      ...touch,
+      pointerId: 1,
+      clientX: 25,
+      clientY: -40,
+    })
+    await fireEvent.pointerMove(area, {
+      ...touch,
+      pointerId: 2,
+      clientX: 125,
+      clientY: -40,
+    })
+
+    // the fingers end as far apart as they were once both were down, so the plan only moved
+    const [x, y, width, height] = viewBox()
+    expect(width).toBeCloseTo(1310)
+    expect(x + width / 2).toBeCloseTo(600 - 25)
+    expect(y + height / 2).toBeCloseTo(980 + 50)
   })
 })

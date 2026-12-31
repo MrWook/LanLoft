@@ -114,19 +114,30 @@ const SeatingSeatPopover = defineComponent({
 
 // Lets a test pick a person as if from the search, whose autocomplete would need Vuetify's own menu
 const SeatingSearch = defineComponent({
-  emits: ['select'],
+  emits: ['select', 'clear'],
   setup:
     (_, { emit }) =>
     () =>
-      h(
-        'button',
-        {
-          onClick: () => {
-            emit('select', 's10')
+      h('div', [
+        h(
+          'button',
+          {
+            onClick: () => {
+              emit('select', 's10')
+            },
           },
-        },
-        'find anna',
-      ),
+          'find anna',
+        ),
+        h(
+          'button',
+          {
+            onClick: () => {
+              emit('clear')
+            },
+          },
+          'clear search',
+        ),
+      ]),
 })
 
 const mockSeating = (payload: ListSeatingPayloadSchema | null) => {
@@ -197,6 +208,16 @@ describe('seating page', () => {
     await userEvent.click(screen.getByRole('button', { name: 'find anna' }))
 
     expect(screen.getByTestId('seat-1')).toHaveClass('seat--highlighted')
+  })
+
+  it('should drop the highlight once the search is cleared', async () => {
+    mockSeating({ plan })
+    await renderPage()
+
+    await userEvent.click(screen.getByRole('button', { name: 'find anna' }))
+    await userEvent.click(screen.getByRole('button', { name: 'clear search' }))
+
+    expect(screen.getByTestId('seat-1')).not.toHaveClass('seat--highlighted')
   })
 
   it('should bring the own seat into view', async () => {

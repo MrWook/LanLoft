@@ -87,7 +87,7 @@
           :to="`/gaming/tournaments/${tournament.id}`"
           class="attendee-tournament"
         >
-          <VChip size="small" class="mr-1 mt-1" link>
+          <VChip size="small" class="attendee-tournament-chip mr-1 mt-1">
             {{ tournament.name }}
           </VChip>
         </NuxtLink>
@@ -146,5 +146,29 @@ const avatarColor = computed(
 
 .attendee-handle {
   min-width: 0;
+}
+
+// The link around the chip is the only focusable element, so the chip has no link state of its own. A long tournament
+// name wraps inside the chip instead of being cut off at the card's edge.
+.attendee-tournament {
+  display: inline-block;
+  max-width: 100%;
+  text-decoration: none;
+  vertical-align: top;
+}
+
+.attendee-tournament-chip {
+  height: auto;
+  min-height: 24px;
+  max-width: 100%;
+  padding-block: 2px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.attendee-tournament:hover .attendee-tournament-chip,
+.attendee-tournament:focus-visible .attendee-tournament-chip {
+  text-decoration: underline;
 }
 </style>

@@ -112,6 +112,28 @@ describe('AttendeeCard', () => {
     )
   })
 
+  it('should keep the link the only focus stop of a tournament and let a long name wrap', () => {
+    renderComponent(AttendeeCard, {
+      props: {
+        attendee: {
+          ...attendee,
+          tournaments: [
+            { id: 5, name: 'The very long autumn invitational of the LAN' },
+          ],
+        },
+      },
+    })
+
+    const link = screen.getByRole('link', {
+      name: 'The very long autumn invitational of the LAN',
+    })
+    const chip = link.querySelector('.attendee-tournament-chip')
+    expect(chip).not.toBeNull()
+    // a chip with link would be a second focusable element inside the link
+    expect(chip).not.toHaveClass('v-chip--link')
+    expect(chip).not.toHaveAttribute('tabindex')
+  })
+
   it('should copy a handle with the legacy fallback for plain http', async () => {
     const copy = mockClipboard()
     renderComponent(AttendeeCard, { props: { attendee } })

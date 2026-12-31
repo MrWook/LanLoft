@@ -287,10 +287,12 @@
         "expires": "Ends on",
         "multiSelect": "Multiple choice",
         "multiSelectLocked": "People have voted already, so this can no longer be changed.",
-        "items": "Options",
-        "item": "Option {number}",
-        "addItem": "Add option",
-        "removeItem": "Remove option"
+        "items": "Choices",
+        "item": "Choice {number}",
+        "addItem": "Add choice",
+        "removeItem": "Remove choice",
+        "itemLimits": "{min} to {max} choices.",
+        "removedVotes": "Saving deletes the votes for the removed choices: {names}"
       }
     },
     "tournaments": {
@@ -1506,6 +1508,9 @@
       "free": "Seat {label} is free",
       "seat": "Seat {label}",
       "sitHere": "Sit here",
+      "moveHere": "Move here",
+      "moveHint": "You leave seat {label}.",
+      "assignMoves": "{name} sits at seat {label} and moves here.",
       "leave": "Leave seat",
       "attendee": "Attendee",
       "assign": "Assign",
@@ -1513,6 +1518,14 @@
       "zoomIn": "Zoom in",
       "zoomOut": "Zoom out",
       "fit": "Show the whole plan",
+      "wheelHint": "Hold Ctrl (⌘ on a Mac) and scroll to zoom the plan",
+      "touchHint": "Move and zoom the plan with two fingers",
+      "legend": {
+        "free": "Free",
+        "taken": "Taken",
+        "own": "Your seat",
+        "found": "Found"
+      },
       "messages": {
         "checkIn": {
           "success": "You're sitting here now."
@@ -1916,14 +1929,15 @@
       },
       "header": "Duty rota",
       "noShifts": "No shifts are planned yet.",
-      "open": "Still open",
+      "open": "Nobody assigned",
       "running": "Running now",
+      "ended": "Ended",
       "dialog": {
         "header": "New shift",
         "editHeader": "Edit shift",
         "title": "Title",
         "user": "Assigned to",
-        "unassigned": "Still open",
+        "unassigned": "Nobody, anyone can take it",
         "start": "Start",
         "end": "End",
         "note": "Note",

@@ -159,4 +159,79 @@ describe('DialogDutyShift', () => {
     expect(await screen.findByText('Barney')).toBeTruthy()
     expect(screen.getAllByText('Alyx').length).toBeGreaterThan(0)
   })
+  it('finds a user by typing and saves the pick', async () => {
+    apiUsers.mockResolvedValue([
+      { id: 2, displayName: 'Alyx' },
+      { id: 3, displayName: 'Barney' },
+    ])
+    renderComponent(DialogDutyShift, { props: { modelValue: true } })
+    await waitFor(() => {
+      expect(apiUsers).toHaveBeenCalled()
+    })
+
+    await userEvent.type(
+      screen.getByLabelText('pages.duty.dialog.title'),
+      'Door',
+    )
+    await userEvent.type(
+      screen.getByLabelText('pages.duty.dialog.user'),
+      'Barn',
+    )
+    expect(screen.queryByRole('option', { name: 'Alyx' })).toBeNull()
+    await userEvent.click(await screen.findByRole('option', { name: 'Barney' }))
+    await userEvent.click(screen.getByRole('button', { name: 'form.submit' }))
+
+    await waitFor(() => {
+      expect(create).toHaveBeenCalledTimes(1)
+    })
+    expect(create).toHaveBeenCalledWith(
+      expect.objectContaining({ userId: 3 }) as unknown,
+    )
+  })
+
+  it('frees a shift when the holder is cleared', async () => {
+    renderComponent(DialogDutyShift, {
+      props: { modelValue: true, data: shift },
+    })
+    await waitFor(() => {
+      expect(apiUsers).toHaveBeenCalled()
+    })
+
+    const field = screen
+      .getByTestId('duty-dialog-user')
+      .querySelector<HTMLElement>('.v-field__clearable .v-icon')
+    expect(field).not.toBeNull()
+    await userEvent.click(field!)
+    await userEvent.click(screen.getByRole('button', { name: 'form.edit' }))
+
+    await waitFor(() => {
+      expect(update).toHaveBeenCalledTimes(1)
+    })
+    expect(update).toHaveBeenCalledWith(
+      4,
+      expect.objectContaining({ userId: null, expectedUserId: 2 }) as unknown,
+    )
+  })
+
+  it('checks the end again when the start moves past it', async () => {
+    renderComponent(DialogDutyShift, { props: { modelValue: true } })
+
+    await setDate('pages.duty.dialog.start', '2019-11-22T10:00')
+    await setDate('pages.duty.dialog.end', '2019-11-22T12:00')
+    expect(
+      screen.queryByText('pages.duty.dialog.endAfterStart'),
+    ).not.toBeInTheDocument()
+
+    await setDate('pages.duty.dialog.start', '2019-11-22T13:00')
+    expect(
+      await screen.findByText('pages.duty.dialog.endAfterStart'),
+    ).toBeInTheDocument()
+
+    await setDate('pages.duty.dialog.start', '2019-11-22T11:00')
+    await waitFor(() => {
+      expect(
+        screen.queryByText('pages.duty.dialog.endAfterStart'),
+      ).not.toBeInTheDocument()
+    })
+  })
 })
