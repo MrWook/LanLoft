@@ -2,7 +2,10 @@ import { describe, expect, it, vi } from 'vitest'
 import { type RouteOptions } from 'fastify'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import { TournamentStatus } from '@repo/shared/src/api/gaming/tournaments/tournamentTypes'
+import GameFollowsRepository from '../../../db/repository/GameFollows'
 import TournamentRepository from '../../../db/repository/Tournament'
+import Notifier from '../../../services/notifications/Notifier'
+import { NotificationKey } from '../../../services/notifications/messages'
 import setupFastify from '../../../../tests/setup/setupFastify'
 import { storedTournament } from '../../../../tests/tournament/stored'
 import statusRoute from './status.route'
@@ -45,6 +48,10 @@ describe('PUT /gaming/tournaments/:id/status', () => {
       const setStatusMock = vi
         .spyOn(TournamentRepository.prototype, 'setStatus')
         .mockResolvedValue(true)
+      vi.spyOn(TournamentRepository.prototype, 'findById').mockResolvedValue({
+        ...storedTournament({ id: 3, status: TournamentStatus.REGISTRATION }),
+        gameEtiId: null,
+      })
 
       const response = await inject({ status })
 
@@ -113,5 +120,99 @@ describe('PUT /gaming/tournaments/:id/status', () => {
 
     expect(response.statusCode).toBe(400)
     expect(setStatusMock).not.toHaveBeenCalled()
+  })
+
+  describe('the followers of the game', () => {
+    const setup = (
+      before: TournamentStatus = TournamentStatus.DRAFT,
+      gameName: string | null = 'Quake',
+    ) => {
+      vi.spyOn(TournamentRepository.prototype, 'setStatus').mockResolvedValue(
+        true,
+      )
+      vi.spyOn(TournamentRepository.prototype, 'findById').mockResolvedValue({
+        ...storedTournament({
+          id: 3,
+          name: 'LAN Cup',
+          status: before,
+          gameName,
+        }),
+        gameEtiId: null,
+      })
+      vi.spyOn(
+        TournamentRepository.prototype,
+        'findMemberUserIds',
+      ).mockResolvedValue([7])
+      const followersMock = vi
+        .spyOn(GameFollowsRepository.prototype, 'findFollowers')
+        .mockResolvedValue([6, 7, 8])
+      const notifyMock = vi
+        .spyOn(Notifier.prototype, 'notify')
+        .mockResolvedValue(true)
+      return { followersMock, notifyMock }
+    }
+
+    it('should notify the followers when the sign-up opens', async () => {
+      const { followersMock, notifyMock } = setup()
+
+      const response = await inject({ status: TournamentStatus.REGISTRATION })
+
+      expect(response.statusCode).toBe(200)
+      expect(followersMock).toHaveBeenCalledWith('Quake')
+      expect(notifyMock).toHaveBeenCalledWith(
+        [6, 8],
+        NotificationKey.FOLLOWED_GAME_TOURNAMENT,
+        { tournament: 'LAN Cup', tournamentId: 3, game: 'Quake' },
+      )
+    })
+
+    it('should leave out a follower already signed up', async () => {
+      const { notifyMock } = setup()
+      vi.spyOn(
+        GameFollowsRepository.prototype,
+        'findFollowers',
+      ).mockResolvedValue([7])
+
+      await inject({ status: TournamentStatus.REGISTRATION })
+
+      expect(notifyMock).not.toHaveBeenCalled()
+    })
+
+    it.each([TournamentStatus.DRAFT, TournamentStatus.CHECK_IN])(
+      'should notify nothing for the status %s',
+      async (status) => {
+        const { notifyMock } = setup(TournamentStatus.REGISTRATION)
+
+        await inject({ status })
+
+        expect(notifyMock).not.toHaveBeenCalled()
+      },
+    )
+
+    it('should notify nothing when the sign-up was open already', async () => {
+      const { notifyMock } = setup(TournamentStatus.REGISTRATION)
+
+      await inject({ status: TournamentStatus.REGISTRATION })
+
+      expect(notifyMock).not.toHaveBeenCalled()
+    })
+
+    it('should notify nothing for a tournament without a game', async () => {
+      const { followersMock, notifyMock } = setup(TournamentStatus.DRAFT, null)
+
+      await inject({ status: TournamentStatus.REGISTRATION })
+
+      expect(followersMock).not.toHaveBeenCalled()
+      expect(notifyMock).not.toHaveBeenCalled()
+    })
+
+    it('should change the status when the notification fails', async () => {
+      const { notifyMock } = setup()
+      notifyMock.mockRejectedValue(new Error('push down'))
+
+      const response = await inject({ status: TournamentStatus.REGISTRATION })
+
+      expect(response.statusCode).toBe(200)
+    })
   })
 })

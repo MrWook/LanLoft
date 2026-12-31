@@ -455,6 +455,32 @@ describe('TournamentMatchesRepository', () => {
     })
   })
 
+  describe('findMemberUserIds', () => {
+    it('should resolve the users of every team, each once and without guests', async () => {
+      const tournament = await seedTournament({ teamSize: 2, minTeamSize: 1 })
+      const user = await seedUser()
+      const other = await seedUser()
+      await tournamentRepository.seedTeam(
+        tournament.id,
+        { name: 'with a guest', seed: 1 },
+        [{ userId: user.id }, { guestName: 'Guest' }],
+      )
+      await tournamentRepository.seedTeam(
+        tournament.id,
+        { name: 'other', seed: 2 },
+        [{ userId: other.id }],
+      )
+
+      const userIds = await tournamentRepository.findMemberUserIds(
+        tournament.id,
+      )
+
+      expect(userIds.sort((a, b) => a - b)).toEqual(
+        [user.id, other.id].sort((a, b) => a - b),
+      )
+    })
+  })
+
   describe('findMatchUserIds', () => {
     it('should resolve the users of both teams of a match', async () => {
       const { tournament, teams } = await seedRunning(4, 2)

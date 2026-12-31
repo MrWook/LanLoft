@@ -107,7 +107,7 @@ class GameSearchRepository {
     userId: number,
     search: { gameName: string; note: string; maxPlayers: number },
     now: Date,
-  ): Promise<{ id: number }> {
+  ): Promise<{ id: number; gameName: string }> {
     return await this.db.transaction(
       async (transaction) => {
         await this.lockUser(transaction, userId)
@@ -153,7 +153,7 @@ class GameSearchRepository {
           .insert(gameSearchUsersTable)
           .values({ gameSearchId: id, userId, joinedAt: now })
           .execute()
-        return { id }
+        return { id, gameName: games[0].name }
       },
       { isolationLevel: 'read committed' },
     )

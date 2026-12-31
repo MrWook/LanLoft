@@ -65,6 +65,7 @@ describe('notificationText', () => {
         author: 'Alice',
         conversation: 'Lobby',
         answer: 'Restart it',
+        creator: 'Neo',
       }
 
       for (const key of Object.values(NotificationKey)) {
@@ -253,5 +254,30 @@ describe('help desk reminder', () => {
         params,
       ),
     ).toBe('A request is still waiting for help: Kein Netz')
+  })
+
+  it('formats the notices of a followed game', () => {
+    const search = { creator: 'Neo', game: 'Quake' }
+    const tournament = { tournament: 'LAN Cup', tournamentId: 3, game: 'Quake' }
+
+    expect(
+      notificationText('en', NotificationKey.FOLLOWED_GAME_SEARCH, search),
+    ).toBe('Neo looks for players for Quake.')
+    expect(
+      notificationText('de', NotificationKey.FOLLOWED_GAME_SEARCH, search),
+    ).toBe('Neo sucht Mitspieler für Quake.')
+    expect(
+      notificationText(
+        'en',
+        NotificationKey.FOLLOWED_GAME_TOURNAMENT,
+        tournament,
+      ),
+    ).toBe('LAN Cup (Quake) takes sign-ups.')
+    expect(notificationPath(NotificationKey.FOLLOWED_GAME_SEARCH, search)).toBe(
+      '/gaming/gameSearch',
+    )
+    expect(
+      notificationPath(NotificationKey.FOLLOWED_GAME_TOURNAMENT, tournament),
+    ).toBe('/gaming/tournaments/3')
   })
 })

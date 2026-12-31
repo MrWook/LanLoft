@@ -31,6 +31,8 @@ export enum NotificationKey {
   STOCK_LOW = 'stockLow',
   CHAT_MESSAGE = 'chatMessage',
   CHAT_MENTION = 'chatMention',
+  FOLLOWED_GAME_SEARCH = 'followedGameSearch',
+  FOLLOWED_GAME_TOURNAMENT = 'followedGameTournament',
 }
 
 // The frontend page a click on the push notification opens, with {name} placeholders the backend fills from the params
@@ -69,4 +71,7 @@ export const NOTIFICATION_PATHS: Record<NotificationKey, string> = {
   [NotificationKey.STOCK_LOW]: '/admin/orders?tab=shoppingList',
   [NotificationKey.CHAT_MESSAGE]: '/general/chat?c={conversationId}',
   [NotificationKey.CHAT_MENTION]: '/general/chat?c={conversationId}',
+  [NotificationKey.FOLLOWED_GAME_SEARCH]: '/gaming/gameSearch',
+  [NotificationKey.FOLLOWED_GAME_TOURNAMENT]:
+    '/gaming/tournaments/{tournamentId}',
 }

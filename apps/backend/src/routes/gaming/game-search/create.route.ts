@@ -6,6 +6,9 @@ import {
 } from '@repo/shared/src/api/gaming/gameSearch/createGameSearch.schema'
 import GameSearchRepository from '../../../db/repository/GameSearch'
 import rethrowGameSearchError from '../../../services/gameSearch/rethrowGameSearchError'
+import UsersRepository from '../../../db/repository/Users'
+import { NotificationKey } from '../../../services/notifications/messages'
+import notifyGameFollowers from '../../../services/notifications/notifyGameFollowers'
 import requireRequestUser from '../tournaments/helper/requireRequestUser'
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
@@ -19,6 +22,25 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       404: { $ref: 'HttpError' },
     },
   }
+
+  // The search is stored already, so a failing lookup of the creator only drops the notice.
+  const notifyCreated = async (userId: number, gameName: string) => {
+    try {
+      const creator = await new UsersRepository(fastify.db).findById(userId)
+      await notifyGameFollowers(fastify, {
+        gameName,
+        key: NotificationKey.FOLLOWED_GAME_SEARCH,
+        params: {
+          creator: creator?.nickname ?? creator?.username ?? '',
+          game: gameName,
+        },
+        excludeUserIds: [userId],
+      })
+    } catch (error) {
+      fastify.log.error({ err: error }, 'Notifying the game followers failed')
+    }
+  }
+
   fastify.post(
     '',
     {
@@ -33,11 +55,15 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       const user = requireRequestUser(fastify, request, 'gameSearchCreate')
 
       try {
-        return await new GameSearchRepository(fastify.db).create(
+        const { id, gameName } = await new GameSearchRepository(
+          fastify.db,
+        ).create(
           user.userId,
           { ...request.body, note: request.body.note.trim() },
           new Date(),
         )
+        await notifyCreated(user.userId, gameName)
+        return { id }
       } catch (error) {
         return rethrowGameSearchError(fastify, error, 'gameSearchCreate')
       }

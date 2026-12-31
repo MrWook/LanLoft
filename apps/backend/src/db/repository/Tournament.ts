@@ -126,6 +126,21 @@ class TournamentRepository {
     return members.flatMap(({ userId }) => (userId === null ? [] : [userId]))
   }
 
+  // The users in any team of the tournament, without the guests, who have no account; each user once
+  async findMemberUserIds(tournamentId: number): Promise<number[]> {
+    const members = await this.db
+      .selectDistinct({ userId: tournamentTeamMembersTable.userId })
+      .from(tournamentTeamMembersTable)
+      .where(
+        and(
+          eq(tournamentTeamMembersTable.tournamentId, tournamentId),
+          isNotNull(tournamentTeamMembersTable.userId),
+        ),
+      )
+      .execute()
+    return members.flatMap(({ userId }) => (userId === null ? [] : [userId]))
+  }
+
   async create(entry: TournamentsTableNew): Promise<{ id: number }> {
     const [{ id }] = await this.db
       .insert(tournamentsTable)

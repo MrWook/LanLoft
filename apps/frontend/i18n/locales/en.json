@@ -1950,7 +1950,8 @@
           "duty": "Duty rota",
           "account": "Account",
           "announcements": "Announcements",
-          "chat": "Chat"
+          "chat": "Chat",
+          "gameFollows": "Followed games"
         }
       },
       "fields": {

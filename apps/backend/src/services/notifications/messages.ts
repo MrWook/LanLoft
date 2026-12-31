@@ -68,6 +68,10 @@ const texts: Record<Language, Record<NotificationKey, string>> = {
     [NotificationKey.CHAT_MESSAGE]: '{author} in {conversation}: {text}',
     [NotificationKey.CHAT_MENTION]:
       '{author} hat dich in {conversation} erwähnt: {text}',
+    [NotificationKey.FOLLOWED_GAME_SEARCH]:
+      '{creator} sucht Mitspieler für {game}.',
+    [NotificationKey.FOLLOWED_GAME_TOURNAMENT]:
+      '{tournament} ({game}) nimmt Anmeldungen an.',
   },
   en: {
     [NotificationKey.ORDER_READY]: 'Your order #{order} is ready for pickup.',
@@ -122,6 +126,10 @@ const texts: Record<Language, Record<NotificationKey, string>> = {
     [NotificationKey.CHAT_MESSAGE]: '{author} in {conversation}: {text}',
     [NotificationKey.CHAT_MENTION]:
       '{author} mentioned you in {conversation}: {text}',
+    [NotificationKey.FOLLOWED_GAME_SEARCH]:
+      '{creator} looks for players for {game}.',
+    [NotificationKey.FOLLOWED_GAME_TOURNAMENT]:
+      '{tournament} ({game}) takes sign-ups.',
   },
 }
 

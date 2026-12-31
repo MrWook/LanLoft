@@ -1950,7 +1950,8 @@
           "duty": "Dienstplan",
           "account": "Konto",
           "announcements": "Ansagen",
-          "chat": "Chat"
+          "chat": "Chat",
+          "gameFollows": "Gefolgte Spiele"
         }
       },
       "fields": {
