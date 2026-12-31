@@ -335,10 +335,12 @@ const quietHoursRule = (value: string) =>
   new RegExp(QUIET_TIME_PATTERN).test(value) ||
   $i18n.t('pages.settings.quietHoursInvalid')
 
-// Empty switches the agent off, else the token has the length the backend demands, as it checks the same pattern.
+// Empty switches the agent off, else the token has the length and characters the backend demands, as it checks the
+// same pattern. A paste often brings a space or a line break along, so the token is trimmed before the check and the
+// save.
 const agentTokenRule = (value: string) =>
-  new RegExp(AGENT_TOKEN_PATTERN).test(value) ||
-  $i18n.t('pages.settings.gameServerPollAgentTokenTooShort', {
+  new RegExp(AGENT_TOKEN_PATTERN).test(value.trim()) ||
+  $i18n.t('pages.settings.gameServerPollAgentTokenInvalid', {
     min: AGENT_TOKEN_MIN_LENGTH,
   })
 
@@ -463,7 +465,7 @@ const save = async () => {
         screenInterval: String(form.value.screenInterval),
         quietHoursStart: form.value.quietHoursStart,
         quietHoursEnd: form.value.quietHoursEnd,
-        gameServerPollAgentToken: form.value.gameServerPollAgentToken,
+        gameServerPollAgentToken: form.value.gameServerPollAgentToken.trim(),
       },
       menu: activeEntriesWithChildren(selectedMenuEntries.value, menu.value),
     },

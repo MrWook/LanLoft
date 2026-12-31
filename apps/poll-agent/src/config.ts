@@ -21,7 +21,8 @@ export function readConfig(
     },
   })
   const url = values.url ?? env.LANLOFT_URL
-  const token = values.token ?? env.LANLOFT_AGENT_TOKEN
+  // a token copied into an env file or a shell often brings a space or a line break along, which the header loses
+  const token = (values.token ?? env.LANLOFT_AGENT_TOKEN)?.trim()
   if (!url) {
     throw new Error('The option --url (or LANLOFT_URL) is missing')
   }

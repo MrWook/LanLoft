@@ -618,6 +618,34 @@ describe('settings page', () => {
     expect(sentBody().settings.gameServerPollAgentToken).toBe(token)
   })
 
+  it('should save a pasted token without the spaces around it', async () => {
+    await renderPage()
+    const token = 'p'.repeat(32)
+
+    await userEvent.click(
+      screen.getByLabelText('pages.settings.gameServerPollAgentToken'),
+    )
+    await userEvent.paste(` ${token}\t`)
+    await save()
+
+    expect(sentBody().settings.gameServerPollAgentToken).toBe(token)
+  })
+
+  it('should not save a token with a space inside', async () => {
+    await renderPage()
+
+    await userEvent.click(
+      screen.getByLabelText('pages.settings.gameServerPollAgentToken'),
+    )
+    await userEvent.paste(`${'p'.repeat(16)} ${'p'.repeat(16)}`)
+    await userEvent.click(screen.getByRole('button', { name: 'form.save' }))
+
+    expect(
+      await screen.findByText('pages.settings.gameServerPollAgentTokenInvalid'),
+    ).toBeInTheDocument()
+    expect(useApiCall).not.toHaveBeenCalled()
+  })
+
   it('should not save a token shorter than the backend demands', async () => {
     await renderPage()
 
@@ -628,9 +656,7 @@ describe('settings page', () => {
     await userEvent.click(screen.getByRole('button', { name: 'form.save' }))
 
     expect(
-      await screen.findByText(
-        'pages.settings.gameServerPollAgentTokenTooShort',
-      ),
+      await screen.findByText('pages.settings.gameServerPollAgentTokenInvalid'),
     ).toBeInTheDocument()
     expect(useApiCall).not.toHaveBeenCalled()
   })

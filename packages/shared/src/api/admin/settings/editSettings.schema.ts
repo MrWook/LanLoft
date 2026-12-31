@@ -24,8 +24,10 @@ const dayTypebox = Type.Union([
 
 // The shortest token the poll agent may use; a random one of this length can't be guessed
 export const AGENT_TOKEN_MIN_LENGTH = 32
-// empty switches the agent off, so the settings form checks a typed or pasted token against the same pattern
-export const AGENT_TOKEN_PATTERN = `^$|^.{${AGENT_TOKEN_MIN_LENGTH},}$`
+// Empty switches the agent off, so the settings form checks a typed or pasted token against the same pattern. Only
+// printable ASCII without spaces: the HTTP stack trims whitespace around the Authorization header, so such a token
+// would never match, and fetch refuses a header with a character above Latin-1.
+export const AGENT_TOKEN_PATTERN = `^$|^[\\x21-\\x7E]{${AGENT_TOKEN_MIN_LENGTH},}$`
 
 const flagTypebox = Type.Union([Type.Literal('true'), Type.Literal('false')])
 

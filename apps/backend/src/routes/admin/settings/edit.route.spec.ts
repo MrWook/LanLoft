@@ -7,6 +7,7 @@ import SettingsRepository from '../../../db/repository/Settings'
 import MenuRepository from '../../../db/repository/Menu'
 import setupFastify from '../../../../tests/setup/setupFastify'
 import { routeConfigsOf } from '../../../../tests/tournament/routeHarness'
+import type GamedigGameServerPoll from '../../../helper/GamedigGameServerPoll'
 import editSettingsRoute from './edit.route'
 
 // The writes run on the transaction the route opens, so the repositories mocked below are built on this one
@@ -15,10 +16,18 @@ const transaction = vi.fn(async (run: (tx: MySql2Database) => Promise<void>) =>
   run(tx),
 )
 
+// mockReset drops a module-level implementation before each test, so every app gets a fresh one
+let pollNow = vi.fn()
+
+// the shared poll of createServer, which the route only asks to run
 const setupApp = async () => {
+  pollNow = vi.fn().mockResolvedValue(undefined)
   const app = await setupFastify({
     db: { transaction } as unknown as MySql2Database,
   })
+  app.decorate('gameServerPoll', {
+    pollNow,
+  } as unknown as GamedigGameServerPoll)
   app.register(editSettingsRoute, { prefix: '/edit' })
   return app
 }
@@ -124,13 +133,19 @@ describe('PUT /admin/settings/edit', () => {
     },
   )
 
-  it('should refuse a poll agent token that is too short', async () => {
+  it.each([
+    'short',
+    ` ${'x'.repeat(43)}`,
+    `${'x'.repeat(20)} ${'x'.repeat(20)}`,
+    'ä'.repeat(43),
+  ])('should refuse the poll agent token "%s"', async (token) => {
     const updateSettingMock = vi.spyOn(SettingsRepository.prototype, 'update')
 
-    const response = await edit({ gameServerPollAgentToken: 'short' })
+    const response = await edit({ gameServerPollAgentToken: token })
 
     expect(response.statusCode).toBe(400)
     expect(updateSettingMock).not.toHaveBeenCalled()
+    expect(pollNow).not.toHaveBeenCalled()
   })
 
   it.each(['', 'x'.repeat(43)])(
@@ -148,8 +163,22 @@ describe('PUT /admin/settings/edit', () => {
         'gameServerPollAgentToken',
         token,
       )
+      // the poll switches between its own polling and the agent's reports at once, not on its next tick
+      expect(pollNow).toHaveBeenCalledOnce()
     },
   )
+
+  it('should not ask the poll to run when the token is not saved', async () => {
+    vi.spyOn(SettingsRepository.prototype, 'update').mockResolvedValue(
+      undefined,
+    )
+    vi.spyOn(MenuRepository.prototype, 'findAll').mockResolvedValue([])
+
+    const response = await edit({ language: 'en' })
+
+    expect(response.statusCode).toBe(200)
+    expect(pollNow).not.toHaveBeenCalled()
+  })
 
   it.each(['Europe/Atlantis', 'CET+1', ''])(
     'should save nothing with the unknown time zone "%s"',
