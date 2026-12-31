@@ -70,14 +70,14 @@
             />
           </VCol>
           <VCol cols="12">
-            <!-- readonly: a token is generated, never typed, so it is always long and random enough -->
+            <!-- editable, so a token kept from an earlier party can be pasted; the button generates a new one -->
             <VTextField
               ref="tokenField"
               v-model="form.gameServerPollAgentToken"
               name="gameServerPollAgentToken"
               :label="$t('pages.settings.gameServerPollAgentToken')"
               :hint="$t('pages.settings.gameServerPollAgentTokenHint')"
-              readonly
+              :rules="[agentTokenRule]"
               persistent-hint
             >
               <template #append-inner>
@@ -282,6 +282,10 @@ import TreeMenu from '~/components/pages/admin/settings/TreeMenu.vue'
 import { QUIET_TIME_PATTERN } from '@repo/shared/src/api/notificationAreas'
 import { generateAgentToken } from '~/utils/generateAgentToken'
 import { PARTY_NAME_MAX_LENGTH } from '@repo/shared/src/api/admin/parties/archiveParty.schema'
+import {
+  AGENT_TOKEN_MIN_LENGTH,
+  AGENT_TOKEN_PATTERN,
+} from '@repo/shared/src/api/admin/settings/editSettings.schema'
 
 const { ruleRequire } = useFormRules()
 
@@ -330,6 +334,13 @@ const quietHoursRule = (value: string) =>
   value === '' ||
   new RegExp(QUIET_TIME_PATTERN).test(value) ||
   $i18n.t('pages.settings.quietHoursInvalid')
+
+// Empty switches the agent off, else the token has the length the backend demands, as it checks the same pattern.
+const agentTokenRule = (value: string) =>
+  new RegExp(AGENT_TOKEN_PATTERN).test(value) ||
+  $i18n.t('pages.settings.gameServerPollAgentTokenTooShort', {
+    min: AGENT_TOKEN_MIN_LENGTH,
+  })
 
 // With only one of the two times there would silently be no night, so both are set or both are empty.
 const quietHoursPairRule = () =>

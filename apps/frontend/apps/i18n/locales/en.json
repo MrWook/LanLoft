@@ -746,6 +746,7 @@
       "gameServerPollAgentTokenClear": "Clear token",
       "gameServerPollAgentTokenCopied": "Token copied to the clipboard.",
       "gameServerPollAgentTokenCopyFailed": "The token could not be copied. Select it in the field and copy it by hand.",
+      "gameServerPollAgentTokenTooShort": "The token needs at least {min} characters.",
       "timeZone": "Time zone",
       "timeZoneHint": "The page shows every time in the time zone of the LAN party, whatever time zone the server or the device is set to.",
       "selfRegistration": "Self registration",

@@ -24,6 +24,8 @@ const dayTypebox = Type.Union([
 
 // The shortest token the poll agent may use; a random one of this length can't be guessed
 export const AGENT_TOKEN_MIN_LENGTH = 32
+// empty switches the agent off, so the settings form checks a typed or pasted token against the same pattern
+export const AGENT_TOKEN_PATTERN = `^$|^.{${AGENT_TOKEN_MIN_LENGTH},}$`
 
 const flagTypebox = Type.Union([Type.Literal('true'), Type.Literal('false')])
 
@@ -49,7 +51,7 @@ export const editableSettingsTypebox = Type.Object(
     ),
     // the bearer token of the game server poll agent: empty switches the agent off, else at least the minimum length
     gameServerPollAgentToken: Type.Optional(
-      Type.String({ pattern: `^$|^.{${AGENT_TOKEN_MIN_LENGTH},}$` }),
+      Type.String({ pattern: AGENT_TOKEN_PATTERN }),
     ),
     // the route checks it against the zones Intl knows
     timeZone: Type.Optional(Type.String()),

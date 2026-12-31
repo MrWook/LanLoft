@@ -605,6 +605,36 @@ describe('settings page', () => {
     ).toHaveValue(token)
   })
 
+  it('should save a pasted token of the length the backend demands', async () => {
+    await renderPage()
+    const token = 'p'.repeat(32)
+
+    await userEvent.click(
+      screen.getByLabelText('pages.settings.gameServerPollAgentToken'),
+    )
+    await userEvent.paste(token)
+    await save()
+
+    expect(sentBody().settings.gameServerPollAgentToken).toBe(token)
+  })
+
+  it('should not save a token shorter than the backend demands', async () => {
+    await renderPage()
+
+    await userEvent.click(
+      screen.getByLabelText('pages.settings.gameServerPollAgentToken'),
+    )
+    await userEvent.paste('p'.repeat(31))
+    await userEvent.click(screen.getByRole('button', { name: 'form.save' }))
+
+    expect(
+      await screen.findByText(
+        'pages.settings.gameServerPollAgentTokenTooShort',
+      ),
+    ).toBeInTheDocument()
+    expect(useApiCall).not.toHaveBeenCalled()
+  })
+
   it('should clear the token', async () => {
     await renderPage(undefined, { gameServerPollAgentToken: 'a'.repeat(43) })
 
