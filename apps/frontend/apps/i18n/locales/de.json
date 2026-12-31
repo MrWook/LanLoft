@@ -1580,7 +1580,7 @@
         "question": "Frage",
         "answer": "Antwort",
         "questionHeading": "Die Frage darf nicht mit # beginnen.",
-        "answerSplits": "Die Antwort darf keine Überschrift der Ebene 1 oder 2 (# oder ##) enthalten."
+        "answerSplits": "Die Antwort darf keine Überschrift der Ebene 1 oder 2 (# oder ##) und keinen offenen Codeblock enthalten."
       },
       "form": {
         "header": "Die Orga um Hilfe bitten",
@@ -1612,9 +1612,6 @@
         },
         "close": {
           "success": "Die Anfrage wurde geschlossen."
-        },
-        "closeToFaq": {
-          "success": "Die Frage steht im FAQ."
         }
       }
     },
@@ -1865,7 +1862,7 @@
       "fileInUse": "Ein Download, ein Artikel oder ein Paket verwendet diese Datei. Entferne sie dort zuerst.",
       "gamesNotMergeable": "Spiele können nur zusammengeführt werden, wenn eines nur eine GameDig-ID und das andere nur eine ETI-ID hat.",
       "markupAlreadyExists": "Inhalt mit diesem Namen und dieser Sprache existiert bereits.",
-      "faqAnswerInvalid": "Eine Antwort darf keine Überschrift der Ebene 1 oder 2 enthalten.",
+      "faqAnswerInvalid": "Eine Antwort darf keine Überschrift der Ebene 1 oder 2 und keinen offenen Codeblock enthalten.",
       "gameInformationAlreadyExists": "Ein Spiel mit diesem Namen existiert in dieser Sprache bereits.",
       "gameInformationNameInvalid": "Der Name braucht mindestens einen Buchstaben von A bis Z oder eine Ziffer.",
       "tournamentNotOpen": "Das Turnier ist dafür gerade nicht offen.",

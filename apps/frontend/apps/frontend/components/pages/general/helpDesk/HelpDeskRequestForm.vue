@@ -22,7 +22,7 @@
       auto-grow
       data-testid="help-desk-text-input"
     />
-    <!-- the answer may already be in the FAQ, so the crew need not be asked -->
+    <!-- The answer may already be in the FAQ, so the crew need not be asked. -->
     <div v-if="matches.length" class="mb-4" data-testid="help-desk-faq-matches">
       <p class="text-body-2">{{ $t('pages.helpDesk.faqMatches') }}</p>
       <ul>
@@ -78,16 +78,12 @@ const matches = ref<MarkdownSection[]>([])
 const $markup = useMarkup()
 const $config = useRuntimeConfig()
 
-// a FAQ that does not load only means no suggestions, the request can still be sent
+// A FAQ that does not load only means no suggestions, the request can still be sent, so the load shows no error.
 onMounted(async () => {
-  try {
-    const faq = await $markup.apiDetail('faq')
-    if (faq) {
-      const html = markdownFactory($config.public.apiUrl)(faq.content)
-      faqSections.value = markdownSections(html, 2).sections
-    }
-  } catch {
-    faqSections.value = []
+  const faq = await $markup.apiDetail('faq', true)
+  if (faq) {
+    const html = markdownFactory($config.public.apiUrl)(faq.content)
+    faqSections.value = markdownSections(html, 2).sections
   }
 })
 
@@ -106,12 +102,12 @@ const categoryItems = computed(() =>
   })),
 )
 
-// the backend refuses a text of whitespace only, so the form says so before it asks
+// The backend refuses a text of whitespace only, so the form says so before it asks.
 const ruleFilled = (value: string) =>
   value.trim().length > 0 || $i18n.t('pages.helpDesk.form.textRequired')
 
 const onSubmit = async (event: SubmitEventPromise) => {
-  // a failed rule shows its message at the field
+  // A failed rule shows its message at the field.
   const { valid } = await event
   if (!valid) {
     return
@@ -119,7 +115,7 @@ const onSubmit = async (event: SubmitEventPromise) => {
   emit('submit', { category: category.value, text: text.value.trim() })
 }
 
-// the page clears the form once the ticket was created, a refused one keeps what was typed
+// The page clears the form once the ticket was created, a refused one keeps what was typed.
 const reset = () => {
   text.value = ''
 }

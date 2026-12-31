@@ -1,6 +1,5 @@
 // @vitest-environment jsdom
-import { setTimeout as sleep } from 'node:timers/promises'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { screen, waitFor } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { HelpDeskCategory } from '@repo/shared/src/api/general/helpDesk/helpDeskFields.schema'
@@ -58,29 +57,42 @@ describe('HelpDeskRequestForm', () => {
     expect(screen.getByText('pages.helpDesk.faqMatches')).toBeInTheDocument()
   })
 
-  it('shows no suggestions when the FAQ does not load, and still submits', async () => {
-    mockFaq(vi.fn().mockRejectedValue(new Error('offline')))
-    const view = renderComponent(HelpDeskRequestForm)
+  it('loads the FAQ silently, so a missing one shows no error toast', async () => {
+    const apiDetail = vi.fn().mockResolvedValue(null)
+    mockFaq(apiDetail)
+    renderComponent(HelpDeskRequestForm)
 
-    await userEvent.type(screen.getByLabelText(/form\.text/), 'Mein WLAN geht')
-    await sleep(400)
-    await userEvent.click(screen.getByTestId('help-desk-submit'))
-
-    expect(screen.queryByTestId('help-desk-faq-matches')).toBeNull()
     await waitFor(() => {
-      expect(view.emitted().submit).toEqual([
-        [{ category: HelpDeskCategory.HARDWARE, text: 'Mein WLAN geht' }],
-      ])
+      expect(apiDetail).toHaveBeenCalledWith('faq', true)
     })
   })
 
-  it('shows no suggestions when the FAQ page is missing', async () => {
-    mockFaq(vi.fn().mockResolvedValue(null))
-    renderComponent(HelpDeskRequestForm)
+  describe('without a FAQ', () => {
+    beforeEach(() => {
+      vi.useFakeTimers({ shouldAdvanceTime: true })
+      mockFaq(vi.fn().mockResolvedValue(null))
+    })
 
-    await userEvent.type(screen.getByLabelText(/form\.text/), 'Mein WLAN geht')
-    await sleep(400)
+    afterEach(() => {
+      vi.useRealTimers()
+    })
 
-    expect(screen.queryByTestId('help-desk-faq-matches')).toBeNull()
+    it('shows no suggestions and still submits', async () => {
+      const view = renderComponent(HelpDeskRequestForm)
+
+      await userEvent.type(
+        screen.getByLabelText(/form\.text/),
+        'Mein WLAN geht',
+      )
+      await vi.advanceTimersByTimeAsync(400)
+      await userEvent.click(screen.getByTestId('help-desk-submit'))
+
+      expect(screen.queryByTestId('help-desk-faq-matches')).toBeNull()
+      await waitFor(() => {
+        expect(view.emitted().submit).toEqual([
+          [{ category: HelpDeskCategory.HARDWARE, text: 'Mein WLAN geht' }],
+        ])
+      })
+    })
   })
 })

@@ -11,7 +11,7 @@
         v-model="question"
         name="question"
         :label="$t('pages.helpDesk.faqDialog.question')"
-        :rules="[ruleRequire, ruleQuestionNoHeading]"
+        :rules="[ruleFilled, ruleQuestionNoHeading]"
         :counter="FAQ_QUESTION_MAX_LENGTH"
         :maxlength="FAQ_QUESTION_MAX_LENGTH"
       />
@@ -19,7 +19,7 @@
         v-model="answer"
         name="answer"
         :label="$t('pages.helpDesk.faqDialog.answer')"
-        :rules="[ruleRequire, ruleAnswerNotSplitting]"
+        :rules="[ruleFilled, ruleAnswerNotSplitting]"
         :counter="FAQ_ANSWER_MAX_LENGTH"
         :maxlength="FAQ_ANSWER_MAX_LENGTH"
         rows="4"
@@ -53,14 +53,14 @@ const $emit = defineEmits<{
 }>()
 const isDialogOpen = useModelWrapper<boolean>(props)
 const $i18n = useI18n()
-const { ruleRequire } = useFormRules()
+const { ruleFilled } = useFormRules()
 
 // A question is one line, so the line breaks and the runs of spaces of the ticket's text become one space.
+// The text is cut by characters, not by UTF-16 units, so an emoji is not cut in two.
 const createQuestion = () =>
-  props.ticketText
-    .replace(/\s+/g, ' ')
-    .trim()
+  Array.from(props.ticketText.replace(/\s+/g, ' ').trim())
     .slice(0, FAQ_QUESTION_MAX_LENGTH)
+    .join('')
     .trim()
 const question = ref(createQuestion())
 const answer = ref('')

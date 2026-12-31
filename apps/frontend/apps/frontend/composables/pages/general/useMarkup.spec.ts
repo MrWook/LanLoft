@@ -20,7 +20,21 @@ describe('useMarkup', () => {
     vi.mocked(useApiCall).mockResolvedValue({ id: 1, ...body })
 
     expect(await useMarkup().apiDetail('faq')).toEqual({ id: 1, ...body })
-    expect(useApiCall).toHaveBeenCalledWith('/markup?language=en&name=faq', {})
+    expect(useApiCall).toHaveBeenCalledWith(
+      '/markup?language=en&name=faq',
+      {},
+      undefined,
+      undefined,
+    )
+  })
+
+  it('should load a markup silently, so a missing one shows no error', async () => {
+    vi.mocked(useApiCall).mockResolvedValue(null)
+
+    expect(await useMarkup().apiDetail('faq', true)).toBeNull()
+
+    const onError = vi.mocked(useApiCall).mock.calls[0][3]
+    expect(onError?.('notFound')).toBe(true)
   })
 
   it('should load no markup when the request failed', async () => {

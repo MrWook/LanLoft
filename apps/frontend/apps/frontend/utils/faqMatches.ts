@@ -1,6 +1,6 @@
 import type { MarkdownSection } from '~/utils/markdownHeadings'
 
-// shorter words ("der", "ich", "ist") say nothing about the topic
+// Shorter words ("der", "ich", "ist") say nothing about the topic.
 const MIN_WORD_LENGTH = 4
 
 const words = (text: string) =>
@@ -9,7 +9,7 @@ const words = (text: string) =>
     .split(/[^\p{L}\p{N}]+/u)
     .filter((word) => word.length >= MIN_WORD_LENGTH)
 
-// The questions of the FAQ that share words with a text, the ones sharing the most first and equal ones in page order
+// The questions of the FAQ that share words with a text, the ones sharing the most first and equal ones in page order.
 export default function matchFaqQuestions(
   sections: MarkdownSection[],
   text: string,
@@ -21,7 +21,7 @@ export default function matchFaqQuestions(
   }
   return sections
     .map((section, index) => {
-      // the tags are no words of the answer
+      // The tags are no words of the answer.
       const sectionWords = new Set(
         words(`${section.html} ${section.body}`.replace(/<[^>]*>/g, ' ')),
       )

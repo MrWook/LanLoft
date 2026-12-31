@@ -149,6 +149,7 @@ export default function useHelpDesk() {
       question,
       answer,
     }
+    // The path has no success text on purpose, so only the toast of the close tells the user that it worked.
     const isAdded = await useApiCall(
       '/markup/faq/questions',
       { method: 'post', body },

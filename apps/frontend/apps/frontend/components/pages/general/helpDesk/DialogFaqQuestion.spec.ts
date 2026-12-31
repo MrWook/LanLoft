@@ -61,6 +61,24 @@ describe('DialogFaqQuestion', () => {
     expect(view.emitted('save')).toBeUndefined()
   })
 
+  it('refuses an answer of whitespace only', async () => {
+    const view = renderDialog('Kein Internet')
+    await screen.findByLabelText(`${labels}.answer`)
+
+    await userEvent.type(getAnswer(), '   ')
+    await submit()
+
+    expect(screen.getByText('form.validation.required')).toBeInTheDocument()
+    expect(view.emitted('save')).toBeUndefined()
+  })
+
+  it('does not cut a character in two when it cuts the prefilled question', async () => {
+    renderDialog('😀'.repeat(FAQ_QUESTION_MAX_LENGTH + 5))
+
+    await screen.findByLabelText(`${labels}.question`)
+    expect(getQuestion()).toHaveValue('😀'.repeat(FAQ_QUESTION_MAX_LENGTH))
+  })
+
   it('requires an answer', async () => {
     const view = renderDialog('Kein Internet')
     await screen.findByLabelText(`${labels}.answer`)

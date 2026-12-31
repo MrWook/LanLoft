@@ -1580,7 +1580,7 @@
         "question": "Question",
         "answer": "Answer",
         "questionHeading": "The question must not start with #.",
-        "answerSplits": "The answer must not contain a heading of level 1 or 2 (# or ##)."
+        "answerSplits": "The answer must not contain a heading of level 1 or 2 (# or ##) or an unclosed code block."
       },
       "form": {
         "header": "Ask the orga for help",
@@ -1612,9 +1612,6 @@
         },
         "close": {
           "success": "The request is closed."
-        },
-        "closeToFaq": {
-          "success": "The question is in the FAQ."
         }
       }
     },
@@ -1865,7 +1862,7 @@
       "fileInUse": "A download, a catalog item or a bundle uses this file. Remove it there first.",
       "gamesNotMergeable": "Games can only be merged if one has only a GameDig ID and the other only an ETI ID.",
       "markupAlreadyExists": "Content with this name and language already exists.",
-      "faqAnswerInvalid": "This answer may not contain a heading of level 1 or 2.",
+      "faqAnswerInvalid": "This answer may not contain a heading of level 1 or 2 or an unclosed code block.",
       "gameInformationAlreadyExists": "A game with this name already exists in this language.",
       "gameInformationNameInvalid": "The name needs at least one letter from A to Z or a digit.",
       "tournamentNotOpen": "The tournament is not open for that right now.",
