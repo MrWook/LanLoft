@@ -6,6 +6,7 @@ import {
   votePollPayloadSchema,
 } from '@repo/shared/src/api/general/poll/votePoll.schema'
 import PollRepository from '../../../db/repository/Poll'
+import requireRequestUser from '../../gaming/tournaments/helper/requireRequestUser'
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   const schema = {
@@ -31,11 +32,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       },
     },
     async (request) => {
-      // request.user is set by the jwtVerify of the authentication hook
-      const userId = request.user?.userId
-      if (!userId) {
-        throw fastify.customErrors.authenticationNeeded({ origin: 'pollVote' })
-      }
+      const { userId } = requireRequestUser(fastify, request, 'pollVote')
 
       const pollRepository = new PollRepository(fastify.db)
       const poll = await pollRepository.findDetails(request.params.id)
