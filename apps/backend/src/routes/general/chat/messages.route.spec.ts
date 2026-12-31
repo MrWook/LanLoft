@@ -1,0 +1,79 @@
+import { describe, expect, it, vi } from 'vitest'
+import { ChatConversationKind } from '@repo/shared/src/api/general/chat/chat.schema'
+import ChatMessagesRepository from '../../../db/repository/chat/ChatMessages'
+import { ErrorCodes } from '../../../fastify/errors/customErrors'
+import { ATTENDEE, injectAs } from '../../../../tests/tournament/routeHarness'
+import {
+  chatMessage,
+  configsOf,
+  conversationRow,
+  mockReadable,
+} from '../../../../tests/chat/chatRoutes'
+import messagesRoute from './messages.route'
+import type { ErrorBody } from '~/tests/utils/errorBody'
+
+const get = (url: string) =>
+  injectAs(messagesRoute, { method: 'GET', url }, ATTENDEE, '/chat')
+
+describe('GET /general/chat/:id/messages', () => {
+  it('should need the chatList permission', async () => {
+    expect(await configsOf(messagesRoute)).toEqual([
+      {
+        method: 'GET',
+        config: { name: 'chatList', isPermissionNeeded: true },
+      },
+    ])
+  })
+
+  it("answers notFound for a chat group the viewer isn't a member of", async () => {
+    mockReadable(null)
+    const findMock = vi.spyOn(ChatMessagesRepository.prototype, 'findPage')
+
+    const response = await get('/chat/7/messages')
+
+    expect(response.statusCode).toBe(404)
+    expect(response.json<ErrorBody>().code).toBe(ErrorCodes.notFound)
+    expect(findMock).not.toHaveBeenCalled()
+  })
+
+  it('pages with before and after', async () => {
+    const readable = mockReadable(
+      conversationRow(ChatConversationKind.GROUP, 7),
+    )
+    const messages = [chatMessage({ id: 4 }), chatMessage({ id: 5 })]
+    const findMock = vi
+      .spyOn(ChatMessagesRepository.prototype, 'findPage')
+      .mockResolvedValue(messages)
+
+    const older = await get('/chat/7/messages?before=10&limit=2')
+    const newer = await get('/chat/7/messages?after=3')
+
+    expect(older.statusCode).toBe(200)
+    expect(older.json<{ messages: unknown }>()).toEqual({ messages })
+    expect(readable).toHaveBeenCalledWith(7, ATTENDEE.userId)
+    expect(findMock).toHaveBeenNthCalledWith(
+      1,
+      7,
+      { before: 10, after: undefined, limit: 2 },
+      ATTENDEE.userId,
+    )
+    expect(newer.statusCode).toBe(200)
+    expect(findMock).toHaveBeenNthCalledWith(
+      2,
+      7,
+      { before: undefined, after: 3, limit: 50 },
+      ATTENDEE.userId,
+    )
+  })
+
+  it('refuses before and after together', async () => {
+    mockReadable(conversationRow())
+    const findMock = vi.spyOn(ChatMessagesRepository.prototype, 'findPage')
+
+    const response = await get('/chat/3/messages?before=10&after=3')
+
+    expect(response.statusCode).toBe(400)
+    expect(response.json<ErrorBody>().code).toBe(ErrorCodes.paramsInvalid)
+    expect(findMock).not.toHaveBeenCalled()
+  })
+})

@@ -182,3 +182,26 @@ export const chatRoomsReorderBody = Type.Object(
   { additionalProperties: false },
 )
 export type ChatRoomsReorderBody = Static<typeof chatRoomsReorderBody>
+
+export const chatConversationsPayloadTypebox = Type.Object({
+  conversations: Type.Array(chatConversationTypebox),
+})
+export type ChatConversationsPayload = Static<
+  typeof chatConversationsPayloadTypebox
+>
+
+// Oldest first. A page shorter than the limit is the last one.
+export const chatMessagesPayloadTypebox = Type.Object({
+  messages: Type.Array(chatMessageTypebox),
+})
+export type ChatMessagesPayload = Static<typeof chatMessagesPayloadTypebox>
+
+export const chatPresencePayloadTypebox = Type.Object({
+  userIds: Type.Array(Type.Number()),
+})
+export type ChatPresencePayload = Static<typeof chatPresencePayloadTypebox>
+
+export const chatUsersPayloadTypebox = Type.Object({
+  users: Type.Array(chatUserTypebox),
+})
+export type ChatUsersPayload = Static<typeof chatUsersPayloadTypebox>

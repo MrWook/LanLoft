@@ -38,6 +38,9 @@ import type { PartyRecapLivePayload } from '@repo/shared/src/api/general/parties
 const AUDIT_OPT_OUTS: string[] = [
   // the row would be written after the delete with the real name
   'profileDelete',
+  // private messages are no admin record
+  'chatWrite',
+  'chatList',
 ]
 
 describe('server health', () => {

@@ -118,6 +118,7 @@ export enum ErrorCodes {
   timetableEntryInvalid = 'timetableEntryInvalid',
   timetableEntryChanged = 'timetableEntryChanged',
   helpDeskTooManyOpen = 'helpDeskTooManyOpen',
+  chatReactionLimit = 'chatReactionLimit',
   helpDeskTicketTaken = 'helpDeskTicketTaken',
   helpDeskTicketClosed = 'helpDeskTicketClosed',
   helpDeskNotClaimed = 'helpDeskNotClaimed',
@@ -540,6 +541,10 @@ export const errors: Record<ErrorCodes, ErrorDefinition> = {
   },
   [ErrorCodes.timetableEntryChanged]: {
     message: 'The timetable entry changed since it was loaded',
+    httpCode: 409,
+  },
+  [ErrorCodes.chatReactionLimit]: {
+    message: 'A chat message has too many different reactions already',
     httpCode: 409,
   },
   [ErrorCodes.helpDeskTooManyOpen]: {
