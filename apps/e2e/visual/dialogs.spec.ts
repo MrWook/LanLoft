@@ -105,6 +105,21 @@ const openMatchDialog = async (
   return dialog
 }
 
+// The popover of a seat on the public page. As the admin it loads the users for the desk's picker on every opening.
+const openSeatPopover = async (page: Page, label: string) => {
+  const users = page.waitForResponse(
+    (response) => new URL(response.url()).pathname === '/api/admin/users',
+  )
+  await page.getByTestId(`seat-${label}`).click()
+  const popover = page
+    .locator('.v-overlay__content')
+    .filter({ has: page.getByTestId('seat-popover-card') })
+  await expect(popover).toBeVisible()
+  await waitForOpenAnimation(popover)
+  await users
+  return popover
+}
+
 const openTimetableEvent = async (page: Page) => {
   await page.getByText(timetableEvent, { exact: true }).first().click()
   const details = widgetByTitle(page, timetableEvent)
@@ -318,6 +333,43 @@ const dialogs: Dialog[] = [
     path: '/admin/users',
     open: (page) =>
       openDialog(page, rowWithCell(page, 'anna').getByTestId('button-edit')),
+  },
+  {
+    name: 'seating-plan-add',
+    path: '/admin/seating',
+    open: (page) => openDialog(page, page.getByTestId('dialog-open-add')),
+  },
+  {
+    name: 'seating-plan-activate',
+    path: '/admin/seating',
+    open: (page) =>
+      openDialog(
+        page,
+        rowWithCell(page, 'Turnhalle').getByRole('button', {
+          name: de.pages.seatingAdmin.activate,
+        }),
+      ),
+  },
+  {
+    name: 'seating-clear',
+    path: '/admin/seating',
+    open: (page) =>
+      openDialog(
+        page,
+        page.getByRole('button', { name: de.pages.seatingAdmin.clearAll }),
+      ),
+  },
+  {
+    // a free seat, with the desk's picker
+    name: 'seating-seat-desk',
+    path: '/general/seating',
+    open: (page) => openSeatPopover(page, '9'),
+  },
+  {
+    // orga's seat, which the desk can free
+    name: 'seating-seat-taken',
+    path: '/general/seating',
+    open: (page) => openSeatPopover(page, '8'),
   },
   {
     name: 'permission-group-add',

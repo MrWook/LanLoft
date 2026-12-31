@@ -4,7 +4,7 @@ import { visual } from './env'
 
 // Every page as the admin sees it, i.e. with all add/edit/delete controls.
 // The content is the seed plus apps/backend/tests/visual/seedExampleData.ts.
-const pages = [
+const pages: { name: string; path: string; readyTestId?: string }[] = [
   { name: 'home', path: '/' },
   { name: 'game-information', path: '/gaming/gameInformation' },
   {
@@ -29,12 +29,21 @@ const pages = [
   { name: 'rules', path: '/general/rules' },
   { name: 'downloads', path: '/general/downloads' },
   { name: 'faq', path: '/general/faq' },
+  // the example venue of seedExampleData.ts with four attendees seated
+  { name: 'seating', path: '/general/seating' },
   { name: 'admin-settings', path: '/admin/settings' },
   { name: 'admin-games', path: '/admin/games' },
   { name: 'admin-users', path: '/admin/users' },
   { name: 'admin-feedback', path: '/admin/feedback' },
   { name: 'admin-permission-groups', path: '/admin/permissionGroups' },
   { name: 'admin-announcements', path: '/admin/announcements' },
+  { name: 'admin-seating', path: '/admin/seating' },
+  // loads its plan in the browser, once hydrated
+  {
+    name: 'admin-seating-editor',
+    path: '/admin/seating/1',
+    readyTestId: 'seating-editor-tools',
+  },
   // the error page, shown for every page that does not exist
   { name: 'error-not-found', path: '/visual-unknown-page' },
 ]
@@ -57,10 +66,13 @@ test.beforeEach(async ({ page }) => {
   await page.clock.setFixedTime(visual.fixedTime)
 })
 
-for (const { name, path } of pages) {
+for (const { name, path, readyTestId } of pages) {
   test(`the ${name} page looks as before`, async ({ page }) => {
     await page.goto(path)
     await waitForHydration(page)
+    if (readyTestId) {
+      await expect(page.getByTestId(readyTestId)).toBeVisible()
+    }
     await loadLazyImages(page)
 
     await expect(page).toHaveScreenshot(`${name}.png`, { fullPage: true })

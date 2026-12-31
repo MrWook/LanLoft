@@ -24,6 +24,11 @@ import tournamentsTable, {
 import tournamentTeamsTable from '../../src/db/schema/tournament/tournamentTeams'
 import tournamentTeamMembersTable from '../../src/db/schema/tournament/tournamentTeamMembers'
 import TournamentMatchesRepository from '../../src/db/repository/TournamentMatches'
+import menuTable from '../../src/db/schema/independent/menu'
+import seatingPlansTable from '../../src/db/schema/seating/seatingPlans'
+import seatingElementsTable from '../../src/db/schema/seating/seatingElements'
+import seatingSeatsTable from '../../src/db/schema/seating/seatingSeats'
+import seatingOccupantsTable from '../../src/db/schema/seating/seatingOccupants'
 import {
   disputeResult,
   reportResult,
@@ -39,6 +44,10 @@ import {
   TournamentMode,
   TournamentStatus,
 } from '@repo/shared/src/api/gaming/tournaments/tournamentTypes'
+import {
+  SeatingElementKind,
+  SeatingSide,
+} from '@repo/shared/src/api/general/seating/seatingTypes'
 
 // Content the seed (src/db/seedDb.ts) does not have, so every page of the visual regression tests shows
 // something. Everything is fixed (names, dates, ids) because it ends up in the screenshots.
@@ -446,6 +455,7 @@ export default async function seedExampleData(
     .execute()
 
   await seedTournaments(db, userId)
+  await seedSeating(db, userId)
 }
 
 // A member of an example team: a guest by name or a user by username
@@ -918,4 +928,121 @@ const seedTournaments = async (
     ['Trebuchet Trudi', 2, 0, 'Castle Rush Carla'],
     ['Scout Rush Sven', 2, 1, 'Villager Vera'],
   ])
+}
+
+// An element of the example venue: where it stands, its size and how many chairs go on which side
+interface ExampleElement {
+  kind: SeatingElementKind
+  label?: string
+  x: number
+  y: number
+  widthCm: number
+  depthCm: number
+  // in the order the seats are numbered
+  seats?: [SeatingSide, number][]
+}
+
+// A column of tables of one size, from the given top edges
+const tableColumn = (
+  x: number,
+  ys: number[],
+  size: { widthCm: number; depthCm: number },
+  seats: [SeatingSide, number][],
+): ExampleElement[] =>
+  ys.map((y) => ({ kind: SeatingElementKind.TABLE, x, y, ...size, seats }))
+
+const everySeven = Array.from({ length: 7 }, (_, index) => 160 + 140 * index)
+const narrowTable = { widthCm: 70, depthCm: 140 }
+const squareTable = { widthCm: 140, depthCm: 120 }
+
+// The hall of sitzplatzBild.png: the stage at the top, the columns of tables below it, two walls
+const exampleVenue: ExampleElement[] = [
+  {
+    kind: SeatingElementKind.AREA,
+    label: 'Bühne',
+    x: 0,
+    y: 0,
+    widthCm: 1200,
+    depthCm: 150,
+  },
+  ...tableColumn(130, [160, 340, 520], { widthCm: 80, depthCm: 180 }, [
+    [SeatingSide.LEFT, 2],
+  ]),
+  ...tableColumn(260, [160, 340, 520], { widthCm: 80, depthCm: 180 }, [
+    [SeatingSide.RIGHT, 2],
+  ]),
+  ...tableColumn(160, [700, 820, 940, 1060, 1180], squareTable, [
+    [SeatingSide.LEFT, 1],
+    [SeatingSide.RIGHT, 1],
+  ]),
+  ...tableColumn(510, everySeven, narrowTable, [[SeatingSide.LEFT, 1]]),
+  ...tableColumn(640, everySeven, narrowTable, [[SeatingSide.RIGHT, 1]]),
+  ...tableColumn(550, [1140], squareTable, [
+    [SeatingSide.LEFT, 1],
+    [SeatingSide.RIGHT, 1],
+  ]),
+  ...tableColumn(890, everySeven, narrowTable, [[SeatingSide.LEFT, 1]]),
+  ...tableColumn(1020, [160, 300, 440], narrowTable, [[SeatingSide.RIGHT, 1]]),
+  { kind: SeatingElementKind.WALL, x: 1120, y: 650, widthCm: 80, depthCm: 20 },
+  { kind: SeatingElementKind.WALL, x: 450, y: 1420, widthCm: 750, depthCm: 30 },
+]
+
+// The active plan is the example venue with four attendees seated, next to an empty one; menu 6 shows the public page
+const seedSeating = async (
+  db: MySql2Database,
+  userId: (username: string) => number,
+) => {
+  await db
+    .insert(seatingPlansTable)
+    .values([
+      { id: 1, name: 'Halle', widthCm: 1200, depthCm: 1960, isActive: true },
+      {
+        id: 2,
+        name: 'Turnhalle',
+        widthCm: 2000,
+        depthCm: 3000,
+        isActive: false,
+      },
+    ])
+    .execute()
+
+  // ids and labels count up in the order of the venue, the seats of a side from its start
+  let seatId = 0
+  const seats: (typeof seatingSeatsTable.$inferInsert)[] = []
+  const elements = exampleVenue.map(
+    ({ seats: seatCounts, ...element }, index) => {
+      const elementId = index + 1
+      for (const [side, count] of seatCounts ?? []) {
+        for (let position = 0; position < count; position += 1) {
+          seatId += 1
+          seats.push({
+            id: seatId,
+            elementId,
+            side,
+            position,
+            label: String(seatId),
+          })
+        }
+      }
+      return { id: elementId, planId: 1, label: '', ...element }
+    },
+  )
+  await db.insert(seatingElementsTable).values(elements).execute()
+  await db.insert(seatingSeatsTable).values(seats).execute()
+
+  await db
+    .insert(seatingOccupantsTable)
+    .values([
+      { seatId: 1, userId: userId('admin') },
+      { seatId: 8, userId: userId('orga') },
+      { seatId: 24, userId: userId('anna') },
+      { seatId: 40, userId: userId('troll') },
+    ])
+    .execute()
+
+  await db
+    .update(menuTable)
+    .set({ isActive: true })
+    .where(eq(menuTable.id, 6))
+    .execute()
 }
