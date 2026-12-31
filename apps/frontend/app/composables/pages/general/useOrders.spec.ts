@@ -31,7 +31,12 @@ const requests: [string, (orders: Orders) => unknown, unknown[]][] = [
   [
     'place an order',
     (o) => o.apiPlace(body),
-    ['/general/orders', { method: 'post', body }, `${messages}.place`],
+    [
+      '/general/orders',
+      { method: 'post', body },
+      `${messages}.place`,
+      undefined,
+    ],
   ],
   [
     'cancel an order',
