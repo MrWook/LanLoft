@@ -1,6 +1,7 @@
 import { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox'
 import { removeDownloadsParamsSchema } from '@repo/shared/src/api/general/downloads/removeDownloads.schema'
 import DownloadsRepository from '../../../db/repository/Downloads'
+import { goRateLimit } from './helper/downloadRateLimit'
 
 // What the redirect may lead to: a stored link of another scheme (a javascript: link) is no redirect, and a file: or
 // UNC link stays a plain link that the page offers for copying.
@@ -36,7 +37,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       config: {
         isPermissionNeeded: false,
         name: 'downloadsGo',
-        rateLimit: { max: 30, timeWindow: '1 minute' },
+        rateLimit: goRateLimit,
       },
     },
     async (request, reply) => {
@@ -47,7 +48,10 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         throw fastify.customErrors.notFound({ origin: 'downloadsGo' })
       }
 
-      await downloadsRepository.countFetch(download.id)
+      // A link checker or an unfurler only asks with HEAD
+      if (request.method !== 'HEAD') {
+        await downloadsRepository.countFetch(download.id)
+      }
 
       // A browser must not replay the redirect from its cache, or the fetch would go uncounted
       reply.header('Cache-Control', 'no-store')

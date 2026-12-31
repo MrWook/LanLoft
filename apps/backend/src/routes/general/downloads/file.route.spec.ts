@@ -71,7 +71,11 @@ describe('GET /general/downloads/:id/file', () => {
         config: {
           name: 'downloadsFile',
           isPermissionNeeded: false,
-          rateLimit: { max: 30, timeWindow: '1 minute' },
+          rateLimit: {
+            max: 300,
+            timeWindow: '1 minute',
+            allowList: expect.any(Function) as unknown,
+          },
         },
       },
     ])
@@ -194,11 +198,11 @@ describe('GET /general/downloads/:id/file', () => {
     expect(countMock).not.toHaveBeenCalled()
   })
 
-  it('answers 429 after 30 requests', async () => {
+  it('answers 429 after 300 counted requests', async () => {
     mockDownload(fileDownload)
     const app = await setupApp()
 
-    for (let i = 0; i < 30; i++) {
+    for (let i = 0; i < 300; i++) {
       const response = await app.inject({
         method: 'GET',
         url: '/general/downloads/3/file',
@@ -211,5 +215,33 @@ describe('GET /general/downloads/:id/file', () => {
     })
 
     expect(refused.statusCode).toBe(429)
+  })
+
+  it('does not spend the budget on uncounted requests', async () => {
+    const countMock = mockDownload(fileDownload)
+    const app = await setupApp()
+
+    for (let i = 0; i < 300; i++) {
+      const response = await app.inject({
+        method: 'GET',
+        url: '/general/downloads/3/file',
+        headers: { range: 'bytes=4-' },
+      })
+      expect(response.statusCode).toBe(206)
+    }
+    for (let i = 0; i < 300; i++) {
+      const response = await app.inject({
+        method: 'HEAD',
+        url: '/general/downloads/3/file',
+      })
+      expect(response.statusCode).toBe(200)
+    }
+    const counted = await app.inject({
+      method: 'GET',
+      url: '/general/downloads/3/file',
+    })
+
+    expect(counted.statusCode).toBe(200)
+    expect(countMock).toHaveBeenCalledTimes(1)
   })
 })

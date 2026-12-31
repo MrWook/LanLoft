@@ -48,7 +48,11 @@ describe('GET /general/downloads/:id/go', () => {
         config: {
           name: 'downloadsGo',
           isPermissionNeeded: false,
-          rateLimit: { max: 30, timeWindow: '1 minute' },
+          rateLimit: {
+            max: 300,
+            timeWindow: '1 minute',
+            allowList: expect.any(Function) as unknown,
+          },
         },
       },
     ])
@@ -104,16 +108,32 @@ describe('GET /general/downloads/:id/go', () => {
     expect(countMock).not.toHaveBeenCalled()
   })
 
-  it('answers 429 after 30 requests', async () => {
+  it('counts nothing for a HEAD request and spares the budget', async () => {
     const { app, countMock } = await setupApp('https://example.com/game.zip')
 
-    for (let i = 0; i < 30; i++) {
+    for (let i = 0; i < 300; i++) {
+      const response = await app.inject({
+        method: 'HEAD',
+        url: '/general/downloads/4/go',
+      })
+      expect(response.statusCode).toBe(302)
+    }
+    const counted = await go(app)
+
+    expect(counted.statusCode).toBe(302)
+    expect(countMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('answers 429 after 300 counted requests', async () => {
+    const { app, countMock } = await setupApp('https://example.com/game.zip')
+
+    for (let i = 0; i < 300; i++) {
       expect((await go(app)).statusCode).toBe(302)
     }
     const refused = await go(app)
 
     expect(refused.statusCode).toBe(429)
     expect(refused.headers.location).toBeUndefined()
-    expect(countMock).toHaveBeenCalledTimes(30)
+    expect(countMock).toHaveBeenCalledTimes(300)
   })
 })

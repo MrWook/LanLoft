@@ -3,6 +3,7 @@ import { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox'
 import { removeDownloadsParamsSchema } from '@repo/shared/src/api/general/downloads/removeDownloads.schema'
 import DownloadsRepository from '../../../db/repository/Downloads'
 import isCountedRange from './helper/isCountedRange'
+import { fileRateLimit } from './helper/downloadRateLimit'
 
 // A header value of ASCII only: a quoted fallback for old clients and the UTF-8 form of RFC 5987 for the rest
 const attachmentHeader = (filename: string) => {
@@ -30,7 +31,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       config: {
         isPermissionNeeded: false,
         name: 'downloadsFile',
-        rateLimit: { max: 30, timeWindow: '1 minute' },
+        rateLimit: fileRateLimit,
       },
     },
     async (request, reply) => {
