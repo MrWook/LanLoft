@@ -71,11 +71,7 @@
               v-model="row.end"
               :items="endItems"
               :label="$t('pages.duty.availability.to')"
-              :error-messages="
-                row.end > row.start
-                  ? []
-                  : [$t('pages.duty.availability.endAfterStart')]
-              "
+              :error-messages="errorsOf(row)"
               density="compact"
               hide-details="auto"
               data-testid="duty-availability-end"
@@ -230,14 +226,19 @@ watch(
 const addRow = () => {
   const last = rows.value.at(-1)
   nextKey += 1
+  // A row after 24:00 starts on the next party day, as the same day would overlap the row before it.
+  const days = dayItems.value.map(({ value }) => value)
+  const dayAfterLast =
+    last?.end === MINUTES_PER_DAY
+      ? days.at(days.indexOf(last.day) + 1)
+      : undefined
+  const day = dayAfterLast ?? last?.day ?? days.at(0) ?? ''
+  const start = last ? last.end % MINUTES_PER_DAY : 9 * 60
   rows.value.push({
     key: nextKey,
-    day: last?.day ?? dayItems.value.at(0)?.value ?? '',
-    start: last ? last.end % MINUTES_PER_DAY : 9 * 60,
-    end: Math.min(
-      (last ? last.end % MINUTES_PER_DAY : 9 * 60) + 3 * 60,
-      MINUTES_PER_DAY,
-    ),
+    day,
+    start,
+    end: Math.min(start + 3 * 60, MINUTES_PER_DAY),
     note: '',
   })
 }
@@ -246,8 +247,41 @@ const removeRow = (index: number) => {
   rows.value.splice(index, 1)
 }
 
-const isValid = computed(() =>
-  rows.value.every(({ day, start, end }) => day !== '' && end > start),
+// The rows as minutes on one timeline of wall clock days, which is enough to tell whether two rows overlap.
+const absolute = ({ day, start, end }: FormRow) => {
+  const base = Date.parse(`${day}T00:00:00.000Z`) / 60_000
+  return { start: base + start, end: base + end }
+}
+
+const overlapping = computed(() => {
+  const checked = rows.value.filter(
+    (row) => row.day !== '' && row.end > row.start,
+  )
+  return new Set(
+    checked
+      .filter((row) =>
+        checked.some((other) => {
+          const [a, b] = [absolute(row), absolute(other)]
+          return other !== row && a.start < b.end && b.start < a.end
+        }),
+      )
+      .map(({ key }) => key),
+  )
+})
+
+const errorsOf = (row: FormRow) => [
+  ...(row.end > row.start
+    ? []
+    : [$i18n.t('pages.duty.availability.endAfterStart')]),
+  ...(overlapping.value.has(row.key)
+    ? [$i18n.t('pages.duty.availability.overlaps')]
+    : []),
+]
+
+const isValid = computed(
+  () =>
+    rows.value.every(({ day, start, end }) => day !== '' && end > start) &&
+    overlapping.value.size === 0,
 )
 
 const onSave = async () => {

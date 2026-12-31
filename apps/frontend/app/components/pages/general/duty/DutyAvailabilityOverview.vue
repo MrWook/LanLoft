@@ -79,6 +79,7 @@
 
 <script lang="ts" setup>
 import LayoutWidget from '~/components/layout/Widget/LayoutWidget.vue'
+import useSettings from '~/composables/useSettings'
 import useTimeZone from '~/composables/useTimeZone'
 import {
   MINUTES_PER_DAY,
@@ -86,6 +87,7 @@ import {
   toRows,
   type AvailabilityRow,
 } from '~/utils/dutyAvailabilityRows'
+import { eachPartyDay } from '~/utils/wallClock'
 import type { AllDutyAvailability } from '@repo/shared/src/api/general/duty/dutyAvailability.schema'
 
 interface Props {
@@ -95,16 +97,36 @@ interface Props {
 const props = defineProps<Props>()
 const $i18n = useI18n()
 const { timeZone } = useTimeZone()
+const { settings } = useSettings()
+
+const entries = computed(() =>
+  props.availability.map((entry) => ({
+    ...entry,
+    rows: toRows(entry.ranges, timeZone.value),
+  })),
+)
+
+// Every helper's axis lists the same days, so a line means the same day for all of them. A day with a range outside
+// the party's dates is added.
+const allDays = computed(() => {
+  const { lanPartyStart, lanPartyEnd } = settings.value.config
+  const partyDays = Number.isNaN(lanPartyStart.getTime())
+    ? []
+    : eachPartyDay(lanPartyStart, lanPartyEnd)
+  const rowDays = entries.value.flatMap(({ rows }) =>
+    rows.map(({ day }) => day),
+  )
+  return [...new Set([...partyDays, ...rowDays])].sort()
+})
 
 const helpers = computed(() =>
-  props.availability.map((entry) => {
-    const rows = toRows(entry.ranges, timeZone.value)
-    const days = [...new Set(rows.map(({ day }) => day))].map((day) => ({
+  entries.value.map((entry) => ({
+    ...entry,
+    days: allDays.value.map((day) => ({
       day,
-      rows: rows.filter((row) => row.day === day),
-    }))
-    return { ...entry, rows, days }
-  }),
+      rows: entry.rows.filter((row) => row.day === day),
+    })),
+  })),
 )
 
 // The days are calendar days of the party's zone, which are named in UTC like the timetable's day select.

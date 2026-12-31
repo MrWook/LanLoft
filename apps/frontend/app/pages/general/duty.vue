@@ -19,6 +19,15 @@
       </VTabs>
     </VCol>
 
+    <!-- v-show keeps the card mounted, so a draft survives a look at the overview -->
+    <VCol
+      v-if="$availability.isAllowedToEdit.value"
+      v-show="tab !== 'availability'"
+      cols="12"
+    >
+      <DutyAvailabilityCard />
+    </VCol>
+
     <VCol
       v-if="tab === 'availability'"
       cols="12"
@@ -28,10 +37,6 @@
     </VCol>
 
     <template v-else>
-      <VCol v-if="$availability.isAllowedToEdit.value" cols="12">
-        <DutyAvailabilityCard />
-      </VCol>
-
       <VCol
         v-if="$duty.shiftsByDay.value.length"
         cols="12"

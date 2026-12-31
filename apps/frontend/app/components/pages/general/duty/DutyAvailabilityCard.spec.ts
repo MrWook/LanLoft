@@ -139,6 +139,47 @@ describe('DutyAvailabilityCard', () => {
     })
   })
 
+  it('flags overlapping rows and disables Save', async () => {
+    await renderCard({ ranges: [saturdayMorning], preferences: '' })
+    await screen.findAllByTestId('duty-availability-row')
+
+    await userEvent.click(screen.getByTestId('duty-availability-add'))
+    const second = screen.getAllByTestId('duty-availability-row')[1]
+    expect(screen.queryByText('pages.duty.availability.overlaps')).toBeNull()
+
+    await choose(second, 'start', '10:00')
+
+    expect(
+      screen.getAllByText('pages.duty.availability.overlaps'),
+    ).toHaveLength(2)
+    expect(screen.getByTestId('duty-availability-save')).toBeDisabled()
+
+    await choose(second, 'start', '12:00')
+
+    expect(screen.queryByText('pages.duty.availability.overlaps')).toBeNull()
+    expect(screen.getByTestId('duty-availability-save')).toBeEnabled()
+  })
+
+  it('adds the row after 24:00 on the next party day', async () => {
+    await renderCard({
+      ranges: [
+        {
+          start: '2026-10-16T20:00:00.000Z',
+          end: '2026-10-16T22:00:00.000Z',
+          note: null,
+        },
+      ],
+      preferences: '',
+    })
+    await screen.findAllByTestId('duty-availability-row')
+
+    await userEvent.click(screen.getByTestId('duty-availability-add'))
+
+    const second = screen.getAllByTestId('duty-availability-row')[1]
+    expect(field(second, 'day')).toHaveTextContent('Saturday')
+    expect(field(second, 'start')).toHaveTextContent('00:00')
+  })
+
   it("shows the server's refusal", async () => {
     mockApi({ ranges: [saturdayMorning], preferences: '' })
     vi.mocked(useApiCall).mockImplementation(

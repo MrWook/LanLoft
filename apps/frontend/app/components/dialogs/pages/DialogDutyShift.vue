@@ -37,6 +37,7 @@
             <template #item="{ props: itemProps, item }">
               <VListItem
                 v-bind="itemProps"
+                role="option"
                 :subtitle="preferencesOf(item)"
                 data-testid="duty-picker-item"
               >

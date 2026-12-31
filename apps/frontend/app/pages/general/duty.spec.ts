@@ -266,8 +266,24 @@ describe('duty page', () => {
       expect(
         await screen.findByTestId('duty-availability-overview'),
       ).toBeTruthy()
-      expect(screen.queryByTestId('duty-availability-card')).toBeNull()
+      expect(screen.getByTestId('duty-availability-card')).not.toBeVisible()
       expect(screen.queryByText('Shift 1')).toBeNull()
+    })
+
+    it('keeps the draft of the card across a look at the overview', async () => {
+      grantPermissions('dutyList', 'dutyAvailabilityEdit')
+      mockList([shift(1, ...upcoming)])
+      await renderAsyncComponent(DutyPage)
+      await screen.findByText('Shift 1')
+
+      await fireEvent.click(await screen.findByTestId('duty-availability-add'))
+      expect(screen.getAllByTestId('duty-availability-row')).toHaveLength(1)
+
+      await fireEvent.click(screen.getByTestId('duty-tab-availability'))
+      await screen.findByTestId('duty-availability-overview')
+      await fireEvent.click(screen.getByTestId('duty-tab-roster'))
+
+      expect(screen.getAllByTestId('duty-availability-row')).toHaveLength(1)
     })
 
     it('follows the duty topic', async () => {
