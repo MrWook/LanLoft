@@ -614,6 +614,18 @@ const dialogs: Dialog[] = [
       ),
   },
   {
+    // the deadline starts as the next full hour after the fixed clock
+    name: 'food-run-add',
+    path: '/general/food-runs',
+    open: (page) => openDialog(page, page.getByTestId('dialog-open-add')),
+  },
+  {
+    // the open food run of seedExampleData.ts, which the admin manages as a super user
+    name: 'food-run-edit',
+    path: '/general/food-runs/9001',
+    open: (page) => openDialog(page, page.getByTestId('food-run-edit')),
+  },
+  {
     // the open money of seedExampleData.ts's orders and its two loans of the board, once both requests answered
     name: 'archive-party',
     path: '/admin/settings',

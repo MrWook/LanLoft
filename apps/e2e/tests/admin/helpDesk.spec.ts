@@ -5,7 +5,12 @@ import {
   test,
 } from '@playwright/test'
 import { HelpDeskCategory } from '@repo/shared/src/api/general/helpDesk/helpDeskFields.schema'
-import { newAdminRequest, removeLeftovers, uniqueName } from '../../support/api'
+import {
+  apiUrl,
+  newAdminRequest,
+  removeLeftovers,
+  uniqueName,
+} from '../../support/api'
 import { loginAsAttendee } from '../../support/attendee'
 import { env } from '../../support/env'
 import {
@@ -20,6 +25,11 @@ import { selectOption } from '../../support/vuetify'
 interface UserEntry {
   id: number
   username: string
+}
+
+interface NamedEntry {
+  id: number
+  name: string
 }
 
 const labels = de.pages.helpDesk
@@ -42,24 +52,37 @@ test.beforeEach(async () => {
 test.afterEach(async () => {
   // closing a context that is gone already is no failure
   await Promise.allSettled(contexts.map((context) => context.close()))
+  // the users before their group, a group with users can't be removed
   await removeLeftovers<UserEntry>(
     adminRequest,
     '/admin/users',
     (user) => user.username.startsWith(base),
     (user) => `/admin/users/${user.id}`,
-  ).finally(() => adminRequest.dispose())
+  )
+    .then(() =>
+      removeLeftovers<NamedEntry>(
+        adminRequest,
+        '/admin/permission-groups',
+        (group) => group.name.startsWith(base),
+        (group) => `/admin/permission-groups/${group.id}`,
+        (body) => (body as { permissionGroups: NamedEntry[] }).permissionGroups,
+      ),
+    )
+    .finally(() => adminRequest.dispose())
 })
 
 // An attendee on the help desk page, which takes changes by the live update from now on
 const loginAttendee = async (
   browser: Parameters<typeof loginAsAttendee>[0],
   suffix: string,
+  groupName?: string,
 ) => {
   const login = await loginAsAttendee(
     browser,
     adminRequest,
     pagePath,
     `${base}-${suffix}`,
+    groupName,
   )
   contexts.push(login.context)
   await waitForLiveUpdates(login.attendee)
@@ -223,4 +246,39 @@ test('an attendee cannot ask a fourth time while three requests are open', async
   await expect(
     helpDeskTicket(attendee.getByTestId('help-desk-mine'), text),
   ).toHaveCount(3)
+})
+
+// Every predefined group with the queue holds the claim as well, so a group of its own sees the queue without handling
+// it. Every group holds the attendee's helpDeskClose, with which the backend lets it close only its own tickets.
+test('a viewer of the queue who does not handle tickets closes only their own', async ({
+  browser,
+}) => {
+  const groupName = `${base}-queue`
+  const response = await adminRequest.post(apiUrl('/admin/permission-groups'), {
+    data: { name: groupName, routeNames: ['helpDeskQueue'] },
+  })
+  expect(response.status()).toBe(200)
+  const other = await loginAttendee(browser, 'a')
+  await createHelpDeskTicket(other.context.request, {
+    category: HelpDeskCategory.NETWORK,
+    text: `${text}-other`,
+  })
+  const { attendee: viewer, context } = await loginAttendee(
+    browser,
+    'viewer',
+    groupName,
+  )
+  await createHelpDeskTicket(context.request, {
+    category: HelpDeskCategory.OTHER,
+    text: `${text}-own`,
+  })
+
+  const queue = viewer.getByTestId('help-desk-queue')
+  const own = helpDeskTicket(queue, `${text}-own`)
+  const others = helpDeskTicket(queue, `${text}-other`)
+  await expect(own).toBeVisible()
+  await expect(others).toBeVisible()
+  await expect(own.getByTestId('help-desk-close')).toBeVisible()
+  await expect(others.getByTestId('help-desk-close')).toHaveCount(0)
+  await expect(queue.getByTestId('help-desk-claim')).toHaveCount(0)
 })

@@ -130,6 +130,61 @@ const personRow = (page: Page, username: string) =>
       .getByText(username, { exact: true }),
   })
 
+// A run of the host with the menu of this file, through the host's request, for a test about what comes after
+const createRun = async (host: Page) => {
+  const createResponse = await host.request.post(apiUrl(pagePath), {
+    data: {
+      title: `${base}-run`,
+      description: '',
+      deadline: '2099-06-01T17:00:00.000Z',
+      menu: [pizza, fries],
+    },
+  })
+  expect(createResponse.status()).toBe(200)
+  const { id: runId } = (await createResponse.json()) as { id: number }
+  const runResponse = await host.request.get(apiUrl(runPath(runId)))
+  expect(runResponse.status()).toBe(200)
+  const { menu } = (await runResponse.json()) as GetFoodRunResponse
+  return { runId, menu }
+}
+
+// One of each dish through the attendee's request, the note on the first
+const saveLines = async (
+  attendee: Page,
+  runId: number,
+  menu: GetFoodRunResponse['menu'],
+  payment: FoodRunPayment,
+  note = '',
+) => {
+  const response = await attendee.request.put(
+    apiUrl(`${runPath(runId)}/lines`),
+    {
+      data: {
+        payment,
+        lines: menu.map((item, index) => ({
+          menuItemId: item.id,
+          quantity: 1,
+          note: index === 0 ? note : '',
+        })),
+      },
+    },
+  )
+  expect(response.status()).toBe(200)
+}
+
+// The host marks the attendee's cash share as paid on the page of the run
+const markPaid = async (host: Page, username: string) => {
+  const payment = personRow(host, username).getByTestId(
+    'food-run-person-payment',
+  )
+  await expect(payment).toHaveText(labels.summary.payment.cashOpen)
+  await personRow(host, username).getByTestId('food-run-mark-paid').click()
+  await expect(host.getByTestId('toast')).toContainText(
+    labels.messages.paid.success,
+  )
+  await expect(payment).toHaveText(labels.summary.payment.cashPaid)
+}
+
 test('an attendee joins a run the host sends and delivers', async ({
   browser,
   request,
@@ -244,19 +299,7 @@ test('canceling a sent run refunds the attendee', async ({
 }) => {
   const { attendee: host } = await login(browser, request, pagePath, 'host')
   // the run and the order come through the requests of the host and the attendee, the test is about the cancel
-  const createResponse = await host.request.post(apiUrl(pagePath), {
-    data: {
-      title: `${base}-run`,
-      description: '',
-      deadline: '2099-06-01T17:00:00.000Z',
-      menu: [pizza, fries],
-    },
-  })
-  expect(createResponse.status()).toBe(200)
-  const { id: runId } = (await createResponse.json()) as { id: number }
-  const runResponse = await host.request.get(apiUrl(runPath(runId)))
-  expect(runResponse.status()).toBe(200)
-  const { menu } = (await runResponse.json()) as GetFoodRunResponse
+  const { runId, menu } = await createRun(host)
 
   const { attendee, username } = await login(
     browser,
@@ -266,20 +309,7 @@ test('canceling a sent run refunds the attendee', async ({
   )
   const { userId } = await balanceOf(request, username)
   await topUp(request, userId, startingBalance)
-  const linesResponse = await attendee.request.put(
-    apiUrl(`${runPath(runId)}/lines`),
-    {
-      data: {
-        payment: FoodRunPayment.BALANCE,
-        lines: menu.map((item) => ({
-          menuItemId: item.id,
-          quantity: 1,
-          note: '',
-        })),
-      },
-    },
-  )
-  expect(linesResponse.status()).toBe(200)
+  await saveLines(attendee, runId, menu, FoodRunPayment.BALANCE)
 
   await host.goto(runPath(runId))
   await waitForHydration(host)
@@ -309,4 +339,100 @@ test('canceling a sent run refunds the attendee', async ({
   await expect(attendee.getByTestId('food-run-status')).toHaveText(
     labels.statuses.canceled,
   )
+})
+
+test('a paid cash share counts as unpaid again once the attendee orders more', async ({
+  browser,
+  request,
+}) => {
+  const { attendee: host } = await login(browser, request, pagePath, 'host')
+  const { runId, menu } = await createRun(host)
+  const { attendee, username } = await login(
+    browser,
+    request,
+    runPath(runId),
+    'attendee',
+  )
+  await saveLines(attendee, runId, menu, FoodRunPayment.CASH)
+
+  await host.goto(runPath(runId))
+  await waitForHydration(host)
+  await waitForLiveUpdates(host)
+  await markPaid(host, username)
+  const person = personRow(host, username)
+  const payment = person.getByTestId('food-run-person-payment')
+
+  // a note changes nothing of the share, so the mark stays; the note showing proves the change arrived
+  const note = 'ohne Zwiebeln'
+  await saveLines(attendee, runId, menu, FoodRunPayment.CASH, note)
+  await expect(
+    person.getByTestId('food-run-person-line').first(),
+  ).toContainText(note)
+  await expect(payment).toHaveText(labels.summary.payment.cashPaid)
+
+  // one more pizza makes a share the cash paid does not cover
+  await expect(
+    attendee.getByLabel(labels.join.payment.cash, { exact: true }),
+  ).toBeChecked()
+  await attendee
+    .getByTestId('food-run-join-row')
+    .filter({ hasText: pizza.name })
+    .getByTestId('food-run-quantity-more')
+    .click()
+  await attendee.getByTestId('food-run-join-save').click()
+  await expect(attendee.getByTestId('toast')).toContainText(
+    labels.messages.lines.success,
+  )
+
+  await expect(person.getByTestId('food-run-person-share')).toHaveText(
+    euros(share + pizza.price),
+  )
+  await expect(payment).toHaveText(labels.summary.payment.cashOpen)
+})
+
+test('a new price clears the paid mark and tells whoever ordered the dish', async ({
+  browser,
+  request,
+}) => {
+  const title = `${base}-run`
+  const { attendee: host } = await login(browser, request, pagePath, 'host')
+  const { runId, menu } = await createRun(host)
+  const { attendee, username } = await login(
+    browser,
+    request,
+    runPath(runId),
+    'attendee',
+  )
+  await saveLines(attendee, runId, menu, FoodRunPayment.CASH)
+
+  await host.goto(runPath(runId))
+  await waitForHydration(host)
+  await waitForLiveUpdates(host)
+  await markPaid(host, username)
+
+  const newPrice = pizza.price + 150
+  await host.getByTestId('food-run-edit').click()
+  const dialog = host.getByRole('dialog')
+  await dialog
+    .getByTestId('food-run-menu-row')
+    .first()
+    .getByLabel(labels.dialog.itemPrice, { exact: true })
+    .fill((newPrice / 100).toFixed(2).replace('.', ','))
+  await dialog.getByRole('button', { name: de.form.save }).click()
+  await expect(host.getByTestId('toast')).toContainText(
+    labels.messages.edit.success,
+  )
+  await expect(dialog).toHaveCount(0)
+
+  const person = personRow(host, username)
+  await expect(person.getByTestId('food-run-person-share')).toHaveText(
+    euros(newPrice + fries.price),
+  )
+  await expect(person.getByTestId('food-run-person-payment')).toHaveText(
+    labels.summary.payment.cashOpen,
+  )
+  // the attendee's page was open before the edit, so the notification shows in its strip; it names the run
+  await expect(attendee.getByTestId('announcement-strip')).toContainText(title)
+  // the host made the change and is told nothing
+  await expect(host.getByTestId('announcement-strip')).toHaveCount(0)
 })
