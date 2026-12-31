@@ -1,7 +1,7 @@
 import { format } from 'date-fns'
 
 export const ruleRequire = (value: any) => {
-  if (value) {
+  if (value || value === 0) {
     return true
   }
   return 'is required.'

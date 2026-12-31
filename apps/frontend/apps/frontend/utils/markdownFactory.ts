@@ -28,13 +28,33 @@ const sanitizeInput = (text: string) =>
     },
   })
 
+// Escaped html brackets are kept as placeholders until the html is rendered.
+// Escaping them as `&lt;`/`&gt;` right away would make showdown escape them a
+// second time inside code (`&amp;lt;`)
+const escapedLt = '\uE000'
+const escapedGt = '\uE001'
+
+// <https://…>, <www.…> and <name@example.com> links, same syntax as showdown
+const autoLinkRegex =
+  /^<(?:(?:(?:https?|ftp|dict):\/\/|www\.)[^'"<>\s]+|(?:mailto:)?[-.\w]+@[-a-z0-9]+(?:\.[-a-z0-9]+)*\.[a-z]+)>$/i
+
+const escapeHtml = (text: string) =>
+  text
+    .replace(/[\uE000\uE001]/g, '')
+    // [^<>] so a tag can't hide behind another `<`, e.g. `<<img …>>`
+    .replace(/<([^<>]*)>/g, (match: string, content: string) =>
+      autoLinkRegex.test(match) ? match : `${escapedLt}${content}${escapedGt}`,
+    )
+
+const restoreEscapedHtml = (html: string) =>
+  html.replace(/\uE000/g, '&lt;').replace(/\uE001/g, '&gt;')
+
 export default function markdownFactory(api: string) {
   const showdownExtensions = {
     // encode html tag brackets to prevent direct insertion of html
     sanitizeHtml: {
       type: 'lang',
-      regex: /<(.*?)>/g,
-      replace: '&lt;$1&gt;',
+      filter: escapeHtml,
     },
     replaceEmailLink: {
       type: 'lang',
@@ -42,6 +62,10 @@ export default function markdownFactory(api: string) {
       replace(...args: string[]) {
         return `<${args[2].replace('mailto:', '')}>`
       },
+    },
+    restoreEscapedHtml: {
+      type: 'output',
+      filter: restoreEscapedHtml,
     },
     parseImgDimensions: {
       type: 'output',
@@ -51,7 +75,8 @@ export default function markdownFactory(api: string) {
         let srcUrl = args[1]
         if (srcUrl.startsWith('/static')) {
           srcUrl = `${api}${srcUrl}`
-          template = args[0].replace(args[1], srcUrl)
+          // a function, so `$&` etc. in the url are not replacement patterns
+          template = args[0].replace(args[1], () => srcUrl)
         }
         return `${template} width="50%" height="50%"`
       },

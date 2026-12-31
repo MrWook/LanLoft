@@ -34,6 +34,52 @@ describe('markdownFactory', () => {
       expect(html).toContain('&lt;')
     })
 
+    it.each([
+      ['use `<div>` here', '<p>use <code>&lt;div&gt;</code> here</p>'],
+      [
+        '```\n<b>bold</b>\n```',
+        '<pre><code>&lt;b&gt;bold&lt;/b&gt;\n</code></pre>',
+      ],
+      ['`a &lt; b`', '<p><code>a &amp;lt; b</code></p>'],
+    ])('should show code %j as written', (markdown, html) => {
+      expect(render(markdown)).toBe(html)
+    })
+
+    it.each([
+      [
+        '<https://example.com>',
+        '<p><a href="https://example.com">https://example.com</a></p>',
+      ],
+      [
+        '<www.example.com>',
+        '<p><a href="http://www.example.com">www.example.com</a></p>',
+      ],
+    ])('should turn %s into a link', (markdown, html) => {
+      expect(render(markdown)).toBe(html)
+    })
+
+    it.each([
+      [
+        '<<img src=x onerror=alert(1)>>',
+        '<p>&lt;&lt;img src=x onerror=alert(1)&gt;&gt;</p>',
+      ],
+      [
+        '<https://x<script>alert(1)</script>',
+        '<p>&lt;https://x&lt;script&gt;alert(1)&lt;/script&gt;</p>',
+      ],
+    ])('should escape html hidden behind another < in %s', (markdown, html) => {
+      expect(render(markdown)).toBe(html)
+    })
+
+    it.each(['<javascript:alert(1)>', '<https://x" onclick="alert(1)>'])(
+      'should escape %s instead of linking it',
+      (markdown) => {
+        expect(render(markdown)).toBe(
+          `<p>${markdown.replace('<', '&lt;').replace('>', '&gt;')}</p>`,
+        )
+      },
+    )
+
     it('should escape single angle brackets in text', () => {
       expect(render('a < b and c > d')).toBe('<p>a &lt; b and c &gt; d</p>')
     })
@@ -56,6 +102,12 @@ describe('markdownFactory', () => {
     it('should load /static images from the api and resize them', () => {
       expect(render('![logo](/static/images/logo.png)')).toBe(
         '<p><img src="http://api.test/static/images/logo.png" alt="logo" width="50%" height="50%" /></p>',
+      )
+    })
+
+    it.each(['$&', "$'"])('should keep %s in a /static image url', (part) => {
+      expect(render(`![logo](/static/${part}.png)`)).toBe(
+        `<p><img src="http://api.test/static/${part}.png" alt="logo" width="50%" height="50%" /></p>`,
       )
     })
 

@@ -11,7 +11,7 @@ const setupApp = async () => {
   return { app, remove }
 }
 
-describe('DELETE /gaming/playing/playing/:gamedigId', () => {
+describe('DELETE /gaming/playing/:gamedigId', () => {
   it('should remove the playing entries of the game', async () => {
     const { app, remove } = await setupApp()
 

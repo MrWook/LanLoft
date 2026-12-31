@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+import type { ListGameServerPayloadSchema } from '@repo/shared/src/api/gaming/gameServer/listGameServer.schema'
 import GameServersRepository from '../../../db/repository/GameServers'
 import setupFastify from '../../../../tests/setup/setupFastify'
 import listGameServersRoute from './list.route'
@@ -43,9 +44,7 @@ describe('GET /gaming/game-server/list', () => {
     expect(findAllWithInfoMock).toHaveBeenCalledTimes(1)
   })
 
-  // players/bots are not asserted: the shared response schema declares them as
-  // a single object instead of an array, so they always serialize as {}
-  describe('ordering and addresses', () => {
+  describe('servers and their info', () => {
     const server = (
       id: number,
       port: string,
@@ -74,7 +73,7 @@ describe('GET /gaming/game-server/list', () => {
             name: `Player${index}`,
           })),
         ),
-        bots: null,
+        bots: JSON.stringify([{ name: 'Bot' }]),
       },
     })
 
@@ -86,8 +85,46 @@ describe('GET /gaming/game-server/list', () => {
       const app = await setupFastify()
       app.register(listGameServersRoute, { prefix: '/list' })
       const response = await app.inject({ method: 'GET', url: '/list' })
-      return response.json<{ id: number; info: { socketAddress: string } }[]>()
+      return response.json<ListGameServerPayloadSchema>()
     }
+
+    it('should return the info of a polled server', async () => {
+      const payload = await listServers([
+        server(1, '27015', { name: 'LAN', playerCount: 2 }),
+      ])
+
+      expect(payload).toEqual([
+        {
+          id: 1,
+          gameName: 'Counter-Strike 2',
+          gamedigId: 'cs2',
+          ip: '10.0.0.1',
+          port: '27015',
+          customServer: false,
+          info: {
+            serverName: 'LAN',
+            map: 'de_dust2',
+            maxPlayers: 10,
+            players: [{ name: 'Player0' }, { name: 'Player1' }],
+            bots: [{ name: 'Bot' }],
+            socketAddress: '10.0.0.1:27015',
+          },
+        },
+      ])
+    })
+
+    it('should return empty info for a server that was not polled yet', async () => {
+      const payload = await listServers([server(1, '27015', null)])
+
+      expect(payload[0].info).toEqual({
+        serverName: null,
+        map: null,
+        maxPlayers: null,
+        players: [],
+        bots: [],
+        socketAddress: '10.0.0.1:27015',
+      })
+    })
 
     it('should list reachable servers first, the fullest one on top', async () => {
       const payload = await listServers([

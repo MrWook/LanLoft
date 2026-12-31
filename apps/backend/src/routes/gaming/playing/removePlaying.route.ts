@@ -17,7 +17,7 @@ const schema = {
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   fastify.route({
     method: 'DELETE',
-    url: '/playing/:gamedigId',
+    url: '/:gamedigId',
     schema,
     config: { isPermissionNeeded: true, name: 'deletePlaying' },
     handler: async (request) => {

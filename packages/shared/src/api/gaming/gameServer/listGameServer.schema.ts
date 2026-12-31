@@ -9,13 +9,14 @@ const gameServerPlayer = Type.Object({
   address: Type.Optional(Type.String()),
 })
 
+// name, map and maxPlayers are null until the server was polled once
 const gameServerInfo = Type.Object({
-  map: Type.String(),
-  maxPlayers: Type.String(),
-  serverName: Type.Optional(Type.String()),
-  socketAddress: Type.Optional(Type.String()),
-  players: gameServerPlayer,
-  bots: gameServerPlayer,
+  map: Type.Union([Type.String(), Type.Null()]),
+  maxPlayers: Type.Union([Type.Number(), Type.Null()]),
+  serverName: Type.Union([Type.String(), Type.Null()]),
+  socketAddress: Type.String(),
+  players: Type.Array(gameServerPlayer),
+  bots: Type.Array(gameServerPlayer),
 })
 
 const gameServerEntry = Type.Object({

@@ -54,9 +54,9 @@
                     {{ server.info ? 'Online' : 'Offline' }}
                   </VChip>
                 </div>
-                <div v-if="server.info.players !== undefined" class="mb-2">
+                <div class="mb-2">
                   <strong>Players:</strong>
-                  {{ server.info.players
+                  {{ server.info.players.length
                   }}{{
                     server.info.maxPlayers ? `/${server.info.maxPlayers}` : ''
                   }}

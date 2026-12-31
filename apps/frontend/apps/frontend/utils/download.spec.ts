@@ -4,6 +4,7 @@ import download from './download'
 
 describe('download', () => {
   afterEach(() => {
+    vi.useRealTimers()
     vi.restoreAllMocks()
     document.body.replaceChildren()
   })
@@ -39,5 +40,27 @@ describe('download', () => {
     const [blob] = createObjectURLMock.mock.calls[0]
     expect(blob).toBeInstanceOf(Blob)
     expect(await (blob as Blob).text()).toBe('SELECT 1;')
+  })
+
+  it('should clean up the link and the object url afterwards', () => {
+    vi.useFakeTimers()
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue(
+      'blob:http://localhost/dump',
+    )
+    const revokeObjectURLMock = vi
+      .spyOn(URL, 'revokeObjectURL')
+      .mockReturnValue(undefined)
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockReturnValue(undefined)
+
+    download(new Blob(['SELECT 1;']), 'dump.sql')
+
+    expect(document.querySelector('a')).toBeNull()
+    expect(revokeObjectURLMock).not.toHaveBeenCalled()
+
+    vi.runAllTimers()
+
+    expect(revokeObjectURLMock).toHaveBeenCalledExactlyOnceWith(
+      'blob:http://localhost/dump',
+    )
   })
 })

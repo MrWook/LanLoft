@@ -3,7 +3,7 @@ import { ruleMinDate, ruleRequire } from './formRules'
 
 describe('formRules', () => {
   describe('ruleRequire', () => {
-    it.each(['text', 1, true, ['entry']])('should accept %j', (value) => {
+    it.each(['text', 1, 0, true, ['entry']])('should accept %j', (value) => {
       expect(ruleRequire(value)).toBe(true)
     })
 
