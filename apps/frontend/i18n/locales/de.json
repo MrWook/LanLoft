@@ -1831,6 +1831,8 @@
         "unsupported": "Dein Browser unterstützt keine Benachrichtigungen.",
         "insecure": "Benachrichtigungen funktionieren nur, wenn die Seite über HTTPS geöffnet wird. Frag die Orga nach der gesicherten Adresse.",
         "blocked": "Der Browser blockiert Benachrichtigungen für diese Seite. Erlaube sie in den Seiteneinstellungen des Browsers.",
+        "chatSound": "Ton bei neuen Chatnachrichten",
+        "chatSoundHint": "Ein kurzer Ton, wenn eine neue Chatnachricht ankommt, während dieser Tab offen ist.",
         "areasTitle": "Worüber ich benachrichtigt werden will",
         "areasHint": "Ausgeschaltete Bereiche bleiben still: kein Push und kein Ton. Die Einträge erscheinen trotzdem in den Ansagen.",
         "quietTitle": "Ruhezeit",

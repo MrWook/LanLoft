@@ -25,6 +25,17 @@
         {{ $t('pages.profile.notifications.insecure') }}
       </p>
       <p v-else>{{ $t('pages.profile.notifications.unsupported') }}</p>
+      <!-- the blip of the chat is no notification, so it needs no browser support -->
+      <VSwitch
+        :model-value="chatSound.isEnabled.value"
+        :label="$t('pages.profile.notifications.chatSound')"
+        color="primary"
+        hide-details
+        @update:model-value="chatSound.toggle"
+      />
+      <p class="text-body-2 mt-2">
+        {{ $t('pages.profile.notifications.chatSoundHint') }}
+      </p>
       <!-- also without push: the chime of the open tab follows the preferences -->
       <NotificationPreferences />
     </template>
@@ -34,10 +45,12 @@
 <script lang="ts" setup>
 import { useI18n } from 'vue-i18n'
 import NotificationPreferences from '~/components/pages/profile/NotificationPreferences.vue'
+import useChatSound from '~/composables/utils/useChatSound'
 import useNotificationOptIn from '~/composables/utils/useNotificationOptIn'
 
 const $i18n = useI18n()
 const $optIn = useNotificationOptIn()
+const chatSound = useChatSound()
 
 const hint = computed(() => {
   if ($optIn.blocked.value) {

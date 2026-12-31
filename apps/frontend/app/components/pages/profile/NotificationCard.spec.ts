@@ -20,12 +20,21 @@ const optIn = {
   disable: vi.fn(),
   notify: vi.fn(),
 }
+const chatSound = { isEnabled: ref(true), toggle: vi.fn(), ping: vi.fn() }
+vi.mock('~/composables/utils/useChatSound', () => ({
+  default: () => chatSound,
+}))
 vi.mock('~/composables/utils/useNotificationOptIn', () => ({
   default: () => optIn,
 }))
 
+const pushSwitch = () =>
+  screen.getByRole('checkbox', { name: 'pages.profile.notifications.label' })
+
 describe('NotificationCard', () => {
   beforeEach(() => {
+    chatSound.isEnabled.value = true
+    chatSound.toggle.mockReset()
     optIn.checked.value = true
     supported.value = true
     insecure.value = false
@@ -60,7 +69,7 @@ describe('NotificationCard', () => {
   it('should enable the notifications when the switch is turned on', async () => {
     renderComponent(NotificationCard)
 
-    await userEvent.click(screen.getByRole('checkbox'))
+    await userEvent.click(pushSwitch())
 
     expect(optIn.enable).toHaveBeenCalledOnce()
     expect(optIn.disable).not.toHaveBeenCalled()
@@ -70,7 +79,7 @@ describe('NotificationCard', () => {
     optIn.enabled.value = true
     renderComponent(NotificationCard)
 
-    await userEvent.click(screen.getByRole('checkbox'))
+    await userEvent.click(pushSwitch())
 
     expect(optIn.disable).toHaveBeenCalledOnce()
     expect(optIn.enable).not.toHaveBeenCalled()
@@ -80,7 +89,11 @@ describe('NotificationCard', () => {
     supported.value = false
     renderComponent(NotificationCard)
 
-    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('checkbox', {
+        name: 'pages.profile.notifications.label',
+      }),
+    ).not.toBeInTheDocument()
     expect(
       screen.getByText('pages.profile.notifications.unsupported'),
     ).toBeInTheDocument()
@@ -90,7 +103,7 @@ describe('NotificationCard', () => {
     optIn.blocked.value = true
     renderComponent(NotificationCard)
 
-    expect(screen.getByRole('checkbox')).toBeDisabled()
+    expect(pushSwitch()).toBeDisabled()
     expect(
       screen.getByText('pages.profile.notifications.blocked'),
     ).toBeInTheDocument()
@@ -111,12 +124,40 @@ describe('NotificationCard', () => {
     insecure.value = true
     renderComponent(NotificationCard)
 
-    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('checkbox', {
+        name: 'pages.profile.notifications.label',
+      }),
+    ).not.toBeInTheDocument()
     expect(
       screen.getByText('pages.profile.notifications.insecure'),
     ).toBeInTheDocument()
     expect(
       screen.queryByText('pages.profile.notifications.unsupported'),
     ).not.toBeInTheDocument()
+  })
+
+  it('should show the chat sound switch on, also where Notification is unsupported', () => {
+    supported.value = false
+    renderComponent(NotificationCard)
+
+    expect(
+      screen.getByRole('checkbox', {
+        name: 'pages.profile.notifications.chatSound',
+      }),
+    ).toBeChecked()
+  })
+
+  it('the switch on the notification card toggles the chat sound', async () => {
+    renderComponent(NotificationCard)
+
+    await userEvent.click(
+      screen.getByRole('checkbox', {
+        name: 'pages.profile.notifications.chatSound',
+      }),
+    )
+
+    expect(chatSound.toggle).toHaveBeenCalledOnce()
+    expect(optIn.enable).not.toHaveBeenCalled()
   })
 })

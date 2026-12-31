@@ -9,6 +9,12 @@ const SILENT = 0.0001
 // One context for the whole document, browsers limit how many a page can open
 let context: AudioContext | undefined
 
+// Shared with the chat blip, so the page keeps to one context
+export const getAudioContext = (): AudioContext => {
+  context ??= new AudioContext()
+  return context
+}
+
 const playTone = (audio: AudioContext, frequency: number, at: number) => {
   const oscillator = audio.createOscillator()
   const volume = audio.createGain()
@@ -25,11 +31,11 @@ const playTone = (audio: AudioContext, frequency: number, at: number) => {
 // A two-tone chime like the one before a station announcement. Generated instead of loaded from a file, so there
 // is nothing to download and no license to keep track of.
 export default function playChime() {
-  context ??= new AudioContext()
+  const audio = getAudioContext()
   // a context created before the user clicked on the page starts suspended
-  void context.resume()
-  const now = context.currentTime
+  void audio.resume()
+  const now = audio.currentTime
   // E5, then C5
-  playTone(context, 659.25, now)
-  playTone(context, 523.25, now + SECOND_TONE_AFTER)
+  playTone(audio, 659.25, now)
+  playTone(audio, 523.25, now + SECOND_TONE_AFTER)
 }
