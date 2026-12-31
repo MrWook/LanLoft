@@ -91,6 +91,8 @@ export default defineNuxtConfig({
     devOptions: {
       enabled: true, // test PWA in dev
     },
+    // A release reloads open tabs, which can lose the text of an open editor. That is accepted: the image is rarely
+    // updated while someone edits content, and a prompt would leave every other tab on the old version.
     registerType: 'autoUpdate',
     manifest,
     // browsers fetch the manifest without credentials, so a proxy with basic auth in front of the app answers 401
