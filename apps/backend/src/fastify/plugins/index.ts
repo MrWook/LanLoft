@@ -71,7 +71,6 @@ const pluginRegister: FastifyPluginAsync = async (fastify) => {
     options: { maxPayload: 1024 },
   })
   await fastify.register(pluginLiveUpdates)
-  await fastify.register(pluginNotifications)
   await fastify.register(pluginRoutes)
   await fastify.register(pluginSwagger, {
     openapi: {
@@ -109,6 +108,8 @@ const pluginRegister: FastifyPluginAsync = async (fastify) => {
   })
 
   await fastify.register(pluginDrizzle)
+  // builds its repositories on registering, so it needs the database
+  await fastify.register(pluginNotifications)
 }
 
 export default fastifyPlugin(pluginRegister)
