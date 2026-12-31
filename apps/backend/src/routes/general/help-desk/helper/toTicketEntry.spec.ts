@@ -24,6 +24,7 @@ describe('toTicketEntry', () => {
       imageUrl: null,
       asker: { id: 5, displayName: 'user1' },
       claimer: null,
+      currentSeat: null,
     })
     expect(toTicketEntry(ticketRow(claim))).toMatchObject({
       status: HelpDeskStatus.CLAIMED,
@@ -77,5 +78,30 @@ describe('toTicketEntry', () => {
 
     expect(entry.status).toBe(HelpDeskStatus.OPEN)
     expect(entry.claimer).toBeNull()
+  })
+
+  it("returns the asker's current seat", () => {
+    const entry = toTicketEntry(
+      ticketRow({ currentSeatId: 12, currentSeatLabel: 'C12' }),
+    )
+
+    expect(entry.currentSeat).toEqual({ id: 12, label: 'C12' })
+  })
+
+  it('returns no current seat without one', () => {
+    expect(toTicketEntry(ticketRow()).currentSeat).toBeNull()
+  })
+
+  it('returns the stored label beside a different current seat', () => {
+    const entry = toTicketEntry(
+      ticketRow({
+        seatLabel: 'A3',
+        currentSeatId: 40,
+        currentSeatLabel: 'D3',
+      }),
+    )
+
+    expect(entry.seat).toBe('A3')
+    expect(entry.currentSeat).toEqual({ id: 40, label: 'D3' })
   })
 })

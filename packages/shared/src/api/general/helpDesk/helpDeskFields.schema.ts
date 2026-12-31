@@ -45,5 +45,10 @@ export const helpDeskTicketEntry = Type.Object({
   asker: helpDeskPerson,
   // null while nobody holds the ticket, also after the claimer was deleted
   claimer: Type.Union([helpDeskPerson, Type.Null()]),
+  // the seat the asker has now on the active plan, null without one; it can differ from `seat`, the one of the filing
+  currentSeat: Type.Union([
+    Type.Object({ id: Type.Number(), label: Type.String() }),
+    Type.Null(),
+  ]),
 })
 export type HelpDeskTicketEntry = Static<typeof helpDeskTicketEntry>

@@ -19,5 +19,7 @@ export const ticketRow = (
   askerNickname: null,
   claimerUsername: null,
   claimerNickname: null,
+  currentSeatId: null,
+  currentSeatLabel: null,
   ...overrides,
 })

@@ -23,6 +23,7 @@ const ticket = (id: number): HelpDeskTicketEntry => ({
   asker: { id: 1, displayName: 'Gordon' },
   claimer: null,
   imageUrl: null,
+  currentSeat: null,
 })
 
 // The first request answers only when the test says so, every later one at once.

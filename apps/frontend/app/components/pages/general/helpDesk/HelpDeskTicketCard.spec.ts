@@ -23,6 +23,7 @@ const openTicket: HelpDeskTicketEntry = {
   asker: { id: 1, displayName: 'Gordon' },
   claimer: null,
   imageUrl: null,
+  currentSeat: null,
 }
 
 const render = (

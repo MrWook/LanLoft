@@ -39,6 +39,10 @@ const toTicketEntry = (row: HelpDeskTicketRow): HelpDeskTicketEntry => {
       displayName: row.askerNickname ?? row.askerUsername,
     },
     claimer,
+    currentSeat:
+      row.currentSeatId !== null && row.currentSeatLabel !== null
+        ? { id: row.currentSeatId, label: row.currentSeatLabel }
+        : null,
   }
 }
 

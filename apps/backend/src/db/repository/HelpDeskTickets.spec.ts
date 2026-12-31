@@ -2,9 +2,11 @@ import { randomUUID } from 'node:crypto'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { HelpDeskCategory } from '@repo/shared/src/api/general/helpDesk/helpDeskFields.schema'
 import HelpDeskTicketsTestRepository from '~/tests/db/repositories/HelpDeskTicketsTest'
+import SeatingTestRepository from '~/tests/db/repositories/SeatingTest'
 import UsersTestRepository from '~/tests/db/repositories/UsersTest'
 import PermissionGroupsTestRepository from '~/tests/db/repositories/PermissionGroupsTest'
 import type { HelpDeskTicketsTable } from '~/src/db/schema/helpDeskTickets'
+import { SeatingSide } from '@repo/shared/src/api/general/seating/seatingTypes'
 import filesTable from '~/src/db/schema/independent/files'
 import getDrizzleClient, { DrizzleSetup } from '~/tests/setup/getDrizzleClient'
 
@@ -12,6 +14,8 @@ describe('HelpDeskTicketsRepository', () => {
   let drizzleSetup: DrizzleSetup
   let repository: HelpDeskTicketsTestRepository
   let usersRepository: UsersTestRepository
+  let seatingRepository: SeatingTestRepository
+  let createdPlanIds: number[] = []
   let permissionGroupId: number
   let created: number[] = []
   let createdUserIds: number[] = []
@@ -47,6 +51,7 @@ describe('HelpDeskTicketsRepository', () => {
     drizzleSetup = await getDrizzleClient()
     repository = new HelpDeskTicketsTestRepository(drizzleSetup.db)
     usersRepository = new UsersTestRepository(drizzleSetup.db)
+    seatingRepository = new SeatingTestRepository(drizzleSetup.db)
     permissionGroupId = (
       await new PermissionGroupsTestRepository(drizzleSetup.db).seedEntry()
     ).id
@@ -57,9 +62,25 @@ describe('HelpDeskTicketsRepository', () => {
     for (const id of createdUserIds) {
       await usersRepository.deleteEntry(id)
     }
+    for (const id of createdPlanIds) {
+      await seatingRepository.deletePlan(id)
+    }
     created = []
     createdUserIds = []
+    createdPlanIds = []
   })
+
+  // A plan with one seat that the user sits on
+  const seatOn = async (userId: number, label: string, isActive: boolean) => {
+    const plan = await seatingRepository.seedPlan({ isActive })
+    createdPlanIds.push(plan.id)
+    const { seatIds } = await seatingRepository.seedTable(plan.id, {
+      seats: [{ side: SeatingSide.LEFT, position: 0, label }],
+    })
+    const seatId = seatIds[0]
+    await seatingRepository.seatUser(seatId, userId)
+    return seatId
+  }
 
   afterAll(async () => {
     await drizzleSetup.stop()
@@ -92,6 +113,45 @@ describe('HelpDeskTicketsRepository', () => {
     const rows = await repository.findUnclosed()
 
     expect(ownIds(rows)).toEqual([early.id, late.id])
+  })
+
+  it("returns the asker's current seat", async () => {
+    const asker = await seedUser()
+    const ticket = await seed(asker.id)
+    const seatId = await seatOn(asker.id, 'C12', true)
+
+    const queue = (await repository.findUnclosed()).find(
+      (row) => row.id === ticket.id,
+    )
+    const mine = (await repository.findByUser(asker.id)).at(0)
+
+    expect(queue).toMatchObject({
+      currentSeatId: seatId,
+      currentSeatLabel: 'C12',
+    })
+    expect(mine).toMatchObject({
+      currentSeatId: seatId,
+      currentSeatLabel: 'C12',
+    })
+  })
+
+  it('returns no current seat without one', async () => {
+    const asker = await seedUser()
+    const ticket = await seed(asker.id)
+
+    expect(
+      (await repository.findUnclosed()).find((row) => row.id === ticket.id),
+    ).toMatchObject({ currentSeatId: null, currentSeatLabel: null })
+  })
+
+  it('returns no current seat on an inactive plan', async () => {
+    const asker = await seedUser()
+    const ticket = await seed(asker.id)
+    await seatOn(asker.id, 'B7', false)
+
+    expect(
+      (await repository.findUnclosed()).find((row) => row.id === ticket.id),
+    ).toMatchObject({ currentSeatId: null, currentSeatLabel: null })
   })
 
   it('claims only a ticket nobody holds', async () => {

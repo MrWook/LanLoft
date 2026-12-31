@@ -16,6 +16,10 @@ import helpDeskTicketsTable, {
   type HelpDeskTicketsTable,
 } from '../schema/helpDeskTickets'
 import usersTable from '../schema/users'
+import seatingOccupantsTable from '../schema/seating/seatingOccupants'
+import seatingSeatsTable from '../schema/seating/seatingSeats'
+import seatingElementsTable from '../schema/seating/seatingElements'
+import seatingPlansTable from '../schema/seating/seatingPlans'
 import filesTable from '../schema/independent/files'
 import type { Executor } from './chat/ChatConversations'
 
@@ -30,7 +34,14 @@ export interface HelpDeskTicketFields {
 }
 
 // The claimer columns are null for a ticket nobody holds, also after the claimer was deleted
-export interface HelpDeskTicketRow {
+export interface HelpDeskTicketRow extends HelpDeskTicketBaseRow {
+  // The seat the asker has now on the active plan, null without one. It can differ from seatLabel, which is the seat
+  // of the moment they filed the ticket.
+  currentSeatId: number | null
+  currentSeatLabel: string | null
+}
+
+interface HelpDeskTicketBaseRow {
   id: number
   userId: number
   category: HelpDeskCategory
@@ -69,6 +80,52 @@ const rowColumns = {
 class HelpDeskTicketsRepository {
   constructor(protected db: MySql2Database) {
     this.db = db
+  }
+
+  // Only the active plan's seats count, a seat of another plan is a plan in preparation
+  private async withCurrentSeats(
+    rows: HelpDeskTicketBaseRow[],
+  ): Promise<HelpDeskTicketRow[]> {
+    if (rows.length === 0) {
+      return []
+    }
+    const seats = await this.db
+      .select({
+        userId: seatingOccupantsTable.userId,
+        id: seatingSeatsTable.id,
+        label: seatingSeatsTable.label,
+      })
+      .from(seatingOccupantsTable)
+      .innerJoin(
+        seatingSeatsTable,
+        eq(seatingOccupantsTable.seatId, seatingSeatsTable.id),
+      )
+      .innerJoin(
+        seatingElementsTable,
+        eq(seatingSeatsTable.elementId, seatingElementsTable.id),
+      )
+      .innerJoin(
+        seatingPlansTable,
+        eq(seatingElementsTable.planId, seatingPlansTable.id),
+      )
+      .where(
+        and(
+          eq(seatingPlansTable.isActive, true),
+          inArray(seatingOccupantsTable.userId, [
+            ...new Set(rows.map((row) => row.userId)),
+          ]),
+        ),
+      )
+      .execute()
+    const seatByUser = new Map(seats.map((seat) => [seat.userId, seat]))
+    return rows.map((row) => {
+      const seat = seatByUser.get(row.userId)
+      return {
+        ...row,
+        currentSeatId: seat?.id ?? null,
+        currentSeatLabel: seat?.label ?? null,
+      }
+    })
   }
 
   private selectRows() {
@@ -163,24 +220,26 @@ class HelpDeskTicketsRepository {
 
   // Newest first
   async findByUser(userId: number): Promise<HelpDeskTicketRow[]> {
-    return await this.selectRows()
+    const rows = await this.selectRows()
       .where(eq(helpDeskTicketsTable.userId, userId))
       .orderBy(
         desc(helpDeskTicketsTable.createdAt),
         desc(helpDeskTicketsTable.id),
       )
       .execute()
+    return await this.withCurrentSeats(rows)
   }
 
   // Oldest first, so the queue is first come, first served
   async findUnclosed(): Promise<HelpDeskTicketRow[]> {
-    return await this.selectRows()
+    const rows = await this.selectRows()
       .where(isNull(helpDeskTicketsTable.closedAt))
       .orderBy(
         asc(helpDeskTicketsTable.createdAt),
         asc(helpDeskTicketsTable.id),
       )
       .execute()
+    return await this.withCurrentSeats(rows)
   }
 
   async countUnclosedByUser(userId: number): Promise<number> {
