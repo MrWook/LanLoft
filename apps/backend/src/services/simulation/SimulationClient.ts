@@ -1,5 +1,6 @@
 import type { FastifyInstance } from 'fastify'
 import { toTokenTime } from '../../fastify/plugins/authenticate/passwordChangedAt'
+import { getSessionEpoch } from '../../fastify/plugins/authenticate/sessionEpoch'
 import UsersRepository from '../../db/repository/Users'
 import type { SimUser } from './simulatedUsers'
 
@@ -46,6 +47,7 @@ export default class SimulationClient {
         permissionGroupId: stored.permissionGroupId,
         isSuper: stored.isSuper,
         passwordChangedAt: toTokenTime(stored.passwordChangedAt),
+        sessionEpoch: getSessionEpoch(),
       },
       { sub: stored.username, expiresIn: `${expiresInDays.toString()}d` },
     )

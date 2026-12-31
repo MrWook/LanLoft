@@ -1,10 +1,11 @@
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { UserStatus } from '@repo/shared/src/api/typeList.schema'
 import PermissionsRepository from '../../../db/repository/Permissions'
 import UsersRepository from '../../../db/repository/Users'
 import setupFastify from '../../../../tests/setup/setupFastify'
 import createTestConfig from '../../../../tests/setup/createTestConfig'
 import registerJwt from '../../../../tests/setup/registerJwt'
+import { setSessionEpoch } from './sessionEpoch'
 import authenticationPlugin, {
   PASSWORD_CHANGE_ROUTE_NAME,
 } from './authentication'
@@ -511,6 +512,58 @@ describe('authentication plugin', () => {
 
       expect(response.statusCode).toBe(403)
       expect(response.json().code).toBe('accessDenied')
+    })
+  })
+
+  describe('session epoch', () => {
+    afterEach(() => {
+      setSessionEpoch(null)
+    })
+
+    const requestWithEpoch = async (sessionEpoch?: string) => {
+      const app = await setupApp()
+      return app.inject({
+        method: 'GET',
+        url: '/protected',
+        cookies: {
+          authorization: app.jwt.sign({
+            userId: 1,
+            username: 'user1',
+            permissionGroupId: 2,
+            isSuper: true,
+            ...(sessionEpoch === undefined ? {} : { sessionEpoch }),
+          }),
+        },
+      })
+    }
+
+    it('should end the session of a token from before the last restore', async () => {
+      const findSessionMock = mockStoredUser({ isSuper: true })
+      setSessionEpoch('after-restore')
+
+      const response = await requestWithEpoch('before-restore')
+
+      expect(response.statusCode).toBe(401)
+      expect(response.json().code).toBe('authenticationNeeded')
+      expect(findSessionMock).not.toHaveBeenCalled()
+    })
+
+    it('should end the session of a token without an epoch once one is loaded', async () => {
+      mockStoredUser({ isSuper: true })
+      setSessionEpoch('current')
+
+      const response = await requestWithEpoch()
+
+      expect(response.statusCode).toBe(401)
+    })
+
+    it('should keep the session of a token with the current epoch', async () => {
+      mockStoredUser({ isSuper: true })
+      setSessionEpoch('current')
+
+      const response = await requestWithEpoch('current')
+
+      expect(response.statusCode).toBe(200)
     })
   })
 })

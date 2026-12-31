@@ -123,6 +123,7 @@ export enum ErrorCodes {
   backupInvalid = 'backupInvalid',
   backupTooNew = 'backupTooNew',
   restoreRunning = 'restoreRunning',
+  restoreIncomplete = 'restoreIncomplete',
   foodRunNotOpen = 'foodRunNotOpen',
   foodRunStatusInvalid = 'foodRunStatusInvalid',
   foodRunMenuItemInUse = 'foodRunMenuItemInUse',
@@ -553,10 +554,16 @@ export const errors: Record<ErrorCodes, ErrorDefinition> = {
   [ErrorCodes.backupTooNew]: {
     message: 'The backup was made by a newer LanLoft than the running one',
   },
-  // Another restore is under way, which the server's restart ends
+  // A restore is under way, which the server's restart ends: refuses a second restore and every other write
   [ErrorCodes.restoreRunning]: {
-    message: 'A backup is being restored already',
+    message: 'A backup is being restored',
     httpCode: 409,
+  },
+  // The restore stopped after it dropped the tables; the server restarts, and the same file restored again repairs it
+  [ErrorCodes.restoreIncomplete]: {
+    message:
+      'The restore stopped halfway, restore the same backup again once the server is back',
+    httpCode: 500,
   },
   // A conflict with the run's state, which a reload of the page shows
   [ErrorCodes.foodRunNotOpen]: {

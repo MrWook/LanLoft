@@ -93,6 +93,18 @@ describe('customErrors plugin', () => {
     expect(response.body).not.toContain('gameServers')
   })
 
+  it('should keep the code of a custom error of 500 or more', async () => {
+    const app = await setupFastify()
+    app.post('/throws', { config: { name: 'throws' } }, async () => {
+      throw app.customErrors.restoreIncomplete({ origin: 'test' })
+    })
+
+    const response = await app.inject({ method: 'POST', url: '/throws' })
+
+    expect(response.statusCode).toBe(500)
+    expect(response.json().code).toBe(ErrorCodes.restoreIncomplete)
+  })
+
   it('should keep the message of validation errors', async () => {
     const app = await setupFastify()
     app.get(

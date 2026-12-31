@@ -13,9 +13,16 @@ import setupFastify from '../../../../tests/setup/setupFastify'
 import registerMultipart from '../../../../tests/setup/registerMultipart'
 import createTestConfig from '../../../../tests/setup/createTestConfig'
 import { BackupRefusedError } from '../../../services/backup/manifest'
-import { restoreBackup } from '../../../services/backup/restoreBackup'
+import {
+  RestoreIncompleteError,
+  restoreBackup,
+} from '../../../services/backup/restoreBackup'
+import { readAudit } from '../../../services/auditLog/auditContext'
 import { scheduleRestart } from '../../../services/backup/restartServer'
-import { releaseRestoreLock } from '../../../services/backup/restoreLock'
+import {
+  isRestoreRunning,
+  releaseRestoreLock,
+} from '../../../services/backup/restoreLock'
 import restoreRoute from './restore.route'
 
 vi.mock('../../../services/backup/restoreBackup')
@@ -38,6 +45,9 @@ const form = (withFile = true) => {
 describe('POST /admin/settings/restore', () => {
   // One app for all tests: ajvFilePlugin rewrites the `isFile` schemas it compiles, and the schema is module-level
   const publish = vi.fn()
+  const stopSimulation = vi.fn()
+  const pause = vi.fn()
+  const audits: unknown[] = []
   const configs: unknown[] = []
   let app: FastifyInstance
 
@@ -47,6 +57,29 @@ describe('POST /admin/settings/restore', () => {
     app.decorate('config', createTestConfig())
     app.decorate('liveUpdates', { publish } as never)
     app.decorate('receivedUploadPath', () => '/uploads/.incoming/abc')
+    app.decorate('partySimulation', {
+      suspend: async (work: (stop: () => Promise<void>) => Promise<unknown>) =>
+        work(stopSimulation),
+    } as never)
+    app.decorate('lanServerSync', {
+      pause: async (run: () => Promise<unknown>) => {
+        pause()
+        return run()
+      },
+    } as never)
+    // stands in for the authentication hook
+    app.addHook('onRequest', async (request) => {
+      request.user = {
+        userId: 7,
+        username: 'alice',
+        exp: new Date(),
+        permissionGroupId: 1,
+        isSuper: true,
+      }
+    })
+    app.addHook('onResponse', async (request) => {
+      audits.push(readAudit(request))
+    })
     app.addHook('onRoute', ({ config }) => {
       configs.push(config)
     })
@@ -61,6 +94,7 @@ describe('POST /admin/settings/restore', () => {
   afterEach(() => {
     releaseRestoreLock()
     vi.resetAllMocks()
+    audits.length = 0
   })
 
   const restore = (data: FormData = form()) =>
@@ -72,6 +106,12 @@ describe('POST /admin/settings/restore', () => {
       name: 'settingsRestore',
       isSuperOnly: true,
       audit: true,
+    })
+  })
+
+  it('should take a backup of any size', () => {
+    expect(configs[0]).toMatchObject({
+      multipartOptions: { limits: { fileSize: Infinity } },
     })
   })
 
@@ -94,6 +134,48 @@ describe('POST /admin/settings/restore', () => {
     )
     expect(publish).toHaveBeenCalledWith([LiveUpdateTopic.SERVER_RESTART])
     expect(scheduleRestart).toHaveBeenCalledOnce()
+    expect(isRestoreRunning()).toBe(true)
+  })
+
+  it('should stop the simulation and pause the lan-server sync before the restore', async () => {
+    const order: string[] = []
+    stopSimulation.mockImplementation(async () => {
+      order.push('stop')
+    })
+    vi.mocked(restoreBackup).mockImplementation(async () => {
+      order.push('restore')
+      return manifest
+    })
+
+    await restore()
+
+    expect(order).toEqual(['stop', 'restore'])
+    expect(pause).toHaveBeenCalledOnce()
+  })
+
+  it('should audit the requester by name only', async () => {
+    vi.mocked(restoreBackup).mockResolvedValue(manifest)
+
+    await restore()
+
+    expect(audits[0]).toMatchObject({
+      isWithoutUserId: true,
+      change: { requestedBy: 'alice' },
+    })
+  })
+
+  it('should keep the lock, tell the clients and restart when the restore stopped halfway', async () => {
+    vi.mocked(restoreBackup).mockRejectedValue(
+      new RestoreIncompleteError(new Error('import failed')),
+    )
+
+    const response = await restore()
+
+    expect(response.statusCode).toBe(500)
+    expect(response.json().code).toBe('restoreIncomplete')
+    expect(isRestoreRunning()).toBe(true)
+    expect(publish).toHaveBeenCalledWith([LiveUpdateTopic.SERVER_RESTART])
+    expect(scheduleRestart).toHaveBeenCalledOnce()
   })
 
   it.each(['backupInvalid', 'backupTooNew'] as const)(
@@ -107,6 +189,7 @@ describe('POST /admin/settings/restore', () => {
       expect(response.json().code).toBe(code)
       expect(publish).not.toHaveBeenCalled()
       expect(scheduleRestart).not.toHaveBeenCalled()
+      expect(isRestoreRunning()).toBe(false)
     },
   )
 

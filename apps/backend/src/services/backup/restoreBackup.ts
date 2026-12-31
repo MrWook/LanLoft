@@ -2,7 +2,15 @@ import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 import * as tar from 'tar'
-import { importDatabase, type DatabaseConnection } from './databaseClient'
+import {
+  createSessionEpoch,
+  setSessionEpoch,
+} from '../../fastify/plugins/authenticate/sessionEpoch'
+import {
+  DatabaseReplaceError,
+  importDatabase,
+  type DatabaseConnection,
+} from './databaseClient'
 import {
   BackupRefusedError,
   checkManifest,
@@ -22,12 +30,78 @@ const exists = async (filePath: string) =>
     () => false,
   )
 
+// The restore stopped after it dropped the tables, so the database or the uploads are neither the old ones nor the
+// backup's. Running the restore again with the same file repairs it, as it replaces both as a whole.
+export class RestoreIncompleteError extends Error {
+  constructor(cause: unknown) {
+    super(
+      `The restore stopped halfway: ${cause instanceof Error ? cause.message : String(cause)}`,
+      { cause },
+    )
+  }
+}
+
+// The codes node-tar and zlib give a file that is no archive and a broken or cut off one
+const isArchiveError = (error: unknown) => {
+  const code = (error as NodeJS.ErrnoException | null)?.code
+  return (
+    typeof code === 'string' &&
+    (code.startsWith('TAR_') || code.startsWith('Z_'))
+  )
+}
+
 const extract = async (archivePath: string, into: string) => {
   try {
-    await tar.x({ file: archivePath, cwd: into })
-  } catch {
-    // A file that is no archive at all is as unusable as one that lacks its parts
-    throw new BackupRefusedError('backupInvalid')
+    await tar.x({
+      file: archivePath,
+      cwd: into,
+      // An entry that fails, e.g. on a full disk, throws instead of being skipped with a warning, so a dump cut short
+      // is never imported
+      strict: true,
+      // A backup holds files and folders only. A link could point out of the upload dir, and the static plugin would
+      // then serve whatever it points to.
+      filter: (_path, entry) =>
+        entry.type === 'File' || entry.type === 'Directory',
+    })
+  } catch (error) {
+    // A file that is no archive at all is as unusable as one that lacks its parts; anything else, like a full disk,
+    // is no fault of the file and keeps its own message
+    if (isArchiveError(error)) {
+      throw new BackupRefusedError('backupInvalid')
+    }
+    throw error
+  }
+}
+
+const swapUploads = async (
+  uploadDir: string,
+  restoreDir: string,
+  restoreName: string,
+) => {
+  // .incoming holds the upload of the running request, so it stays
+  const keep = new Set(['.incoming', restoreName])
+  const current = await fs.promises.readdir(uploadDir)
+  for (const entry of current.filter((name) => !keep.has(name))) {
+    await fs.promises.rm(path.join(uploadDir, entry), {
+      recursive: true,
+      force: true,
+    })
+  }
+  // A backup made before the upload dir existed has no uploads entry, which means no uploads
+  const extractedUploads = path.join(restoreDir, 'uploads')
+  const hasUploads = await exists(extractedUploads)
+  if (!hasUploads) {
+    return
+  }
+  for (const entry of await fs.promises.readdir(extractedUploads)) {
+    // An archived .incoming never takes the place of the running request's folder
+    if (entry === '.incoming') {
+      continue
+    }
+    await fs.promises.rename(
+      path.join(extractedUploads, entry),
+      path.join(uploadDir, entry),
+    )
   }
 }
 
@@ -66,31 +140,22 @@ export const restoreBackup = async ({
     if (!hasDump) {
       throw new BackupRefusedError('backupInvalid')
     }
-    await importDatabase(connection, sqlPath)
-
-    // .incoming holds the upload of the running request, so it stays
-    const keep = new Set(['.incoming', restoreName])
-    const current = await fs.promises.readdir(uploadDir)
-    for (const entry of current.filter((name) => !keep.has(name))) {
-      await fs.promises.rm(path.join(uploadDir, entry), {
-        recursive: true,
-        force: true,
-      })
-    }
-    // A backup made before the upload dir existed has no uploads entry, which means no uploads
-    const extractedUploads = path.join(restoreDir, 'uploads')
-    const hasUploads = await exists(extractedUploads)
-    if (hasUploads) {
-      for (const entry of await fs.promises.readdir(extractedUploads)) {
-        // An archived .incoming never takes the place of the running request's folder
-        if (entry === '.incoming') {
-          continue
-        }
-        await fs.promises.rename(
-          path.join(extractedUploads, entry),
-          path.join(uploadDir, entry),
-        )
+    // The users, their rights and passwords are the backup's from here on, so no session of before outlives it
+    const sessionEpoch = createSessionEpoch()
+    try {
+      await importDatabase(connection, sqlPath, { sessionEpoch })
+    } catch (error) {
+      if (error instanceof DatabaseReplaceError) {
+        throw new RestoreIncompleteError(error)
       }
+      throw error
+    }
+    setSessionEpoch(sessionEpoch)
+
+    try {
+      await swapUploads(uploadDir, restoreDir, restoreName)
+    } catch (error) {
+      throw new RestoreIncompleteError(error)
     }
     return manifest
   } finally {

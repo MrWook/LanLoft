@@ -3,18 +3,25 @@ import { UserStatus } from '@repo/shared/src/api/typeList.schema'
 import UsersRepository from '../../../db/repository/Users'
 import type { JwtContent } from '../../../types'
 import { toTokenTime } from './passwordChangedAt'
+import { getSessionEpoch } from './sessionEpoch'
 
 // The token holds what was true at the login and stays valid for days. The user is read again for every request, so
 // blocking, deleting or moving a user to another group takes effect with their next request. Null ends the session
 const findSessionUser = async (
   db: MySql2Database,
-  token: Pick<JwtContent, 'userId' | 'passwordChangedAt'>,
+  token: Pick<JwtContent, 'userId' | 'passwordChangedAt' | 'sessionEpoch'>,
 ): Promise<{
   username: string
   permissionGroupId: number
   isSuper: boolean
   mustChangePassword: boolean
 } | null> => {
+  // A token from before the last restore belongs to a database that is gone, see sessionEpoch.ts. Checked first, as
+  // it needs no query.
+  const epoch = getSessionEpoch()
+  if (epoch !== null && token.sessionEpoch !== epoch) {
+    return null
+  }
   const user = await new UsersRepository(db).findSession(token.userId)
   if (user?.status !== UserStatus.ACTIVE) {
     return null

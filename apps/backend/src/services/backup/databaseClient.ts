@@ -2,6 +2,7 @@ import { spawn } from 'node:child_process'
 import fs from 'node:fs'
 import { pipeline } from 'node:stream/promises'
 import type { Config } from '../../fastify/plugins/env'
+import { SESSION_EPOCH_NAME } from '../../fastify/plugins/authenticate/sessionEpoch'
 
 export interface DatabaseConnection {
   user: string
@@ -137,7 +138,8 @@ const listTables = async (
   const { child, exited } = spawnClient(command, connection, [
     '-N',
     '-e',
-    'SELECT table_name FROM information_schema.tables WHERE table_schema = DATABASE()',
+    // Only the tables: a view is dropped with DROP VIEW, and a DROP TABLE that names one fails the whole import
+    "SELECT table_name FROM information_schema.tables WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE'",
     ...connectionArguments(connection),
     connection.database,
   ])
@@ -154,11 +156,32 @@ const listTables = async (
 
 const quoteIdentifier = (name: string) => `\`${name.replaceAll('`', '``')}\``
 
+const quoteString = (value: string) =>
+  `'${value.replaceAll('\\', '\\\\').replaceAll("'", "''")}'`
+
+// The import session failed after it may have dropped the tables, so the database can be anything from the old one to
+// a part of the new one. Only a new import of a whole dump repairs it.
+export class DatabaseReplaceError extends Error {
+  constructor(cause: unknown) {
+    super(
+      `The import of the dump failed after the tables were dropped: ${cause instanceof Error ? cause.message : String(cause)}`,
+      { cause },
+    )
+  }
+}
+
+export interface ImportOptions {
+  // Written into serverSecrets inside the import session, after the dump, so it replaces the epoch the backup carries,
+  // see sessionEpoch.ts
+  sessionEpoch?: string
+}
+
 const runImport = async (
   command: ClientCommand,
   connection: DatabaseConnection,
   tables: string[],
   sqlPath: string,
+  { sessionEpoch }: ImportOptions,
 ) => {
   const { child, exited } = spawnClient(command, connection, [
     ...connectionArguments(connection),
@@ -175,6 +198,11 @@ const runImport = async (
       )
     }
     await pipeline(fs.createReadStream(sqlPath), child.stdin, { end: false })
+    if (sessionEpoch !== undefined) {
+      child.stdin.write(
+        `\nINSERT INTO serverSecrets (name, value) VALUES (${quoteString(SESSION_EPOCH_NAME)}, ${quoteString(sessionEpoch)}) ON DUPLICATE KEY UPDATE value = VALUES(value);`,
+      )
+    }
     child.stdin.end('\nSET FOREIGN_KEY_CHECKS=1;\n')
   }
 
@@ -186,9 +214,15 @@ const runImport = async (
 export const importDatabase = async (
   connection: DatabaseConnection,
   sqlPath: string,
+  options: ImportOptions = {},
 ) => {
   await runWithFallback(importCommands, async (command) => {
+    // A failure up to here leaves the database as it was
     const tables = await listTables(command, connection)
-    await runImport(command, connection, tables, sqlPath)
+    try {
+      await runImport(command, connection, tables, sqlPath, options)
+    } catch (error) {
+      throw new DatabaseReplaceError(error)
+    }
   })
 }

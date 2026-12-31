@@ -1,7 +1,10 @@
 import path from 'node:path'
 import { toDatabaseConnection } from '../services/backup/databaseClient'
 import { BackupRefusedError } from '../services/backup/manifest'
-import { restoreBackup } from '../services/backup/restoreBackup'
+import {
+  RestoreIncompleteError,
+  restoreBackup,
+} from '../services/backup/restoreBackup'
 import loadConfig from './loadConfig'
 
 // Usage: node -r esbuild-register src/cli/restoreBackup.ts <backup.tar.gz>
@@ -23,10 +26,16 @@ const run = async () => {
 }
 
 run().catch((error: unknown) => {
-  if (error instanceof BackupRefusedError) {
-    console.error(error.code)
-  } else {
+  if (error instanceof RestoreIncompleteError) {
+    // The database is part old, part new, and only the whole import of a dump repairs it. setup.sh and setup.ps1 tell
+    // the exit code apart from a refusal, after which nothing changed.
     console.error(error)
+    console.error(
+      'The restore stopped after the database was replaced in part. Run it again with the same file.',
+    )
+    process.exitCode = 3
+    return
   }
+  console.error(error instanceof BackupRefusedError ? error.code : error)
   process.exitCode = 1
 })

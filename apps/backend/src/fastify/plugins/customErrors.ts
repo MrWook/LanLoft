@@ -13,6 +13,13 @@ const isClientError = (error: unknown) =>
   typeof error.statusCode === 'number' &&
   error.statusCode < 500
 
+const errorCodes = new Set<unknown>(Object.values(ErrorCodes))
+
+// A custom error of 500 or more, like restoreIncomplete, was thrown on purpose and says no more than its message, so
+// it keeps its code for the frontend
+const isCustomError = (error: unknown) =>
+  error instanceof Error && 'code' in error && errorCodes.has(error.code)
+
 const customErrorsPlugin: FastifyPluginAsync = async (fastify) => {
   const customErrors = Object.fromEntries(
     Object.values(ErrorCodes).map((code) => {
@@ -34,7 +41,7 @@ const customErrorsPlugin: FastifyPluginAsync = async (fastify) => {
   // Client errors (validation, custom errors, auth) keep their message, anything
   // else is logged and answered with a generic error so no internals leak
   fastify.setErrorHandler((error, request, reply) => {
-    if (isClientError(error)) {
+    if (isClientError(error) || isCustomError(error)) {
       return reply.send(error)
     }
     request.log.error({ err: error }, 'Unhandled error')

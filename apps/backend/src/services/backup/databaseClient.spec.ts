@@ -6,6 +6,7 @@ import { PassThrough, Writable } from 'node:stream'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import createTestConfig from '../../../tests/setup/createTestConfig'
 import {
+  DatabaseReplaceError,
   dumpDatabase,
   importDatabase,
   toDatabaseConnection,
@@ -178,6 +179,7 @@ describe('importDatabase', () => {
     expect(listCommand).toBe('mariadb')
     expect(listArgs).toContain('-N')
     expect(listArgs.join(' ')).toContain('information_schema.tables')
+    expect(listArgs.join(' ')).toContain("table_type = 'BASE TABLE'")
     expect(listArgs.join(' ')).not.toContain('--password')
     expect(listOptions.env.MYSQL_PWD).toBe('test')
     expect(spawnMock.mock.calls[1][0]).toBe('mariadb')
@@ -210,8 +212,43 @@ describe('importDatabase', () => {
     const sqlPath = path.join(directory, 'lanloft.sql')
     await fs.promises.writeFile(sqlPath, 'broken')
 
-    await expect(importDatabase(connection, sqlPath)).rejects.toThrow(
-      'ERROR 1064 syntax',
+    const result = importDatabase(connection, sqlPath)
+
+    await expect(result).rejects.toThrow('ERROR 1064 syntax')
+    await expect(result).rejects.toBeInstanceOf(DatabaseReplaceError)
+  })
+
+  it('should leave the database alone when the tables cannot be listed', async () => {
+    mockProcess('', 1, 'Access denied for user')
+    const sqlPath = path.join(directory, 'lanloft.sql')
+    await fs.promises.writeFile(sqlPath, 'SELECT 1;')
+
+    const result = importDatabase(connection, sqlPath)
+
+    await expect(result).rejects.toThrow('Access denied for user')
+    await expect(result).rejects.not.toBeInstanceOf(DatabaseReplaceError)
+    expect(spawnMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('should write the session epoch after the dump, before the foreign keys are back on', async () => {
+    mockProcess('users\n')
+    const session = mockSession()
+    const sqlPath = path.join(directory, 'lanloft.sql')
+    await fs.promises.writeFile(
+      sqlPath,
+      "INSERT INTO `serverSecrets` VALUES ('sessionEpoch','old');",
+    )
+
+    await importDatabase(connection, sqlPath, { sessionEpoch: 'new-epoch' })
+
+    const epochWrite =
+      "INSERT INTO serverSecrets (name, value) VALUES ('sessionEpoch', 'new-epoch') ON DUPLICATE KEY UPDATE value = VALUES(value);"
+    expect(session.stdin).toContain(epochWrite)
+    expect(session.stdin.indexOf("'old'")).toBeLessThan(
+      session.stdin.indexOf(epochWrite),
+    )
+    expect(session.stdin.indexOf(epochWrite)).toBeLessThan(
+      session.stdin.indexOf('SET FOREIGN_KEY_CHECKS=1;'),
     )
   })
 })

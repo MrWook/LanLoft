@@ -28,6 +28,7 @@ import { SCREEN_ROUTES } from '@repo/shared/src/api/screenRoutes'
 import bcrypt from 'bcrypt'
 import type { AuditLogTable } from './db/schema/auditLog'
 import AuditLogTestRepository from '../tests/db/repositories/AuditLogTest'
+import { getSessionEpoch } from './fastify/plugins/authenticate/sessionEpoch'
 
 // The permission routes that write and opt out of the audit log with `config.audit: false`. A new one is added here
 // together with its reason, such as a call that runs often and that no one starts by hand.
@@ -77,6 +78,7 @@ describe('routes', () => {
         username: 'admin',
         permissionGroupId: 1,
         isSuper: true,
+        sessionEpoch: getSessionEpoch(),
       },
       { expiresIn: '1h' },
     ),
@@ -105,6 +107,7 @@ describe('routes', () => {
             username,
             permissionGroupId,
             isSuper: false,
+            sessionEpoch: getSessionEpoch(),
           },
           { expiresIn: '1h' },
         ),

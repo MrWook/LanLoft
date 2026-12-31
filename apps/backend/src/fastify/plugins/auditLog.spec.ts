@@ -164,6 +164,28 @@ describe('auditLog plugin', () => {
     expect(createMock.mock.calls[0][0].change).toBe('{"note":"x"}')
   })
 
+  it('writes the row without the user id when the route asks for it', async () => {
+    const { app, createMock } = await setupApp()
+    app.post('/restore', permission('restore'), async (request) => {
+      auditRequest(request, {
+        isWithoutUserId: true,
+        change: { requestedBy: 'alice' },
+      })
+      return {}
+    })
+
+    await app.inject({ method: 'POST', url: '/restore' })
+
+    await vi.waitFor(() => {
+      expect(createMock).toHaveBeenCalledTimes(1)
+    })
+    expect(createMock.mock.calls[0][0]).toMatchObject({
+      userId: null,
+      username: 'alice',
+      change: '{"requestedBy":"alice"}',
+    })
+  })
+
   it('logs nothing for a status of 400 or more', async () => {
     const { app, createMock } = await setupApp()
     app.post('/denied', permission('denied'), async () => {

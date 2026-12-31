@@ -41,7 +41,9 @@ const auditLogPlugin: FastifyPluginAsync = async (fastify) => {
     if (reply.statusCode >= 400 || !request.user) return
 
     const entry = {
-      userId: request.user.userId as number | null,
+      userId: detail?.isWithoutUserId
+        ? null
+        : (request.user.userId as number | null),
       username: request.user.username,
       method: request.method,
       routeName: config.name,

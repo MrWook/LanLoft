@@ -14,9 +14,11 @@ import pluginJwt from '@fastify/jwt'
 import pluginCookie from '@fastify/cookie'
 import pluginRateLimit from '@fastify/rate-limit'
 import pluginCustomErrors from './customErrors'
+import pluginRestoreGuard from './restoreGuard'
 import pluginEnv from './env'
 import pluginDrizzle from './drizzle'
 import pluginAuthentication from './authenticate/authentication'
+import pluginSessionEpoch from './authenticate/sessionEpoch'
 import pluginAuditLog from './auditLog'
 import pluginCreateFile from './createFile'
 import pluginLiveUpdates from './liveUpdates'
@@ -37,6 +39,8 @@ const pluginRegister: FastifyPluginAsync = async (fastify) => {
     sharedSchemaId: 'HttpError',
   })
   await fastify.register(pluginCustomErrors)
+  // refuses every write while a restore replaces the database, so it needs the custom errors
+  await fastify.register(pluginRestoreGuard)
   await fastify.register(pluginEtag)
 
   await fastify.register(pluginCors, {
@@ -117,6 +121,8 @@ const pluginRegister: FastifyPluginAsync = async (fastify) => {
   })
 
   await fastify.register(pluginDrizzle)
+  // reads the epoch the session tokens are checked against, so it needs the database
+  await fastify.register(pluginSessionEpoch)
   // builds its repositories on registering, so it needs the database
   await fastify.register(pluginNotifications)
 }

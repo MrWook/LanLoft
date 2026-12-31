@@ -2,6 +2,7 @@ import type { FastifyInstance, FastifyReply } from 'fastify'
 import { addDays } from 'date-fns'
 import type { UsersTable } from '../../../db/schema/users'
 import { toTokenTime } from '../../../fastify/plugins/authenticate/passwordChangedAt'
+import { getSessionEpoch } from '../../../fastify/plugins/authenticate/sessionEpoch'
 
 // Logs the user in with this reply: at the login, and after a change of their password, which ends every token issued
 // before it, so the session that changed it goes on. Returns when the session ends
@@ -21,6 +22,7 @@ const setSessionCookie = async (
       permissionGroupId: user.permissionGroupId,
       isSuper: user.isSuper,
       passwordChangedAt: toTokenTime(user.passwordChangedAt),
+      sessionEpoch: getSessionEpoch(),
     },
     {
       // no aud: the secret signs nothing but these sessions, and a claim nobody verifies only suggests a check

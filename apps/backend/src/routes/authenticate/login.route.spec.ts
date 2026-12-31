@@ -9,6 +9,7 @@ import setupFastify from '../../../tests/setup/setupFastify'
 import createTestConfig from '../../../tests/setup/createTestConfig'
 import registerJwt from '../../../tests/setup/registerJwt'
 import registerRateLimit from '../../../tests/setup/registerRateLimit'
+import { setSessionEpoch } from '../../fastify/plugins/authenticate/sessionEpoch'
 import loginRoute from './login.route'
 
 const setupApp = async ({
@@ -139,6 +140,36 @@ describe('POST /authenticate/login', () => {
     expect(app.jwt.verify(cookie!.value)).toMatchObject({
       passwordChangedAt: new Date('2026-11-03T12:00:00Z').getTime() / 1000,
     })
+  })
+
+  // the authentication compares it with the loaded one, a restore ends the session
+  it('should put the session epoch into the token', async () => {
+    vi.spyOn(UsersRepository.prototype, 'findByUsername').mockResolvedValue(
+      createUser(),
+    )
+    vi.spyOn(
+      PermissionsRepository.prototype,
+      'findHeldRouteNames',
+    ).mockResolvedValue([])
+    setSessionEpoch('current-epoch')
+    const app = await setupApp()
+
+    try {
+      const response = await app.inject({
+        method: 'POST',
+        url: '/login',
+        payload: { username: 'user1', password: 'secret' },
+      })
+
+      const cookie = response.cookies.find(
+        (entry) => entry.name === 'authorization',
+      )
+      expect(app.jwt.verify(cookie!.value)).toMatchObject({
+        sessionEpoch: 'current-epoch',
+      })
+    } finally {
+      setSessionEpoch(null)
+    }
   })
 
   // the frontend sends the user to the profile page with it

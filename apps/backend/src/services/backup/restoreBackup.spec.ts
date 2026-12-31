@@ -4,8 +4,16 @@ import path from 'node:path'
 import * as tar from 'tar'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import createTestConfig from '../../../tests/setup/createTestConfig'
-import { importDatabase, toDatabaseConnection } from './databaseClient'
-import { restoreBackup } from './restoreBackup'
+import {
+  getSessionEpoch,
+  setSessionEpoch,
+} from '../../fastify/plugins/authenticate/sessionEpoch'
+import {
+  DatabaseReplaceError,
+  importDatabase,
+  toDatabaseConnection,
+} from './databaseClient'
+import { RestoreIncompleteError, restoreBackup } from './restoreBackup'
 
 vi.mock('./databaseClient', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./databaseClient')>()),
@@ -83,6 +91,7 @@ beforeEach(async () => {
 })
 
 afterEach(async () => {
+  setSessionEpoch(null)
   await fs.promises.rm(directory, { recursive: true, force: true })
 })
 
@@ -194,6 +203,97 @@ describe('restoreBackup', () => {
 
     await expect(restoreBackup(options())).rejects.toThrow('import failed')
 
+    await expectUnchanged()
+  })
+
+  it('passes a plain import failure through, as the tables were not dropped yet', async () => {
+    await buildArchive({ 'manifest.json': manifest(), 'lanloft.sql': 'x' })
+    vi.mocked(importDatabase).mockRejectedValue(new Error('no tables listed'))
+
+    const restore = restoreBackup(options())
+
+    await expect(restore).rejects.toThrow('no tables listed')
+    await expect(restore).rejects.not.toBeInstanceOf(RestoreIncompleteError)
+  })
+
+  it('reports an import that failed after the drop as incomplete', async () => {
+    await buildArchive({
+      'manifest.json': manifest(),
+      'lanloft.sql': 'x',
+      'uploads/c.txt': 'c',
+    })
+    vi.mocked(importDatabase).mockRejectedValue(
+      new DatabaseReplaceError(new Error('ERROR 1064 syntax')),
+    )
+
+    const restore = restoreBackup(options())
+
+    await expect(restore).rejects.toBeInstanceOf(RestoreIncompleteError)
+    await expect(restore).rejects.toThrow('ERROR 1064 syntax')
+    // The sessions stay as they were, the process ends anyway and loads the epoch from the database again
+    expect(getSessionEpoch()).toBeNull()
+  })
+
+  it('writes a fresh session epoch with the import and takes it over', async () => {
+    await buildArchive({ 'manifest.json': manifest(), 'lanloft.sql': 'x' })
+    setSessionEpoch('before-the-restore')
+
+    await restoreBackup(options())
+
+    const epoch = getSessionEpoch()
+    expect(epoch).toMatch(/^[0-9a-f]{32}$/)
+    expect(importDatabase).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.any(String),
+      { sessionEpoch: epoch },
+    )
+  })
+
+  it('skips a symbolic link in the archive', async () => {
+    const source = path.join(directory, 'source')
+    await fs.promises.mkdir(path.join(source, 'uploads'), { recursive: true })
+    await fs.promises.writeFile(path.join(source, 'manifest.json'), manifest())
+    await fs.promises.writeFile(path.join(source, 'lanloft.sql'), 'x')
+    await fs.promises.writeFile(path.join(source, 'uploads/c.txt'), 'c')
+    await fs.promises.symlink('/etc/passwd', path.join(source, 'uploads/link'))
+    await tar.c({ gzip: true, file: archivePath, cwd: source }, [
+      'manifest.json',
+      'lanloft.sql',
+      'uploads',
+    ])
+
+    await restoreBackup(options())
+
+    expect(fs.readdirSync(uploadDir).sort()).toEqual(['.incoming', 'c.txt'])
+  })
+
+  it('refuses an archive that was cut off', async () => {
+    await buildArchive({
+      'manifest.json': manifest(),
+      'lanloft.sql': 'x'.repeat(100_000),
+    })
+    const archive = await fs.promises.readFile(archivePath)
+    await fs.promises.writeFile(
+      archivePath,
+      archive.subarray(0, archive.length / 2),
+    )
+
+    await expect(restoreBackup(options())).rejects.toMatchObject({
+      code: 'backupInvalid',
+    })
+
+    expect(importDatabase).not.toHaveBeenCalled()
+    await expectUnchanged()
+  })
+
+  it('passes an error that is no fault of the file through', async () => {
+    await fs.promises.rm(archivePath, { force: true })
+
+    await expect(restoreBackup(options())).rejects.toMatchObject({
+      code: 'ENOENT',
+    })
+
+    expect(importDatabase).not.toHaveBeenCalled()
     await expectUnchanged()
   })
 })
