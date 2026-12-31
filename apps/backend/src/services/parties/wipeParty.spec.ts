@@ -13,7 +13,8 @@ import gameServersTable from '~/src/db/schema/gameServers'
 import itemsTable from '~/src/db/schema/orders/items'
 import paymentMethodsTable from '~/src/db/schema/orders/paymentMethods'
 import balanceCardsTable from '~/src/db/schema/orders/balanceCards'
-import playingTable from '~/src/db/schema/independent/playing'
+import etiPlayersTable from '~/src/db/schema/independent/etiPlayers'
+import etiGameSessionsTable from '~/src/db/schema/independent/etiGameSessions'
 import ordersTable from '~/src/db/schema/orders/orders'
 import orderItemsTable from '~/src/db/schema/orders/orderItems'
 import balanceTransactionsTable from '~/src/db/schema/orders/balanceTransactions'
@@ -48,7 +49,8 @@ import gameServerStatusEventsTable from '~/src/db/schema/gameServerStatusEvents'
 import UsersTestRepository from '~/tests/db/repositories/UsersTest'
 import PermissionGroupsTestRepository from '~/tests/db/repositories/PermissionGroupsTest'
 import GamesTestRepository from '~/tests/db/repositories/GamesTest'
-import PlayingTestRepository from '~/tests/db/repositories/PlayingTest'
+import EtiPlayersTestRepository from '~/tests/db/repositories/EtiPlayersTest'
+import EtiGameSessionsTestRepository from '~/tests/db/repositories/EtiGameSessionsTest'
 import TournamentTestRepository from '~/tests/db/repositories/TournamentTest'
 import PollTestRepository from '~/tests/db/repositories/PollTest'
 import OrderCatalogTestRepository from '~/tests/db/repositories/OrderCatalogTest'
@@ -73,7 +75,8 @@ const CARD_UID = '04A1B2C3'
 
 // The tables of the party, each of which the seed fills
 const WIPED: Record<string, MySqlTable> = {
-  playing: playingTable,
+  etiGameSessions: etiGameSessionsTable,
+  etiPlayers: etiPlayersTable,
   orders: ordersTable,
   orderItems: orderItemsTable,
   balanceTransactions: balanceTransactionsTable,
@@ -141,7 +144,10 @@ describe('wipeParty', () => {
   // One row or more in every table of the party, linked the way the app links them
   const seedParty = async () => {
     const { db } = isolated
-    await new PlayingTestRepository(db).seedEntry()
+    const player = await new EtiPlayersTestRepository(db).seedEntry()
+    await new EtiGameSessionsTestRepository(db).seedEntry({
+      playerId: player.id,
+    })
 
     const catalog = new OrderCatalogTestRepository(db)
     const itemId = await catalog.seedItem()

@@ -21,7 +21,8 @@ import ordersTable from '~/src/db/schema/orders/orders'
 import pollVotesTable from '~/src/db/schema/poll/pollVotes'
 import UsersTestRepository from '~/tests/db/repositories/UsersTest'
 import PermissionGroupsTestRepository from '~/tests/db/repositories/PermissionGroupsTest'
-import PlayingTestRepository from '~/tests/db/repositories/PlayingTest'
+import EtiPlayersTestRepository from '~/tests/db/repositories/EtiPlayersTest'
+import EtiGameSessionsTestRepository from '~/tests/db/repositories/EtiGameSessionsTest'
 import GamesTestRepository from '~/tests/db/repositories/GamesTest'
 import TournamentTestRepository from '~/tests/db/repositories/TournamentTest'
 import PollTestRepository from '~/tests/db/repositories/PollTest'
@@ -41,7 +42,8 @@ describe('buildRecap', () => {
   let isolated: IsolatedDatabase
   let users: UsersTestRepository
   let games: GamesTestRepository
-  let playing: PlayingTestRepository
+  let players: EtiPlayersTestRepository
+  let sessions: EtiGameSessionsTestRepository
   let tournaments: TournamentTestRepository
   let polls: PollTestRepository
   let catalog: OrderCatalogTestRepository
@@ -57,7 +59,8 @@ describe('buildRecap', () => {
   const wipe = async () => {
     await isolated.db.execute(sql`SET FOREIGN_KEY_CHECKS = 0`)
     for (const table of [
-      'playing',
+      'etiGameSessions',
+      'etiPlayers',
       'games',
       'tournamentMatchTeams',
       'tournamentMatches',
@@ -187,7 +190,8 @@ describe('buildRecap', () => {
     const { db } = isolated
     users = new UsersTestRepository(db)
     games = new GamesTestRepository(db)
-    playing = new PlayingTestRepository(db)
+    players = new EtiPlayersTestRepository(db)
+    sessions = new EtiGameSessionsTestRepository(db)
     tournaments = new TournamentTestRepository(db)
     polls = new PollTestRepository(db)
     catalog = new OrderCatalogTestRepository(db)
@@ -220,16 +224,45 @@ describe('buildRecap', () => {
     })
   })
 
+  // One player of a name, with a session in each game given: ended ones first, then open ones.
+  const play = async (
+    name: string,
+    etiGameId: string,
+    endedAt: Date | null = null,
+  ) => {
+    const { id } = await players.seedEntry({ name })
+    await sessions.seedEntry({ playerId: id, etiGameId, endedAt })
+    return id
+  }
+
   it('counts distinct ETI players per game', async () => {
     await games.seedEntry({ name: 'Quake', etiId: 'quake' })
     await games.seedEntry({ name: 'Doom', etiId: 'doom' })
-    await playing.seedEntry({ etiGameId: 'quake', player: 'anna' })
-    await playing.seedEntry({ etiGameId: 'quake', player: 'ben' })
-    // A second machine of the same player does not count twice.
-    await playing.seedEntry({ etiGameId: 'quake', player: 'ben' })
-    await playing.seedEntry({ etiGameId: 'doom', player: 'anna' })
+    const anna = await play('anna', 'quake')
+    const ben = await play('ben', 'quake')
+    // A second session of the same player does not count twice.
+    await sessions.seedEntry({
+      playerId: ben,
+      etiGameId: 'quake',
+      endedAt: new Date(),
+    })
+    await sessions.seedEntry({ playerId: anna, etiGameId: 'doom' })
     // A game ETI reported that nobody added is no game of the recap.
-    await playing.seedEntry({ etiGameId: 'unknown', player: 'anna' })
+    await sessions.seedEntry({ playerId: anna, etiGameId: 'unknown' })
+
+    expect((await buildRecap(isolated.db)).topGames).toEqual([
+      { name: 'Quake', players: 2 },
+      { name: 'Doom', players: 1 },
+    ])
+  })
+
+  it('should count a player once per game over ended and open sessions', async () => {
+    await games.seedEntry({ name: 'Quake', etiId: 'quake' })
+    await games.seedEntry({ name: 'Doom', etiId: 'doom' })
+    const anna = await play('anna', 'quake', new Date())
+    await play('ben', 'quake', new Date())
+    await sessions.seedEntry({ playerId: anna, etiGameId: 'quake' })
+    await sessions.seedEntry({ playerId: anna, etiGameId: 'doom' })
 
     expect((await buildRecap(isolated.db)).topGames).toEqual([
       { name: 'Quake', players: 2 },
@@ -241,10 +274,7 @@ describe('buildRecap', () => {
     for (let index = 0; index < 12; index += 1) {
       await games.seedEntry({ name: `Game ${index}`, etiId: `game${index}` })
       for (let player = 0; player <= index; player += 1) {
-        await playing.seedEntry({
-          etiGameId: `game${index}`,
-          player: `player${player}`,
-        })
+        await play(`player${player}`, `game${index}`)
       }
     }
 

@@ -22,7 +22,7 @@ import { resolveTournamentSettings } from '@repo/shared/src/api/gaming/tournamen
 import { OrderStatus } from '@repo/shared/src/api/general/orders/orderTypes'
 import type { OrderReportPayload } from '@repo/shared/src/api/admin/orders/orderReport.schema'
 import { UserStatus } from '@repo/shared/src/api/typeList.schema'
-import playingTable from '../../db/schema/independent/playing'
+import etiGameSessionsTable from '../../db/schema/independent/etiGameSessions'
 import gamesTable from '../../db/schema/independent/games'
 import tournamentsTable from '../../db/schema/tournament/tournaments'
 import tournamentTeamsTable from '../../db/schema/tournament/tournamentTeams'
@@ -47,18 +47,20 @@ const TOP_GAMES = 10
 const TOP_ITEMS = 5
 const PODIUM_PLACES = 3
 
-// ETI's playing table holds only the rows of who plays what right now, no history, so these are the games played at the
-// end of the party, not over all of it. A play history that counts the whole party is an idea for a later version.
+// A player counts once per game, however many sessions they had in it, ended or open.
 const readTopGames = async (db: MySql2Database | Transaction) =>
   await db
     .select({
       name: gamesTable.name,
-      players: countDistinct(playingTable.player),
+      players: countDistinct(etiGameSessionsTable.playerId),
     })
-    .from(playingTable)
-    .innerJoin(gamesTable, eq(gamesTable.etiId, playingTable.etiGameId))
+    .from(etiGameSessionsTable)
+    .innerJoin(gamesTable, eq(gamesTable.etiId, etiGameSessionsTable.etiGameId))
     .groupBy(gamesTable.name)
-    .orderBy(desc(countDistinct(playingTable.player)), asc(gamesTable.name))
+    .orderBy(
+      desc(countDistinct(etiGameSessionsTable.playerId)),
+      asc(gamesTable.name),
+    )
     .limit(TOP_GAMES)
     .execute()
 

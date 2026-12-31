@@ -1,7 +1,8 @@
 import type { MySql2Database } from 'drizzle-orm/mysql2'
 import { isNotNull, or } from 'drizzle-orm'
 import usersTable from '../../db/schema/users'
-import playingTable from '../../db/schema/independent/playing'
+import etiPlayersTable from '../../db/schema/independent/etiPlayers'
+import etiGameSessionsTable from '../../db/schema/independent/etiGameSessions'
 import ordersTable from '../../db/schema/orders/orders'
 import orderItemsTable from '../../db/schema/orders/orderItems'
 import balanceTransactionsTable from '../../db/schema/orders/balanceTransactions'
@@ -55,7 +56,8 @@ const WIPED_TABLES = [
   gameSearchUsersTable,
   gameSearchTable,
   seatingOccupantsTable,
-  playingTable,
+  etiGameSessionsTable,
+  etiPlayersTable,
   timetableTable,
   feedbackTable,
   boardPostsTable,

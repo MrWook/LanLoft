@@ -6,7 +6,8 @@ import { TournamentStatus } from '@repo/shared/src/api/gaming/tournaments/tourna
 import AttendeesRepository from './Attendees'
 import UsersTestRepository from '~/tests/db/repositories/UsersTest'
 import SeatingTestRepository from '~/tests/db/repositories/SeatingTest'
-import PlayingTestRepository from '~/tests/db/repositories/PlayingTest'
+import EtiPlayersTestRepository from '~/tests/db/repositories/EtiPlayersTest'
+import EtiGameSessionsTestRepository from '~/tests/db/repositories/EtiGameSessionsTest'
 import GamesTestRepository from '~/tests/db/repositories/GamesTest'
 import TournamentTestRepository from '~/tests/db/repositories/TournamentTest'
 import PermissionGroupsTestRepository from '~/tests/db/repositories/PermissionGroupsTest'
@@ -18,7 +19,8 @@ describe('AttendeesRepository', () => {
   let repository: AttendeesRepository
   let usersRepository: UsersTestRepository
   let seatingRepository: SeatingTestRepository
-  let playingRepository: PlayingTestRepository
+  let playersRepository: EtiPlayersTestRepository
+  let sessionsRepository: EtiGameSessionsTestRepository
   let gamesRepository: GamesTestRepository
   let tournamentRepository: TournamentTestRepository
   let permissionGroupId: number
@@ -27,7 +29,7 @@ describe('AttendeesRepository', () => {
   let userIds: number[] = []
   let planIds: number[] = []
   let tournamentIds: number[] = []
-  let playingHashes: string[] = []
+  let playerIds: number[] = []
   let gameNames: string[] = []
 
   const seedUser = async (overwrite?: Partial<UsersTable>) => {
@@ -46,9 +48,18 @@ describe('AttendeesRepository', () => {
     return { name, etiId }
   }
 
-  const seedPlaying = async (player: string, etiGameId: string) => {
-    const entry = await playingRepository.seedEntry({ player, etiGameId })
-    playingHashes.push(entry.hash)
+  const seedPlaying = async (
+    name: string,
+    etiGameId: string,
+    endedAt: Date | null = null,
+  ) => {
+    const player = await playersRepository.seedEntry({ name })
+    playerIds.push(player.id)
+    await sessionsRepository.seedEntry({
+      playerId: player.id,
+      etiGameId,
+      endedAt,
+    })
   }
 
   const findOne = async (id: number) =>
@@ -59,7 +70,8 @@ describe('AttendeesRepository', () => {
     repository = new AttendeesRepository(drizzleSetup.db)
     usersRepository = new UsersTestRepository(drizzleSetup.db)
     seatingRepository = new SeatingTestRepository(drizzleSetup.db)
-    playingRepository = new PlayingTestRepository(drizzleSetup.db)
+    playersRepository = new EtiPlayersTestRepository(drizzleSetup.db)
+    sessionsRepository = new EtiGameSessionsTestRepository(drizzleSetup.db)
     gamesRepository = new GamesTestRepository(drizzleSetup.db)
     tournamentRepository = new TournamentTestRepository(drizzleSetup.db)
     permissionGroupId = (
@@ -68,8 +80,9 @@ describe('AttendeesRepository', () => {
   })
 
   afterEach(async () => {
-    for (const hash of playingHashes) {
-      await playingRepository.deleteEntry(hash)
+    // The sessions go with their player.
+    for (const id of playerIds) {
+      await playersRepository.deleteEntry(id)
     }
     for (const name of gameNames) {
       await gamesRepository.deleteEntry(name)
@@ -86,7 +99,7 @@ describe('AttendeesRepository', () => {
     userIds = []
     planIds = []
     tournamentIds = []
-    playingHashes = []
+    playerIds = []
     gameNames = []
   })
 
@@ -210,6 +223,16 @@ describe('AttendeesRepository', () => {
     await seedPlaying('ZOE', game.etiId)
 
     expect((await findOne(user.id))?.playing).toEqual(['Attendees Accent'])
+  })
+
+  it('should list only the games of open sessions', async () => {
+    const user = await seedUser({ username: 'eti-open' })
+    const openGame = await seedGame('Attendees Open')
+    const endedGame = await seedGame('Attendees Ended')
+    await seedPlaying('eti-open', openGame.etiId)
+    await seedPlaying('eti-open', endedGame.etiId, new Date())
+
+    expect((await findOne(user.id))?.playing).toEqual(['Attendees Open'])
   })
 
   it('should list a game once and leave out unknown games', async () => {

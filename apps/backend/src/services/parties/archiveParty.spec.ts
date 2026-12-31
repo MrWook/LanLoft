@@ -19,13 +19,15 @@ import archiveParty from './archiveParty'
 import PartyArchiveError from './PartyArchiveError'
 import SettingsRepository from '~/src/db/repository/Settings'
 import PartiesRepository from '~/src/db/repository/Parties'
-import playingTable from '~/src/db/schema/independent/playing'
+import etiPlayersTable from '~/src/db/schema/independent/etiPlayers'
+import etiGameSessionsTable from '~/src/db/schema/independent/etiGameSessions'
 import balanceTransactionsTable from '~/src/db/schema/orders/balanceTransactions'
 import ordersTable from '~/src/db/schema/orders/orders'
 import partiesTable from '~/src/db/schema/independent/parties'
 import UsersTestRepository from '~/tests/db/repositories/UsersTest'
 import PermissionGroupsTestRepository from '~/tests/db/repositories/PermissionGroupsTest'
-import PlayingTestRepository from '~/tests/db/repositories/PlayingTest'
+import EtiPlayersTestRepository from '~/tests/db/repositories/EtiPlayersTest'
+import EtiGameSessionsTestRepository from '~/tests/db/repositories/EtiGameSessionsTest'
 import BalanceTestRepository from '~/tests/db/repositories/BalanceTest'
 import SettingsTestRepository from '~/tests/db/repositories/SettingsTest'
 import OrderCatalogTestRepository from '~/tests/db/repositories/OrderCatalogTest'
@@ -52,7 +54,8 @@ describe('archiveParty', () => {
 
   const countRows = async (
     table:
-      | typeof playingTable
+      | typeof etiPlayersTable
+      | typeof etiGameSessionsTable
       | typeof partiesTable
       | typeof balanceTransactionsTable
       | typeof ordersTable,
@@ -88,7 +91,8 @@ describe('archiveParty', () => {
   beforeEach(async () => {
     for (const table of [
       'parties',
-      'playing',
+      'etiGameSessions',
+      'etiPlayers',
       'balanceTransactions',
       'orderItems',
       'orders',
@@ -104,7 +108,10 @@ describe('archiveParty', () => {
     ]) {
       await settings.seedEntry({ name, value })
     }
-    await new PlayingTestRepository(isolated.db).seedEntry()
+    const player = await new EtiPlayersTestRepository(isolated.db).seedEntry()
+    await new EtiGameSessionsTestRepository(isolated.db).seedEntry({
+      playerId: player.id,
+    })
   })
 
   afterEach(() => {
@@ -126,7 +133,8 @@ describe('archiveParty', () => {
     })
     expect(party!.recap.attendees.registered).toBe(1)
     expect(party!.recap.money).toBeDefined()
-    expect(await countRows(playingTable)).toBe(0)
+    expect(await countRows(etiGameSessionsTable)).toBe(0)
+    expect(await countRows(etiPlayersTable)).toBe(0)
   })
 
   // The settings page saves the days as the ISO time of their midnight UTC.
@@ -151,7 +159,8 @@ describe('archiveParty', () => {
       'lanPartyEnd',
     )
     expect(await countRows(partiesTable)).toBe(0)
-    expect(await countRows(playingTable)).toBe(1)
+    expect(await countRows(etiGameSessionsTable)).toBe(1)
+    expect(await countRows(etiPlayersTable)).toBe(1)
   })
 
   it('sets name, lanPartyStart and lanPartyEnd for the next party', async () => {
@@ -323,7 +332,8 @@ describe('archiveParty', () => {
     ).rejects.toThrow('lost the connection')
 
     expect(await countRows(partiesTable)).toBe(0)
-    expect(await countRows(playingTable)).toBe(1)
+    expect(await countRows(etiGameSessionsTable)).toBe(1)
+    expect(await countRows(etiPlayersTable)).toBe(1)
     expect(await countRows(balanceTransactionsTable)).toBe(1)
     expect(await settings.findValue('name')).toBe('LanLoft 2026')
   })

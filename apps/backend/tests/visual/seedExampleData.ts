@@ -11,7 +11,10 @@ import filesTable from '../../src/db/schema/independent/files'
 import downloadsTable from '../../src/db/schema/independent/downloads'
 import gameServersTable from '../../src/db/schema/gameServers'
 import gameServersInfoTable from '../../src/db/schema/gameServersInfo'
-import playingTable from '../../src/db/schema/independent/playing'
+import etiPlayersTable, {
+  EtiPlayerSource,
+} from '../../src/db/schema/independent/etiPlayers'
+import etiGameSessionsTable from '../../src/db/schema/independent/etiGameSessions'
 import feedbackTable from '../../src/db/schema/independent/feedback'
 import announcementsTable from '../../src/db/schema/independent/announcements'
 import announcementUsersTable from '../../src/db/schema/announcementUsers'
@@ -359,17 +362,31 @@ export default async function seedExampleData(
     { etiGameId: 'minecraft', players: ['hans', 'ida'] },
     { etiGameId: 'wc3', players: ['jonas'] },
   ]
-  await db
-    .insert(playingTable)
+  const playerNames = playing.flatMap(({ etiGameId, players }) =>
+    players.map((name, index) => ({ etiGameId, name, index })),
+  )
+  const [{ insertId: firstPlayerId }] = await db
+    .insert(etiPlayersTable)
     .values(
-      playing.flatMap(({ etiGameId, players }) =>
-        players.map((player, index) => ({
-          hash: `visual-${etiGameId}-${index}`,
-          ip: `192.168.3.${100 + index}`,
-          player,
-          etiGameId,
-        })),
-      ),
+      playerNames.map(({ etiGameId, name, index }) => ({
+        source: EtiPlayerSource.ETI,
+        sourceKey: `visual-${etiGameId}-${index}`,
+        name,
+        ip: `192.168.3.${100 + index}`,
+        firstSeenAt: new Date(),
+        lastSeenAt: new Date(),
+      })),
+    )
+    .execute()
+  // The ids of one multi-row insert follow each other.
+  await db
+    .insert(etiGameSessionsTable)
+    .values(
+      playerNames.map(({ etiGameId }, position) => ({
+        playerId: firstPlayerId + position,
+        etiGameId,
+        startedAt: new Date(),
+      })),
     )
     .execute()
 

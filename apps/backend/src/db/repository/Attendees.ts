@@ -1,10 +1,11 @@
 import type { MySql2Database } from 'drizzle-orm/mysql2'
-import { eq, inArray, or } from 'drizzle-orm'
+import { eq, inArray, isNull, and, or } from 'drizzle-orm'
 import type { AttendeeEntry } from '@repo/shared/src/api/general/attendees/listAttendees.schema'
 import { UserStatus } from '@repo/shared/src/api/typeList.schema'
 import { TournamentStatus } from '@repo/shared/src/api/gaming/tournaments/tournamentTypes'
 import usersTable from '../schema/users'
-import playingTable from '../schema/independent/playing'
+import etiPlayersTable from '../schema/independent/etiPlayers'
+import etiGameSessionsTable from '../schema/independent/etiGameSessions'
 import gamesTable from '../schema/independent/games'
 import seatingPlansTable from '../schema/seating/seatingPlans'
 import seatingElementsTable from '../schema/seating/seatingElements'
@@ -69,16 +70,28 @@ class AttendeesRepository {
     // to one user at most and the case doesn't matter.
     const playing = await this.db
       .selectDistinct({ userId: usersTable.id, gameName: gamesTable.name })
-      .from(playingTable)
-      .innerJoin(gamesTable, eq(playingTable.etiGameId, gamesTable.etiId))
+      .from(etiGameSessionsTable)
+      .innerJoin(
+        etiPlayersTable,
+        eq(etiGameSessionsTable.playerId, etiPlayersTable.id),
+      )
+      .innerJoin(
+        gamesTable,
+        eq(etiGameSessionsTable.etiGameId, gamesTable.etiId),
+      )
       .innerJoin(
         usersTable,
         or(
-          eq(playingTable.player, usersTable.nickname),
-          eq(playingTable.player, usersTable.username),
+          eq(etiPlayersTable.name, usersTable.nickname),
+          eq(etiPlayersTable.name, usersTable.username),
         ),
       )
-      .where(eq(usersTable.status, UserStatus.ACTIVE))
+      .where(
+        and(
+          isNull(etiGameSessionsTable.endedAt),
+          eq(usersTable.status, UserStatus.ACTIVE),
+        ),
+      )
       .execute()
 
     const memberships = await this.db

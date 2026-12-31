@@ -3,6 +3,7 @@ import etiPlayersTable, {
   EtiPlayer,
   EtiPlayerSource,
 } from '../../../src/db/schema/independent/etiPlayers'
+import { eq } from 'drizzle-orm'
 import { randomUUID } from 'node:crypto'
 
 class EtiPlayersTestRepository extends EtiPlayersRepository {
@@ -23,6 +24,13 @@ class EtiPlayersTestRepository extends EtiPlayersRepository {
       .execute()
 
     return { ...values, id: result[0].insertId }
+  }
+
+  async deleteEntry(id: number) {
+    await this.db
+      .delete(etiPlayersTable)
+      .where(eq(etiPlayersTable.id, id))
+      .execute()
   }
 
   async deleteAll() {
