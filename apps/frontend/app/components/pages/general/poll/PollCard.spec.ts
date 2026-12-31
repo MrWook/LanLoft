@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { screen, within } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { nextTick } from 'vue'
@@ -76,6 +76,10 @@ const options = () => screen.queryAllByTestId('poll-option')
 const voteButton = () => screen.getByTestId('poll-vote')
 
 describe('PollCard', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
   it('should show the title, the description and when it ends', () => {
     renderCard()
 
@@ -166,6 +170,16 @@ describe('PollCard', () => {
       expect(apiVote).toHaveBeenCalledOnce()
       expect(apiVote).toHaveBeenCalledWith(4, { itemIds: [1] })
       expect(view.emitted('voted')).toEqual([[openPoll]])
+    })
+
+    it('should disable the vote offline', async () => {
+      grantPermissions('pollVote')
+      vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+      renderCard()
+
+      await userEvent.click(screen.getByLabelText('Quake'))
+
+      expect(voteButton()).toBeDisabled()
     })
 
     it('should take no second vote before the page refreshed', async () => {

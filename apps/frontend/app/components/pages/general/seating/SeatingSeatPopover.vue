@@ -108,16 +108,21 @@
     </VCardActions>
     <VCardActions v-else-if="actions.length">
       <VSpacer />
-      <VBtn
-        v-if="actions.includes('sitHere')"
-        color="primary"
-        variant="flat"
-        @click="$emit('checkIn', seatId)"
-      >
-        {{
-          $t(ownSeatLabel ? 'pages.seating.moveHere' : 'pages.seating.sitHere')
-        }}
-      </VBtn>
+      <OfflineLock v-if="actions.includes('sitHere')">
+        <VBtn
+          color="primary"
+          variant="flat"
+          :disabled="isOffline"
+          data-testid="seat-sit-here"
+          @click="$emit('checkIn', seatId)"
+        >
+          {{
+            $t(
+              ownSeatLabel ? 'pages.seating.moveHere' : 'pages.seating.sitHere',
+            )
+          }}
+        </VBtn>
+      </OfflineLock>
       <VBtn v-if="actions.includes('leave')" @click="$emit('leave')">
         {{ $t('pages.seating.leave') }}
       </VBtn>
@@ -143,6 +148,8 @@ import {
   HelpDeskStatus,
   type HelpDeskTicketEntry,
 } from '@repo/shared/src/api/general/helpDesk/helpDeskFields.schema'
+import OfflineLock from '~/components/common/OfflineLock.vue'
+import useOnlineState from '~/composables/useOnlineState'
 import { occupantName, type DraftSeat } from '~/utils/seating/draft'
 import type { SeatingAttendee } from '~/utils/seating/attendees'
 
@@ -172,6 +179,8 @@ const $emit = defineEmits<{
   clear: [seatId: number, occupantUserId: number]
   claimRequest: [ticketId: number]
 }>()
+
+const { isOffline } = useOnlineState()
 
 // the public page shows stored seats only, which all have an id
 const seatId = computed(() => props.seat.id ?? 0)

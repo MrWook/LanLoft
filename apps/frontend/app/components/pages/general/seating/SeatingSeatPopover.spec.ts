@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import {
@@ -69,6 +69,10 @@ const request = (id: number, status: HelpDeskStatus): HelpDeskTicketEntry => ({
 })
 
 describe('SeatingSeatPopover', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
   it('should list the requests and claim one', async () => {
     const view = renderPopover({
       seat: takenSeat,
@@ -112,6 +116,15 @@ describe('SeatingSeatPopover', () => {
     )
 
     expect(view.emitted('checkIn')).toEqual([[11]])
+  })
+
+  it('should disable picking a seat offline', () => {
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+    renderPopover({ isAllowedToCheckIn: true })
+
+    expect(
+      screen.getByRole('button', { name: 'pages.seating.sitHere' }),
+    ).toBeDisabled()
   })
 
   it('should let the viewer leave their own seat', async () => {

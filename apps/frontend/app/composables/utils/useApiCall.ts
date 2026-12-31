@@ -1,5 +1,6 @@
 import type { NitroFetchOptions } from 'nitropack'
 import useToast from '~/composables/utils/useToast'
+import useOnlineState from '~/composables/useOnlineState'
 import { FetchError } from 'ofetch'
 import { appendResponseHeader } from 'h3'
 
@@ -15,6 +16,7 @@ const useApiCall = async <Response>(
 
   const { $i18n } = useNuxtApp()
   const toast = useToast()
+  const { isOffline } = useOnlineState()
 
   // A message path without a success text (e.g. the check-in switches, which show the saved state themselves) leaves
   // out the toast, so a desk that toggles all evening is not covered by one.
@@ -90,7 +92,11 @@ const useApiCall = async <Response>(
       return response || true
     })
     .catch((error: unknown) => {
-      if (error instanceof FetchError) {
+      // A page that opened from the cache while offline loads its data again on hydration, and a toast per failed read
+      // would only repeat what the banner says. A write that fails still tells.
+      const isReadWhileOffline =
+        isOffline.value && (options.method ?? 'get').toLowerCase() === 'get'
+      if (error instanceof FetchError && !isReadWhileOffline) {
         const { code } = (error.data ?? {}) as { code?: unknown }
         if (!onError?.(code)) {
           toast.error(getErrorMessage(code))

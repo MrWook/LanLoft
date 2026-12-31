@@ -120,26 +120,30 @@
       />
     </template>
     <template #widget-content-action>
-      <VBtn
-        :disabled="chosenItemIds.length === 0"
-        :loading="isVoting"
-        color="primary"
-        variant="flat"
-        class="flex-grow-1"
-        data-testid="poll-vote"
-        @click="vote"
-      >
-        {{ $t('pages.poll.vote') }}
-      </VBtn>
+      <OfflineLock class="flex-grow-1">
+        <VBtn
+          :disabled="chosenItemIds.length === 0 || isOffline"
+          :loading="isVoting"
+          color="primary"
+          variant="flat"
+          class="flex-grow-1"
+          data-testid="poll-vote"
+          @click="vote"
+        >
+          {{ $t('pages.poll.vote') }}
+        </VBtn>
+      </OfflineLock>
     </template>
   </LayoutWidget>
 </template>
 
 <script lang="ts" setup>
 import { mdiCheck, mdiTimerOffOutline } from '@mdi/js'
+import OfflineLock from '~/components/common/OfflineLock.vue'
 import ButtonDelete from '~/components/common/buttons/ButtonDelete.vue'
 import ButtonEdit from '~/components/common/buttons/ButtonEdit.vue'
 import PollResults from '~/components/pages/general/poll/PollResults.vue'
+import useOnlineState from '~/composables/useOnlineState'
 import usePolls from '~/composables/pages/general/usePolls'
 import formatTimeLeft from '~/utils/formatTimeLeft'
 import useUser from '~/composables/useUser'
@@ -162,6 +166,7 @@ const $emit = defineEmits<{
 }>()
 
 const $polls = usePolls()
+const { isOffline } = useOnlineState()
 const $i18n = useI18n()
 
 const timeLeft = computed(() =>

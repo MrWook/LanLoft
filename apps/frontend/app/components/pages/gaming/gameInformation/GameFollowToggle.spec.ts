@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { screen, waitFor } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import renderComponent from '~~/tests/utils/renderComponent'
@@ -11,6 +11,10 @@ import GameFollowToggle from './GameFollowToggle.vue'
 vi.mock('~/composables/utils/useApiCall')
 
 describe('GameFollowToggle', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
   beforeEach(() => {
     vi.mocked(useApiCall)
       .mockReset()
@@ -39,6 +43,14 @@ describe('GameFollowToggle', () => {
     renderComponent(GameFollowToggle, { props: { etiId: null } })
 
     expect(screen.queryByTestId('game-follow-toggle')).not.toBeInTheDocument()
+  })
+
+  it('should disable the follow offline', async () => {
+    await allowAndLoad()
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+    renderComponent(GameFollowToggle, { props: { etiId: 'doom' } })
+
+    expect(screen.getByTestId('game-follow-toggle')).toBeDisabled()
   })
 
   it('should follow and unfollow', async () => {

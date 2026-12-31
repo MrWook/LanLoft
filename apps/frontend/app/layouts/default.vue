@@ -19,6 +19,8 @@
       @logout="logout"
     />
     <LayoutContent>
+      <!-- a page that opened from the cache says so and locks its actions -->
+      <OfflineBanner />
       <slot />
     </LayoutContent>
     <Toast />
@@ -29,6 +31,7 @@
 
 <script lang="ts" setup>
 import { useDisplay } from 'vuetify'
+import OfflineBanner from '~/components/OfflineBanner.vue'
 import LayoutContent from '~/components/layout/Content.vue'
 import LayoutHeader from '~/components/layout/Header.vue'
 import LayoutSidebar from '~/components/layout/Sidebar.vue'

@@ -2838,6 +2838,8 @@
     },
     "account": "Konto",
     "offline": "Live-Updates unterbrochen, die Seite aktualisiert sich alle paar Sekunden",
+    "offlineBanner": "Offline: Stand von {time}",
+    "offlineBannerNoTime": "Offline: Stand vom letzten Laden",
     "skipToContent": "Zum Inhalt springen",
     "search": {
       "open": "Suchen",

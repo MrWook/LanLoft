@@ -265,6 +265,29 @@ describe('useApiCall', () => {
     expect(useToast().message.value).toBe('server.API_FAILED')
   })
 
+  describe('while offline', () => {
+    beforeEach(() => {
+      useState('online-state-browser').value = false
+    })
+
+    it('should show no error for a read that fails', async () => {
+      fetchMock().mockRejectedValue(fetchError({ code: 'markupNotFound' }))
+
+      expect(await useApiCall('/markup', { method: 'get' })).toBeNull()
+      expect(await useApiCall('/markup', {})).toBeNull()
+
+      expect(useToast().active.value).toBe(false)
+    })
+
+    it('should still show the error of a write that fails', async () => {
+      fetchMock().mockRejectedValue(fetchError({ code: 'markupNotFound' }))
+
+      await useApiCall('/markup', { method: 'post' })
+
+      expect(useToast().type.value).toBe(ToastType.ERROR)
+    })
+  })
+
   it('should return null without a toast for errors that are no fetch errors', async () => {
     fetchMock().mockRejectedValue(new Error('Something else'))
 
