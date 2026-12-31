@@ -86,10 +86,6 @@ database and the uploads survive an update; the backend migrates the database wh
 go back, set `LANLOFT_VERSION` to the release before and restore the backup taken before the
 update, since a migration isn't undone by an older image.
 
-An installation from before the proxy published the frontend on 2999 and the API on 3000. After the update the
-attendees open the machine on port 80 (`LANLOFT_PORT`), and the ETI clients report there too;
-`LANLOFT_FRONTEND_URL` and `LANLOFT_API_URL` in an old `.env` are no longer read.
-
 ## Develop
 
 Needs Node 24 (`.nvmrc`), Yarn 1 and Docker. A Turborepo of the backend (`apps/backend`, Fastify
