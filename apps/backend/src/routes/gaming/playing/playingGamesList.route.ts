@@ -30,7 +30,11 @@ const formatGames = (gamesWithPlayers: OpenSessionWithGameInfo[]) => {
       currentlyPlayedGames.set(gameName, game)
     }
     game.playerAmount += 1
-    game.players.push({ name: entry.player, id: entry.playerId })
+    game.players.push({
+      name: entry.player,
+      id: entry.playerId,
+      userId: entry.userId,
+    })
   })
 
   // games with as many players go by name, so they keep their order from one request to the next

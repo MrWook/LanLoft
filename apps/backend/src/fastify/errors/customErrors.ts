@@ -107,6 +107,7 @@ export enum ErrorCodes {
   foodRunEmpty = 'foodRunEmpty',
   foodRunChanged = 'foodRunChanged',
   foodRunPaidByBalance = 'foodRunPaidByBalance',
+  playerAlreadyLinked = 'playerAlreadyLinked',
 }
 
 interface ErrorDefinition {
@@ -455,6 +456,11 @@ export const errors: Record<ErrorCodes, ErrorDefinition> = {
     message:
       "Only the permissions of the requester's own group can be handed out",
     httpCode: 403,
+  },
+  // Another user claimed the player first, which a reload of the page shows
+  [ErrorCodes.playerAlreadyLinked]: {
+    message: 'The player is already linked to a user',
+    httpCode: 409,
   },
 }
 

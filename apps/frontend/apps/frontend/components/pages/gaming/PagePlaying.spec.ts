@@ -9,6 +9,7 @@ import { flushPromises } from '@vue/test-utils'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import { publishLiveUpdate } from '~~/tests/utils/liveUpdates'
 import usePlaying from '~/composables/pages/gaming/usePlaying'
+import useUser from '~/composables/useUser'
 import pollInterval from '~/utils/pollInterval'
 import PagePlaying from './PagePlaying.vue'
 
@@ -21,8 +22,8 @@ const playing: GamesListPayloadSchema = [
     etiGameId: 'cs2',
     playerAmount: 2,
     players: [
-      { name: 'Alice', id: 1 },
-      { name: 'Bob', id: 2 },
+      { name: 'Alice', id: 1, userId: 5 },
+      { name: 'Bob', id: 2, userId: null },
     ],
   },
   {
@@ -30,7 +31,7 @@ const playing: GamesListPayloadSchema = [
     gamedigId: null,
     etiGameId: 'minecraft',
     playerAmount: 1,
-    players: [{ name: 'Carol', id: 3 }],
+    players: [{ name: 'Carol', id: 3, userId: 9 }],
   },
   {
     gameName: 'Factorio',
@@ -54,6 +55,7 @@ const ImageWithFallback = defineComponent({
 const mockPlaying = (
   isAllowedToDelete = false,
   isAllowedToDeleteMachine = false,
+  { isAllowedToClaim = false, isAllowedToEditLink = false } = {},
 ) => {
   const $playing = {
     apiList: vi.fn().mockResolvedValue(playing),
@@ -61,6 +63,15 @@ const mockPlaying = (
     apiDeleteMachine: vi.fn().mockResolvedValue({ id: 1 }),
     isAllowedToDelete: computed(() => isAllowedToDelete),
     isAllowedToDeleteMachine: computed(() => isAllowedToDeleteMachine),
+    apiClaim: vi.fn().mockResolvedValue(true),
+    apiUnclaim: vi.fn().mockResolvedValue(true),
+    apiSetLink: vi.fn().mockResolvedValue(true),
+    apiLinkCandidates: vi.fn().mockResolvedValue([
+      { id: 5, name: 'Alice' },
+      { id: 9, name: 'Carol' },
+    ]),
+    isAllowedToClaim: computed(() => isAllowedToClaim),
+    isAllowedToEditLink: computed(() => isAllowedToEditLink),
   }
   vi.mocked(usePlaying).mockReturnValue($playing)
   return $playing
@@ -84,6 +95,11 @@ const renderPage = (props: InstanceType<typeof PagePlaying>['$props'] = {}) => {
       },
     },
   })
+}
+
+const openPlayerMenu = async (name: string) => {
+  await userEvent.click(screen.getByText(name))
+  return await screen.findByTestId('playing-player-menu')
 }
 
 const getGameWidget = (gameName: string) => {
@@ -381,5 +397,119 @@ describe('PagePlaying', () => {
     expect(
       within(getGameWidget('Counter-Strike 2')).getByText('Alice'),
     ).toBeInTheDocument()
+  })
+
+  it('should show "That\'s me" on an unlinked chip for a user holding playingClaim', async () => {
+    const $playing = mockPlaying(false, false, { isAllowedToClaim: true })
+    useUser().user.value.userId = 5
+    await renderPage()
+
+    const menu = await openPlayerMenu('Bob')
+    const claim = within(menu).getByTestId('playing-claim')
+    expect(claim).toHaveTextContent('pages.gaming.playing.claim')
+    expect(
+      within(menu).queryByTestId('playing-unclaim'),
+    ).not.toBeInTheDocument()
+    expect(
+      within(menu).queryByTestId('playing-link-picker'),
+    ).not.toBeInTheDocument()
+    await userEvent.click(claim)
+    await flushPromises()
+
+    expect($playing.apiClaim).toHaveBeenCalledExactlyOnceWith(2)
+    expect($playing.apiList).toHaveBeenCalledTimes(2)
+  })
+
+  it('should not offer a claim on a chip linked to someone else', async () => {
+    mockPlaying(false, false, { isAllowedToClaim: true })
+    useUser().user.value.userId = 5
+    await renderPage()
+
+    await userEvent.click(screen.getByText('Carol'))
+    await flushPromises()
+
+    expect(screen.queryByTestId('playing-player-menu')).not.toBeInTheDocument()
+  })
+
+  it('should show "That\'s not me" on the user\'s own chip', async () => {
+    const $playing = mockPlaying(false, false, { isAllowedToClaim: true })
+    useUser().user.value.userId = 5
+    await renderPage()
+
+    const menu = await openPlayerMenu('Alice')
+    const unclaim = within(menu).getByTestId('playing-unclaim')
+    expect(unclaim).toHaveTextContent('pages.gaming.playing.unclaim')
+    expect(within(menu).queryByTestId('playing-claim')).not.toBeInTheDocument()
+    await userEvent.click(unclaim)
+    await flushPromises()
+
+    expect($playing.apiUnclaim).toHaveBeenCalledExactlyOnceWith(1)
+    expect($playing.apiList).toHaveBeenCalledTimes(2)
+  })
+
+  it('should not refresh when a claim fails', async () => {
+    const $playing = mockPlaying(false, false, { isAllowedToClaim: true })
+    $playing.apiClaim.mockResolvedValue(null)
+    useUser().user.value.userId = 5
+    await renderPage()
+
+    const menu = await openPlayerMenu('Bob')
+    await userEvent.click(within(menu).getByTestId('playing-claim'))
+    await flushPromises()
+
+    expect($playing.apiClaim).toHaveBeenCalledOnce()
+    expect($playing.apiList).toHaveBeenCalledTimes(1)
+  })
+
+  it('should show no menu without a claim or link permission', async () => {
+    const $playing = mockPlaying()
+    useUser().user.value.userId = 5
+    await renderPage()
+
+    await userEvent.click(screen.getByText('Bob'))
+    await flushPromises()
+
+    expect(screen.queryByTestId('playing-player-menu')).not.toBeInTheDocument()
+    expect($playing.apiLinkCandidates).not.toHaveBeenCalled()
+  })
+
+  it('should show the link menu to a holder of playingLinkEdit', async () => {
+    const $playing = mockPlaying(false, false, { isAllowedToEditLink: true })
+    await renderPage()
+
+    const menu = await openPlayerMenu('Carol')
+    expect(within(menu).getByTestId('playing-link-picker')).toBeInTheDocument()
+    expect(within(menu).getByTestId('playing-link-clear')).toHaveTextContent(
+      'pages.gaming.playing.clearLink',
+    )
+    expect(within(menu).queryByTestId('playing-claim')).not.toBeInTheDocument()
+    expect($playing.apiLinkCandidates).toHaveBeenCalledOnce()
+  })
+
+  it('should link a player to the picked user', async () => {
+    const $playing = mockPlaying(false, false, { isAllowedToEditLink: true })
+    await renderPage()
+
+    await openPlayerMenu('Bob')
+    await userEvent.click(
+      screen.getByRole('combobox', { name: 'pages.gaming.playing.linkUser' }),
+    )
+    await userEvent.click(await screen.findByRole('option', { name: 'Carol' }))
+    await flushPromises()
+
+    expect($playing.apiSetLink).toHaveBeenCalledExactlyOnceWith(2, 9)
+    expect($playing.apiList).toHaveBeenCalledTimes(2)
+  })
+
+  it('should clear the link of a player', async () => {
+    const $playing = mockPlaying(false, false, { isAllowedToEditLink: true })
+    await renderPage()
+
+    const menu = await openPlayerMenu('Carol')
+    await userEvent.click(within(menu).getByTestId('playing-link-clear'))
+    await flushPromises()
+
+    expect($playing.apiSetLink).toHaveBeenCalledExactlyOnceWith(3, null)
+    expect($playing.apiList).toHaveBeenCalledTimes(2)
   })
 })

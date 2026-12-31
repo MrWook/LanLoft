@@ -1,23 +1,28 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import EtiPlayersTestRepository from '~/tests/db/repositories/EtiPlayersTest'
-import getDrizzleClient, { DrizzleSetup } from '~/tests/setup/getDrizzleClient'
+import createIsolatedDatabase, {
+  ISOLATED_DATABASE_TIMEOUT,
+  IsolatedDatabase,
+} from '~/tests/setup/createIsolatedDatabase'
 import { EtiPlayerSource } from './../schema/independent/etiPlayers'
 
 describe('EtiPlayersRepository', () => {
-  let drizzleSetup: DrizzleSetup
+  // The spec empties the eti tables, which would take the players of the other specs along, so it has a database of
+  // its own.
+  let isolated: IsolatedDatabase
   let players: EtiPlayersTestRepository
 
   beforeAll(async () => {
-    drizzleSetup = await getDrizzleClient()
-    players = new EtiPlayersTestRepository(drizzleSetup.db)
-  })
+    isolated = await createIsolatedDatabase()
+    players = new EtiPlayersTestRepository(isolated.db)
+  }, ISOLATED_DATABASE_TIMEOUT)
 
   beforeEach(async () => {
     await players.deleteAll()
   })
 
   afterAll(async () => {
-    await drizzleSetup.stop()
+    await isolated.stop()
   })
 
   const newPlayer = (overwrite = {}) => ({

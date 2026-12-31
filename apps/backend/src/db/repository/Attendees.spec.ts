@@ -8,6 +8,7 @@ import UsersTestRepository from '~/tests/db/repositories/UsersTest'
 import SeatingTestRepository from '~/tests/db/repositories/SeatingTest'
 import EtiPlayersTestRepository from '~/tests/db/repositories/EtiPlayersTest'
 import EtiGameSessionsTestRepository from '~/tests/db/repositories/EtiGameSessionsTest'
+import EtiPlayerLinksTestRepository from '~/tests/db/repositories/EtiPlayerLinksTest'
 import GamesTestRepository from '~/tests/db/repositories/GamesTest'
 import TournamentTestRepository from '~/tests/db/repositories/TournamentTest'
 import PermissionGroupsTestRepository from '~/tests/db/repositories/PermissionGroupsTest'
@@ -21,6 +22,7 @@ describe('AttendeesRepository', () => {
   let seatingRepository: SeatingTestRepository
   let playersRepository: EtiPlayersTestRepository
   let sessionsRepository: EtiGameSessionsTestRepository
+  let linksRepository: EtiPlayerLinksTestRepository
   let gamesRepository: GamesTestRepository
   let tournamentRepository: TournamentTestRepository
   let permissionGroupId: number
@@ -60,6 +62,18 @@ describe('AttendeesRepository', () => {
       etiGameId,
       endedAt,
     })
+    return player
+  }
+
+  const linkPlayer = async (
+    player: Awaited<ReturnType<EtiPlayersTestRepository['seedEntry']>>,
+    userId: number,
+  ) => {
+    await linksRepository.seedEntry({
+      source: player.source,
+      sourceKey: player.sourceKey,
+      userId,
+    })
   }
 
   const findOne = async (id: number) =>
@@ -72,6 +86,7 @@ describe('AttendeesRepository', () => {
     seatingRepository = new SeatingTestRepository(drizzleSetup.db)
     playersRepository = new EtiPlayersTestRepository(drizzleSetup.db)
     sessionsRepository = new EtiGameSessionsTestRepository(drizzleSetup.db)
+    linksRepository = new EtiPlayerLinksTestRepository(drizzleSetup.db)
     gamesRepository = new GamesTestRepository(drizzleSetup.db)
     tournamentRepository = new TournamentTestRepository(drizzleSetup.db)
     permissionGroupId = (
@@ -80,7 +95,7 @@ describe('AttendeesRepository', () => {
   })
 
   afterEach(async () => {
-    // The sessions go with their player.
+    // The sessions go with their player, the links with their user.
     for (const id of playerIds) {
       await playersRepository.deleteEntry(id)
     }
@@ -186,51 +201,40 @@ describe('AttendeesRepository', () => {
     expect((await findOne(other.id))?.seat).toBeNull()
   })
 
-  it('should match ETI players case-insensitively', async () => {
-    const user = await seedUser({ username: 'pierre' })
-    const game = await seedGame('Attendees Quake')
-    await seedPlaying('Pierre', game.etiId)
+  it("should list the games of a user's linked players", async () => {
+    const user = await seedUser({ username: 'eti-linked' })
+    const firstGame = await seedGame('Attendees Linked First')
+    const secondGame = await seedGame('Attendees Linked Second')
+    // a link ties the machine to the user, whatever name its client reports
+    const first = await seedPlaying('Laptop', firstGame.etiId)
+    const second = await seedPlaying('Desktop', secondGame.etiId)
+    await linkPlayer(first, user.id)
+    await linkPlayer(second, user.id)
 
-    expect((await findOne(user.id))?.playing).toEqual(['Attendees Quake'])
-  })
-
-  // the ETI client may run under either name, and the two share one namespace, so a name belongs to one user only
-  it('should match ETI players by nickname or username', async () => {
-    const withNickname = await seedUser({
-      username: 'eti-user',
-      nickname: 'EtiNick',
-    })
-    const withoutNickname = await seedUser({ username: 'eti-plain' })
-    const nickGame = await seedGame('Attendees Nick Game')
-    const nameGame = await seedGame('Attendees Name Game')
-    await seedPlaying('etinick', nickGame.etiId)
-    await seedPlaying('ETI-USER', nameGame.etiId)
-    await seedPlaying('eti-plain', nameGame.etiId)
-
-    expect((await findOne(withNickname.id))?.playing.sort()).toEqual([
-      'Attendees Name Game',
-      'Attendees Nick Game',
-    ])
-    expect((await findOne(withoutNickname.id))?.playing).toEqual([
-      'Attendees Name Game',
+    expect((await findOne(user.id))?.playing.sort()).toEqual([
+      'Attendees Linked First',
+      'Attendees Linked Second',
     ])
   })
 
-  // the collation decides, as it does for the name check, so the match can't differ from it on an accent
-  it('should match ETI players through the collation', async () => {
-    const user = await seedUser({ username: 'eti-accent', nickname: 'Zoë' })
-    const game = await seedGame('Attendees Accent')
-    await seedPlaying('ZOE', game.etiId)
+  it('should not match an unlinked player by name', async () => {
+    const user = await seedUser({ username: 'eti-unlinked', nickname: 'Unl' })
+    const game = await seedGame('Attendees Unlinked')
+    await seedPlaying('eti-unlinked', game.etiId)
+    await seedPlaying('Unl', game.etiId)
 
-    expect((await findOne(user.id))?.playing).toEqual(['Attendees Accent'])
+    expect((await findOne(user.id))?.playing).toEqual([])
   })
 
   it('should list only the games of open sessions', async () => {
     const user = await seedUser({ username: 'eti-open' })
     const openGame = await seedGame('Attendees Open')
     const endedGame = await seedGame('Attendees Ended')
-    await seedPlaying('eti-open', openGame.etiId)
-    await seedPlaying('eti-open', endedGame.etiId, new Date())
+    await linkPlayer(await seedPlaying('eti-open', openGame.etiId), user.id)
+    await linkPlayer(
+      await seedPlaying('eti-open', endedGame.etiId, new Date()),
+      user.id,
+    )
 
     expect((await findOne(user.id))?.playing).toEqual(['Attendees Open'])
   })
@@ -238,11 +242,20 @@ describe('AttendeesRepository', () => {
   it('should list a game once and leave out unknown games', async () => {
     const user = await seedUser({ username: 'eti-twice' })
     const game = await seedGame('Attendees Twice')
-    await seedPlaying('eti-twice', game.etiId)
-    await seedPlaying('eti-twice', game.etiId)
-    await seedPlaying('eti-twice', 'unknown-game')
+    await linkPlayer(await seedPlaying('eti-twice', game.etiId), user.id)
+    await linkPlayer(await seedPlaying('eti-twice', game.etiId), user.id)
+    await linkPlayer(await seedPlaying('eti-twice', 'unknown-game'), user.id)
 
     expect((await findOne(user.id))?.playing).toEqual(['Attendees Twice'])
+  })
+
+  // a blocked user is no attendee, so a link of theirs adds nothing to the list
+  it('should leave out the linked players of a blocked user', async () => {
+    const user = await seedUser({ status: UserStatus.BLOCKED })
+    const game = await seedGame('Attendees Blocked')
+    await linkPlayer(await seedPlaying('eti-blocked', game.etiId), user.id)
+
+    expect(await findOne(user.id)).toBeUndefined()
   })
 
   // a draft is not public yet, so it stays out like a finished one

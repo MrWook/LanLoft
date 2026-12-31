@@ -211,4 +211,10 @@ describe('PlayingService', () => {
     expect(listener).toHaveBeenCalledOnce()
     expect(await service.endGame('aoe')).toBe(false)
   })
+
+  it('notifyChanged should emit updated', () => {
+    service.notifyChanged()
+
+    expect(listener).toHaveBeenCalledOnce()
+  })
 })

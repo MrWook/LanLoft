@@ -20,9 +20,9 @@ const playing: GamesListPayloadSchema = [
     etiGameId: 'cs2',
     playerAmount: 3,
     players: [
-      { name: 'Alice', id: 1 },
-      { name: 'Bob', id: 2 },
-      { name: 'Carol', id: 3 },
+      { name: 'Alice', id: 1, userId: null },
+      { name: 'Bob', id: 2, userId: null },
+      { name: 'Carol', id: 3, userId: null },
     ],
   },
   {
@@ -30,7 +30,7 @@ const playing: GamesListPayloadSchema = [
     gamedigId: null,
     etiGameId: 'minecraft',
     playerAmount: 1,
-    players: [{ name: 'Dave', id: 4 }],
+    players: [{ name: 'Dave', id: 4, userId: null }],
   },
 ]
 
@@ -51,6 +51,12 @@ const mockPlaying = () => {
     apiDeleteMachine: vi.fn(),
     isAllowedToDelete: computed(() => false),
     isAllowedToDeleteMachine: computed(() => false),
+    apiClaim: vi.fn(),
+    apiUnclaim: vi.fn(),
+    apiSetLink: vi.fn(),
+    apiLinkCandidates: vi.fn(),
+    isAllowedToClaim: computed(() => false),
+    isAllowedToEditLink: computed(() => false),
   }
   vi.mocked(usePlaying).mockReturnValue($playing)
   return $playing
@@ -208,15 +214,15 @@ describe('playingStats', () => {
       {
         ...playing[0],
         playerAmount: 1,
-        players: [{ name: 'Alice', id: 1 }],
+        players: [{ name: 'Alice', id: 1, userId: null }],
       },
       {
         ...playing[1],
         playerAmount: 3,
         players: [
-          { name: 'Bob', id: 2 },
-          { name: 'Carol', id: 3 },
-          { name: 'Dave', id: 4 },
+          { name: 'Bob', id: 2, userId: null },
+          { name: 'Carol', id: 3, userId: null },
+          { name: 'Dave', id: 4, userId: null },
         ],
       },
     ])
@@ -242,15 +248,15 @@ describe('playingStats', () => {
       {
         ...playing[0],
         playerAmount: 1,
-        players: [{ name: 'Alice', id: 1 }],
+        players: [{ name: 'Alice', id: 1, userId: null }],
       },
       {
         ...playing[1],
         playerAmount: 3,
         players: [
-          { name: 'Bob', id: 2 },
-          { name: 'Carol', id: 3 },
-          { name: 'Dave', id: 4 },
+          { name: 'Bob', id: 2, userId: null },
+          { name: 'Carol', id: 3, userId: null },
+          { name: 'Dave', id: 4, userId: null },
         ],
       },
     ])

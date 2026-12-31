@@ -126,6 +126,11 @@ class PlayingService {
     return isEnded
   }
 
+  // A change of the list outside the reports, such as a player linked to a user, publishes like one of them.
+  public notifyChanged() {
+    this.event.emit(PlayingServiceEvent.UPDATED)
+  }
+
   onUpdate(callback: () => void) {
     this.event.on(PlayingServiceEvent.UPDATED, callback)
   }

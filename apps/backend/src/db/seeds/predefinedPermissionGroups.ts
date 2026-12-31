@@ -27,6 +27,7 @@ export const STAFF_GROUP_PERMISSIONS: Record<
     'gameSearchRemove',
     'deletePlaying',
     'deletePlayingMachine',
+    'playingLinkEdit',
     'seatingPlansList',
     'seatingPlanGet',
     'seatingPlanCreate',

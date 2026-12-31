@@ -807,6 +807,8 @@
         "gameServerDelete": "Game-Server löschen",
         "deletePlaying": "Ein Spiel aus der Liste entfernen",
         "deletePlayingMachine": "Einen Rechner aus der Liste entfernen",
+        "playingClaim": "Den eigenen Rechner in der Spieleliste beanspruchen",
+        "playingLinkEdit": "Einen Rechner der Spieleliste mit einem beliebigen Benutzer verknüpfen",
         "timetableCreate": "Events hinzufügen",
         "timetableEdit": "Events bearbeiten",
         "timetableRemind": "Erinnerungen an Events ein- und ausschalten",
@@ -1098,7 +1100,11 @@
         "players": "{n} Spieler",
         "share": "{percent} % aller Spieler",
         "sharePercent": "{percent} %",
-        "removeMachine": "Rechner von {name} entfernen"
+        "removeMachine": "Rechner von {name} entfernen",
+        "claim": "Das bin ich",
+        "unclaim": "Das bin ich nicht",
+        "linkUser": "Mit Benutzer verknüpfen",
+        "clearLink": "Verknüpfung entfernen"
       },
       "server": {
         "addServer": "Server hinzufügen",
@@ -1855,7 +1861,8 @@
       "foodRunDeadlinePast": "Die Frist liegt in der Vergangenheit.",
       "foodRunEmpty": "Es hat noch niemand etwas bestellt.",
       "foodRunChanged": "Die Teilnehmenden haben sich laufend geändert, bitte versuche es noch einmal.",
-      "foodRunPaidByBalance": "Der Anteil wurde mit Guthaben bezahlt."
+      "foodRunPaidByBalance": "Der Anteil wurde mit Guthaben bezahlt.",
+      "playerAlreadyLinked": "Dieser Rechner gehört bereits jemand anderem."
     }
   },
   "server": {

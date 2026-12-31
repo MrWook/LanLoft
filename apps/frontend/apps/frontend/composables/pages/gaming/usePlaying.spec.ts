@@ -52,4 +52,68 @@ describe('usePlaying', () => {
 
     expect(isAllowedToDelete.value).toBe(true)
   })
+
+  it('should claim a player', async () => {
+    vi.mocked(useApiCall).mockResolvedValue(true)
+
+    expect(await usePlaying().apiClaim(7)).toBe(true)
+    expect(useApiCall).toHaveBeenCalledWith('/gaming/playing/player/7/claim', {
+      method: 'post',
+    })
+  })
+
+  it('should unclaim a player', async () => {
+    vi.mocked(useApiCall).mockResolvedValue(true)
+
+    expect(await usePlaying().apiUnclaim(7)).toBe(true)
+    expect(useApiCall).toHaveBeenCalledWith('/gaming/playing/player/7/claim', {
+      method: 'delete',
+    })
+  })
+
+  it.each([[5], [null]])(
+    'should set the link of a player to %s',
+    async (userId) => {
+      vi.mocked(useApiCall).mockResolvedValue(true)
+
+      expect(await usePlaying().apiSetLink(7, userId)).toBe(true)
+      expect(useApiCall).toHaveBeenCalledWith('/gaming/playing/player/7/link', {
+        method: 'put',
+        body: { userId },
+      })
+    },
+  )
+
+  it('should list the link candidates', async () => {
+    const candidates = [{ id: 5, name: 'Alice' }]
+    vi.mocked(useApiCall).mockResolvedValue(candidates)
+
+    expect(await usePlaying().apiLinkCandidates()).toEqual(candidates)
+    expect(useApiCall).toHaveBeenCalledWith(
+      '/gaming/playing/link-candidates',
+      {},
+    )
+  })
+
+  it('should grant isAllowedToClaim with playingClaim', () => {
+    const { isAllowedToClaim, isAllowedToEditLink } = usePlaying()
+
+    expect(isAllowedToClaim.value).toBe(false)
+
+    grantPermissions('playingClaim')
+
+    expect(isAllowedToClaim.value).toBe(true)
+    expect(isAllowedToEditLink.value).toBe(false)
+  })
+
+  it('should grant isAllowedToEditLink with playingLinkEdit', () => {
+    const { isAllowedToClaim, isAllowedToEditLink } = usePlaying()
+
+    expect(isAllowedToEditLink.value).toBe(false)
+
+    grantPermissions('playingLinkEdit')
+
+    expect(isAllowedToEditLink.value).toBe(true)
+    expect(isAllowedToClaim.value).toBe(false)
+  })
 })

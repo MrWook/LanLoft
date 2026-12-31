@@ -1,11 +1,12 @@
 import type { MySql2Database } from 'drizzle-orm/mysql2'
-import { eq, inArray, isNull, and, or } from 'drizzle-orm'
+import { eq, inArray, isNull, and } from 'drizzle-orm'
 import type { AttendeeEntry } from '@repo/shared/src/api/general/attendees/listAttendees.schema'
 import { UserStatus } from '@repo/shared/src/api/typeList.schema'
 import { TournamentStatus } from '@repo/shared/src/api/gaming/tournaments/tournamentTypes'
 import usersTable from '../schema/users'
 import etiPlayersTable from '../schema/independent/etiPlayers'
 import etiGameSessionsTable from '../schema/independent/etiGameSessions'
+import etiPlayerLinksTable from '../schema/independent/etiPlayerLinks'
 import gamesTable from '../schema/independent/games'
 import seatingPlansTable from '../schema/seating/seatingPlans'
 import seatingElementsTable from '../schema/seating/seatingElements'
@@ -65,9 +66,8 @@ class AttendeesRepository {
       .where(eq(seatingPlansTable.isActive, true))
       .execute()
 
-    // The ETI knows a person by the name typed into the client, which may be the nickname or the username. The join
-    // compares through the collation, like the check that keeps the nicknames and usernames apart, so a name belongs
-    // to one user at most and the case doesn't matter.
+    // A player belongs to a user only through a link, which the user claimed or staff set. The name typed into the
+    // client proves nothing, anyone can type someone else's.
     const playing = await this.db
       .selectDistinct({ userId: usersTable.id, gameName: gamesTable.name })
       .from(etiGameSessionsTable)
@@ -80,12 +80,13 @@ class AttendeesRepository {
         eq(etiGameSessionsTable.etiGameId, gamesTable.etiId),
       )
       .innerJoin(
-        usersTable,
-        or(
-          eq(etiPlayersTable.name, usersTable.nickname),
-          eq(etiPlayersTable.name, usersTable.username),
+        etiPlayerLinksTable,
+        and(
+          eq(etiPlayerLinksTable.source, etiPlayersTable.source),
+          eq(etiPlayerLinksTable.sourceKey, etiPlayersTable.sourceKey),
         ),
       )
+      .innerJoin(usersTable, eq(usersTable.id, etiPlayerLinksTable.userId))
       .where(
         and(
           isNull(etiGameSessionsTable.endedAt),

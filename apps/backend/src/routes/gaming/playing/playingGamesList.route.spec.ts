@@ -9,6 +9,7 @@ describe('GET /gaming/playing/games', () => {
       {
         playerId: 1,
         player: 'Player1',
+        userId: 21,
         etiGameId: 'game1',
         gameName: 'Game 1',
         gamedigId: 'g1',
@@ -16,6 +17,7 @@ describe('GET /gaming/playing/games', () => {
       {
         playerId: 2,
         player: 'Player2',
+        userId: null,
         etiGameId: 'game1',
         gameName: 'Game 1',
         gamedigId: 'g1',
@@ -39,8 +41,8 @@ describe('GET /gaming/playing/games', () => {
     expect(payload[0].gameName).toBe('Game 1')
     expect(payload[0].playerAmount).toBe(2)
     expect(payload[0].players).toEqual([
-      { name: 'Player1', id: 1 },
-      { name: 'Player2', id: 2 },
+      { name: 'Player1', id: 1, userId: 21 },
+      { name: 'Player2', id: 2, userId: null },
     ])
     expect(findOpenWithGameInfoMock).toHaveBeenCalledTimes(1)
   })
@@ -49,6 +51,7 @@ describe('GET /gaming/playing/games', () => {
     const entry = (player: string, gameName: string, etiGameId: string) => ({
       playerId: Number(player.slice(6)),
       player,
+      userId: null,
       etiGameId,
       gameName,
       gamedigId: etiGameId,
@@ -78,6 +81,7 @@ describe('GET /gaming/playing/games', () => {
         players: ['Player2', 'Player3', 'Player5'].map((name) => ({
           name,
           id: Number(name.slice(6)),
+          userId: null,
         })),
       },
       {
@@ -88,6 +92,7 @@ describe('GET /gaming/playing/games', () => {
         players: ['Player4', 'Player6'].map((name) => ({
           name,
           id: Number(name.slice(6)),
+          userId: null,
         })),
       },
       {
@@ -95,7 +100,7 @@ describe('GET /gaming/playing/games', () => {
         gamedigId: 'mc',
         etiGameId: 'mc',
         playerAmount: 1,
-        players: [{ name: 'Player1', id: 1 }],
+        players: [{ name: 'Player1', id: 1, userId: null }],
       },
     ])
   })
@@ -104,6 +109,7 @@ describe('GET /gaming/playing/games', () => {
     const entry = (player: string, gameName: string) => ({
       playerId: Number(player.slice(6)),
       player,
+      userId: null,
       etiGameId: gameName,
       gameName,
       gamedigId: null,
@@ -135,6 +141,7 @@ describe('GET /gaming/playing/games', () => {
       {
         playerId: 9,
         player: 'PlayerOne',
+        userId: null,
         etiGameId: 'stardew',
         gameName: 'Stardew Valley',
         gamedigId: null,
@@ -152,7 +159,7 @@ describe('GET /gaming/playing/games', () => {
         gamedigId: null,
         etiGameId: 'stardew',
         playerAmount: 1,
-        players: [{ name: 'PlayerOne', id: 9 }],
+        players: [{ name: 'PlayerOne', id: 9, userId: null }],
       },
     ])
   })

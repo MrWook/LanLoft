@@ -1,11 +1,14 @@
 import type { MySql2Database } from 'drizzle-orm/mysql2'
 import type { ResultSetHeader } from 'mysql2'
 import { and, eq, isNotNull, isNull, sql } from 'drizzle-orm'
+import { UserStatus } from '@repo/shared/src/api/typeList.schema'
 import etiGameSessionsTable, {
   EtiGameSession,
   EtiGameSessionNew,
 } from '../schema/independent/etiGameSessions'
 import etiPlayersTable from '../schema/independent/etiPlayers'
+import etiPlayerLinksTable from '../schema/independent/etiPlayerLinks'
+import usersTable from '../schema/users'
 import { gamesTable } from '../schema/independent/games'
 
 export interface OpenSessionSummary {
@@ -15,6 +18,8 @@ export interface OpenSessionSummary {
 }
 
 export interface OpenSessionWithGameInfo extends OpenSessionSummary {
+  // the linked user, null for a player without a link or one linked to a user who is not active
+  userId: number | null
   gameName: string
   gamedigId: string | null
 }
@@ -22,6 +27,19 @@ export interface OpenSessionWithGameInfo extends OpenSessionSummary {
 // An update assigns left to right, so durationSeconds reads the endedAt set just before it. Passing the date again
 // would be serialized in the connection's time zone, unlike the column's own value.
 const durationUntilEnd = sql`TIMESTAMPDIFF(SECOND, ${etiGameSessionsTable.startedAt}, ${etiGameSessionsTable.endedAt})`
+
+// A player linked to an active user shows under the name the attendee list gives that user. A link to a user who is
+// not active counts as none, since such a user shows nowhere else either.
+const isLinkedUserActive = sql`${usersTable.status} = ${UserStatus.ACTIVE}`
+const playerName = sql<string>`CASE WHEN ${isLinkedUserActive} THEN COALESCE(${usersTable.nickname}, ${usersTable.username}, ${etiPlayersTable.name}) ELSE ${etiPlayersTable.name} END`
+const linkedUserId = sql<
+  number | null
+>`CASE WHEN ${isLinkedUserActive} THEN ${etiPlayerLinksTable.userId} ELSE NULL END`
+const linkJoin = and(
+  eq(etiPlayerLinksTable.source, etiPlayersTable.source),
+  eq(etiPlayerLinksTable.sourceKey, etiPlayersTable.sourceKey),
+)
+const linkedUserJoin = eq(usersTable.id, etiPlayerLinksTable.userId)
 
 class EtiGameSessionsRepository {
   constructor(protected db: MySql2Database) {
@@ -95,7 +113,8 @@ class EtiGameSessionsRepository {
     return await this.db
       .select({
         playerId: etiGameSessionsTable.playerId,
-        player: etiPlayersTable.name,
+        player: playerName,
+        userId: linkedUserId,
         etiGameId: etiGameSessionsTable.etiGameId,
         gameName: gamesTable.name,
         gamedigId: gamesTable.gamedigId,
@@ -105,6 +124,8 @@ class EtiGameSessionsRepository {
         etiPlayersTable,
         eq(etiGameSessionsTable.playerId, etiPlayersTable.id),
       )
+      .leftJoin(etiPlayerLinksTable, linkJoin)
+      .leftJoin(usersTable, linkedUserJoin)
       .innerJoin(
         gamesTable,
         eq(etiGameSessionsTable.etiGameId, gamesTable.etiId),
@@ -118,7 +139,7 @@ class EtiGameSessionsRepository {
     return await this.db
       .select({
         playerId: etiGameSessionsTable.playerId,
-        player: etiPlayersTable.name,
+        player: playerName,
         etiGameId: etiGameSessionsTable.etiGameId,
       })
       .from(etiGameSessionsTable)
@@ -126,6 +147,8 @@ class EtiGameSessionsRepository {
         etiPlayersTable,
         eq(etiGameSessionsTable.playerId, etiPlayersTable.id),
       )
+      .leftJoin(etiPlayerLinksTable, linkJoin)
+      .leftJoin(usersTable, linkedUserJoin)
       .where(isNull(etiGameSessionsTable.endedAt))
       .execute()
   }

@@ -1,22 +1,56 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+} from 'vitest'
+import { UserStatus } from '@repo/shared/src/api/typeList.schema'
 import EtiGameSessionsTestRepository from '~/tests/db/repositories/EtiGameSessionsTest'
 import EtiPlayersTestRepository from '~/tests/db/repositories/EtiPlayersTest'
 import GamesTestRepository from '~/tests/db/repositories/GamesTest'
+import UsersTestRepository from '~/tests/db/repositories/UsersTest'
+import EtiPlayerLinksTestRepository from '~/tests/db/repositories/EtiPlayerLinksTest'
+import PermissionGroupsTestRepository from '~/tests/db/repositories/PermissionGroupsTest'
 import { eq } from 'drizzle-orm'
 import etiGameSessionsTable from '~/src/db/schema/independent/etiGameSessions'
-import getDrizzleClient, { DrizzleSetup } from '~/tests/setup/getDrizzleClient'
+import createIsolatedDatabase, {
+  ISOLATED_DATABASE_TIMEOUT,
+  IsolatedDatabase,
+} from '~/tests/setup/createIsolatedDatabase'
 
 describe('EtiGameSessionsRepository', () => {
-  let drizzleSetup: DrizzleSetup
+  // The spec empties the eti tables, which would take the players of the other specs along, so it has a database of
+  // its own.
+  let isolated: IsolatedDatabase
   let sessions: EtiGameSessionsTestRepository
   let players: EtiPlayersTestRepository
   let games: GamesTestRepository
+  let users: UsersTestRepository
+  let links: EtiPlayerLinksTestRepository
+  let permissionGroupId: number
+  // the links go with their user
+  let userIds: number[] = []
 
   beforeAll(async () => {
-    drizzleSetup = await getDrizzleClient()
-    sessions = new EtiGameSessionsTestRepository(drizzleSetup.db)
-    players = new EtiPlayersTestRepository(drizzleSetup.db)
-    games = new GamesTestRepository(drizzleSetup.db)
+    isolated = await createIsolatedDatabase()
+    sessions = new EtiGameSessionsTestRepository(isolated.db)
+    players = new EtiPlayersTestRepository(isolated.db)
+    games = new GamesTestRepository(isolated.db)
+    users = new UsersTestRepository(isolated.db)
+    links = new EtiPlayerLinksTestRepository(isolated.db)
+    permissionGroupId = (
+      await new PermissionGroupsTestRepository(isolated.db).seedEntry()
+    ).id
+  }, ISOLATED_DATABASE_TIMEOUT)
+
+  afterEach(async () => {
+    for (const id of userIds) {
+      await users.deleteEntry(id)
+    }
+    userIds = []
   })
 
   beforeEach(async () => {
@@ -25,7 +59,7 @@ describe('EtiGameSessionsRepository', () => {
   })
 
   afterAll(async () => {
-    await drizzleSetup.stop()
+    await isolated.stop()
   })
 
   it("should open a session and find it as the player's open one", async () => {
@@ -52,7 +86,7 @@ describe('EtiGameSessionsRepository', () => {
 
     expect(isEnded).toBe(true)
     expect(await sessions.findOpenByPlayer(player.id)).toBeUndefined()
-    const [session] = await drizzleSetup.db.select().from(etiGameSessionsTable)
+    const [session] = await isolated.db.select().from(etiGameSessionsTable)
     expect(session.durationSeconds).toBe(90)
     expect(session.endedAt).toEqual(new Date('2026-11-26T10:01:30Z'))
   })
@@ -91,9 +125,69 @@ describe('EtiGameSessionsRepository', () => {
     expect(open[0]).toEqual({
       playerId: player.id,
       player: 'Anna',
+      userId: null,
       etiGameId: 'CSGO',
       gameName: game.name,
       gamedigId: game.gamedigId,
+    })
+  })
+
+  // Seeds a player in an open session of a known game, linked to a new user
+  const seedLinkedPlayer = async (
+    user: Parameters<UsersTestRepository['seedEntry']>[0],
+  ) => {
+    const etiId = `linked-${Math.random()}`
+    await games.seedEntry({ etiId })
+    const linked = await users.seedEntry({ permissionGroupId, ...user })
+    userIds.push(linked.id)
+    const player = await players.seedEntry({ name: 'InGame' })
+    await links.seedEntry({
+      source: player.source,
+      sourceKey: player.sourceKey,
+      userId: linked.id,
+    })
+    await sessions.open(player.id, etiId, new Date())
+    return { user: linked, player }
+  }
+
+  const findPlayer = async (playerId: number) =>
+    (await sessions.findOpenWithGameInfo()).find(
+      (entry) => entry.playerId === playerId,
+    )
+
+  it("should show a linked user's nickname, else their username", async () => {
+    const withNickname = await seedLinkedPlayer({
+      username: `user-${Math.random()}`,
+      nickname: 'Nick',
+    })
+    const username = `plain-${Math.random()}`
+    const withoutNickname = await seedLinkedPlayer({ username })
+
+    expect(await findPlayer(withNickname.player.id)).toMatchObject({
+      player: 'Nick',
+      userId: withNickname.user.id,
+    })
+    expect(await findPlayer(withoutNickname.player.id)).toMatchObject({
+      player: username,
+      userId: withoutNickname.user.id,
+    })
+    const summary = await sessions.findOpenSummary()
+    expect(
+      summary.find((entry) => entry.playerId === withNickname.player.id)
+        ?.player,
+    ).toBe('Nick')
+  })
+
+  // a blocked user is hidden everywhere else, so the list neither names them nor ties the chip to them
+  it('should show the in-game name for a blocked linked user', async () => {
+    const blocked = await seedLinkedPlayer({
+      username: `blocked-${Math.random()}`,
+      status: UserStatus.BLOCKED,
+    })
+
+    expect(await findPlayer(blocked.player.id)).toMatchObject({
+      player: 'InGame',
+      userId: null,
     })
   })
 
@@ -130,7 +224,7 @@ describe('EtiGameSessionsRepository', () => {
   })
 
   const findByLanServerId = async (lanServerSessionId: number) => {
-    const [session] = await drizzleSetup.db
+    const [session] = await isolated.db
       .select()
       .from(etiGameSessionsTable)
       .where(eq(etiGameSessionsTable.lanServerSessionId, lanServerSessionId))

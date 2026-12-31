@@ -70,6 +70,65 @@
                           @click:close="onDeleteMachine(player)"
                         >
                           {{ player.name }}
+                          <!-- the chip opens its menu only when the viewer can act on that machine, so a user without
+                               a permission, or one looking at a machine someone else claimed, sees a plain chip -->
+                          <VMenu
+                            v-if="hasPlayerMenu(player)"
+                            :model-value="openMenuPlayerId === player.id"
+                            activator="parent"
+                            :close-on-content-click="false"
+                            @update:model-value="
+                              (isOpen: boolean) => onToggleMenu(player, isOpen)
+                            "
+                          >
+                            <VList
+                              data-testid="playing-player-menu"
+                              density="compact"
+                              min-width="260"
+                            >
+                              <VListItem
+                                v-if="canClaim(player)"
+                                data-testid="playing-claim"
+                                :prepend-icon="mdiAccountCheck"
+                                :title="$t('pages.gaming.playing.claim')"
+                                @click="onClaim(player)"
+                              />
+                              <VListItem
+                                v-if="canUnclaim(player)"
+                                data-testid="playing-unclaim"
+                                :prepend-icon="mdiAccountRemove"
+                                :title="$t('pages.gaming.playing.unclaim')"
+                                @click="onUnclaim(player)"
+                              />
+                              <template
+                                v-if="$playing.isAllowedToEditLink.value"
+                              >
+                                <VListItem>
+                                  <VAutocomplete
+                                    data-testid="playing-link-picker"
+                                    :model-value="player.userId"
+                                    :items="linkCandidates"
+                                    item-title="name"
+                                    item-value="id"
+                                    :label="$t('pages.gaming.playing.linkUser')"
+                                    density="compact"
+                                    hide-details
+                                    @update:model-value="
+                                      (userId: number | null) =>
+                                        onSetLink(player, userId)
+                                    "
+                                  />
+                                </VListItem>
+                                <VListItem
+                                  v-if="player.userId !== null"
+                                  data-testid="playing-link-clear"
+                                  :prepend-icon="mdiLinkOff"
+                                  :title="$t('pages.gaming.playing.clearLink')"
+                                  @click="onSetLink(player, null)"
+                                />
+                              </template>
+                            </VList>
+                          </VMenu>
                         </VChip>
                       </div>
                     </div>
@@ -111,7 +170,13 @@
 </template>
 
 <script lang="ts" setup>
-import { mdiAccountMultiple, mdiGamepadVariantOutline } from '@mdi/js'
+import {
+  mdiAccountCheck,
+  mdiAccountMultiple,
+  mdiAccountRemove,
+  mdiGamepadVariantOutline,
+  mdiLinkOff,
+} from '@mdi/js'
 import {
   type GamesListPayloadSchema,
   type GamesListPayloadEntry,
@@ -126,6 +191,8 @@ import ImageWithFallback from '~/components/common/ImageWithFallback.vue'
 import LayoutWidgetGrid from '~/components/layout/Widget/LayoutWidgetGrid.vue'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import useLiveUpdates from '~/composables/utils/useLiveUpdates'
+import useUser from '~/composables/useUser'
+import { type LinkCandidatesPayloadSchema } from '@repo/shared/src/api/gaming/playing/playerLink.schema'
 
 interface Props {
   maxEntries?: number
@@ -199,6 +266,60 @@ const onConfirmRemoveMachine = async (player: GamesListPlayer) => {
         : []
     })
   }
+}
+
+// A link ties a machine to a user, so the attendee list knows what they play. A user claims an unlinked machine or
+// gives up their own; staff set or clear the link of any machine.
+const { user } = useUser()
+const canClaim = (player: GamesListPlayer) => {
+  return (
+    $playing.isAllowedToClaim.value &&
+    user.value.userId !== null &&
+    player.userId === null
+  )
+}
+const canUnclaim = (player: GamesListPlayer) => {
+  return (
+    $playing.isAllowedToClaim.value &&
+    player.userId !== null &&
+    player.userId === user.value.userId
+  )
+}
+const hasPlayerMenu = (player: GamesListPlayer) => {
+  return (
+    canClaim(player) || canUnclaim(player) || $playing.isAllowedToEditLink.value
+  )
+}
+
+// one menu is open at a time, and a write closes it
+const openMenuPlayerId = ref<number | null>(null)
+const linkCandidates = ref<LinkCandidatesPayloadSchema>([])
+// the candidates load when a staff member opens a menu, so a user who joined since shows up
+const onToggleMenu = async (player: GamesListPlayer, isOpen: boolean) => {
+  openMenuPlayerId.value = isOpen ? player.id : null
+  if (!isOpen || !$playing.isAllowedToEditLink.value) {
+    return
+  }
+  const candidates = await $playing.apiLinkCandidates()
+  linkCandidates.value = candidates ?? []
+}
+
+// the list reloads after a write, because the link changes the name a chip shows
+const afterLinkWrite = async (success: unknown) => {
+  if (!success) {
+    return
+  }
+  openMenuPlayerId.value = null
+  await refresh()
+}
+const onClaim = async (player: GamesListPlayer) => {
+  await afterLinkWrite(await $playing.apiClaim(player.id))
+}
+const onUnclaim = async (player: GamesListPlayer) => {
+  await afterLinkWrite(await $playing.apiUnclaim(player.id))
+}
+const onSetLink = async (player: GamesListPlayer, userId: number | null) => {
+  await afterLinkWrite(await $playing.apiSetLink(player.id, userId))
 }
 </script>
 

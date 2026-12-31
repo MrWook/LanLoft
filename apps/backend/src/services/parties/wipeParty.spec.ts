@@ -15,6 +15,7 @@ import paymentMethodsTable from '~/src/db/schema/orders/paymentMethods'
 import balanceCardsTable from '~/src/db/schema/orders/balanceCards'
 import etiPlayersTable from '~/src/db/schema/independent/etiPlayers'
 import etiGameSessionsTable from '~/src/db/schema/independent/etiGameSessions'
+import etiPlayerLinksTable from '~/src/db/schema/independent/etiPlayerLinks'
 import ordersTable from '~/src/db/schema/orders/orders'
 import orderItemsTable from '~/src/db/schema/orders/orderItems'
 import balanceTransactionsTable from '~/src/db/schema/orders/balanceTransactions'
@@ -51,6 +52,7 @@ import PermissionGroupsTestRepository from '~/tests/db/repositories/PermissionGr
 import GamesTestRepository from '~/tests/db/repositories/GamesTest'
 import EtiPlayersTestRepository from '~/tests/db/repositories/EtiPlayersTest'
 import EtiGameSessionsTestRepository from '~/tests/db/repositories/EtiGameSessionsTest'
+import EtiPlayerLinksTestRepository from '~/tests/db/repositories/EtiPlayerLinksTest'
 import TournamentTestRepository from '~/tests/db/repositories/TournamentTest'
 import PollTestRepository from '~/tests/db/repositories/PollTest'
 import OrderCatalogTestRepository from '~/tests/db/repositories/OrderCatalogTest'
@@ -116,6 +118,7 @@ const KEPT: Record<string, MySqlTable> = {
   items: itemsTable,
   paymentMethods: paymentMethodsTable,
   balanceCards: balanceCardsTable,
+  etiPlayerLinks: etiPlayerLinksTable,
 }
 
 // A database of its own: the wipe empties whole tables, which the specs on the shared one would lose
@@ -147,6 +150,11 @@ describe('wipeParty', () => {
     const player = await new EtiPlayersTestRepository(db).seedEntry()
     await new EtiGameSessionsTestRepository(db).seedEntry({
       playerId: player.id,
+    })
+    await new EtiPlayerLinksTestRepository(db).seedEntry({
+      source: player.source,
+      sourceKey: player.sourceKey,
+      userId,
     })
 
     const catalog = new OrderCatalogTestRepository(db)
@@ -292,6 +300,19 @@ describe('wipeParty', () => {
       { paidAt: null, checkedInAt: null },
       { paidAt: null, checkedInAt: null },
     ])
+  })
+
+  // the link names the machine by its source and key, so it finds the player again once it reports at the next party
+  it('should keep the player links', async () => {
+    const links = new EtiPlayerLinksTestRepository(isolated.db)
+    const before = await links.findAllOfUser(userId)
+    expect(before).toHaveLength(1)
+
+    await isolated.db.transaction(async (tx) => {
+      await wipeParty(tx)
+    })
+
+    expect(await links.findAllOfUser(userId)).toEqual(before)
   })
 
   it('resets balance cards to 0', async () => {

@@ -1,9 +1,12 @@
 import { Type, type Static } from '@fastify/type-provider-typebox'
+import { nullableIntegerTypebox } from '../tournaments/tournamentFields.schema'
 
-// the id identifies the player, so one of them can be taken off the list
+// The id identifies the player, so one of them can be taken off the list. The name is the linked user's, else the
+// in-game one, and userId is the linked user, null for a player without a link.
 export const gamesListPlayerType = Type.Object({
   name: Type.String(),
   id: Type.Integer(),
+  userId: nullableIntegerTypebox,
 })
 
 export const gamesListResponseDataType = Type.Object({

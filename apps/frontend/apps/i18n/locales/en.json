@@ -610,7 +610,11 @@
         "players": "{n} player | {n} players",
         "share": "{percent}% of all players",
         "sharePercent": "{percent}%",
-        "removeMachine": "Remove the machine of {name}"
+        "removeMachine": "Remove the machine of {name}",
+        "claim": "That's me",
+        "unclaim": "That's not me",
+        "linkUser": "Link to user",
+        "clearLink": "Remove the link"
       },
       "server": {
         "addServer": "Add server",
@@ -864,6 +868,8 @@
         "gameServerDelete": "Delete game servers",
         "deletePlaying": "Remove a game from the list",
         "deletePlayingMachine": "Remove a machine from the list",
+        "playingClaim": "Claim your own machine in the playing list",
+        "playingLinkEdit": "Link a machine in the playing list to any user",
         "timetableCreate": "Add events",
         "timetableEdit": "Edit events",
         "timetableRemind": "Turn reminders for events on and off",
@@ -1855,7 +1861,8 @@
       "foodRunDeadlinePast": "The deadline is in the past.",
       "foodRunEmpty": "Nobody ordered anything yet.",
       "foodRunChanged": "The participants kept changing, please try again.",
-      "foodRunPaidByBalance": "The share was paid from the balance."
+      "foodRunPaidByBalance": "The share was paid from the balance.",
+      "playerAlreadyLinked": "This machine already belongs to someone else."
     }
   },
   "server": {
