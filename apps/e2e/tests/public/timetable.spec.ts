@@ -170,10 +170,11 @@ test('a visitor finds the subscribe link and the button to copy it', async ({
     .getByTestId('timetable-subscribe')
     .getByTestId('timetable-subscribe-link')
   await expect(link).toBeVisible()
-  const { host } = new URL(page.url())
+  // the feed is served by the backend, so the link points at the API, not at the page
+  const feed = new URL(apiUrl('/gaming/timetable.ics'))
   await expect(link).toHaveAttribute(
     'href',
-    `webcal://${host}/api/gaming/timetable.ics`,
+    `webcal://${feed.host}${feed.pathname}`,
   )
   await expect(
     page.getByTestId('timetable-subscribe').getByTestId('copy-to-clipboard'),

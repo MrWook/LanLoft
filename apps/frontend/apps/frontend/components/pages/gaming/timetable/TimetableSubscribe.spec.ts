@@ -17,6 +17,18 @@ describe('TimetableSubscribe', () => {
     )
   })
 
+  it('should link to the configured api url', async () => {
+    useRuntimeConfig().public.apiUrl = 'https://api.example.org:3000/'
+    renderComponent(TimetableSubscribe)
+
+    expect(
+      await screen.findByTestId('timetable-subscribe-link'),
+    ).toHaveAttribute(
+      'href',
+      'webcal://api.example.org:3000/api/gaming/timetable.ics',
+    )
+  })
+
   it('should copy the link', async () => {
     const execCommand = vi.fn().mockReturnValue(true)
     Object.assign(document, { execCommand })

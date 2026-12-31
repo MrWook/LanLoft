@@ -22,12 +22,17 @@
 import { mdiCalendarSync } from '@mdi/js'
 import CopyToClipboard from '~/components/common/CopyToClipboard.vue'
 
+const $config = useRuntimeConfig()
 const url = ref('')
 
-// The backend shares the origin behind the proxy, so the feed lives on the host of the page. webcal:// makes
-// calendar apps subscribe instead of importing the file once.
+// The feed lives where useApiCall sends its requests: the configured API URL, or the host of the page when the
+// backend shares the origin behind the proxy. webcal:// makes calendar apps subscribe instead of importing the file
+// once, and the URL setter refuses to switch http to it, so the address is put together by hand.
 onMounted(() => {
-  url.value = `webcal://${window.location.host}/api/gaming/timetable.ics`
+  // eslint-disable-next-line compat/compat
+  const api = new URL($config.public.apiUrl || '/', window.location.href)
+  const path = api.pathname.replace(/\/$/, '')
+  url.value = `webcal://${api.host}${path}/api/gaming/timetable.ics`
 })
 </script>
 
