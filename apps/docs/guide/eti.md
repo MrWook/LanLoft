@@ -153,13 +153,26 @@ Keep in mind:
   close button on its chip.
 
 ::: details The newer ETI launcher and its lan-server
-The newer ETI launcher reports to the ETI lan-server instead of LanLoft. LanLoft can read that server's data when both
-run on the same machine:
+The newer ETI launcher reports to the ETI lan-server instead of LanLoft. The setup can run the lan-server next to
+LanLoft, which then reads its players and sessions:
 
-1. In `docker-compose.yml`, enable the commented line under `volumes` of the backend and point it at the lan-server's
-   data folder. Don't make it read-only: the database needs to write its `-shm` file next to it.
-2. In the `.env`, set `LAN_SERVER_DB_PATH=/data/lan-server/players.db`.
-3. Run `docker compose up -d --wait`.
+1. In the `.env`, uncomment these two lines:
+
+   ```sh
+   COMPOSE_PROFILES=lan-server
+   LAN_SERVER_DB_PATH=/data/lan-server/players.db
+   ```
+
+2. Run `docker compose up -d --wait`.
+
+`launcher.lan` then shows the lan-server, apart from the launcher.ini and the reports of the old ETI client, which still
+go to LanLoft. So on **System → Launcher**, set `lan_url` to the address of LanLoft, e.g. `http://<IP of the machine>`.
+The lan-server's chat uses port 13339 of the machine. Its data sits in a volume of its own, which the
+[backup](./backup) doesn't include.
+
+A lan-server that runs elsewhere on the same machine works too: in `docker-compose.yml`, replace the volume
+`lan_server_data` under `volumes` of the backend with the lan-server's data folder, and set `LAN_SERVER_DB_PATH` without
+the profile. Don't make the folder read-only: the database needs to write its `-shm` file next to it.
 
 LanLoft only reads that database and never changes it. Both kinds of client can run at the same time, but they don't
 know each other: someone who runs both on one PC counts as two players.

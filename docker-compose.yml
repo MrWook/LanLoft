@@ -9,16 +9,19 @@ networks:
 volumes:
   mariadbdata: {}
   backend_uploads: {}
+  lan_server_data: {}
 configs:
   # /api and /public belong to the backend, everything else to the frontend, so the attendees, the ETI clients and
   # the websocket of the live updates all use the one address of this machine.
-  # /launcher.ini is the file the ETI launchers fetch, which the backend answers under /api/launcher.ini
+  # /launcher.ini is the file the ETI launchers fetch, which the backend answers under /api/launcher.ini.
+  # launcher.lan belongs to the lan-server, apart from the launcher.ini and the reports of the old ETI client; without
+  # the lan-server (its profile is off) the proxy can't reach it, and the name answers like any other address.
   caddyfile:
     content: |
       {
         admin off
       }
-      :80 {
+      (lanloft) {
         handle /launcher.ini {
           rewrite * /api/launcher.ini
           reverse_proxy backend:3000
@@ -26,6 +29,24 @@ configs:
         @backend path /api/* /public/*
         reverse_proxy @backend backend:3000
         reverse_proxy frontend:2999
+      }
+      :80 {
+        import lanloft
+      }
+      http://launcher.lan {
+        @lanloft path /launcher.ini /api/gaming/playing/eti
+        handle @lanloft {
+          import lanloft
+        }
+        handle {
+          reverse_proxy lan-server:80
+        }
+        # the inner handle keeps the snippet's path matchers, which handle_errors with a status code would replace
+        handle_errors 502 {
+          handle {
+            import lanloft
+          }
+        }
       }
 services:
   proxy:
@@ -124,5 +145,18 @@ services:
       # the uploads (downloads, catalog and markup images), apart from the assets shipped in the image
       - backend_uploads:/data/uploads
       # the lan-server's data folder, with LAN_SERVER_DB_PATH=/data/lan-server/players.db; not `:ro`, as the database
-      # runs in WAL mode and even a read-only connection has to write the -shm file next to it
-      # - /path/to/lan-server/data:/data/lan-server
+      # runs in WAL mode and even a read-only connection has to write the -shm file next to it. For a lan-server
+      # outside this file, replace the volume with its folder, e.g. /path/to/lan-server/data:/data/lan-server
+      - lan_server_data:/data/lan-server
+  # the ETI lan-server, which the newer launchers report to; on only with COMPOSE_PROFILES=lan-server, see .env.example
+  lan-server:
+    image: ghcr.io/mrwook/lanloft-lan-server:${LAN_SERVER_VERSION:-latest}
+    profiles: [lan-server]
+    restart: unless-stopped
+    # its web address is launcher.lan through the proxy; the chat needs its own port
+    ports:
+      - 13339:13339
+    volumes:
+      - lan_server_data:/app/data
+    networks:
+      - lanloft

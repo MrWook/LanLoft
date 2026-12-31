@@ -1,0 +1,5 @@
+# Only the unpacked release zips, see the Dockerfile
+*
+!vendor/linux-amd64
+!vendor/linux-arm64
+**/.DS_Store

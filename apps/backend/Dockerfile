@@ -21,8 +21,9 @@ COPY /packages/shared /app/packages/shared
 WORKDIR /app
 RUN yarn install --frozen-lockfile --no-cache --production  && yarn cache clean
 
-# a new volume takes over the owner of the folder it is mounted to
-RUN mkdir -p /data/uploads && chown -R node:node /app /data/uploads
+# a new volume takes over the owner of the folder it is mounted to; /data/lan-server holds the lan-server's data, which
+# its image writes as uid 1000 too, whichever container creates the volume
+RUN mkdir -p /data/uploads /data/lan-server && chown -R node:node /app /data/uploads /data/lan-server
 USER node
 
 WORKDIR /app/apps/backend

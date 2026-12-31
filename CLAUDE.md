@@ -13,6 +13,7 @@ LanLoft is a companion web app for running LAN parties: game/timetable info, a l
 - `apps/docs` — the documentation for the organizers of a party, a VitePress site that `.github/workflows/docs.yml` deploys to GitHub Pages (by hand only until the repository is public); the README keeps the quick start and the development part (`@lan-loft/docs`)
 - `apps/e2e` — Playwright end-to-end tests that run against an already running environment (`@lan-loft/e2e`)
 - `apps/poll-agent` — standalone Node agent that queries the game servers of the LAN with GameDig and reports them to an online LanLoft, bundled by esbuild into one `.mjs` that the release attaches (`@lan-loft/poll-agent`)
+- `apps/lan-server` — no workspace: the Dockerfile and `build.sh` of the ETI lan-server image, built and pushed by hand from the release zips of eti-lan.xyz unpacked into the ignored `vendor/` (its `README.md`, and `.claude/rules/deployment.md`)
 - `packages/shared` — TypeBox request/response schemas and shared types, imported by both apps as `@repo/shared` (import paths look like `@repo/shared/src/api/...`)
 - `packages/eslint-config`, `packages/typescript-config` — shared lint/tsconfig presets consumed via `@repo/eslint-config` / `@repo/typescript-config`
 

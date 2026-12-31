@@ -50,6 +50,8 @@ http-client.private.env.json
 apps/backend/uploads
 # database exports, they hold every password hash
 dump*.sql
+# the unpacked release zips of the lan-server, which apps/lan-server/build.sh builds the image from
+apps/lan-server/vendor
 
 
 # playwright
