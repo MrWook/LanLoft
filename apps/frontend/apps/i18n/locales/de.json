@@ -677,7 +677,7 @@
       "simulation": {
         "header": "Party-Simulation",
         "description": "Simuliert Teilnehmer, die einchecken, Plätze belegen, spielen, bestellen und mehr. Sie verändert Partydaten.",
-        "archiveHint": "Das Archivieren der Party entfernt die simulierten Daten.",
+        "archiveHint": "Das Archivieren der Party stoppt die Simulation und entfernt die simulierten Daten.",
         "start": "Simulation starten",
         "stop": "Simulation stoppen",
         "stopped": "Die Simulation läuft nicht.",

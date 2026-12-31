@@ -37,7 +37,12 @@ describe('usePartySimulation', () => {
     const $simulation = scope.run(() => usePartySimulation())!
 
     await vi.advanceTimersByTimeAsync(0)
-    expect(useApiCall).toHaveBeenCalledWith('/admin/simulation/', {})
+    expect(useApiCall).toHaveBeenCalledWith(
+      '/admin/simulation/',
+      {},
+      undefined,
+      expect.any(Function),
+    )
     expect($simulation.status.value).toEqual(stopped)
 
     await vi.advanceTimersByTimeAsync(5000)
@@ -98,5 +103,57 @@ describe('usePartySimulation', () => {
     await vi.advanceTimersByTimeAsync(20000)
 
     expect(useApiCall).not.toHaveBeenCalled()
+  })
+
+  it('should toast only the first failure of a streak of failed polls', async () => {
+    vi.mocked(useApiCall).mockResolvedValue(null)
+    const scope = effectScope()
+    scope.run(() => usePartySimulation())
+    await vi.advanceTimersByTimeAsync(10000)
+    const [, , , onError] = vi.mocked(useApiCall).mock.calls[0]
+
+    // the first failure keeps its toast, the ones after it stay quiet
+    expect(onError?.('x')).toBe(false)
+    expect(onError?.('x')).toBe(true)
+    expect(onError?.('x')).toBe(true)
+    scope.stop()
+  })
+
+  it('should toast again after a successful poll ended the streak', async () => {
+    vi.mocked(useApiCall).mockResolvedValue(stopped)
+    const scope = effectScope()
+    const $simulation = scope.run(() => usePartySimulation())!
+    await vi.advanceTimersByTimeAsync(0)
+    const [, , , onError] = vi.mocked(useApiCall).mock.calls[0]
+    expect(onError?.('x')).toBe(false)
+    expect(onError?.('x')).toBe(true)
+
+    await $simulation.load()
+    expect(onError?.('x')).toBe(false)
+    scope.stop()
+  })
+
+  it('should be pending while start or stop is in flight and send once', async () => {
+    vi.mocked(useApiCall).mockResolvedValueOnce(stopped)
+    const scope = effectScope()
+    const $simulation = scope.run(() => usePartySimulation())!
+    await vi.advanceTimersByTimeAsync(0)
+
+    let finish: (value: SimulationStatusPayload) => void = () => undefined
+    vi.mocked(useApiCall).mockReturnValueOnce(
+      // eslint-disable-next-line compat/compat
+      new Promise<SimulationStatusPayload>((resolve) => {
+        finish = resolve
+      }),
+    )
+    const starting = $simulation.start()
+    void $simulation.start()
+    expect($simulation.isPending.value).toBe(true)
+    expect(useApiCall).toHaveBeenCalledTimes(2)
+
+    finish(running)
+    await starting
+    expect($simulation.isPending.value).toBe(false)
+    scope.stop()
   })
 })

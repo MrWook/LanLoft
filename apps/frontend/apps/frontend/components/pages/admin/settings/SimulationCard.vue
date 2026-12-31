@@ -38,11 +38,20 @@
         v-if="status.running"
         color="error"
         :prepend-icon="mdiStop"
+        :loading="isPending"
+        :disabled="isPending"
         @click="stop"
       >
         {{ $t('pages.settings.simulation.stop') }}
       </VBtn>
-      <VBtn v-else color="primary" :prepend-icon="mdiPlay" @click="start">
+      <VBtn
+        v-else
+        color="primary"
+        :prepend-icon="mdiPlay"
+        :loading="isPending"
+        :disabled="isPending"
+        @click="start"
+      >
         {{ $t('pages.settings.simulation.start') }}
       </VBtn>
     </template>
@@ -56,7 +65,7 @@ import LayoutWidget from '~/components/layout/Widget/LayoutWidget.vue'
 import usePartySimulation from '~/composables/pages/admin/usePartySimulation'
 
 const $i18n = useI18n()
-const { status, start, stop } = usePartySimulation()
+const { status, isPending, start, stop } = usePartySimulation()
 
 const countEntries = computed(() => Object.entries(status.value.counts))
 

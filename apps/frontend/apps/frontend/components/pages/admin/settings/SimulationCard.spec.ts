@@ -109,4 +109,31 @@ describe('SimulationCard', () => {
 
     expect(useApiCall).toHaveBeenCalledTimes(2)
   })
+
+  it('disables the button while the start request is pending', async () => {
+    vi.mocked(useApiCall).mockResolvedValueOnce(stopped)
+    renderComponent(SimulationCard)
+    const start = await screen.findByRole('button', {
+      name: 'pages.settings.simulation.start',
+    })
+    let finish: (value: SimulationStatusPayload) => void = () => undefined
+    vi.mocked(useApiCall).mockReturnValueOnce(
+      // eslint-disable-next-line compat/compat
+      new Promise<SimulationStatusPayload>((resolve) => {
+        finish = resolve
+      }),
+    )
+
+    await userEvent.click(start)
+
+    await vi.waitFor(() => {
+      expect(start).toBeDisabled()
+    })
+    finish(running)
+    expect(
+      await screen.findByRole('button', {
+        name: 'pages.settings.simulation.stop',
+      }),
+    ).toBeEnabled()
+  })
 })

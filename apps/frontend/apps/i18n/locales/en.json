@@ -738,7 +738,7 @@
       "simulation": {
         "header": "Party simulation",
         "description": "Simulates attendees who check in, take seats, play, order and more. It changes party data.",
-        "archiveHint": "Archiving the party removes the simulated data.",
+        "archiveHint": "Archiving the party stops the simulation and removes the simulated data.",
         "start": "Start simulation",
         "stop": "Stop simulation",
         "stopped": "The simulation is not running.",
