@@ -8,7 +8,8 @@ import registerRateLimit from '../../../tests/setup/registerRateLimit'
 import registerJwt from '../../../tests/setup/registerJwt'
 import passwordRoute from './password.route'
 
-// Stands in for the jwtVerify of the authentication hook, which sets request.user
+// Stands in for the jwtVerify of the authentication hook, which sets request.user; the x-user-id header picks
+// another user than 5
 const setupApp = async ({ isLoggedIn = true } = {}) => {
   const app = await setupFastify()
   app.decorate('config', createTestConfig())
@@ -17,7 +18,7 @@ const setupApp = async ({ isLoggedIn = true } = {}) => {
   app.addHook('onRequest', async (request) => {
     request.user = isLoggedIn
       ? {
-          userId: 5,
+          userId: Number(request.headers['x-user-id'] ?? 5),
           username: 'user1',
           permissionGroupId: 2,
           isSuper: false,
@@ -45,7 +46,8 @@ const storedUser = () => ({
 const changePassword = (
   app: Awaited<ReturnType<typeof setupApp>>,
   payload = { currentPassword: 'old-secret', newPassword: 'new-secret' },
-) => app.inject({ method: 'PUT', url: '/password', payload })
+  headers: Record<string, string> = {},
+) => app.inject({ method: 'PUT', url: '/password', payload, headers })
 
 describe('PUT /profile/password', () => {
   beforeAll(async () => {
@@ -185,7 +187,7 @@ describe('PUT /profile/password', () => {
     expect(response.statusCode).toBe(401)
   })
 
-  it('should refuse more than 5 tries a minute from one IP', async () => {
+  it('should refuse more than 5 tries a minute of one user', async () => {
     vi.spyOn(UsersRepository.prototype, 'findById').mockResolvedValue(
       storedUser(),
     )
@@ -201,5 +203,26 @@ describe('PUT /profile/password', () => {
     const refused = await changePassword(app, wrongPassword)
 
     expect(refused.statusCode).toBe(429)
+  })
+
+  // e.g. the attendees behind the proxy of the party share one IP
+  it('should count the tries of another user from the same IP apart', async () => {
+    vi.spyOn(UsersRepository.prototype, 'findById').mockResolvedValue(
+      storedUser(),
+    )
+    const app = await setupApp()
+    const wrongPassword = {
+      currentPassword: 'guessed',
+      newPassword: 'new-secret',
+    }
+
+    for (let attempt = 0; attempt < 5; attempt++) {
+      await changePassword(app, wrongPassword)
+    }
+    const otherUser = await changePassword(app, wrongPassword, {
+      'x-user-id': '6',
+    })
+
+    expect(otherUser.statusCode).toBe(400)
   })
 })

@@ -34,7 +34,9 @@ test('navigating to another page logs out and redirects home', async ({
 })
 
 test('navigating home logs out without a redirect loop', async ({ page }) => {
-  await page.getByTestId('layout-header').getByRole('link').click()
+  // the link is named after the LAN party, which tests/admin/settings.spec.ts renames, and the header also links
+  // to the profile
+  await page.getByTestId('layout-header').locator('a[href="/"]').click()
 
   await expect(page).toHaveURL('/')
   await expect(

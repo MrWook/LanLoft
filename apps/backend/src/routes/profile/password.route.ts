@@ -29,8 +29,17 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       config: {
         isPermissionNeeded: true,
         name: PASSWORD_CHANGE_ROUTE_NAME,
-        // every try runs bcrypt against the current password, so it doesn't serve to guess it
-        rateLimit: { max: 5, timeWindow: '1 minute' },
+        // every try runs bcrypt against the current password, so it doesn't serve to guess it. Counted per user, as
+        // the guess is against one account and the attendees may share an IP behind a proxy. The authentication
+        // hook runs before the one of the limit, so the user is known here
+        rateLimit: {
+          max: 5,
+          timeWindow: '1 minute',
+          keyGenerator: (request) =>
+            request.user
+              ? `user-${request.user.userId.toString()}`
+              : request.ip,
+        },
       },
     },
     async (request, reply) => {

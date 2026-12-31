@@ -128,6 +128,8 @@ test('a user whose password the admin chose has to change it before anything els
 
   await user.goto('/gaming/gameSearch')
   await expect(user).toHaveURL('/profile')
+  // the redirect loads the profile anew, and a field filled before the hydration is emptied by it
+  await waitForHydration(user)
   // the backend refuses as well, whatever the page does
   const refused = await user.request.get(apiUrl('/admin/users'))
   expect(refused.status()).toBe(403)

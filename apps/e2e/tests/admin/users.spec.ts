@@ -64,7 +64,9 @@ test('admin creates a user and deletes it again', async ({ page }) => {
   await page.getByTestId('dialog-open-add').click()
   const dialog = page.getByRole('dialog')
   await dialog.getByLabel(de.pages.users.dialog.username).fill(username)
-  await dialog.getByLabel(de.pages.users.dialog.password).fill(password)
+  await dialog
+    .getByLabel(de.pages.users.dialog.password, { exact: true })
+    .fill(password)
   await selectOption(dialog, de.pages.users.dialog.permissionGroupId, 'user')
   // the admin chose the password, so the user replaces it at the first login
   await expect(
@@ -180,7 +182,9 @@ test('a user can only log in with the new password after an admin changed it', a
     .getByTestId('button-edit')
     .click()
   const dialog = page.getByRole('dialog')
-  await dialog.getByLabel(de.pages.users.dialog.password).fill(newPassword)
+  await dialog
+    .getByLabel(de.pages.users.dialog.password, { exact: true })
+    .fill(newPassword)
   await dialog.getByRole('button', { name: de.form.edit }).click()
 
   await expect(page.getByTestId('toast')).toContainText(
