@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { OFFLINE_URL_PATTERN, isOfflinePath } from './offlinePaths'
+import {
+  OFFLINE_URL_PATTERN,
+  isOfflinePath,
+  toUrlAlternative,
+} from './offlinePaths'
 
 describe('offlinePaths', () => {
   it('matches the info pages', () => {
@@ -49,5 +53,14 @@ describe('offlinePaths', () => {
     expect(OFFLINE_URL_PATTERN.test('https://lan.example/general/orders')).toBe(
       false,
     )
+  })
+
+  it('derives the alternative of an anchored pattern', () => {
+    expect(toUrlAlternative(/^\/a\/b$/)).toBe('\\/a\\/b')
+  })
+
+  it('refuses a pattern without both anchors', () => {
+    expect(() => toUrlAlternative(/\/a\/b$/)).toThrow('needs both anchors')
+    expect(() => toUrlAlternative(/^\/a\/b/)).toThrow('needs both anchors')
   })
 })

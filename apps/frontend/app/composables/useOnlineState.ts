@@ -15,6 +15,7 @@ export const SOCKET_DOWN_DELAY = 5000
 // asks again while that fails.
 export const PROBE_DELAY = 5000
 export const PROBE_RETRY_DELAY = 15000
+export const PROBE_TIMEOUT = 5000
 // A small public read of the api. It lies outside the paths of the worker's cache (nuxt.config.ts), so the answer comes
 // from the network or not at all.
 const PROBE_ROUTE = '/api/types'
@@ -79,6 +80,8 @@ const useOnlineState = () => {
             await fetch(`${useRuntimeConfig().public.apiUrl}${PROBE_ROUTE}`, {
               cache: 'no-store',
               credentials: 'include',
+              // a black-holed server never answers, which would leave the verdict open for good
+              signal: AbortSignal.timeout(PROBE_TIMEOUT),
             })
           } catch {
             isReachable = false

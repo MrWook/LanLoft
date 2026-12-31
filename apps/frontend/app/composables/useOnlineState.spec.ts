@@ -183,7 +183,10 @@ describe('useOnlineState', () => {
 
       expect(fetchMock).toHaveBeenCalledExactlyOnceWith(
         'http://localhost:3000/api/types',
-        expect.objectContaining({ cache: 'no-store' }),
+        expect.objectContaining({
+          cache: 'no-store',
+          signal: expect.any(AbortSignal) as AbortSignal,
+        }),
       )
       expect(isOffline.value).toBe(true)
     })

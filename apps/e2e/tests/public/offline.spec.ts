@@ -1,6 +1,5 @@
 import {
   type APIRequestContext,
-  type BrowserContext,
   expect,
   type Page,
   test,
@@ -92,15 +91,10 @@ const hasCachedPages = (page: Page) =>
     OFFLINE_CACHE,
   )
 
-// A navigation of a page the worker answers fails the browser's own check, so the helper reloads through the context.
-const goOffline = async (context: BrowserContext) => {
-  await context.setOffline(true)
-}
-
 test('opens the timetable offline after a visit', async ({ page, context }) => {
   await visitAndCache(page, '/gaming/timetable')
 
-  await goOffline(context)
+  await context.setOffline(true)
   await page.goto('/gaming/timetable')
   await waitForHydration(page)
 
@@ -118,7 +112,7 @@ test('opens a game guide offline', async ({ page, context, request }) => {
 
   await visitAndCache(page, path)
 
-  await goOffline(context)
+  await context.setOffline(true)
   await page.goto(path)
   await waitForHydration(page)
 
@@ -150,7 +144,7 @@ test('disables the vote of the poll offline', async ({ browser }) => {
     await card.getByLabel('Unreal').check()
     await expect(card.getByTestId('poll-vote')).toBeEnabled()
 
-    await goOffline(context)
+    await context.setOffline(true)
 
     await expect(attendee.getByTestId('offline-banner')).toBeVisible()
     await expect(card.getByTestId('poll-vote')).toBeDisabled()
@@ -165,7 +159,7 @@ test('shows the offline page for another path', async ({ page, context }) => {
   await waitForHydration(page)
   await page.evaluate(() => navigator.serviceWorker.ready)
 
-  await goOffline(context)
+  await context.setOffline(true)
   await page.goto('/gaming/tournaments').catch(() => undefined)
 
   await expect(
@@ -191,7 +185,7 @@ test('clears the cached pages at the logout', async ({ browser }) => {
     ).toBeVisible()
 
     await expect.poll(() => hasCachedPages(attendee)).toBe(false)
-    await goOffline(context)
+    await context.setOffline(true)
     await attendee.goto('/general/rules').catch(() => undefined)
     await expect(
       attendee.getByRole('heading', { name: offlinePageTitle }),
