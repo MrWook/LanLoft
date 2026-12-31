@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { screen, waitFor } from '@testing-library/vue'
+import { screen, waitFor, within } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { UserStatus } from '@repo/shared/src/api/userTypes'
 import renderComponent from '~~/tests/utils/renderComponent'
@@ -36,6 +36,12 @@ const fillForm = async (
 
 const submit = async () => {
   await userEvent.click(screen.getByRole('button', { name: 'register.signUp' }))
+}
+
+const registerAnswer = (answer: object | null, mustHaves: object | null) => {
+  vi.mocked(useApiCall).mockImplementation((url: string) => {
+    return Promise.resolve(url === '/general/downloads' ? mustHaves : answer)
+  })
 }
 
 describe('DialogRegister', () => {
@@ -108,7 +114,7 @@ describe('DialogRegister', () => {
   })
 
   it('should sign up without the confirmation and close', async () => {
-    vi.mocked(useApiCall).mockResolvedValue({ status: UserStatus.REGISTERED })
+    registerAnswer({ status: UserStatus.REGISTERED }, [])
     const view = await renderDialog()
 
     await fillForm('newbie', 'secret')
@@ -119,6 +125,7 @@ describe('DialogRegister', () => {
       { method: 'post', body: { username: 'newbie', password: 'secret' } },
       'register.pending',
     )
+    expect(screen.queryByTestId('register-must-haves')).toBeNull()
     await waitFor(() => {
       expect(view.emitted('update:modelValue')).toEqual([[false]])
     })
@@ -127,16 +134,19 @@ describe('DialogRegister', () => {
   })
 
   it('should log in an active account and show its profile', async () => {
-    vi.mocked(useApiCall).mockResolvedValue({
-      status: UserStatus.ACTIVE,
-      session: {
-        exp: '2099-01-01T00:00:00.000Z',
-        username: 'newbie',
-        userId: 7,
-        mustChangePassword: false,
-        permissions: [],
+    registerAnswer(
+      {
+        status: UserStatus.ACTIVE,
+        session: {
+          exp: '2099-01-01T00:00:00.000Z',
+          username: 'newbie',
+          userId: 7,
+          mustChangePassword: false,
+          permissions: [],
+        },
       },
-    })
+      [],
+    )
     await renderDialog(false)
 
     await fillForm('newbie', 'secret')
@@ -154,6 +164,59 @@ describe('DialogRegister', () => {
       isLoggedIn: true,
       username: 'newbie',
     })
+  })
+
+  it('should list the must-haves after the sign-up', async () => {
+    registerAnswer({ status: UserStatus.REGISTERED }, [
+      { id: 1, name: 'Anti-cheat', isMustHave: true },
+      { id: 2, name: 'Wallpaper', isMustHave: false },
+      { id: 3, name: 'Map pack', isMustHave: true },
+    ])
+    const view = await renderDialog()
+
+    await fillForm('newbie', 'secret')
+    await submit()
+
+    const list = await screen.findByTestId('register-must-haves')
+    const links = within(list).getAllByRole('link')
+    expect(links.map((link) => link.textContent)).toEqual([
+      'Anti-cheat',
+      'Map pack',
+    ])
+    for (const link of links) {
+      expect(link).toHaveAttribute('href', '/general/downloads')
+    }
+    expect(screen.getByText('register.mustHaves')).toBeInTheDocument()
+    // The dialog stays open until the user has read the list.
+    expect(view.emitted('update:modelValue')).toBeUndefined()
+  })
+
+  it('should show no list without must-haves', async () => {
+    registerAnswer({ status: UserStatus.REGISTERED }, [
+      { id: 2, name: 'Wallpaper', isMustHave: false },
+    ])
+    const view = await renderDialog()
+
+    await fillForm('newbie', 'secret')
+    await submit()
+
+    await waitFor(() => {
+      expect(view.emitted('update:modelValue')).toEqual([[false]])
+    })
+    expect(screen.queryByTestId('register-must-haves')).toBeNull()
+  })
+
+  it('should show no list and no error when the downloads fail to load', async () => {
+    registerAnswer({ status: UserStatus.REGISTERED }, null)
+    const view = await renderDialog()
+
+    await fillForm('newbie', 'secret')
+    await submit()
+
+    await waitFor(() => {
+      expect(view.emitted('update:modelValue')).toEqual([[false]])
+    })
+    expect(screen.queryByTestId('register-must-haves')).toBeNull()
   })
 
   it('should stay open when the sign-up fails', async () => {

@@ -5,6 +5,7 @@ import { UserStatus } from '@repo/shared/src/api/typeList.schema'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import UsersRepository from '../../../db/repository/Users'
 import PermissionsRepository from '../../../db/repository/Permissions'
+import DownloadsRepository from '../../../db/repository/Downloads'
 import Notifier from '../../../services/notifications/Notifier'
 import { NotificationKey } from '../../../services/notifications/messages'
 import setupFastify from '../../../../tests/setup/setupFastify'
@@ -54,6 +55,9 @@ describe('POST /admin/users/approve', () => {
     const approveMock = vi
       .spyOn(UsersRepository.prototype, 'approve')
       .mockResolvedValue([2])
+    vi.spyOn(DownloadsRepository.prototype, 'countMustHaves').mockResolvedValue(
+      0,
+    )
 
     const app = await setupFastify()
     app.register(approveRoute)
@@ -87,6 +91,10 @@ describe('POST /admin/users/approve', () => {
           return userIds
         },
       )
+      vi.spyOn(
+        DownloadsRepository.prototype,
+        'countMustHaves',
+      ).mockResolvedValue(0)
       vi.spyOn(Notifier.prototype, 'notify').mockResolvedValue(true)
 
       const app = await setupFastify()
@@ -111,8 +119,41 @@ describe('POST /admin/users/approve', () => {
     },
   )
 
+  it.each([
+    ['sends mustHaveCount with the approval push', 3],
+    ['sends a zero mustHaveCount without must-haves', 0],
+  ])('%s', async (_, mustHaveCount) => {
+    vi.spyOn(UsersRepository.prototype, 'approve').mockResolvedValue([2])
+    vi.spyOn(DownloadsRepository.prototype, 'countMustHaves').mockResolvedValue(
+      mustHaveCount,
+    )
+    const notifyMock = vi
+      .spyOn(Notifier.prototype, 'notify')
+      .mockResolvedValue(true)
+
+    const app = await setupFastify()
+    setRequester(app, true)
+    app.register(approveRoute)
+    const response = await app.inject({
+      method: 'POST',
+      url: '/approve',
+      payload: { userIds: [2] },
+    })
+
+    expect(response.statusCode).toBe(200)
+    expect(notifyMock).toHaveBeenCalledWith(
+      [2],
+      NotificationKey.SIGN_UP_APPROVED,
+      { mustHaveCount },
+      1,
+    )
+  })
+
   it('should tell only the users it approved', async () => {
     vi.spyOn(UsersRepository.prototype, 'approve').mockResolvedValue([2])
+    vi.spyOn(DownloadsRepository.prototype, 'countMustHaves').mockResolvedValue(
+      0,
+    )
     const notifyMock = vi
       .spyOn(Notifier.prototype, 'notify')
       .mockResolvedValue(true)
@@ -138,7 +179,7 @@ describe('POST /admin/users/approve', () => {
     expect(notifyMock).toHaveBeenCalledWith(
       [2],
       NotificationKey.SIGN_UP_APPROVED,
-      {},
+      { mustHaveCount: 0 },
       1,
     )
   })

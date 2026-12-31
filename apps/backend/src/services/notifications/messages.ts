@@ -151,6 +151,26 @@ const texts: Record<Language, Record<NotificationKey, string>> = {
   },
 }
 
+const MUST_HAVES_PATH = '/general/downloads'
+
+// The approval has a second text and path for a party with must-have downloads. Placeholders alone cannot choose
+// between two texts, so the count in the params does.
+function hasMustHaves(
+  key: NotificationKey,
+  params: Record<string, string | number>,
+): boolean {
+  return (
+    key === NotificationKey.SIGN_UP_APPROVED &&
+    'mustHaveCount' in params &&
+    Number(params.mustHaveCount) > 0
+  )
+}
+
+const mustHaveTexts: Record<Language, string> = {
+  de: 'Deine Anmeldung wurde freigegeben. Lade vorab die Must-have-Downloads: {mustHaveCount}.',
+  en: 'Your sign-up has been approved. Fetch the must-have downloads first: {mustHaveCount}.',
+}
+
 // A path whose placeholder is not among the params falls back to the home page, so a caller that forgot the id never
 // sends the attendee to a broken route.
 export function notificationPath(
@@ -159,6 +179,9 @@ export function notificationPath(
 ): string {
   // TypeScript doesn't see the callback clear a let and would keep it narrowed to true, so the flag sits in an object
   const placeholders = { isComplete: true }
+  if (hasMustHaves(key, params)) {
+    return MUST_HAVES_PATH
+  }
   const path = NOTIFICATION_PATHS[key].replace(
     /\{(\w+)\}/g,
     (placeholder, name: string) => {
@@ -180,7 +203,9 @@ export function notificationText(
   // Every language without a text of its own gets the english one.
   const lang: Language = language === 'de' ? 'de' : 'en'
   // A text may end in an optional param (the note of a shift), which leaves a space behind when it is empty.
-  const text = texts[lang][key]
+  const text = (
+    hasMustHaves(key, params) ? mustHaveTexts[lang] : texts[lang][key]
+  )
     .replace(/\{(\w+)\}/g, (placeholder, name: string) =>
       name in params ? String(params[name]) : placeholder,
     )

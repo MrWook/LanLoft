@@ -2805,6 +2805,8 @@
     "confirmPassword": "Passwort wiederholen",
     "passwordMismatch": "Die Passwörter stimmen nicht überein.",
     "approvalInfo": "Die Orga schaltet dein Konto frei, bevor du dich anmelden kannst.",
+    "mustHaves": "Lade diese Downloads vor der Party herunter:",
+    "close": "Schließen",
     "pending": {
       "success": "Konto erstellt. Du kannst dich anmelden, sobald die Orga es freigeschaltet hat."
     },

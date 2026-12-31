@@ -14,6 +14,30 @@ describe('useDownloads', () => {
     expect(useApiCall).toHaveBeenCalledWith('/general/downloads', {})
   })
 
+  it('should list only the must-have downloads without an error toast', async () => {
+    vi.mocked(useApiCall).mockResolvedValue([
+      { id: 1, name: 'Patch', isMustHave: true },
+      { id: 2, name: 'Wallpaper', isMustHave: false },
+    ])
+
+    expect(await useDownloads().apiMustHaves()).toEqual([
+      { id: 1, name: 'Patch', isMustHave: true },
+    ])
+    // The fourth argument says the caller shows the error itself, which leaves out the toast.
+    expect(useApiCall).toHaveBeenCalledWith(
+      '/general/downloads',
+      {},
+      undefined,
+      expect.any(Function),
+    )
+  })
+
+  it('should list no must-haves when the request failed', async () => {
+    vi.mocked(useApiCall).mockResolvedValue(null)
+
+    expect(await useDownloads().apiMustHaves()).toEqual([])
+  })
+
   it('should read the status of the download agent', async () => {
     const status = { online: true, roles: ['downloads'] }
     vi.mocked(useApiCall).mockResolvedValue(status)

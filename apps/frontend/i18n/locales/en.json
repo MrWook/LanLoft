@@ -2805,6 +2805,8 @@
     "confirmPassword": "Repeat password",
     "passwordMismatch": "The passwords do not match.",
     "approvalInfo": "An organiser activates your account before you can log in.",
+    "mustHaves": "Fetch these downloads before the party:",
+    "close": "Close",
     "pending": {
       "success": "Account created. You can log in once an organiser has activated it."
     },

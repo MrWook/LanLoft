@@ -120,6 +120,7 @@ interface Permissions {
 const mockDownloads = (permissions: Permissions = {}) => {
   const $downloads = {
     apiList: vi.fn().mockResolvedValue(downloads),
+    apiMustHaves: vi.fn().mockResolvedValue([]),
     apiAgentStatus: vi.fn().mockResolvedValue(null),
     apiCreate: vi.fn(),
     apiEdit: vi.fn(),

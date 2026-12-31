@@ -1,5 +1,5 @@
 import type { MySql2Database } from 'drizzle-orm/mysql2'
-import { eq, aliasedTable, inArray, sql } from 'drizzle-orm'
+import { count, eq, aliasedTable, inArray, sql } from 'drizzle-orm'
 import type {
   DownloadsTable,
   DownloadsTableNew,
@@ -59,6 +59,16 @@ class DownloadsRepository {
           : eq(downloadsTable.gameName, gameName),
       )
       .execute()
+  }
+
+  // The sign-up approval tells a new user how many downloads they should fetch first.
+  async countMustHaves(): Promise<number> {
+    const rows = await this.db
+      .select({ total: count() })
+      .from(downloadsTable)
+      .where(eq(downloadsTable.isMustHave, true))
+      .execute()
+    return rows.at(0)?.total ?? 0
   }
 
   async findById(id: number) {

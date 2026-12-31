@@ -43,6 +43,25 @@ describe('DownloadsRepository', () => {
     expect(downloads[0].checksum).toBe(checksum)
   })
 
+  it('should count only the must-have downloads', async () => {
+    // The specs share one database, so the count is read against what is there already.
+    const before = await downloadsRepository.countMustHaves()
+    const file = await filesRepository.seedEntry()
+    await downloadsRepository.seedEntry({
+      fileId: file.id,
+      imageId: file.id,
+      isMustHave: true,
+    })
+    await downloadsRepository.seedEntry({
+      fileId: file.id,
+      imageId: file.id,
+      isMustHave: true,
+    })
+    await downloadsRepository.seedEntry({ fileId: file.id, imageId: file.id })
+
+    expect(await downloadsRepository.countMustHaves()).toBe(before + 2)
+  })
+
   it('should count each fetch of a download and return the count', async () => {
     const file = await filesRepository.seedEntry()
     const seeded = await downloadsRepository.seedEntry({

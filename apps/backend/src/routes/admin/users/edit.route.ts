@@ -6,6 +6,7 @@ import {
   editUserBodySchema,
   editUserPayloadSchema,
 } from '@repo/shared/src/api/admin/users/editUser.schema'
+import DownloadsRepository from '../../../db/repository/Downloads'
 import UsersRepository from '../../../db/repository/Users'
 import type { UsersTable } from '../../../db/schema/users'
 import isDuplicateEntry from '../../../db/isDuplicateEntry'
@@ -204,10 +205,14 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         previousStatus === UserStatus.REGISTERED &&
         request.body.status === UserStatus.ACTIVE
       ) {
+        // The push names the must-have downloads, so a new user knows what to fetch before the party.
+        const mustHaveCount = await new DownloadsRepository(
+          fastify.db,
+        ).countMustHaves()
         await fastify.notifier.notify(
           [userData.id],
           NotificationKey.SIGN_UP_APPROVED,
-          {},
+          { mustHaveCount },
           request.user?.userId,
         )
       }

@@ -4,6 +4,7 @@ import {
   approveUsersBodySchema,
   approveUsersPayloadSchema,
 } from '@repo/shared/src/api/admin/users/approveUsers.schema'
+import DownloadsRepository from '../../../db/repository/Downloads'
 import UsersRepository from '../../../db/repository/Users'
 import { NotificationKey } from '../../../services/notifications/messages'
 import { requireHeldGroup } from '../permission-groups/helper/requireHeldPermissions'
@@ -48,11 +49,15 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
           )
         },
       )
+      // The push names the must-have downloads, so a new user knows what to fetch before the party.
+      const mustHaveCount = await new DownloadsRepository(
+        fastify.db,
+      ).countMustHaves()
       // Only the users this request approved, so a second click or another desk tells nobody twice.
       await fastify.notifier.notify(
         approved,
         NotificationKey.SIGN_UP_APPROVED,
-        {},
+        { mustHaveCount },
         request.user?.userId,
       )
 

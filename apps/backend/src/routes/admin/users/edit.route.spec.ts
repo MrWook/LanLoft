@@ -13,6 +13,7 @@ import PermissionsRepository from '../../../db/repository/Permissions'
 import setupFastify from '../../../../tests/setup/setupFastify'
 import createTestConfig from '../../../../tests/setup/createTestConfig'
 import registerJwt from '../../../../tests/setup/registerJwt'
+import DownloadsRepository from '../../../db/repository/Downloads'
 import Notifier from '../../../services/notifications/Notifier'
 import { NotificationKey } from '../../../services/notifications/messages'
 import LiveUpdatesService from '../../../services/LiveUpdates'
@@ -327,11 +328,49 @@ describe('PUT /admin/users/edit/:id', () => {
     expect(notifyMock).not.toHaveBeenCalled()
   })
 
+  it.each([
+    ['sends mustHaveCount with the approval push', 2],
+    ['sends a zero mustHaveCount without must-haves', 0],
+  ])(
+    'should tell a registered user that they were activated and %s',
+    async (_, mustHaveCount) => {
+      mockUser({
+        ...existingUser,
+        status: UserStatus.REGISTERED,
+      })
+      vi.spyOn(
+        DownloadsRepository.prototype,
+        'countMustHaves',
+      ).mockResolvedValue(mustHaveCount)
+      const notifyMock = vi
+        .spyOn(Notifier.prototype, 'notify')
+        .mockResolvedValue(true)
+      const app = await setupApp()
+
+      const response = await app.inject({
+        method: 'PUT',
+        url: '/edit/3',
+        payload: body,
+      })
+
+      expect(response.statusCode).toBe(200)
+      expect(notifyMock).toHaveBeenCalledWith(
+        [3],
+        NotificationKey.SIGN_UP_APPROVED,
+        { mustHaveCount },
+        1,
+      )
+    },
+  )
+
   it('should tell a registered user that they were activated', async () => {
     mockUser({
       ...existingUser,
       status: UserStatus.REGISTERED,
     })
+    vi.spyOn(DownloadsRepository.prototype, 'countMustHaves').mockResolvedValue(
+      0,
+    )
     const notifyMock = vi
       .spyOn(Notifier.prototype, 'notify')
       .mockResolvedValue(true)
@@ -347,7 +386,7 @@ describe('PUT /admin/users/edit/:id', () => {
     expect(notifyMock).toHaveBeenCalledWith(
       [3],
       NotificationKey.SIGN_UP_APPROVED,
-      {},
+      { mustHaveCount: 0 },
       1,
     )
   })

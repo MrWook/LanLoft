@@ -148,6 +148,44 @@ describe('notificationText', () => {
     )
   })
 
+  it.each([
+    ['de', 'Deine Anmeldung wurde freigegeben.'],
+    ['en', 'Your sign-up has been approved.'],
+  ])(
+    'keeps the approval text and the home page without must-haves in %s',
+    (language, expected) => {
+      const params = { mustHaveCount: 0 }
+      expect(
+        notificationText(language, NotificationKey.SIGN_UP_APPROVED, params),
+      ).toBe(expected)
+      expect(notificationPath(NotificationKey.SIGN_UP_APPROVED, params)).toBe(
+        '/',
+      )
+    },
+  )
+
+  it.each([
+    [
+      'de',
+      'Deine Anmeldung wurde freigegeben. Lade vorab die Must-have-Downloads: 3.',
+    ],
+    [
+      'en',
+      'Your sign-up has been approved. Fetch the must-have downloads first: 3.',
+    ],
+  ])(
+    'names the must-haves of the approval in %s and opens the downloads',
+    (language, expected) => {
+      const params = { mustHaveCount: 3 }
+      expect(
+        notificationText(language, NotificationKey.SIGN_UP_APPROVED, params),
+      ).toBe(expected)
+      expect(notificationPath(NotificationKey.SIGN_UP_APPROVED, params)).toBe(
+        '/general/downloads',
+      )
+    },
+  )
+
   it('links the storage warning to the maintenance tab', () => {
     expect(notificationPath(NotificationKey.STORAGE_LOW, {})).toBe(
       '/admin/settings?tab=maintenance',

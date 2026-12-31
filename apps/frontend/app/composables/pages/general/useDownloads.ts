@@ -26,6 +26,18 @@ export default function useDownloads() {
     return await useApiCall<ListDownloadsPayloadSchema>(apiBasePath, {})
   }
 
+  // The sign-up confirmation is no place for an error: the sign-up itself succeeded, so a failed read only leaves the
+  // list out, and the callback keeps useApiCall from showing a toast.
+  const apiMustHaves = async () => {
+    const downloads = await useApiCall<ListDownloadsPayloadSchema>(
+      apiBasePath,
+      {},
+      undefined,
+      () => true,
+    )
+    return (downloads ?? []).filter((download) => download.isMustHave)
+  }
+
   const apiAgentStatus = async () => {
     return await useApiCall<AgentStatusPayload>(
       `${apiBasePath}/agent/status`,
@@ -100,6 +112,7 @@ export default function useDownloads() {
 
   return {
     apiList,
+    apiMustHaves,
     apiAgentStatus,
     apiCreate,
     apiEdit,
