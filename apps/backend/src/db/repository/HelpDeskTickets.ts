@@ -84,7 +84,7 @@ class HelpDeskTicketsRepository {
 
   // Only the active plan's seats count, a seat of another plan is a plan in preparation
   private async withCurrentSeats(
-    rows: HelpDeskTicketBaseRow[],
+    rows: readonly HelpDeskTicketBaseRow[],
   ): Promise<HelpDeskTicketRow[]> {
     if (rows.length === 0) {
       return []
