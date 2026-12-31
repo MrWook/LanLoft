@@ -6,6 +6,7 @@ import SimulationClient from './SimulationClient'
 import createServer from '~/src/createServer'
 import SettingsRepository from '~/src/db/repository/Settings'
 import SeatingRepository from '~/src/db/repository/Seating'
+import UsersRepository from '~/src/db/repository/Users'
 import usersTable from '~/src/db/schema/users'
 import permissionGroupsTable from '~/src/db/schema/permissionGroups'
 import itemsTable from '~/src/db/schema/orders/items'
@@ -146,5 +147,22 @@ describe('buildBaseSet', () => {
       .where(eq(usersTable.username, 'sim-40'))
       .execute()
     expect(real.isSimulated).toBe(false)
+  })
+
+  // Runs last, since a later buildBaseSet would create the deleted user again
+  it('SimulationClient skips a user deleted before the request', async () => {
+    const users = await buildBaseSet(fastify, new SimulationClient(fastify))
+    const user = users.find((candidate) => candidate.username === 'sim-39')!
+    await new UsersRepository(fastify.db).remove(user.id)
+    const inject = vi.spyOn(fastify, 'inject')
+
+    const response = await new SimulationClient(fastify).request(user, {
+      method: 'GET',
+      url: '/api/profile',
+    })
+
+    expect(response).toEqual({ statusCode: 401, json: null })
+    expect(inject).not.toHaveBeenCalled()
+    inject.mockRestore()
   })
 })

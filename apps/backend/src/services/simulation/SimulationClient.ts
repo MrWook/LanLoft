@@ -23,15 +23,16 @@ export default class SimulationClient {
 
   constructor(private fastify: FastifyInstance) {}
 
-  // The claims of setSessionCookie; the token is signed once per user for the run
-  private async tokenOf(user: SimUser): Promise<string> {
+  // The claims of setSessionCookie; the token is signed once per user for the run. A user deleted since the run listed
+  // the users has no token, so the request is skipped instead of failing the run.
+  private async tokenOf(user: SimUser): Promise<string | null> {
     const cached = this.tokens.get(user.id)
     if (cached) {
       return cached
     }
     const stored = await new UsersRepository(this.fastify.db).findById(user.id)
     if (!stored) {
-      throw new Error(`The simulated user ${user.username} no longer exists`)
+      return null
     }
     const { expiresInDays } = this.fastify.config.APP_STATIC.jwt
     const token = this.fastify.jwt.sign(
@@ -53,6 +54,10 @@ export default class SimulationClient {
     { method, url, body, query }: SimulationRequest,
   ): Promise<SimulationResponse> {
     const token = await this.tokenOf(user)
+    // Answers like the server answers a deleted user's session, so the action counts as skipped.
+    if (token === null) {
+      return { statusCode: 401, json: null }
+    }
     const response = await this.fastify.inject({
       method,
       url,
