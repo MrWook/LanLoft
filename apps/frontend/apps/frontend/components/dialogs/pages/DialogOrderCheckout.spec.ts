@@ -344,7 +344,6 @@ describe('DialogOrderCheckout', () => {
     it('should not send the order a second time while the first is on its way', async () => {
       let resolveOrder: (value: { id: number }) => void = () => undefined
       apiPlace.mockReturnValue(
-        // eslint-disable-next-line compat/compat
         new Promise((resolve) => {
           resolveOrder = resolve
         }),

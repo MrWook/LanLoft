@@ -8,7 +8,6 @@ export default defineNuxtPlugin(() => {
     return
   }
 
-  // eslint-disable-next-line compat/compat
   navigator.serviceWorker.addEventListener('message', (event) => {
     const data = event.data as { type?: unknown; url?: unknown } | null
     if (data?.type !== PUSH_NAVIGATE_MESSAGE || typeof data.url !== 'string') {
@@ -16,7 +15,6 @@ export default defineNuxtPlugin(() => {
     }
     // The worker sends an absolute URL, only one of this origin may be routed to. Only the browsers with a service
     // worker get here, and all of them have URL.
-    // eslint-disable-next-line compat/compat
     const target = new URL(data.url, window.location.origin)
     if (target.origin !== window.location.origin || target.pathname === '/') {
       return

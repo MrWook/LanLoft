@@ -46,7 +46,6 @@ const translate = (messagesOfLanguage: object, key: string) =>
 const holdFirstAnswer = () => {
   let answer: (value: unknown) => void = vi.fn()
   vi.mocked(useApiCall).mockReturnValueOnce(
-    // eslint-disable-next-line compat/compat
     new Promise((resolve) => {
       answer = resolve
     }),

@@ -145,8 +145,7 @@ describe('recap page', () => {
     vi.mocked(useApiCall).mockImplementation(async (url: string) =>
       url === '/general/parties/live'
         ? { recap }
-        : // eslint-disable-next-line compat/compat
-          await new Promise((resolve) => {
+        : await new Promise((resolve) => {
             answerList = resolve
           }),
     )

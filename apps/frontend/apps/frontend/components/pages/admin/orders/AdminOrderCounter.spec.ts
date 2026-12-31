@@ -349,7 +349,6 @@ describe('AdminOrderCounter', () => {
       let answerFirst: (value: { userId: number }) => void = () => undefined
       apiCardOwner
         .mockReturnValueOnce(
-          // eslint-disable-next-line compat/compat
           new Promise((resolve) => {
             answerFirst = resolve
           }),
@@ -799,7 +798,6 @@ describe('AdminOrderCounter', () => {
         let answer: (value: { id: number; balance: null }) => void = () =>
           undefined
         apiSell.mockReturnValue(
-          // eslint-disable-next-line compat/compat
           new Promise((resolve) => {
             answer = resolve
           }),
@@ -820,7 +818,6 @@ describe('AdminOrderCounter', () => {
         let answer: (value: { id: number; balance: null }) => void = () =>
           undefined
         apiSell.mockReturnValueOnce(
-          // eslint-disable-next-line compat/compat
           new Promise((resolve) => {
             answer = resolve
           }),
@@ -852,7 +849,6 @@ describe('AdminOrderCounter', () => {
         let answer: (value: { id: number; balance: number }) => void = () =>
           undefined
         apiSell.mockReturnValueOnce(
-          // eslint-disable-next-line compat/compat
           new Promise((resolve) => {
             answer = resolve
           }),

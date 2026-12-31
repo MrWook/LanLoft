@@ -187,7 +187,6 @@ describe('DialogBalanceCard', () => {
   it('should not send twice while the first request is on its way', async () => {
     let answer: (value: boolean) => void = () => undefined
     apiLinkCard.mockReturnValue(
-      // eslint-disable-next-line compat/compat
       new Promise((resolve) => {
         answer = resolve
       }),

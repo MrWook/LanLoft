@@ -52,6 +52,7 @@ describe('useAnnouncementSound', () => {
   afterEach(() => {
     scope.stop()
     // @ts-expect-error -- only set by setUserActivation
+    // eslint-disable-next-line compat/compat -- the spec sets it itself
     delete navigator.userActivation
     vi.useRealTimers()
     vi.restoreAllMocks()

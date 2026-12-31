@@ -56,7 +56,6 @@ describe('useAttendees', () => {
   it('should drop an older answer that arrives after a newer one', async () => {
     let answerFirst: (value: unknown) => void = vi.fn()
     vi.mocked(useApiCall).mockReturnValueOnce(
-      // eslint-disable-next-line compat/compat
       new Promise((resolve) => {
         answerFirst = resolve
       }),

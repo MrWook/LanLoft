@@ -29,7 +29,6 @@ const url = ref('')
 // backend shares the origin behind the proxy. webcal:// makes calendar apps subscribe instead of importing the file
 // once, and the URL setter refuses to switch http to it, so the address is put together by hand.
 onMounted(() => {
-  // eslint-disable-next-line compat/compat
   const api = new URL($config.public.apiUrl || '/', window.location.href)
   const path = api.pathname.replace(/\/$/, '')
   url.value = `webcal://${api.host}${path}/api/gaming/timetable.ics`

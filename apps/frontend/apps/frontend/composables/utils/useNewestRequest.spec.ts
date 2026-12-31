@@ -14,7 +14,6 @@ describe('useNewestRequest', () => {
     let answerOlder: (value: string) => void = vi.fn()
     const older = newestRequest(
       async () =>
-        // eslint-disable-next-line compat/compat
         await new Promise<string>((resolve) => {
           answerOlder = resolve
         }),
@@ -31,7 +30,6 @@ describe('useNewestRequest', () => {
     let answer: (value: string) => void = vi.fn()
     const pending = first(
       async () =>
-        // eslint-disable-next-line compat/compat
         await new Promise<string>((resolve) => {
           answer = resolve
         }),

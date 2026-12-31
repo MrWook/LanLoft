@@ -141,7 +141,6 @@ describe('usePartySimulation', () => {
 
     let finish: (value: SimulationStatusPayload) => void = () => undefined
     vi.mocked(useApiCall).mockReturnValueOnce(
-      // eslint-disable-next-line compat/compat
       new Promise<SimulationStatusPayload>((resolve) => {
         finish = resolve
       }),

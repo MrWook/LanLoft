@@ -221,7 +221,6 @@ describe('DialogBalanceBooking', () => {
   it('should not book twice while the first request is on its way', async () => {
     let answer: (value: { balance: number }) => void = () => undefined
     apiBook.mockReturnValue(
-      // eslint-disable-next-line compat/compat
       new Promise((resolve) => {
         answer = resolve
       }),

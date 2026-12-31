@@ -62,7 +62,6 @@ async function dispatch(
   type: string,
   event: Partial<TestEvent>,
 ): Promise<void> {
-  // eslint-disable-next-line compat/compat
   let pending: Promise<unknown> = Promise.resolve()
   listeners[type]({
     ...event,

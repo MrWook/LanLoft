@@ -151,7 +151,6 @@ describe('GameSearchGrid', () => {
     const holdRequest = () => {
       let finish: (response: unknown) => void = () => undefined
       apiAction.mockReturnValueOnce(
-        // eslint-disable-next-line compat/compat
         new Promise((resolve) => {
           finish = resolve
         }),

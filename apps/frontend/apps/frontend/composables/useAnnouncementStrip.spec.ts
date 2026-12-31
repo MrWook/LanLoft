@@ -89,7 +89,6 @@ const respondLater = (...announcements: AnnouncementEntry[]) => {
   }
   let release: () => void = vi.fn()
   vi.mocked(useApiCall).mockReturnValueOnce(
-    // eslint-disable-next-line compat/compat
     new Promise((resolve) => {
       release = () => {
         resolve(answer)

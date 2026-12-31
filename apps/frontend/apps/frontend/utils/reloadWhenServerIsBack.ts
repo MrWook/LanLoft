@@ -17,7 +17,6 @@ const waitAndReload = async () => {
   const { apiUrl } = useRuntimeConfig().public
   let isBack = false
   while (!isBack) {
-    // eslint-disable-next-line compat/compat
     await new Promise((resolve) => {
       setTimeout(resolve, SERVER_BACK_POLL_MS)
     })

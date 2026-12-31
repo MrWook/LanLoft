@@ -34,7 +34,6 @@ const payload = (
 // A call whose answer the test hands over later.
 const slowCall = () => {
   let answer: (value: ListAuditLogPayload) => void = () => undefined
-  // eslint-disable-next-line compat/compat
   const promise = new Promise<ListAuditLogPayload>((resolve) => {
     answer = resolve
   })

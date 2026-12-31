@@ -708,12 +708,10 @@ describe('PageServer', () => {
       let answerFirst: (value: unknown) => void = () => undefined
       $gameServers.apiHistory.mockImplementation((id: number) =>
         id === 1
-          ? // eslint-disable-next-line compat/compat
-            new Promise((resolve) => {
+          ? new Promise((resolve) => {
               answerFirst = resolve
             })
-          : // eslint-disable-next-line compat/compat
-            Promise.resolve({ events: [], onlineBefore: null }),
+          : Promise.resolve({ events: [], onlineBefore: null }),
       )
       await renderPage()
       await flushPromises()

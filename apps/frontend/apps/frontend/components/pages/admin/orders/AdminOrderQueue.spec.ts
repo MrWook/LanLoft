@@ -117,7 +117,6 @@ const renderQueue = () => renderAsyncComponent(AdminOrderQueue)
 // A request that stays open until the spec ends it
 const holdRequest = <Response>() => {
   let finish: (response: Response) => void = () => undefined
-  // eslint-disable-next-line compat/compat
   const request = new Promise<Response>((resolve) => {
     finish = resolve
   })

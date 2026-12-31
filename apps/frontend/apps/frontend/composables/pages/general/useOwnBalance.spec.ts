@@ -240,7 +240,6 @@ describe('useOwnBalance', () => {
     const own = await mount()
     const answers: ((value: OwnBalancePayload) => void)[] = []
     vi.mocked(useApiCall).mockImplementation((() => {
-      // eslint-disable-next-line compat/compat
       return new Promise<OwnBalancePayload>((resolve) => {
         answers.push(resolve)
       })

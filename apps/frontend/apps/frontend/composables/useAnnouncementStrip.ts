@@ -54,7 +54,6 @@ export default function useAnnouncementStrip() {
   // performance.timeOrigin: in Chromium it can lag behind by the length of a system sleep.
   const pageLoadedAt = useState(
     'announcementStrip:pageLoadedAt',
-    // eslint-disable-next-line compat/compat
     () => Date.now() - performance.now(),
   )
   const isHovered = ref(false)

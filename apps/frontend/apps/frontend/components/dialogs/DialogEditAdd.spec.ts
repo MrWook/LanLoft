@@ -74,7 +74,6 @@ describe('DialogEditAdd', () => {
     let finish: () => void = () => undefined
     const onSave = vi.fn(
       () =>
-        // eslint-disable-next-line compat/compat
         new Promise<void>((resolve) => {
           finish = resolve
         }),

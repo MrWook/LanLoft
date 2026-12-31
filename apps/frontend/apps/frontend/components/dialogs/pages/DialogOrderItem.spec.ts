@@ -287,7 +287,6 @@ describe('DialogOrderItem', () => {
     it('should not save twice while the first request is on its way', async () => {
       let answer: (value: { id: number }) => void = () => undefined
       apiSaveItem.mockReturnValue(
-        // eslint-disable-next-line compat/compat
         new Promise((resolve) => {
           answer = resolve
         }),

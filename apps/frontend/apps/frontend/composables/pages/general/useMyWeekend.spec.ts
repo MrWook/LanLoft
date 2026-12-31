@@ -309,7 +309,6 @@ describe('useMyWeekend', () => {
       },
     }
     vi.mocked(useApiCall).mockImplementation(((url: string) => {
-      // eslint-disable-next-line compat/compat
       return new Promise<unknown>((resolve) => {
         answers.push(() => {
           resolve(nextAnswers[url] ?? null)

@@ -52,7 +52,6 @@ describe('useParties', () => {
     // the live recap and the list of the first load
     for (let index = 0; index < 2; index++) {
       vi.mocked(useApiCall).mockReturnValueOnce(
-        // eslint-disable-next-line compat/compat
         new Promise((resolve) => {
           answers.push(resolve)
         }),

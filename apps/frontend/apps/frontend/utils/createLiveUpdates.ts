@@ -30,7 +30,6 @@ const maxRefreshDelay = 1000
 
 // The api url is absolute, or relative to the page when the backend is served by the same host
 const getUrl = (apiUrl: string) => {
-  // eslint-disable-next-line compat/compat
   const url = new URL(`${apiUrl}/api/live-updates`, window.location.href)
   url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:'
   return url.href

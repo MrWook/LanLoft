@@ -206,7 +206,6 @@ describe('NotificationPreferences', () => {
     const answers: ((value: NotificationPreferencesPayload) => void)[] = []
     vi.mocked(useApiCall).mockImplementation(
       () =>
-        // eslint-disable-next-line compat/compat
         new Promise((resolve) => {
           answers.push(resolve)
         }),

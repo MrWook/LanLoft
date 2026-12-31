@@ -39,7 +39,6 @@ self.addEventListener('push', (event) => {
           (client) =>
             client.focused &&
             client.visibilityState === 'visible' &&
-            // eslint-disable-next-line compat/compat
             new URL(client.url).origin === self.location.origin,
         )
         if (!isWatched) {
@@ -57,7 +56,6 @@ self.addEventListener('push', (event) => {
 self.addEventListener('notificationclick', (event) => {
   event.notification.close()
   // A service worker always has URL, the browserslist of the app only targets pages.
-  // eslint-disable-next-line compat/compat
   const url = new URL(
     (event.notification.data && event.notification.data.url) || '/',
     self.location.origin,
@@ -69,7 +67,6 @@ self.addEventListener('notificationclick', (event) => {
       .then((clients) => {
         // Reuse a tab of the app instead of piling up new ones. The origin is compared exactly, a prefix would match lookalike hosts.
         const client = clients.find(
-          // eslint-disable-next-line compat/compat
           (candidate) => new URL(candidate.url).origin === self.location.origin,
         )
         if (!client) {

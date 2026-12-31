@@ -75,11 +75,9 @@ const mockUsers = (permissions: Permissions = {}) => {
     apiDelete: vi.fn().mockResolvedValue({}),
     // Approves every id it gets, like the backend with nobody else at work.
     approve: vi.fn(async (ids: number[]): Promise<number[] | null> => {
-      // eslint-disable-next-line compat/compat
       return await Promise.resolve(ids)
     }),
     reject: vi.fn(async (ids: number[]): Promise<number> => {
-      // eslint-disable-next-line compat/compat
       return await Promise.resolve(ids.length)
     }),
     statusFilter: ref<UserStatus | null>(null),

@@ -215,7 +215,6 @@ const loadOpenLoans = async () => {
 
 // The money and the loans come from two routes that don't wait on each other.
 const loadWarnings = async () => {
-  // eslint-disable-next-line compat/compat
   await Promise.all([load(), loadOpenLoans()])
 }
 

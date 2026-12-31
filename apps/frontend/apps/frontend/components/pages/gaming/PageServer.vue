@@ -335,7 +335,6 @@ const loadHistories = async () => {
     Object.entries(histories.value).filter(([id]) => ids.has(Number(id))),
   )
   const now = Date.now()
-  // eslint-disable-next-line compat/compat
   await Promise.all(
     polled
       .filter((server) => needsHistory(server, now))

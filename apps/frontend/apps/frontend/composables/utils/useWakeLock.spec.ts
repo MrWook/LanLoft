@@ -50,7 +50,6 @@ describe('useWakeLock', () => {
   const pendRequest = () => {
     let grant!: (lock: typeof sentinel) => void
     request.mockReturnValue(
-      // eslint-disable-next-line compat/compat
       new Promise((resolve) => {
         grant = resolve
       }),

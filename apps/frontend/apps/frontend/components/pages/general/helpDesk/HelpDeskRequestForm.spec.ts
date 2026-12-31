@@ -57,7 +57,6 @@ describe('HelpDeskRequestForm', () => {
     const onSend = renderForm(
       vi.fn(
         () =>
-          // eslint-disable-next-line compat/compat
           new Promise<boolean>((resolve) => {
             resolveSend = resolve
           }),

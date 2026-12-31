@@ -39,7 +39,6 @@ const saturday = shift(
 const holdFirstAnswer = () => {
   let answer: (value: unknown) => void = vi.fn()
   vi.mocked(useApiCall).mockReturnValueOnce(
-    // eslint-disable-next-line compat/compat
     new Promise((resolve) => {
       answer = resolve
     }),
@@ -241,8 +240,7 @@ describe('useDuty', () => {
     let answer: (value: unknown) => void = vi.fn()
     vi.mocked(useApiCall).mockImplementation(async (url) =>
       url === '/general/duty/1/offer'
-        ? // eslint-disable-next-line compat/compat
-          await new Promise((resolve) => {
+        ? await new Promise((resolve) => {
             answer = resolve
           })
         : { shifts: [evening] },

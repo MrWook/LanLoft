@@ -71,7 +71,6 @@ describe('DialogTournamentMember', () => {
   it('should send one call for a double click while it runs', async () => {
     let finishCall: (success: boolean) => void = () => undefined
     apiAdminAddMember.mockReturnValue(
-      // eslint-disable-next-line compat/compat
       new Promise<boolean>((resolve) => {
         finishCall = resolve
       }),

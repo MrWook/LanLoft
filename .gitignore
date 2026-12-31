@@ -68,3 +68,4 @@ apps/e2e/reports
 # claude code: the personal settings and the lock of the scheduled tasks
 .claude/settings.local.json
 .claude/scheduled_tasks.lock
+.mcp.json

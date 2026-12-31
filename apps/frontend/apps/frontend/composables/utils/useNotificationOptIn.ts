@@ -39,7 +39,6 @@ const findRegistration = async () => {
   if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) {
     return undefined
   }
-  // eslint-disable-next-line compat/compat
   return await navigator.serviceWorker.getRegistration()
 }
 
@@ -49,9 +48,7 @@ const findPushManager = async () => {
     return undefined
   }
   // Push is an enhancement, the browsers without a service worker or Promise.race skip it
-  // eslint-disable-next-line compat/compat
   const registration = await Promise.race([
-    // eslint-disable-next-line compat/compat
     navigator.serviceWorker.ready,
     promiseTimeout(SERVICE_WORKER_WAIT_MS).then(() => undefined),
   ])

@@ -17,6 +17,7 @@ const useWakeLock = () => {
     }
     pending = true
     try {
+      // eslint-disable-next-line compat/compat -- checked with `'wakeLock' in navigator` above
       const lock = await navigator.wakeLock.request('screen')
       if (released) {
         await lock.release()

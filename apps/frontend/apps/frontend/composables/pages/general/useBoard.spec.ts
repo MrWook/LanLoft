@@ -52,7 +52,6 @@ const found = post({ id: 4, kind: BoardPostKind.FOUND, author: alyx })
 const holdFirstAnswer = () => {
   let answer: (value: unknown) => void = vi.fn()
   vi.mocked(useApiCall).mockReturnValueOnce(
-    // eslint-disable-next-line compat/compat
     new Promise((resolve) => {
       answer = resolve
     }),

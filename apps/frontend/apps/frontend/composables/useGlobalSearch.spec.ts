@@ -56,7 +56,6 @@ describe('useGlobalSearch', () => {
     const answers: Record<string, (value: SearchPayload) => void> = {}
     vi.mocked(useApiCall).mockImplementation(
       (_url, options) =>
-        // eslint-disable-next-line compat/compat
         new Promise((resolve) => {
           answers[(options.query as { q: string }).q] = resolve
         }),
@@ -98,7 +97,6 @@ describe('useGlobalSearch', () => {
     let answer: (value: SearchPayload) => void = vi.fn()
     vi.mocked(useApiCall).mockImplementation(
       () =>
-        // eslint-disable-next-line compat/compat
         new Promise((resolve) => {
           answer = resolve
         }),

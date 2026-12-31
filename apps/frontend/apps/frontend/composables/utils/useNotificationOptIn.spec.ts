@@ -56,9 +56,7 @@ const stubServiceWorker = () => {
   Object.defineProperty(navigator, 'serviceWorker', {
     configurable: true,
     value: {
-      // eslint-disable-next-line compat/compat
       ready: Promise.resolve(registration),
-      // eslint-disable-next-line compat/compat
       getRegistration: () => Promise.resolve(registration),
     },
   })
@@ -102,7 +100,6 @@ describe('useNotificationOptIn', () => {
   afterEach(() => {
     scope.stop()
     // @ts-expect-error -- only set by stubServiceWorker
-    // eslint-disable-next-line compat/compat
     delete navigator.serviceWorker
     vi.unstubAllGlobals()
     vi.restoreAllMocks()

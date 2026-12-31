@@ -520,7 +520,6 @@ describe('food run page', () => {
     await renderPage()
     let answerFirst: (value: GetFoodRunResponse) => void = vi.fn()
     get.mockReturnValueOnce(
-      // eslint-disable-next-line compat/compat
       new Promise((resolve) => {
         answerFirst = resolve
       }),

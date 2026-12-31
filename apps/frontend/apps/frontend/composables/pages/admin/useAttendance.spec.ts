@@ -39,7 +39,6 @@ const payload: ListAttendancePayloadSchema = {
 const holdFirstAnswer = () => {
   let answer: (value: unknown) => void = vi.fn()
   vi.mocked(useApiCall).mockReturnValueOnce(
-    // eslint-disable-next-line compat/compat
     new Promise((resolve) => {
       answer = resolve
     }),
@@ -226,7 +225,6 @@ describe('useAttendance', () => {
   it('should ignore a second tap on a toggle while its request is on its way', async () => {
     let answer: (value: unknown) => void = vi.fn()
     vi.mocked(useApiCall).mockReturnValueOnce(
-      // eslint-disable-next-line compat/compat
       new Promise((resolve) => {
         answer = resolve
       }),
@@ -246,7 +244,6 @@ describe('useAttendance', () => {
 
   it('should let the other toggle of an entry through while one is on its way', async () => {
     // The request of the paid toggle never answers.
-    // eslint-disable-next-line compat/compat
     vi.mocked(useApiCall).mockReturnValueOnce(new Promise(vi.fn()))
     vi.mocked(useApiCall).mockResolvedValueOnce(entry(2, 'anna'))
     const $attendance = useAttendance()
@@ -323,7 +320,6 @@ describe('useAttendance', () => {
 
   it('should ignore a second tap on approve while the first is on its way', async () => {
     // The approval never answers.
-    // eslint-disable-next-line compat/compat
     vi.mocked(useApiCall).mockReturnValueOnce(new Promise(vi.fn()))
     const $attendance = useAttendance()
 

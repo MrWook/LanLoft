@@ -63,7 +63,6 @@ describe('DialogUpdateData', () => {
     let finishUpdate: (response: UpdateGamesDataResponseSchema) => void =
       vi.fn()
     apiUpdateData.mockReturnValue(
-      // eslint-disable-next-line compat/compat
       new Promise((resolve) => {
         finishUpdate = resolve
       }),
