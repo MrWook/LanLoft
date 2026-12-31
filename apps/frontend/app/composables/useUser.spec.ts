@@ -6,6 +6,7 @@ import {
   dropPushSubscription,
   forgetNotifications,
 } from '~/composables/utils/useNotificationOptIn'
+import { getReconnectSpy } from '~~/tests/utils/liveUpdates'
 import useUser from './useUser'
 
 vi.mock('~/composables/utils/useApiCall')
@@ -68,6 +69,29 @@ describe('useUser', () => {
         'login',
       )
       expect(user.value).toEqual(loggedInUser)
+    })
+
+    it('should open the live-updates socket again, so it carries the new cookie', async () => {
+      vi.mocked(useApiCall).mockResolvedValue({
+        username: 'admin',
+        userId: 1,
+        exp: '2026-10-16T12:00:00.000Z',
+        mustChangePassword: false,
+        isSuper: false,
+        permissions,
+      })
+
+      await useUser().login({ username: 'admin', password: 'secret' })
+
+      expect(getReconnectSpy()).toHaveBeenCalledOnce()
+    })
+
+    it('should keep the socket when the login failed', async () => {
+      vi.mocked(useApiCall).mockResolvedValue(null)
+
+      await useUser().login({ username: 'admin', password: 'wrong' })
+
+      expect(getReconnectSpy()).not.toHaveBeenCalled()
     })
 
     it('should keep that the user has to change the password', async () => {
@@ -185,6 +209,29 @@ describe('useUser', () => {
       expect(user.value).toEqual(loggedInUser)
     })
 
+    it('should open the socket again only for an account that is logged in', async () => {
+      vi.mocked(useApiCall).mockResolvedValueOnce({
+        status: UserStatus.REGISTERED,
+      })
+      await useUser().register(body, true)
+      expect(getReconnectSpy()).not.toHaveBeenCalled()
+
+      vi.mocked(useApiCall).mockResolvedValueOnce({
+        status: UserStatus.ACTIVE,
+        session: {
+          username: 'admin',
+          userId: 1,
+          exp: '2026-10-16T12:00:00.000Z',
+          mustChangePassword: false,
+          isSuper: false,
+          permissions,
+        },
+      })
+      await useUser().register(body, false)
+
+      expect(getReconnectSpy()).toHaveBeenCalledOnce()
+    })
+
     it('should answer null when the sign-up failed', async () => {
       vi.mocked(useApiCall).mockResolvedValue(null)
       const { user, register } = useUser()
@@ -210,6 +257,16 @@ describe('useUser', () => {
         'logout',
       )
       expect(user.value).toEqual(loggedOutUser)
+    })
+
+    it('should open the live-updates socket again, so it no longer carries the session', async () => {
+      vi.mocked(useApiCall).mockResolvedValue(true)
+      const { user, logout } = useUser()
+      user.value = { ...loggedInUser }
+
+      await logout()
+
+      expect(getReconnectSpy()).toHaveBeenCalledOnce()
     })
 
     it('should reset the user and drop the subscription in the browser only', async () => {

@@ -63,6 +63,15 @@ export default () => {
     return new Date() >= new Date(date)
   }
 
+  // The live-updates socket carries the cookie of the time it opened, so it opens again once a session began or ended,
+  // or the chat events would go on following the old user. The server has no socket.
+  const renewSocket = () => {
+    if (import.meta.server) {
+      return
+    }
+    useNuxtApp().$liveUpdates.reconnect()
+  }
+
   const logout = async () => {
     const apiConfig = {
       route: '/authenticate/logout',
@@ -85,6 +94,7 @@ export default () => {
     // The state is reset even when the request failed: the session may already be gone (logged out in another tab),
     // and a cookie that survived restores it with the next checkUser.
     resetState()
+    renewSocket()
     // A session that is already gone or expired (the one of checkUser and of the auth middleware, which does not wait
     // for the logout) has nothing to delete the subscription with, so the browser only drops it, or the next user on it
     // would get this one's pushes. It runs after the request, which needs the Nuxt context an await before it would
@@ -154,6 +164,7 @@ export default () => {
     user.value.mustChangePassword = session.mustChangePassword
     user.value.isSuper = session.isSuper
     user.value.isLoggedIn = true
+    renewSocket()
   }
 
   const login = async (body: LoginBodySchema) => {

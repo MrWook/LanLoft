@@ -1,4 +1,6 @@
+import { vi, type Mock } from 'vitest'
 import { ref, type Ref } from 'vue'
+import type { ChatEvent } from '@repo/shared/src/api/general/chat/chatEvents'
 import type { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import type { LiveUpdates } from '~/utils/createLiveUpdates'
 
@@ -7,10 +9,15 @@ import type { LiveUpdates } from '~/utils/createLiveUpdates'
 interface FakeLiveUpdates extends LiveUpdates {
   isConnected: Ref<boolean>
   publish: (...topics: LiveUpdateTopic[]) => void
+  publishChat: (event: ChatEvent) => void
+  publishReconnect: () => void
+  reconnect: Mock<() => void>
 }
 
 export const createFakeLiveUpdates = (): FakeLiveUpdates => {
   const listeners = new Map<LiveUpdateTopic, Set<() => void>>()
+  const chatListeners = new Set<(event: ChatEvent) => void>()
+  const reconnectListeners = new Set<() => void>()
 
   return {
     isConnected: ref(false),
@@ -22,6 +29,29 @@ export const createFakeLiveUpdates = (): FakeLiveUpdates => {
       return () => {
         listeners.get(topic)?.delete(listener)
       }
+    },
+    onChat(listener) {
+      chatListeners.add(listener)
+      return () => {
+        chatListeners.delete(listener)
+      }
+    },
+    onReconnect(listener) {
+      reconnectListeners.add(listener)
+      return () => {
+        reconnectListeners.delete(listener)
+      }
+    },
+    reconnect: vi.fn(),
+    publishChat(event) {
+      chatListeners.forEach((listener) => {
+        listener(event)
+      })
+    },
+    publishReconnect() {
+      reconnectListeners.forEach((listener) => {
+        listener()
+      })
     },
     // like one message of the backend, it calls a listener of several of the topics once
     publish(...topics) {
@@ -49,4 +79,19 @@ export const publishLiveUpdate = (...topics: LiveUpdateTopic[]) => {
 
 export const setLiveUpdatesConnected = (isConnected: boolean) => {
   getFake().isConnected.value = isConnected
+}
+
+// As if the backend pushed a chat event
+export const publishChatEvent = (event: ChatEvent) => {
+  getFake().publishChat(event)
+}
+
+// As if the socket opened again after it dropped
+export const publishLiveUpdatesReconnect = () => {
+  getFake().publishReconnect()
+}
+
+// The socket the fake stands for, to see that a login or a logout renewed it
+export const getReconnectSpy = () => {
+  return getFake().reconnect
 }

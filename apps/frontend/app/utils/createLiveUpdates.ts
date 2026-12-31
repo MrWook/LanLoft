@@ -1,5 +1,6 @@
 import { computed, type Ref } from 'vue'
 import { useIntervalFn, useTimeoutFn, useWebSocket } from '@vueuse/core'
+import type { ChatEvent } from '@repo/shared/src/api/general/chat/chatEvents'
 import {
   LIVE_UPDATES_PING,
   LIVE_UPDATES_PONG,
@@ -14,7 +15,16 @@ export interface LiveUpdates {
   isConnected: Readonly<Ref<boolean>>
   // returns the function to unsubscribe
   subscribe: (topic: LiveUpdateTopic, listener: Listener) => () => void
+  // called at once for every chat event, without the random wait of the topics; returns the function to unsubscribe
+  onChat: (listener: (event: ChatEvent) => void) => () => void
+  // called on every open after the first, since the chat missed events while the socket was down
+  onReconnect: (listener: Listener) => () => void
+  // Closes the socket and opens a new one, so it carries the cookie of the session that just began or ended
+  reconnect: () => void
 }
+
+// The backend closes a socket with this code when the session or the rights of its user changed
+const SESSION_ENDED_CODE = 4001
 
 // A connection that drops silently (e.g. a laptop that went to sleep) still looks open, the missing pong gives it
 // away. The ping also keeps a proxy in between from closing the idle connection.
@@ -35,15 +45,26 @@ const getUrl = (apiUrl: string) => {
   return url.href
 }
 
-const getTopics = (data: unknown): LiveUpdateTopic[] => {
+const isObject = (value: unknown): value is object => {
+  return typeof value === 'object' && value !== null
+}
+
+const isLiveUpdatesMessage = (value: unknown): value is LiveUpdatesMessage => {
+  if (!isObject(value) || !('type' in value)) {
+    return false
+  }
+  if (value.type === 'topics') {
+    return 'topics' in value && Array.isArray(value.topics)
+  }
+  return value.type === 'chat' && 'event' in value && isObject(value.event)
+}
+
+const parseMessage = (data: unknown): LiveUpdatesMessage | null => {
   try {
-    const message = JSON.parse(String(data)) as LiveUpdatesMessage | null
-    // the chat events are for the chat's own listener
-    return message?.type === 'topics' && Array.isArray(message.topics)
-      ? message.topics
-      : []
+    const message: unknown = JSON.parse(String(data))
+    return isLiveUpdatesMessage(message) ? message : null
   } catch {
-    return []
+    return null
   }
 }
 
@@ -52,6 +73,9 @@ const createLiveUpdates = (apiUrl: string): LiveUpdates => {
   const listeners = new Map<LiveUpdateTopic, Set<Listener>>()
   // what changed while disconnected isn't sent again, so every page refreshes once reconnected
   let hasMissedUpdates = false
+  let hasConnected = false
+  const chatListeners = new Set<(event: ChatEvent) => void>()
+  const reconnectListeners = new Set<Listener>()
 
   // A page that follows several topics subscribes one listener to each, and a message often names more than one of
   // them (a seat change publishes SEATING and ATTENDEES), so the set calls that listener once, not once per topic.
@@ -87,7 +111,18 @@ const createLiveUpdates = (apiUrl: string): LiveUpdates => {
     }
   }
 
-  const { status } = useWebSocket(getUrl(apiUrl), {
+  // a listener that throws must not keep the others from their event
+  const notifyChat = (event: ChatEvent) => {
+    chatListeners.forEach((listener) => {
+      try {
+        listener(event)
+      } catch (error) {
+        console.error(error)
+      }
+    })
+  }
+
+  const { status, open } = useWebSocket(getUrl(apiUrl), {
     autoReconnect: { delay: reconnectDelay },
     heartbeat: {
       message: LIVE_UPDATES_PING,
@@ -97,16 +132,32 @@ const createLiveUpdates = (apiUrl: string): LiveUpdates => {
         useIntervalFn(callback, heartbeatInterval, { immediate: false }),
     },
     onConnected() {
+      if (hasConnected) {
+        reconnectListeners.forEach((listener) => {
+          listener()
+        })
+      }
+      hasConnected = true
       if (hasMissedUpdates) {
         hasMissedUpdates = false
         notifyLater([...listeners.keys()])
       }
     },
-    onDisconnected() {
+    onDisconnected(_ws, event) {
       hasMissedUpdates = true
+      // The session or the rights changed, so the new socket should carry the current cookie without the backoff.
+      // open() closes the old socket, which keeps the vueuse reconnect from starting a second one.
+      if (event.code === SESSION_ENDED_CODE) {
+        open()
+      }
     },
     onMessage(_ws, event) {
-      notifyLater(getTopics(event.data))
+      const message = parseMessage(event.data)
+      if (message?.type === 'topics') {
+        notifyLater(message.topics)
+      } else if (message?.type === 'chat') {
+        notifyChat(message.event)
+      }
     },
   })
 
@@ -120,6 +171,20 @@ const createLiveUpdates = (apiUrl: string): LiveUpdates => {
         listeners.get(topic)?.delete(listener)
       }
     },
+    onChat(listener) {
+      chatListeners.add(listener)
+      return () => {
+        chatListeners.delete(listener)
+      }
+    },
+    onReconnect(listener) {
+      reconnectListeners.add(listener)
+      return () => {
+        reconnectListeners.delete(listener)
+      }
+    },
+    // open() closes the current socket first and starts the backoff over
+    reconnect: open,
   }
 }
 

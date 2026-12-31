@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { effectScope, type EffectScope } from 'vue'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
+import type { ChatEvent } from '@repo/shared/src/api/general/chat/chatEvents'
 import createLiveUpdates from './createLiveUpdates'
 
 // Opens, receives and drops only when a test says so
@@ -27,8 +28,8 @@ class FakeWebSocket {
     this.onmessage?.({ data })
   }
 
-  drop() {
-    this.onclose?.({ code: 1006 })
+  drop(code = 1006) {
+    this.onclose?.({ code })
   }
 }
 
@@ -352,5 +353,159 @@ describe('createLiveUpdates', () => {
 
     expect(latestSocket().close).toHaveBeenCalledOnce()
     expect(FakeWebSocket.instances).toHaveLength(1)
+  })
+  describe('chat events', () => {
+    const chatEvent = {
+      kind: 'conversation.changed',
+      conversationId: 7,
+    } satisfies ChatEvent
+    const chatMessage = JSON.stringify({ type: 'chat', event: chatEvent })
+
+    it('should hand a chat event to the chat listeners at once and not to the topic listeners', async () => {
+      const liveUpdates = create()
+      const onTopic = vi.fn()
+      const onChat = vi.fn()
+      liveUpdates.subscribe(LiveUpdateTopic.PLAYING, onTopic)
+      liveUpdates.onChat(onChat)
+      latestSocket().open()
+
+      latestSocket().receive(chatMessage)
+      expect(onChat).toHaveBeenCalledExactlyOnceWith(chatEvent)
+      await waitForRefresh()
+
+      expect(onTopic).not.toHaveBeenCalled()
+      expect(onChat).toHaveBeenCalledOnce()
+    })
+
+    it('should no longer call an unsubscribed chat listener', () => {
+      const liveUpdates = create()
+      const onChat = vi.fn()
+      const unsubscribe = liveUpdates.onChat(onChat)
+      latestSocket().open()
+
+      unsubscribe()
+      latestSocket().receive(chatMessage)
+
+      expect(onChat).not.toHaveBeenCalled()
+    })
+
+    it('should call the other chat listeners when one throws', () => {
+      const liveUpdates = create()
+      const failing = vi.fn(() => {
+        throw new Error('broken')
+      })
+      const onChat = vi.fn()
+      vi.spyOn(console, 'error').mockImplementation(() => undefined)
+      liveUpdates.onChat(failing)
+      liveUpdates.onChat(onChat)
+      latestSocket().open()
+
+      expect(() => {
+        latestSocket().receive(chatMessage)
+      }).not.toThrow()
+
+      expect(onChat).toHaveBeenCalledOnce()
+    })
+
+    it.each([
+      '{"type":"unknown"}',
+      '{"type":"chat"}',
+      '{"type":"chat","event":"text"}',
+      '{"type":"chat","event":null}',
+      '[]',
+    ])('should ignore the message %s', async (data) => {
+      const liveUpdates = create()
+      const onChat = vi.fn()
+      const onTopic = vi.fn()
+      liveUpdates.onChat(onChat)
+      liveUpdates.subscribe(LiveUpdateTopic.PLAYING, onTopic)
+      latestSocket().open()
+
+      expect(() => {
+        latestSocket().receive(data)
+      }).not.toThrow()
+      await waitForRefresh()
+
+      expect(onChat).not.toHaveBeenCalled()
+      expect(onTopic).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('reconnect', () => {
+    it('should call the reconnect listeners on the second open, not the first', async () => {
+      const liveUpdates = create()
+      const onReconnect = vi.fn()
+      liveUpdates.onReconnect(onReconnect)
+
+      latestSocket().open()
+      expect(onReconnect).not.toHaveBeenCalled()
+      latestSocket().drop()
+      await vi.advanceTimersByTimeAsync(1000)
+      latestSocket().open()
+
+      expect(onReconnect).toHaveBeenCalledOnce()
+    })
+
+    it('should no longer call an unsubscribed reconnect listener', async () => {
+      const liveUpdates = create()
+      const onReconnect = vi.fn()
+      const unsubscribe = liveUpdates.onReconnect(onReconnect)
+      latestSocket().open()
+
+      unsubscribe()
+      latestSocket().drop()
+      await vi.advanceTimersByTimeAsync(1000)
+      latestSocket().open()
+
+      expect(onReconnect).not.toHaveBeenCalled()
+    })
+
+    it('should reconnect at once after a close with 4001', () => {
+      const liveUpdates = create()
+      const onReconnect = vi.fn()
+      liveUpdates.onReconnect(onReconnect)
+      latestSocket().open()
+
+      latestSocket().drop(4001)
+
+      expect(FakeWebSocket.instances).toHaveLength(2)
+      latestSocket().open()
+      expect(onReconnect).toHaveBeenCalledOnce()
+    })
+
+    it('should open a new socket on reconnect() and close the old one', async () => {
+      const liveUpdates = create()
+      const onReconnect = vi.fn()
+      liveUpdates.onReconnect(onReconnect)
+      latestSocket().open()
+      const oldSocket = latestSocket()
+
+      liveUpdates.reconnect()
+
+      expect(oldSocket.close).toHaveBeenCalledOnce()
+      expect(FakeWebSocket.instances).toHaveLength(2)
+      latestSocket().open()
+      expect(onReconnect).toHaveBeenCalledOnce()
+      // the close event of the old socket comes later and starts no third one
+      oldSocket.drop()
+      await vi.advanceTimersByTimeAsync(30000)
+      expect(FakeWebSocket.instances).toHaveLength(2)
+    })
+
+    it('should not count reconnect() as a dropped connection for the backoff', async () => {
+      const liveUpdates = create()
+      // two failed attempts, the third wait would be 4 seconds
+      latestSocket().drop()
+      await vi.advanceTimersByTimeAsync(1000)
+      latestSocket().drop()
+      await vi.advanceTimersByTimeAsync(2000)
+
+      liveUpdates.reconnect()
+      const attempts = FakeWebSocket.instances.length
+      latestSocket().drop()
+      await vi.advanceTimersByTimeAsync(1000)
+
+      expect(FakeWebSocket.instances).toHaveLength(attempts + 1)
+    })
   })
 })

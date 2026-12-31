@@ -6,7 +6,13 @@ vi.mock('~/utils/createLiveUpdates', () => ({ default: vi.fn() }))
 
 describe('liveUpdates plugin', () => {
   it('should provide one connection to the public api url', () => {
-    const connection = { isConnected: ref(false), subscribe: vi.fn() }
+    const connection = {
+      isConnected: ref(false),
+      subscribe: vi.fn(),
+      onChat: vi.fn(),
+      onReconnect: vi.fn(),
+      reconnect: vi.fn(),
+    }
     vi.mocked(createLiveUpdates).mockReturnValue(connection)
 
     const result = liveUpdates(useNuxtApp())
