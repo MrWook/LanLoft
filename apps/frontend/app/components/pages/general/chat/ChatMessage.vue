@@ -1,7 +1,10 @@
 <template>
   <article
     class="chat-message"
-    :class="{ 'chat-message--mentioned': isMentioned }"
+    :class="{
+      'chat-message--first': hasHeader,
+      'chat-message--mentioned': isMentioned,
+    }"
     :data-message-id="message.id"
     tabindex="0"
     data-testid="chat-message"
@@ -14,9 +17,10 @@
       <strong>{{ message.authorNickname }}</strong>
       <time
         :datetime="message.createdAt"
+        :title="$d(new Date(message.createdAt), 'dateDayTime')"
         class="text-caption text-medium-emphasis"
       >
-        {{ $d(new Date(message.createdAt), 'dateDayTime') }}
+        {{ $d(new Date(message.createdAt), 'time') }}
       </time>
     </header>
 
@@ -47,9 +51,14 @@
       data-testid="chat-message-blocked"
     >
       {{ $t('pages.chat.blockedMessage') }}
-      <VBtn size="small" variant="text" @click="isRevealed = true">
+      <button
+        type="button"
+        class="chat-message-reveal"
+        data-testid="chat-message-reveal"
+        @click="isRevealed = true"
+      >
         {{ $t('pages.chat.show') }}
-      </VBtn>
+      </button>
     </p>
 
     <template v-else>
@@ -314,6 +323,12 @@ const saveEdit = () => {
   padding: 2px 16px;
 }
 
+/* a new author starts a block of its own, its follow-ups stay tight under it */
+.chat-message--first {
+  margin-top: 12px;
+  padding-top: 6px;
+}
+
 .chat-message:hover,
 .chat-message:focus-within {
   background: rgb(var(--v-theme-surface-bright));
@@ -329,7 +344,6 @@ const saveEdit = () => {
   display: flex;
   align-items: baseline;
   gap: 8px;
-  margin-top: 12px;
 }
 
 .chat-message-header strong {
@@ -338,6 +352,22 @@ const saveEdit = () => {
 
 .chat-message-header time {
   color: rgb(var(--v-theme-dim));
+}
+
+/* a native button with its face removed, so the link sits in the line of text */
+.chat-message-reveal {
+  padding: 0;
+  margin-left: 4px;
+  border: 0;
+  background: none;
+  color: rgb(var(--v-theme-primary));
+  font: inherit;
+  cursor: pointer;
+}
+
+.chat-message-reveal:hover,
+.chat-message-reveal:focus-visible {
+  text-decoration: underline;
 }
 
 .chat-message-quote {

@@ -32,100 +32,103 @@
       </VBtn>
     </div>
 
-    <div class="chat-composer-toolbar">
-      <VBtn
-        v-for="format in FORMATS"
-        :key="format.key"
-        icon
-        size="small"
-        variant="text"
-        :aria-label="$t(`pages.chat.${format.key}`)"
-        :data-testid="`chat-format-${format.key}`"
-        @mousedown.prevent
-        @click="wrap(format.mark)"
-      >
-        <VIcon :icon="format.icon" />
-      </VBtn>
-      <VMenu v-model="isPickerOpen" :close-on-content-click="false">
-        <template #activator="{ props: activator }">
-          <VBtn
-            v-bind="activator"
-            icon
-            size="small"
-            variant="text"
-            :aria-label="$t('pages.chat.emoji')"
-            data-testid="chat-format-emoji"
-            @mousedown.prevent
-          >
-            <VIcon :icon="mdiEmoticonOutline" />
-          </VBtn>
-        </template>
-        <ChatEmojiPicker v-if="isPickerOpen" @pick="insertEmoji" />
-      </VMenu>
-    </div>
-
-    <div class="chat-composer-field">
-      <ul
-        v-if="suggestions.length"
-        class="chat-composer-suggestions"
-        role="listbox"
-        data-testid="chat-composer-suggestions"
-      >
-        <li
-          v-for="(candidate, index) in suggestions"
-          :key="candidate.id"
-          role="option"
-          :aria-selected="index === activeIndex"
+    <div class="chat-composer-box">
+      <div class="chat-composer-field">
+        <ul
+          v-if="suggestions.length"
+          class="chat-composer-suggestions"
+          role="listbox"
+          data-testid="chat-composer-suggestions"
         >
-          <button
-            type="button"
-            class="chat-composer-suggestion"
-            :class="{
-              'chat-composer-suggestion--active': index === activeIndex,
-            }"
-            @mousedown.prevent
-            @click="pick(candidate)"
+          <li
+            v-for="(candidate, index) in suggestions"
+            :key="candidate.id"
+            role="option"
+            :aria-selected="index === activeIndex"
           >
-            <ChatOnlineDot v-if="onlineIds.has(candidate.id)" />
-            {{ candidate.nickname }}
-          </button>
-        </li>
-      </ul>
+            <button
+              type="button"
+              class="chat-composer-suggestion"
+              :class="{
+                'chat-composer-suggestion--active': index === activeIndex,
+              }"
+              @mousedown.prevent
+              @click="pick(candidate)"
+            >
+              <ChatOnlineDot v-if="onlineIds.has(candidate.id)" />
+              {{ candidate.nickname }}
+            </button>
+          </li>
+        </ul>
 
-      <textarea
-        ref="input"
-        v-model="body"
-        class="chat-composer-input"
-        rows="2"
-        :aria-label="$t('pages.chat.composerLabel')"
-        :placeholder="$t('pages.chat.composerPlaceholder')"
-        data-testid="chat-composer-input"
-        @input="trackCaret"
-        @keyup="trackCaret"
-        @click="trackCaret"
-        @keydown="onKeydown"
-      />
-    </div>
+        <textarea
+          ref="input"
+          v-model="body"
+          class="chat-composer-input"
+          rows="1"
+          :aria-label="$t('pages.chat.composerLabel')"
+          :placeholder="$t('pages.chat.composerPlaceholder')"
+          data-testid="chat-composer-input"
+          @input="trackCaret"
+          @keyup="trackCaret"
+          @click="trackCaret"
+          @keydown="onKeydown"
+        />
+      </div>
 
-    <div class="chat-composer-footer">
-      <span
-        class="text-caption"
-        :class="remaining < 0 ? 'text-error' : 'text-medium-emphasis'"
-        :aria-label="$t('pages.chat.remaining', { count: remaining })"
-        data-testid="chat-composer-counter"
-      >
-        {{ remaining }}
-      </span>
-      <VBtn
-        type="submit"
-        color="primary"
-        :disabled="!canSend"
-        :loading="isSending"
-        :prepend-icon="mdiSend"
-        data-testid="chat-composer-send"
-      >
-        {{ $t('pages.chat.send') }}
-      </VBtn>
+      <div class="chat-composer-bar">
+        <VBtn
+          v-for="format in FORMATS"
+          :key="format.key"
+          icon
+          size="small"
+          variant="text"
+          :aria-label="$t(`pages.chat.${format.key}`)"
+          :data-testid="`chat-format-${format.key}`"
+          @mousedown.prevent
+          @click="wrap(format.mark)"
+        >
+          <VIcon :icon="format.icon" />
+        </VBtn>
+        <VMenu v-model="isPickerOpen" :close-on-content-click="false">
+          <template #activator="{ props: activator }">
+            <VBtn
+              v-bind="activator"
+              icon
+              size="small"
+              variant="text"
+              :aria-label="$t('pages.chat.emoji')"
+              data-testid="chat-format-emoji"
+              @mousedown.prevent
+            >
+              <VIcon :icon="mdiEmoticonOutline" />
+            </VBtn>
+          </template>
+          <ChatEmojiPicker v-if="isPickerOpen" @pick="insertEmoji" />
+        </VMenu>
+        <span
+          v-if="remaining < COUNTER_THRESHOLD"
+          class="chat-composer-counter text-caption"
+          :class="{ 'text-error': remaining < 0 }"
+          :aria-label="$t('pages.chat.remaining', { count: remaining })"
+          data-testid="chat-composer-counter"
+        >
+          {{ remaining }}
+        </span>
+        <VBtn
+          type="submit"
+          color="primary"
+          size="small"
+          variant="flat"
+          class="chat-composer-send"
+          :disabled="!canSend"
+          :loading="isSending"
+          :prepend-icon="mdiSend"
+          data-testid="chat-composer-send"
+        >
+          {{ $t('pages.chat.send') }}
+        </VBtn>
+      </div>
     </div>
   </form>
 </template>
@@ -150,6 +153,10 @@ import ChatEmojiPicker from '~/components/pages/general/chat/ChatEmojiPicker.vue
 import ChatOnlineDot from '~/components/pages/general/chat/ChatOnlineDot.vue'
 
 const MAX_SUGGESTIONS = 6
+// The counter shows only this close to the limit, as a full field is rare and the number is noise until then
+const COUNTER_THRESHOLD = 200
+// The field grows with its text up to this height, then scrolls
+const INPUT_MAX_HEIGHT = 200
 // The text typed after an @ that no whitespace has ended yet, before the caret
 const MENTION_PATTERN = /(^|\s)@([^\s@]*)$/
 
@@ -201,6 +208,22 @@ watch(
     caret.value = body.value.length
   },
 )
+
+// The textarea grows with its lines, as a fixed height either wastes room or hides a long text
+const fitInput = async () => {
+  await nextTick()
+  const field = input.value
+  if (!field) {
+    return
+  }
+  field.style.height = 'auto'
+  field.style.height = `${Math.min(field.scrollHeight, INPUT_MAX_HEIGHT)}px`
+}
+watch(body, () => {
+  fitInput().catch((error: unknown) => {
+    console.error(error)
+  })
+})
 
 const remaining = computed(() => CHAT_BODY_MAX_LENGTH - body.value.length)
 const canSend = computed(() => body.value.trim() !== '' && remaining.value >= 0)
@@ -354,8 +377,7 @@ const onKeydown = (event: KeyboardEvent) => {
   flex: none;
   flex-direction: column;
   gap: 6px;
-  padding: 8px 12px 12px;
-  border-top: var(--arena-seam);
+  padding: 8px 16px 16px;
 }
 
 .chat-composer-reply {
@@ -376,19 +398,20 @@ const onKeydown = (event: KeyboardEvent) => {
   white-space: nowrap;
 }
 
-.chat-composer-toolbar,
-.chat-composer-footer {
-  display: flex;
-  align-items: center;
-  gap: 4px;
+/* the field and its tools are one surface, lit as a whole while the field has the focus */
+.chat-composer-box {
+  border: var(--arena-seam);
+  border-radius: var(--arena-radius);
+  background: rgb(var(--v-theme-background));
 }
 
-.chat-composer-toolbar {
-  color: rgb(var(--v-theme-dim));
+.chat-composer-box:hover {
+  border-color: rgb(var(--v-theme-dim));
 }
 
-.chat-composer-footer {
-  justify-content: space-between;
+.chat-composer-box:focus-within {
+  border-color: rgb(var(--v-theme-primary));
+  outline: 1px solid rgb(var(--v-theme-primary));
 }
 
 .chat-composer-field {
@@ -398,23 +421,35 @@ const onKeydown = (event: KeyboardEvent) => {
 .chat-composer-input {
   display: block;
   width: 100%;
-  padding: 10px 12px;
-  border: var(--arena-seam);
-  border-radius: var(--arena-radius);
-  background: rgb(var(--v-theme-background));
+  min-height: 44px;
+  padding: 12px 12px 4px;
+  border: 0;
+  background: none;
   color: inherit;
   font: inherit;
-  resize: vertical;
+  outline: none;
+  resize: none;
 }
 
-.chat-composer-input:hover {
-  border-color: rgb(var(--v-theme-dim));
+.chat-composer-bar {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 6px 6px;
+  color: rgb(var(--v-theme-dim));
 }
 
-.chat-composer-input:focus-visible {
-  border-color: rgb(var(--v-theme-primary));
-  outline: 1px solid rgb(var(--v-theme-primary));
-  outline-offset: 0;
+.chat-composer-counter {
+  margin-left: auto;
+  padding-inline: 8px;
+}
+
+.chat-composer-send {
+  margin-left: auto;
+}
+
+.chat-composer-counter + .chat-composer-send {
+  margin-left: 0;
 }
 
 .chat-composer-suggestions {

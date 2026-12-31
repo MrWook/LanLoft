@@ -94,4 +94,23 @@ describe('ChatSidebar', () => {
 
     expect(screen.queryByTestId('chat-online-dot')).not.toBeInTheDocument()
   })
+
+  it('says so below each empty section of chat groups and direct messages', () => {
+    renderSidebar([conversation()])
+
+    expect(
+      screen.getByTestId(`chat-empty-${ChatConversationKind.GROUP}`),
+    ).toHaveTextContent('pages.chat.noGroups')
+    expect(
+      screen.getByTestId(`chat-empty-${ChatConversationKind.DIRECT}`),
+    ).toHaveTextContent('pages.chat.noDirect')
+    expect(screen.queryByText('pages.chat.noConversations')).toBeNull()
+  })
+
+  it('says it once without any conversation', () => {
+    renderSidebar([])
+
+    expect(screen.getByText('pages.chat.noConversations')).toBeVisible()
+    expect(screen.queryByText('pages.chat.noGroups')).toBeNull()
+  })
 })

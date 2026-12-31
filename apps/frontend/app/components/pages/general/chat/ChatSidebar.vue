@@ -53,6 +53,18 @@
           </button>
         </li>
       </ul>
+      <!-- with no conversation at all, the line below the sections says it once for all of them -->
+      <p
+        v-if="
+          section.empty &&
+          section.items.length === 0 &&
+          conversations.length > 0
+        "
+        class="chat-sidebar-empty"
+        :data-testid="`chat-empty-${section.kind}`"
+      >
+        {{ $t(section.empty) }}
+      </p>
     </section>
     <p v-if="conversations.length === 0" class="chat-sidebar-empty">
       {{ $t('pages.chat.noConversations') }}
@@ -94,6 +106,7 @@ const sections = computed(() => [
     title: 'pages.chat.sectionRooms',
     addLabel: '',
     add: null,
+    empty: null,
     items: props.conversations.filter(
       ({ kind }) => kind === ChatConversationKind.ROOM,
     ),
@@ -103,6 +116,7 @@ const sections = computed(() => [
     title: 'pages.chat.sectionGroups',
     addLabel: 'pages.chat.newGroup',
     add: 'group' as const,
+    empty: 'pages.chat.noGroups',
     items: props.conversations.filter(
       ({ kind }) => kind === ChatConversationKind.GROUP,
     ),
@@ -112,6 +126,7 @@ const sections = computed(() => [
     title: 'pages.chat.sectionDirect',
     addLabel: 'pages.chat.newDirect',
     add: 'direct' as const,
+    empty: 'pages.chat.noDirect',
     items: props.conversations.filter(
       ({ kind }) => kind === ChatConversationKind.DIRECT,
     ),
@@ -190,14 +205,10 @@ const unreadText = (count: number) =>
   background: rgb(var(--v-theme-surface-bright));
 }
 
-/* the open conversation is lit like the active menu entry: amber text and a lamp at the right edge */
+/* the open conversation is lit by its amber text and a faint tint, the badges keep the right edge */
 .chat-sidebar-row--open,
 .chat-sidebar-row--open:hover {
-  padding-right: 32px;
-  background:
-    linear-gradient(rgb(var(--v-theme-primary)), rgb(var(--v-theme-primary)))
-      no-repeat right 16px center / 6px 6px,
-    rgba(var(--v-theme-primary), 0.08);
+  background: rgba(var(--v-theme-primary), 0.08);
   color: rgb(var(--v-theme-primary));
 }
 

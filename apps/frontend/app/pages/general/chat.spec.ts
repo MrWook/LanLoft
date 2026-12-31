@@ -135,4 +135,67 @@ describe('chat page', () => {
       expect(screen.getByTestId('chat-leave-group')).toBeVisible()
     },
   )
+
+  it('shows no subtitle above a chat room', async () => {
+    useRoute().query.c = '7'
+
+    await renderAsyncComponent(ChatPage)
+
+    expect(screen.queryByTestId('chat-conversation-subtitle')).toBeNull()
+  })
+
+  it('counts the members of a chat group below its name', async () => {
+    vi.mocked(useChat).mockReturnValue({
+      ...vi.mocked(useChat)(),
+      conversations: ref([
+        {
+          ...room,
+          id: 8,
+          kind: ChatConversationKind.GROUP,
+          name: 'Crew',
+          ownerId: 1,
+          memberIds: [1, 3, 4],
+        },
+      ]),
+    })
+    useRoute().query.c = '8'
+
+    await renderAsyncComponent(ChatPage)
+
+    expect(screen.getByTestId('chat-conversation-subtitle')).toHaveTextContent(
+      'pages.chat.memberCount',
+    )
+  })
+
+  it.each([
+    ['online', new Set([3]), 'pages.chat.online'],
+    ['away', new Set<number>(), null],
+  ])(
+    'says below a direct message whether the partner is %s',
+    async (_state, onlineIds, subtitle) => {
+      vi.mocked(useChat).mockReturnValue({
+        ...vi.mocked(useChat)(),
+        conversations: ref([
+          {
+            ...room,
+            id: 9,
+            kind: ChatConversationKind.DIRECT,
+            name: null,
+            partnerId: 3,
+            memberIds: [1, 3],
+          },
+        ]),
+        onlineIds: ref(onlineIds),
+      })
+      useRoute().query.c = '9'
+
+      await renderAsyncComponent(ChatPage)
+
+      expect(
+        screen
+          .queryByTestId('chat-conversation-subtitle')
+          ?.textContent.trim() ?? null,
+      ).toBe(subtitle)
+    },
+  )
 })

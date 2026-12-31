@@ -33,6 +33,10 @@ export default defineI18nConfig(() => {
           month: 'numeric',
           day: 'numeric',
         },
+        time: {
+          hour: 'numeric',
+          minute: 'numeric',
+        },
         dateDayTime: {
           year: 'numeric',
           month: 'numeric',
@@ -57,6 +61,10 @@ export default defineI18nConfig(() => {
           year: 'numeric',
           month: 'numeric',
           day: 'numeric',
+        },
+        time: {
+          hour: 'numeric',
+          minute: 'numeric',
         },
         dateDayTime: {
           year: 'numeric',

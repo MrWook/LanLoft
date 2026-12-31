@@ -235,14 +235,37 @@ describe('ChatComposer', () => {
     ])
   })
 
-  it('counts down to 4000 characters', async () => {
+  it('shows no counter while plenty of characters are left', async () => {
     const user = userEvent.setup()
     renderComposer()
 
     await user.type(screen.getByTestId('chat-composer-input'), 'abc')
 
-    expect(screen.getByTestId('chat-composer-counter')).toHaveTextContent(
-      '3997',
-    )
+    expect(screen.queryByTestId('chat-composer-counter')).toBeNull()
+  })
+
+  it('counts down the last 200 characters', async () => {
+    const user = userEvent.setup()
+    renderComposer()
+
+    await user.click(screen.getByTestId('chat-composer-input'))
+    await user.paste('a'.repeat(3850))
+
+    const counter = screen.getByTestId('chat-composer-counter')
+    expect(counter).toHaveTextContent('150')
+    expect(counter).not.toHaveClass('text-error')
+  })
+
+  it('marks the counter red past the limit and refuses to send', async () => {
+    const user = userEvent.setup()
+    renderComposer()
+
+    await user.click(screen.getByTestId('chat-composer-input'))
+    await user.paste('a'.repeat(4010))
+
+    const counter = screen.getByTestId('chat-composer-counter')
+    expect(counter).toHaveTextContent('-10')
+    expect(counter).toHaveClass('text-error')
+    expect(screen.getByTestId('chat-composer-send')).toBeDisabled()
   })
 })

@@ -34,8 +34,23 @@
       >
         <template v-if="openConversation">
           <header class="chat-conversation-header">
-            <ChatOnlineDot v-if="isPartnerOnline" />
-            <h2 class="chat-conversation-title">{{ openName }}</h2>
+            <VIcon
+              v-if="isRoom"
+              :icon="mdiPound"
+              size="small"
+              class="chat-conversation-icon"
+            />
+            <ChatOnlineDot v-else-if="isPartnerOnline" />
+            <div class="chat-conversation-heading">
+              <h2 class="chat-conversation-title">{{ openName }}</h2>
+              <p
+                v-if="openSubtitle"
+                class="chat-conversation-subtitle text-caption"
+                data-testid="chat-conversation-subtitle"
+              >
+                {{ openSubtitle }}
+              </p>
+            </div>
             <template v-if="isEditableGroup">
               <VBtn
                 v-if="isEditableByViewer"
@@ -141,7 +156,7 @@
 </template>
 
 <script lang="ts" setup>
-import { mdiArrowLeft, mdiExitToApp, mdiPencil } from '@mdi/js'
+import { mdiArrowLeft, mdiExitToApp, mdiPencil, mdiPound } from '@mdi/js'
 import { useDisplay } from 'vuetify'
 import {
   ChatConversationKind,
@@ -291,6 +306,15 @@ const isPartnerOnline = computed(() => {
   )
 })
 
+// A chat group names how many are in it, a direct message whether the partner is there; a chat room is everyone's
+const openSubtitle = computed(() => {
+  const conversation = openConversation.value
+  if (conversation?.kind === ChatConversationKind.GROUP) {
+    return $i18n.t('pages.chat.memberCount', conversation.memberIds.length)
+  }
+  return isPartnerOnline.value ? $i18n.t('pages.chat.online') : ''
+})
+
 // Only a chat group is edited or left by hand, a chat room belongs to the admin and a feature's group to the feature
 const isEditableGroup = computed(
   () =>
@@ -425,21 +449,33 @@ const onConfirmLeave = async (group: ChatConversation) => {
   flex: none;
   align-items: center;
   gap: 8px;
-  min-height: 56px;
-  padding: 8px 8px 8px 16px;
+  min-height: 48px;
+  padding: 4px 8px 4px 16px;
   border-bottom: var(--arena-seam);
 }
 
-.chat-conversation-title {
+.chat-conversation-icon {
+  color: rgb(var(--v-theme-dim));
+}
+
+.chat-conversation-heading {
   flex: 1;
   min-width: 0;
+}
+
+.chat-conversation-title {
   overflow: hidden;
-  font-size: 1.1875rem;
+  font-size: 1.0625rem;
   font-weight: 600;
   letter-spacing: 0.02em;
   line-height: 1.3;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.chat-conversation-subtitle {
+  color: rgb(var(--v-theme-dim));
+  line-height: 1.2;
 }
 
 .chat-conversation-note {

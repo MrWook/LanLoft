@@ -7,6 +7,7 @@
     data-testid="chat-message-list"
   >
     <div ref="top" class="chat-sentinel" aria-hidden="true" />
+    <div class="chat-message-list-spacer" />
     <p v-if="isLoadingOlder" class="text-center text-medium-emphasis">
       {{ $t('pages.chat.loadingOlder') }}
     </p>
@@ -17,34 +18,45 @@
     >
       {{ $t('pages.chat.noMessages') }}
     </p>
-    <ChatMessage
-      v-for="(message, index) in messages"
-      :key="message.id"
-      :message="message"
-      :previous="previousOf(index)"
-      :viewer-id="viewerId"
-      :is-blocked="blockedIds.has(message.authorId)"
-      :can-write="canWrite"
-      :can-moderate="canModerate"
-      :can-block="canBlock"
-      :is-room="isRoom"
-      :nickname-of="nicknameOf"
-      @react="(emoji) => emit('react', message.id, emoji)"
-      @reply="(entry) => emit('reply', entry)"
-      @edit="(id, body) => emit('edit', id, body)"
-      @remove="(entry) => emit('remove', entry)"
-      @block="(userId) => emit('block', userId)"
-      @jump="(id) => emit('jump', id)"
-    />
+    <template v-for="(message, index) in messages" :key="message.id">
+      <div
+        v-if="isNewDay(index)"
+        class="chat-day-divider text-caption"
+        role="separator"
+        data-testid="chat-day-divider"
+      >
+        <span>{{ dayLabel(message.createdAt) }}</span>
+      </div>
+      <ChatMessage
+        :message="message"
+        :previous="isNewDay(index) ? undefined : previousOf(index)"
+        :viewer-id="viewerId"
+        :is-blocked="blockedIds.has(message.authorId)"
+        :can-write="canWrite"
+        :can-moderate="canModerate"
+        :can-block="canBlock"
+        :is-room="isRoom"
+        :nickname-of="nicknameOf"
+        @react="(emoji) => emit('react', message.id, emoji)"
+        @reply="(entry) => emit('reply', entry)"
+        @edit="(id, body) => emit('edit', id, body)"
+        @remove="(entry) => emit('remove', entry)"
+        @block="(userId) => emit('block', userId)"
+        @jump="(id) => emit('jump', id)"
+      />
+    </template>
     <div ref="bottom" class="chat-sentinel" aria-hidden="true" />
   </div>
 </template>
 
 <script lang="ts" setup>
 import { useIntersectionObserver } from '@vueuse/core'
+import { format, subDays } from 'date-fns'
 import { nextTick, onMounted, watch } from 'vue'
 import type { ChatMessage as ChatMessageEntry } from '@repo/shared/src/api/general/chat/chat.schema'
 import ChatMessage from '~/components/pages/general/chat/ChatMessage.vue'
+import useTimeZone from '~/composables/useTimeZone'
+import pollInterval from '~/utils/pollInterval'
 
 interface Props {
   conversationId: number
@@ -73,6 +85,7 @@ interface Emits {
 }
 
 const emit = defineEmits<Emits>()
+const $i18n = useI18n()
 
 const scroller = ref<HTMLElement | null>(null)
 const top = ref<HTMLElement | null>(null)
@@ -191,6 +204,39 @@ onMounted(() => {
 const previousOf = (index: number) =>
   index === 0 ? undefined : props.messages.at(index - 1)
 
+const { inTimeZone } = useTimeZone()
+const dayKey = (date: Date) =>
+  format(date, 'yyyy-MM-dd', { in: inTimeZone.value })
+
+// The divider says today and yesterday in words, so the clock moves them on at midnight
+const now = useNow({
+  scheduler: (callback) => useIntervalFn(callback, pollInterval),
+})
+const todayKey = computed(() => dayKey(now.value))
+const yesterdayKey = computed(() =>
+  dayKey(subDays(now.value, 1, { in: inTimeZone.value })),
+)
+
+const dayKeys = computed(() =>
+  props.messages.map((message) => dayKey(new Date(message.createdAt))),
+)
+
+// The first loaded message gets a divider too, as the reader can't tell which day the page of older messages ends on
+const isNewDay = (index: number) =>
+  index === 0 || dayKeys.value.at(index) !== dayKeys.value.at(index - 1)
+
+const dayLabel = (createdAt: string) => {
+  const date = new Date(createdAt)
+  const key = dayKey(date)
+  if (key === todayKey.value) {
+    return $i18n.t('pages.chat.today')
+  }
+  if (key === yesterdayKey.value) {
+    return $i18n.t('pages.chat.yesterday')
+  }
+  return $i18n.d(date, 'dayHeading')
+}
+
 const scrollToMessage = async (id: number) => {
   await nextTick()
   const target = scroller.value?.querySelector(`[data-message-id="${id}"]`)
@@ -204,11 +250,37 @@ defineExpose({ scrollToMessage })
 </script>
 
 <style scoped>
+/* a column, so a short conversation sits at the bottom next to the composer */
 .chat-message-list {
+  display: flex;
   flex: 1;
+  flex-direction: column;
   min-height: 0;
   overflow-y: auto;
   padding: 4px 0 12px;
+}
+
+.chat-message-list > * {
+  flex-shrink: 0;
+}
+
+.chat-message-list-spacer {
+  flex-grow: 1;
+}
+
+.chat-day-divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 16px 16px 0;
+  color: rgb(var(--v-theme-dim));
+}
+
+.chat-day-divider::before,
+.chat-day-divider::after {
+  flex: 1;
+  border-top: var(--arena-seam);
+  content: '';
 }
 
 .chat-sentinel {

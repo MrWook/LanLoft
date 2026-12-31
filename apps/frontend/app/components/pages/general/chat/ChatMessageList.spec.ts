@@ -1,16 +1,20 @@
 // @vitest-environment jsdom
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { screen } from '@testing-library/vue'
 import type { ChatMessage as ChatMessageEntry } from '@repo/shared/src/api/general/chat/chat.schema'
 import renderComponent from '~~/tests/utils/renderComponent'
 import ChatMessageList from './ChatMessageList.vue'
 
-const message = (id: number): ChatMessageEntry => ({
+const message = (
+  id: number,
+  createdAt = '2026-12-22T10:00:00.000Z',
+): ChatMessageEntry => ({
   id,
   conversationId: 1,
   authorId: 5,
   authorNickname: 'Anna',
   body: `message ${String(id)}`,
-  createdAt: '2026-12-22T10:00:00.000Z',
+  createdAt,
   editedAt: null,
   deletedAt: null,
   replyTo: null,
@@ -68,5 +72,33 @@ describe('ChatMessageList', () => {
 
     expect(atBottomEvents(view).length).toBeGreaterThan(before)
     expect(atBottomEvents(view).at(-1)).toEqual([true])
+  })
+
+  describe('day dividers', () => {
+    afterEach(() => {
+      vi.useRealTimers()
+    })
+
+    // the party's zone is Berlin, so 23:30 UTC of the 22nd is already the 23rd there
+    it('names today, yesterday and an older day once each', () => {
+      vi.useFakeTimers({ toFake: ['Date'] })
+      vi.setSystemTime(new Date('2026-12-23T12:00:00.000Z'))
+      renderList([
+        message(1, '2026-12-20T10:00:00.000Z'),
+        message(2, '2026-12-20T11:00:00.000Z'),
+        message(3, '2026-12-22T10:00:00.000Z'),
+        message(4, '2026-12-22T23:30:00.000Z'),
+      ])
+
+      expect(
+        screen
+          .getAllByTestId('chat-day-divider')
+          .map(({ textContent }) => textContent.trim()),
+      ).toEqual([
+        'dayHeading 2026-12-20T10:00:00.000Z',
+        'pages.chat.yesterday',
+        'pages.chat.today',
+      ])
+    })
   })
 })
