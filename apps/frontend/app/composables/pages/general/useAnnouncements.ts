@@ -9,6 +9,7 @@ import type {
   CreateAnnouncementPayloadSchema,
 } from '@repo/shared/src/api/general/announcements/createAnnouncement.schema'
 import type { RemoveAnnouncementPayloadSchema } from '@repo/shared/src/api/general/announcements/removeAnnouncement.schema'
+import type { EndTakeoverPayloadSchema } from '@repo/shared/src/api/admin/announcements/endTakeover.schema'
 import type { ListAdminAnnouncementsPayloadSchema } from '@repo/shared/src/api/admin/announcements/listAdminAnnouncements.schema'
 import type {
   AnnouncementTargetOptionsPayloadSchema,
@@ -83,6 +84,14 @@ export default function useAnnouncements() {
     })
   }
 
+  // the big screen goes back to its rotation at once; true when it worked
+  const apiEndTakeover = async (id: number) => {
+    return await useApiCall<EndTakeoverPayloadSchema>(
+      `/admin/announcements/${id}/end-takeover`,
+      { method: 'post' },
+    )
+  }
+
   const apiDelete = async (id: number) => {
     return await useApiCall<RemoveAnnouncementPayloadSchema>(
       `${apiBasePath}/${id}`,
@@ -121,6 +130,7 @@ export default function useAnnouncements() {
     apiScheduledSend,
     apiTargets,
     apiCreate,
+    apiEndTakeover,
     apiDelete,
     isAllowedToList,
     isAllowedToAdd,

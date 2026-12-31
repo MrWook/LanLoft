@@ -88,6 +88,34 @@
             {{ $t('pages.announcements.dialog.recipientsHint') }}
           </div>
         </VCol>
+        <VCol cols="12" md="6">
+          <!-- the big screen shows one announcement to everyone, so a targeted one cannot take it over -->
+          <VSwitch
+            v-model="isTakeover"
+            name="takeover"
+            :label="$t('pages.announcements.dialog.takeover')"
+            :disabled="hasTargets"
+            :hint="
+              $t(
+                hasTargets
+                  ? 'pages.announcements.dialog.takeoverTargeted'
+                  : 'pages.announcements.dialog.takeoverHint',
+              )
+            "
+            persistent-hint
+            color="primary"
+            data-testid="announcement-takeover"
+          />
+        </VCol>
+        <VCol cols="12" md="6">
+          <VSelect
+            v-model="takeoverSeconds"
+            name="takeoverSeconds"
+            :items="takeoverOptions"
+            :label="$t('pages.announcements.dialog.takeoverDuration')"
+            :disabled="!isTakeover || hasTargets"
+          />
+        </VCol>
         <VCol cols="12">
           <VTextField
             ref="sendAtField"
@@ -174,6 +202,9 @@ const permissionGroupIds = ref<number[]>([])
 const seatingPlanIds = ref<number[]>([])
 // the local time of the field, e.g. "2026-12-01T20:30", empty means now
 const sendAt = ref('')
+// off by default, as a takeover pushes everything else off the big screen
+const isTakeover = ref(false)
+const takeoverSeconds = ref(60)
 const sendAtField = ref<{ $el: HTMLElement } | null>(null)
 
 const { timeZone, inTimeZone } = useTimeZone()
@@ -186,6 +217,8 @@ const isTargetsGone = computed(() => {
 
 const reset = () => {
   message.value = ''
+  isTakeover.value = false
+  takeoverSeconds.value = 60
   userIds.value = []
   tournamentIds.value = []
   permissionGroupIds.value = []
@@ -212,6 +245,8 @@ watch(
       tournamentIds.value = idsOf(AnnouncementTargetKind.TOURNAMENT)
       permissionGroupIds.value = idsOf(AnnouncementTargetKind.PERMISSION_GROUP)
       seatingPlanIds.value = idsOf(AnnouncementTargetKind.SEATING_PLAN)
+      isTakeover.value = props.data.takeoverSeconds !== null
+      takeoverSeconds.value = props.data.takeoverSeconds ?? 60
       sendAt.value = format(new Date(props.data.sendAt), "yyyy-MM-dd'T'HH:mm", {
         in: inTimeZone.value,
       })
@@ -326,6 +361,36 @@ const toTargets = () => {
   ]
 }
 
+const hasTargets = computed(
+  () => userIds.value.length > 0 || toTargets().length > 0,
+)
+// a targeted announcement cannot take over, so picking a recipient after the switch turns it off
+watch(hasTargets, (isTargeted) => {
+  if (isTargeted) {
+    isTakeover.value = false
+  }
+})
+
+// the durations the dialog offers, all within what the server takes (30 to 600)
+const TAKEOVER_DURATIONS = [30, 60, 120, 300, 600]
+const takeoverOptions = computed(() =>
+  TAKEOVER_DURATIONS.map((seconds) => ({
+    title:
+      seconds < 60
+        ? $i18n.t(
+            'pages.announcements.dialog.takeoverSeconds',
+            { n: seconds },
+            seconds,
+          )
+        : $i18n.t(
+            'pages.announcements.dialog.takeoverMinutes',
+            { n: seconds / 60 },
+            seconds / 60,
+          ),
+    value: seconds,
+  })),
+)
+
 // The button says what a save does, as empty pickers mean everyone and an empty or past time means now. An edit keeps
 // "Edit", since it stays pending.
 const primaryText = computed(() => {
@@ -344,6 +409,11 @@ const primaryText = computed(() => {
   return $i18n.t('pages.announcements.dialog.sendNow')
 })
 
+const takeoverField = () =>
+  isTakeover.value && !hasTargets.value
+    ? { takeoverSeconds: takeoverSeconds.value }
+    : {}
+
 const onSave = async () => {
   const targets = toTargets()
   const sendAtIso = toSendAt()
@@ -352,6 +422,7 @@ const onSave = async () => {
     message: message.value,
     ...(userIds.value.length ? { userIds: userIds.value } : {}),
     ...(targets.length ? { targets } : {}),
+    ...takeoverField(),
     ...(sendAtIso ? { sendAt: sendAtIso } : {}),
   })
   // an immediate one whose targets resolved to nobody answers without ids and counts as sent
@@ -372,6 +443,7 @@ const onEdit = async () => {
     message: message.value,
     ...(userIds.value.length ? { userIds: userIds.value } : {}),
     ...(targets.length ? { targets } : {}),
+    ...takeoverField(),
     sendAt: sendAtIso,
   })
   if (response) {

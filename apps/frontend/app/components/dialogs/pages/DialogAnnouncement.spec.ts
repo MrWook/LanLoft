@@ -77,6 +77,10 @@ const getRecipientsField = () => {
   })
 }
 
+const getTakeoverSwitch = () => {
+  return screen.getByLabelText('pages.announcements.dialog.takeover')
+}
+
 const pickRecipient = async (username: string) => {
   await userEvent.click(getRecipientsField())
   await userEvent.click(await screen.findByRole('option', { name: username }))
@@ -149,6 +153,52 @@ describe('DialogAnnouncement', () => {
       expect(getMessageField()).not.toBeVisible()
     })
     expect(getMessageField()).toHaveValue('')
+  })
+
+  describe('takeover', () => {
+    it('sends the duration of a takeover', async () => {
+      apiCreate.mockResolvedValue({ id: 9 })
+      renderComponent(DialogAnnouncement, { props: { modelValue: true } })
+      await screen.findByText('pages.announcements.dialog.header')
+
+      await userEvent.type(getMessageField(), 'Pizza ist da')
+      await userEvent.click(getTakeoverSwitch())
+      await userEvent.click(
+        screen.getByRole('button', {
+          name: 'pages.announcements.dialog.sendToEveryoneNow',
+        }),
+      )
+
+      expect(apiCreate).toHaveBeenCalledExactlyOnceWith({
+        message: 'Pizza ist da',
+        takeoverSeconds: 60,
+      })
+    })
+
+    it('disables the takeover with targets', async () => {
+      isAllowedToListUsers.value = true
+      apiCreate.mockResolvedValue({ id: 9 })
+      renderComponent(DialogAnnouncement, { props: { modelValue: true } })
+      await screen.findByText('pages.announcements.dialog.header')
+      const takeover = getTakeoverSwitch()
+      await userEvent.click(takeover)
+      expect(takeover).toBeChecked()
+
+      await userEvent.type(getMessageField(), 'Deine Pizza ist fertig')
+      await pickRecipient('gordon')
+
+      expect(takeover).toBeDisabled()
+      expect(takeover).not.toBeChecked()
+      await userEvent.click(
+        screen.getByRole('button', {
+          name: 'pages.announcements.dialog.sendNow',
+        }),
+      )
+      expect(apiCreate).toHaveBeenCalledExactlyOnceWith({
+        message: 'Deine Pizza ist fertig',
+        userIds: [3],
+      })
+    })
   })
 
   it('should not send an empty message', async () => {
@@ -446,6 +496,7 @@ describe('DialogAnnouncement', () => {
       // 20:30 in Berlin
       sendAt: '2026-12-01T19:30:00.000Z',
       createdBy: 'anna',
+      takeoverSeconds: null,
       isTargeted: true,
       targets: [
         { kind: AnnouncementTargetKind.SEATING_PLAN, id: 8, name: 'Main hall' },

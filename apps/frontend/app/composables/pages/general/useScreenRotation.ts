@@ -1,3 +1,4 @@
+import { onScopeDispose } from 'vue'
 import {
   SCREEN_INTERVAL_MAX,
   SCREEN_INTERVAL_MIN,
@@ -70,8 +71,14 @@ export const useScreenRotation = (
     advance,
     () => intervalSeconds.value * 1000,
   )
+  // While a panel is held, nothing moves on: neither the interval, nor a change of the settings or the data
+  const isHeld = ref(false)
+  let releaseTimer: ReturnType<typeof setTimeout> | undefined
   // a step the data or the settings forced starts the interval over, so the new panel stays its whole time
   const advanceNow = () => {
+    if (isHeld.value) {
+      return
+    }
     advance()
     pause()
     resume()
@@ -103,6 +110,9 @@ export const useScreenRotation = (
 
   // news of a panel (a new announcement) shows it at once for its whole time, if it is in the list and has content
   const show = (panel: ScreenPanel) => {
+    if (isHeld.value) {
+      return
+    }
     const index = panels.value.indexOf(panel)
     if (index === -1 || isEmpty(panel)) {
       return
@@ -111,5 +121,48 @@ export const useScreenRotation = (
     advanceNow()
   }
 
-  return { current: readonly(current), show }
+  const clearReleaseTimer = () => {
+    clearTimeout(releaseTimer)
+    releaseTimer = undefined
+  }
+
+  // Ends a hold and goes on with the panel after the held one, so the rotation does not start over from the first one. Does nothing without a hold.
+  const release = () => {
+    clearReleaseTimer()
+    if (!isHeld.value) {
+      return
+    }
+    isHeld.value = false
+    advanceNow()
+  }
+
+  // Holds the panel until the time, whatever the list and the emptiness say (a takeover may name a panel the party left
+  // out). A second hold replaces the first, its time wins.
+  const hold = (panel: ScreenPanel, until: Date) => {
+    clearReleaseTimer()
+    if (!isHeld.value) {
+      pause()
+    }
+    isHeld.value = true
+    current.value = panel
+    // the rotation goes on after the held panel, if the list has it
+    const index = panels.value.indexOf(panel)
+    if (index !== -1) {
+      position = index
+    }
+    releaseTimer = setTimeout(
+      release,
+      Math.max(0, until.getTime() - Date.now()),
+    )
+  }
+
+  onScopeDispose(clearReleaseTimer)
+
+  return {
+    current: readonly(current),
+    isHeld: readonly(isHeld),
+    show,
+    hold,
+    release,
+  }
 }

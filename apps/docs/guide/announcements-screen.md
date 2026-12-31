@@ -11,9 +11,15 @@ a page for a TV or projector in the hall that shows what is going on.
 2. Type the message.
 3. Pick the **Recipients**. Leave all recipient fields empty to reach everyone. You can also pick the players of a
    tournament, a permission group (e.g. all `orga` members) or everyone seated in a seating plan.
-4. Pick a **Send time**, or leave it empty to send it now.
-5. Send. The button says what happens: **Send to everyone now**, **Send now** to the picked recipients, or **Schedule
+4. Switch on **Take over the big screen** to fill the whole big screen with the message, and pick how long: 30
+   seconds, 1, 2, 5 or 10 minutes. It only works for an announcement to everyone, so the switch is off and disabled as
+   soon as you pick recipients.
+5. Pick a **Send time**, or leave it empty to send it now.
+6. Send. The button says what happens: **Send to everyone now**, **Send now** to the picked recipients, or **Schedule
    for** the picked time.
+
+A takeover that is running shows its end time in the list. Click **End takeover** on its row to give the screen back
+before the time is up.
 
 A sent announcement lists its first five recipients and counts the rest; hover the cell for all of them.
 
@@ -66,6 +72,15 @@ the other.
 The screen fits itself to any display, a 16:9 TV as well as a 4:3 or portrait one. A long panel shows the first entries
 and a "+n more" line. The poll panel names the address where attendees vote. When the screen loses its connection to
 LanLoft, it keeps showing the last content and marks it with "Offline since" and the time in the top corner.
+
+### Takeover and sound
+
+While a takeover runs, the big screen shows only the message, large, on the theme colour, with a bar at the bottom that
+runs down to its end. Then the screen carries on with the next panel. A screen that is opened or reloaded in the middle
+of a takeover shows it for the time that is left. A newer takeover replaces the running one.
+
+A takeover plays a short chime. Browsers only allow sound after a click on the page, so click once anywhere on the big
+screen after you open it. Until then a note in the corner says "Click to enable sound".
 
 ::: warning The screen goes dark
 Over plain `http://` the browser cannot keep the display awake. Turn off the display's sleep in the operating system of

@@ -19,6 +19,7 @@ const entries: ListScheduledAnnouncementsPayloadSchema = [
     message: 'Essen im Saal',
     sendAt: '2019-11-22T18:00:00.000Z',
     createdBy: 'anna',
+    takeoverSeconds: null,
     isTargeted: true,
     targets: [
       { kind: AnnouncementTargetKind.SEATING_PLAN, id: 8, name: 'Main hall' },
@@ -30,6 +31,7 @@ const entries: ListScheduledAnnouncementsPayloadSchema = [
     message: 'Finale gleich',
     sendAt: '2019-11-22T20:00:00.000Z',
     createdBy: null,
+    takeoverSeconds: null,
     isTargeted: false,
     targets: [],
   },
@@ -38,6 +40,7 @@ const entries: ListScheduledAnnouncementsPayloadSchema = [
     message: 'Turnier vorbei',
     sendAt: '2019-11-22T21:00:00.000Z',
     createdBy: 'anna',
+    takeoverSeconds: null,
     isTargeted: true,
     targets: [],
   },

@@ -76,6 +76,7 @@ const announcement = (
   createdAt,
   personal: false,
   silent: false,
+  takeoverUntil: null,
 })
 
 // the api sends the newest first

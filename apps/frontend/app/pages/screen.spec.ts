@@ -55,6 +55,17 @@ const announcement = (id: number, message: string): AnnouncementEntry => ({
   createdAt: '2019-11-22T12:00:00.000Z',
   personal: false,
   silent: false,
+  takeoverUntil: null,
+})
+
+const takeoverIn = (
+  id: number,
+  message: string,
+  seconds: number,
+): AnnouncementEntry => ({
+  ...announcement(id, message),
+  createdAt: now.toISOString(),
+  takeoverUntil: new Date(now.getTime() + seconds * 1000).toISOString(),
 })
 
 const match = (
@@ -124,13 +135,15 @@ const emptyData = (): Data => ({
 
 let data: Data
 let settingsResponse: unknown = null
+// how far the server's clock is ahead of the one of the screen
+let serverClockOffset = 0
 
 const mockApi = () => {
   vi.mocked(useApiCall).mockImplementation(async (url: string) => {
     const responses: Record<string, unknown> = {
       '/gaming/timetable': data.timetable,
       '/general/announcements': {
-        serverTime: now.toISOString(),
+        serverTime: new Date(now.getTime() + serverClockOffset).toISOString(),
         announcements: data.announcements,
         quiet: false,
       },
@@ -178,10 +191,13 @@ const renderPage = () =>
 
 describe('screen page', () => {
   beforeEach(() => {
-    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] })
+    vi.useFakeTimers({
+      toFake: ['setInterval', 'clearInterval', 'Date'],
+    })
     vi.setSystemTime(now)
     data = emptyData()
     settingsResponse = null
+    serverClockOffset = 0
     isStreamOnline = true
     playerMounts = 0
     mockApi()
@@ -860,5 +876,119 @@ describe('screen page', () => {
     for (const url of urls()) {
       expect(SCREEN_ROUTES).toContain(url)
     }
+  })
+  describe('with a takeover', () => {
+    const message = () => screen.queryByTestId('screen-takeover-message')
+
+    beforeEach(() => {
+      // the release is a timeout, which the other tests leave real
+      vi.useRealTimers()
+      vi.useFakeTimers({
+        toFake: [
+          'setInterval',
+          'clearInterval',
+          'setTimeout',
+          'clearTimeout',
+          'Date',
+        ],
+      })
+      vi.setSystemTime(now)
+    })
+
+    it('holds on a new takeover', async () => {
+      configure(['nowNext', 'announcement'])
+      data.timetable = [running]
+      await renderPage()
+      expect(message()).not.toBeInTheDocument()
+
+      data.announcements = [takeoverIn(1, 'Food is here', 60)]
+      publishLiveUpdate(LiveUpdateTopic.ANNOUNCEMENTS)
+
+      await waitFor(() => {
+        expect(message()).toHaveTextContent('Food is here')
+      })
+      await vi.advanceTimersByTimeAsync(30_000)
+      expect(message()).toHaveTextContent('Food is here')
+      await vi.advanceTimersByTimeAsync(31_000)
+      expect(message()).not.toBeInTheDocument()
+    })
+
+    it('holds for the remaining time on a first load', async () => {
+      configure(['nowNext', 'announcement'])
+      data.timetable = [running]
+      data.announcements = [takeoverIn(1, 'Food is here', 30)]
+
+      await renderPage()
+
+      expect(message()).toHaveTextContent('Food is here')
+      await vi.advanceTimersByTimeAsync(29_000)
+      expect(message()).toBeInTheDocument()
+      await vi.advanceTimersByTimeAsync(2_000)
+      expect(message()).not.toBeInTheDocument()
+    })
+
+    it('does not hold after the window', async () => {
+      configure(['nowNext', 'announcement'])
+      data.timetable = [running]
+      data.announcements = [takeoverIn(1, 'Food is here', -1)]
+
+      await renderPage()
+
+      expect(message()).not.toBeInTheDocument()
+    })
+
+    it('compares with the server clock', async () => {
+      configure(['nowNext', 'announcement'])
+      data.timetable = [running]
+      // the server is two minutes ahead, so for it the takeover is long over, and for this screen's clock it is not
+      serverClockOffset = 120_000
+      data.announcements = [takeoverIn(1, 'Food is here', 60)]
+
+      await renderPage()
+
+      expect(message()).not.toBeInTheDocument()
+    })
+
+    it('releases on the end', async () => {
+      configure(['nowNext', 'announcement'])
+      data.timetable = [running]
+      data.announcements = [takeoverIn(1, 'Food is here', 300)]
+      await renderPage()
+      expect(message()).toBeInTheDocument()
+
+      data.announcements = [{ ...announcement(1, 'Food is here') }]
+      publishLiveUpdate(LiveUpdateTopic.ANNOUNCEMENTS)
+
+      await waitFor(() => {
+        expect(message()).not.toBeInTheDocument()
+      })
+    })
+
+    it('keeps the newer takeover when the older ends', async () => {
+      configure(['nowNext', 'announcement'])
+      data.timetable = [running]
+      data.announcements = [
+        takeoverIn(2, 'Newer', 300),
+        takeoverIn(1, 'Older', 120),
+      ]
+      await renderPage()
+      expect(message()).toHaveTextContent('Newer')
+
+      data.announcements = [
+        takeoverIn(2, 'Newer', 300),
+        announcement(1, 'Older'),
+      ]
+      publishLiveUpdate(LiveUpdateTopic.ANNOUNCEMENTS)
+      await vi.advanceTimersByTimeAsync(1000)
+
+      expect(message()).toHaveTextContent('Newer')
+    })
+
+    it('asks for a click to enable the sound until it happened', async () => {
+      configure(['nowNext'])
+      data.timetable = [running]
+      await renderPage()
+      expect(screen.getByTestId('screen-enable-sound')).toBeInTheDocument()
+    })
   })
 })

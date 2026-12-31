@@ -49,6 +49,7 @@ const entryAt = (id: number, createdAt: number): AnnouncementEntry => ({
   createdAt: new Date(createdAt).toISOString(),
   personal: false,
   silent: false,
+  takeoverUntil: null,
 })
 
 // Targeted at the logged in user

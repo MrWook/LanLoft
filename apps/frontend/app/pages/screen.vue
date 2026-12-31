@@ -1,5 +1,6 @@
 <template>
-  <div class="screen-page">
+  <!-- a click anywhere unlocks the sound, a browser plays none before -->
+  <div class="screen-page" @click="onUnlock">
     <v-fade-transition mode="out-in">
       <div :key="current ?? 'idle'" class="screen-page__panel">
         <template v-if="current === null">
@@ -60,7 +61,26 @@
         @offline="onLivestreamOffline"
       />
     </v-fade-transition>
+    <v-fade-transition>
+      <ScreenAnnouncementTakeover
+        v-if="takeover && isHeld"
+        :key="takeover.id"
+        :announcement="takeover"
+        :now="now"
+        :clock-offset="clockOffset"
+      />
+    </v-fade-transition>
     <div class="screen-page__corner">
+      <!-- dim like the offline note, asks for the click that lets a takeover chime -->
+      <button
+        v-if="!isUnlocked"
+        type="button"
+        class="screen-page__sound"
+        data-testid="screen-enable-sound"
+      >
+        <v-icon :icon="mdiVolumeOff" size="0.9em" />
+        {{ $t('pages.screen.enableSound') }}
+      </button>
       <span
         v-if="offlineSince"
         class="screen-page__offline"
@@ -83,11 +103,13 @@
 </template>
 
 <script lang="ts" setup>
-import { mdiCloudOffOutline } from '@mdi/js'
+import { mdiCloudOffOutline, mdiVolumeOff } from '@mdi/js'
 import { format } from 'date-fns'
 import { TournamentMatchStatus } from '@repo/shared/src/api/gaming/tournaments/tournamentTypes'
+import type { AnnouncementEntry } from '@repo/shared/src/api/general/announcements/listAnnouncements.schema'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import ScreenAnnouncement from '~/components/pages/screen/ScreenAnnouncement.vue'
+import ScreenAnnouncementTakeover from '~/components/pages/screen/ScreenAnnouncementTakeover.vue'
 import ScreenClock from '~/components/pages/screen/ScreenClock.vue'
 import ScreenDuty from '~/components/pages/screen/ScreenDuty.vue'
 import ScreenLivestream from '~/components/pages/screen/ScreenLivestream.vue'
@@ -101,6 +123,7 @@ import useAnnouncements from '~/composables/pages/general/useAnnouncements'
 import useDuty from '~/composables/pages/general/useDuty'
 import usePolls from '~/composables/pages/general/usePolls'
 import useSeating from '~/composables/pages/general/useSeating'
+import useScreenChime from '~/composables/pages/general/useScreenChime'
 import useSponsors from '~/composables/pages/general/useSponsors'
 import {
   useScreenRotation,
@@ -340,10 +363,64 @@ const isEmpty = (panel: ScreenPanel) => {
   }
 }
 
-const { current, show } = useScreenRotation(
+const { current, isHeld, show, hold, release } = useScreenRotation(
   computed(() => settings.value.config.screenPanels),
   computed(() => settings.value.config.screenInterval),
   isEmpty,
+)
+
+const { isUnlocked, unlock, play: playChime } = useScreenChime()
+const onUnlock = () => {
+  if (!isUnlocked.value) {
+    void unlock()
+  }
+}
+
+type RunningTakeover = AnnouncementEntry & { takeoverUntil: string }
+
+// server time minus the clock of the screen, whose own may be minutes off; the takeover's times are the server's
+const clockOffset = ref(0)
+const takeover = ref<RunningTakeover | null>(null)
+// The newest announcement whose takeover has not ended holds the screen, also one that began before this load, which
+// then holds for the remaining time only. A newer one replaces a running one at once, and when the newest ends early
+// (or is deleted) an older one that still runs takes over again.
+watch(
+  announcementList,
+  (list) => {
+    if (!list) {
+      return
+    }
+    clockOffset.value = Date.parse(list.serverTime) - Date.now()
+    const ongoing =
+      list.announcements.find(
+        (entry): entry is RunningTakeover =>
+          entry.takeoverUntil !== null &&
+          Date.parse(entry.takeoverUntil) - clockOffset.value > Date.now(),
+      ) ?? null
+    if (ongoing === null) {
+      if (takeover.value !== null) {
+        takeover.value = null
+        release()
+      }
+      return
+    }
+    if (
+      takeover.value?.id === ongoing.id &&
+      takeover.value.takeoverUntil === ongoing.takeoverUntil
+    ) {
+      return
+    }
+    const isNewTakeover = takeover.value?.id !== ongoing.id
+    takeover.value = ongoing
+    hold(
+      'announcement',
+      new Date(Date.parse(ongoing.takeoverUntil) - clockOffset.value),
+    )
+    if (isNewTakeover) {
+      playChime()
+    }
+  },
+  { immediate: true },
 )
 
 // A new announcement does not wait for its turn. What the first load brings is no news and rotates as usual, and
@@ -389,6 +466,11 @@ watch(
   // rem is a floor for a phone, and there is no cap, which made the text small on a large kiosk.
   font-size: max(2rem, min(6vw, 10.7vh));
   text-align: center;
+}
+
+.screen-page__sound {
+  color: rgb(var(--v-theme-dim));
+  font-size: max(1rem, min(1.6vw, 2.8vh));
 }
 
 .screen-page__livestream {

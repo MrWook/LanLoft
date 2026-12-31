@@ -7,3 +7,4 @@ export const endTakeoverParamsSchema = Type.Object({
 export type EndTakeoverParamsSchema = Static<typeof endTakeoverParamsSchema>
 
 export const endTakeoverPayloadSchema = emptyResponseTypebox
+export type EndTakeoverPayloadSchema = typeof endTakeoverPayloadSchema

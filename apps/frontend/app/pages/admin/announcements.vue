@@ -41,6 +41,17 @@
         <template #[`item.message`]="{ item }">
           <!-- typed into a textarea, so it keeps its line breaks -->
           <span class="announcement-message">{{ item.message }}</span>
+          <div
+            v-if="isTakeoverRunning(item)"
+            class="text-caption text-medium-emphasis"
+            data-testid="announcement-takeover-running"
+          >
+            {{
+              $t('pages.announcementsAdmin.takeoverRunning', {
+                time: $d(new Date(item.takeoverUntil ?? 0), 'time'),
+              })
+            }}
+          </div>
         </template>
         <template #[`item.recipients`]="{ item }">
           <span
@@ -52,6 +63,18 @@
           </span>
         </template>
         <template #[`item.actions`]="{ item }">
+          <VBtn
+            v-if="
+              $announcements.isAllowedToAdd.value && isTakeoverRunning(item)
+            "
+            :icon="mdiMonitorOff"
+            :aria-label="$t('pages.announcementsAdmin.endTakeover')"
+            :title="$t('pages.announcementsAdmin.endTakeover')"
+            data-testid="announcement-end-takeover"
+            density="compact"
+            variant="plain"
+            @click.stop="onEndTakeover(item)"
+          />
           <VBtn
             v-if="$announcements.isAllowedToAdd.value"
             :icon="mdiContentCopy"
@@ -99,7 +122,7 @@
 </template>
 
 <script lang="ts" setup>
-import { mdiContentCopy } from '@mdi/js'
+import { mdiContentCopy, mdiMonitorOff } from '@mdi/js'
 import DataTableCards from '~/components/common/DataTableCards.vue'
 import type { DataTableHeader } from '~/types'
 import {
@@ -176,7 +199,7 @@ const headers: DataTableHeader[] = [
   {
     title: $i18n.t('pages.announcementsAdmin.table.actions'),
     key: 'actions',
-    width: 110,
+    width: 150,
     sortable: false,
   },
 ]
@@ -224,6 +247,21 @@ const openEditDialog = (announcement: ScheduledAnnouncementEntry) => {
   editData.value = announcement
   template.value = null
   isDialogOpen.value = true
+}
+
+// The list has no server time, and a few seconds of a wrong clock only keep the button a moment longer (or hide it a
+// moment early); the server decides when it ends.
+const now = useNow({
+  scheduler: (callback) => useIntervalFn(callback, 1000),
+})
+const isTakeoverRunning = (announcement: AdminAnnouncementEntry) =>
+  announcement.takeoverUntil !== null &&
+  new Date(announcement.takeoverUntil) > now.value
+const onEndTakeover = async (announcement: AdminAnnouncementEntry) => {
+  const success = await $announcements.apiEndTakeover(announcement.id)
+  if (success) {
+    await refresh()
+  }
 }
 
 const { isConfirmDialogOpen, confirmDialogData, onDelete } =

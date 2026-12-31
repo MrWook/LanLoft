@@ -32,6 +32,7 @@ const showAnnouncement = (announcement: Partial<AnnouncementEntry> = {}) => {
     createdAt: '2019-11-22T12:02:00.000Z',
     personal: false,
     silent: false,
+    takeoverUntil: null,
     ...announcement,
   }
 }

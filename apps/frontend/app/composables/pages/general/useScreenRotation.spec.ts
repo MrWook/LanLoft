@@ -169,6 +169,79 @@ describe('useScreenRotation', () => {
 
     expect(current.value).toBe('tournaments')
   })
+
+  it('should pause on hold', () => {
+    const { current, hold } = useScreenRotation(
+      ref<ScreenPanel[]>(['nowNext', 'announcement', 'playing']),
+      ref(10),
+      () => false,
+    )
+
+    hold('announcement', new Date(Date.now() + 60_000))
+    vi.advanceTimersByTime(40_000)
+
+    expect(current.value).toBe('announcement')
+  })
+
+  it('should resume at the next panel after the time', () => {
+    const { current, hold } = useScreenRotation(
+      ref<ScreenPanel[]>(['nowNext', 'announcement', 'playing']),
+      ref(10),
+      () => false,
+    )
+    expect(current.value).toBe('nowNext')
+
+    hold('announcement', new Date(Date.now() + 30_000))
+    vi.advanceTimersByTime(30_000)
+
+    expect(current.value).toBe('playing')
+    vi.advanceTimersByTime(10_000)
+    expect(current.value).toBe('nowNext')
+  })
+
+  it('should hold a panel that is not in the list', () => {
+    const { current, hold } = useScreenRotation(
+      ref<ScreenPanel[]>(['nowNext', 'playing']),
+      ref(10),
+      (panel) => panel === 'announcement',
+    )
+
+    hold('announcement', new Date(Date.now() + 30_000))
+    vi.advanceTimersByTime(30_000)
+
+    expect(current.value).toBe('playing')
+  })
+
+  it('should resume at once on release and ignore the old time', () => {
+    const { current, hold, release } = useScreenRotation(
+      ref<ScreenPanel[]>(['nowNext', 'announcement', 'playing']),
+      ref(10),
+      () => false,
+    )
+
+    hold('announcement', new Date(Date.now() + 30_000))
+    release()
+
+    expect(current.value).toBe('playing')
+    vi.advanceTimersByTime(10_000)
+    expect(current.value).toBe('nowNext')
+  })
+
+  it('should let a second hold replace the first', () => {
+    const { current, hold } = useScreenRotation(
+      ref<ScreenPanel[]>(['nowNext', 'announcement', 'playing']),
+      ref(10),
+      () => false,
+    )
+
+    hold('announcement', new Date(Date.now() + 30_000))
+    hold('announcement', new Date(Date.now() + 90_000))
+    vi.advanceTimersByTime(60_000)
+
+    expect(current.value).toBe('announcement')
+    vi.advanceTimersByTime(30_000)
+    expect(current.value).toBe('playing')
+  })
 })
 
 describe('parseScreenInterval', () => {

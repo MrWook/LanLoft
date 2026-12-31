@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, defineComponent, h } from 'vue'
 import { screen, within } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
@@ -90,6 +90,7 @@ const scheduled: ListScheduledAnnouncementsPayloadSchema = [
     id: 4,
     message: 'Essen im Saal',
     sendAt: '2019-11-22T18:00:00.000Z',
+    takeoverSeconds: null,
     createdBy: 'anna',
     isTargeted: false,
     targets: [],
@@ -102,6 +103,7 @@ const announcements: ListAdminAnnouncementsPayloadSchema = [
     message: 'Deine Pizza ist fertig',
     createdAt: '2019-11-22T13:00:00.000Z',
     isTargeted: true,
+    takeoverUntil: null,
     recipients: [
       { id: 5, username: 'anna' },
       { id: 6, username: 'bert' },
@@ -112,6 +114,7 @@ const announcements: ListAdminAnnouncementsPayloadSchema = [
     message: 'Für niemanden mehr',
     createdAt: '2019-11-22T12:00:00.000Z',
     isTargeted: true,
+    takeoverUntil: null,
     recipients: [],
   },
   {
@@ -119,6 +122,7 @@ const announcements: ListAdminAnnouncementsPayloadSchema = [
     message: 'Pizza ist da',
     createdAt: '2019-11-21T12:00:00.000Z',
     isTargeted: false,
+    takeoverUntil: null,
     recipients: [],
   },
 ]
@@ -138,6 +142,7 @@ const mockAnnouncements = (permissions: Permissions = {}) => {
     apiScheduledSend: vi.fn(),
     apiTargets: vi.fn(),
     apiCreate: vi.fn(),
+    apiEndTakeover: vi.fn().mockResolvedValue({}),
     apiDelete: vi.fn().mockResolvedValue({}),
     isAllowedToList: computed(() => true),
     isAllowedToAdd: computed(() => permissions.isAllowedToAdd ?? false),
@@ -466,5 +471,61 @@ describe('announcements admin page', () => {
       'Pizza ist da',
     )
     expect(screen.queryByTestId('load-failed')).toBeNull()
+  })
+  describe('with a takeover', () => {
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] })
+      vi.setSystemTime(new Date('2019-11-22T13:00:00.000Z'))
+    })
+
+    afterEach(() => {
+      vi.useRealTimers()
+    })
+
+    const withTakeover = (takeoverUntil: string) => {
+      const $announcements = mockAnnouncements({ isAllowedToAdd: true })
+      $announcements.apiAdminList.mockResolvedValue(
+        announcements.map((entry) =>
+          entry.id === 1 ? { ...entry, takeoverUntil } : entry,
+        ),
+      )
+      return $announcements
+    }
+
+    it('ends a running takeover', async () => {
+      const $announcements = withTakeover('2019-11-22T13:05:00.000Z')
+      await renderPage()
+
+      const row = screen
+        .getByRole('cell', { name: /Pizza ist da/ })
+        .closest('tr')
+      await userEvent.click(
+        within(row ?? document.body).getByTestId('announcement-end-takeover'),
+      )
+
+      expect($announcements.apiEndTakeover).toHaveBeenCalledExactlyOnceWith(1)
+      expect($announcements.apiAdminList).toHaveBeenCalledTimes(2)
+    })
+
+    it('should offer no end for a takeover that is over or for a plain announcement', async () => {
+      withTakeover('2019-11-22T12:59:00.000Z')
+
+      await renderPage()
+
+      expect(
+        screen.queryByTestId('announcement-end-takeover'),
+      ).not.toBeInTheDocument()
+    })
+
+    it('should offer no end without the permission to create', async () => {
+      const $announcements = withTakeover('2019-11-22T13:05:00.000Z')
+      $announcements.isAllowedToAdd = computed(() => false)
+
+      await renderPage()
+
+      expect(
+        screen.queryByTestId('announcement-end-takeover'),
+      ).not.toBeInTheDocument()
+    })
   })
 })

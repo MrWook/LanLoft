@@ -144,7 +144,13 @@
         "targetsGone": "Alle Empfänger dieser Ansage wurden gelöscht. Ohne neue geht sie an alle.",
         "sendToEveryoneNow": "Jetzt an alle senden",
         "sendNow": "Jetzt senden",
-        "scheduleFor": "Für {time} planen"
+        "scheduleFor": "Für {time} planen",
+        "takeover": "Den großen Bildschirm übernehmen",
+        "takeoverHint": "Der große Bildschirm zeigt für die gewählte Zeit nur diese Ankündigung.",
+        "takeoverTargeted": "Nur eine Ankündigung an alle kann den großen Bildschirm übernehmen.",
+        "takeoverDuration": "Wie lange",
+        "takeoverSeconds": "{n} Sekunden",
+        "takeoverMinutes": "{n} Minute | {n} Minuten"
       },
       "strip": {
         "label": "Ansage",
@@ -179,7 +185,9 @@
       "sendNow": "Jetzt senden",
       "sendNowHeader": "Ansage jetzt senden",
       "sendNowText": "„{message}“ jetzt statt zur geplanten Zeit senden?",
-      "moreRecipients": "und {count} weitere"
+      "moreRecipients": "und {count} weitere",
+      "endTakeover": "Übernahme beenden",
+      "takeoverRunning": "Der große Bildschirm zeigt diese Ankündigung bis {time}."
     },
     "chatRooms": {
       "header": "Chaträume",
@@ -1979,6 +1987,7 @@
       "helpDeskOpen": "{n} offene Hilfeanfrage | {n} offene Hilfeanfragen",
       "more": "+{n} weitere",
       "offline": "Offline seit {time}",
+      "enableSound": "Klicken, um den Ton zu aktivieren",
       "pollWhere": "Abstimmen unter {address}",
       "poll": "Abstimmung",
       "pollResult": "Ergebnis der Abstimmung",

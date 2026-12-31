@@ -144,7 +144,13 @@
         "targetsGone": "All recipients of this announcement were deleted. Without new ones it goes to everyone.",
         "sendToEveryoneNow": "Send to everyone now",
         "sendNow": "Send now",
-        "scheduleFor": "Schedule for {time}"
+        "scheduleFor": "Schedule for {time}",
+        "takeover": "Take over the big screen",
+        "takeoverHint": "The big screen shows only this announcement for the chosen time.",
+        "takeoverTargeted": "Only an announcement to everyone can take over the big screen.",
+        "takeoverDuration": "How long",
+        "takeoverSeconds": "{n} seconds",
+        "takeoverMinutes": "{n} minute | {n} minutes"
       },
       "strip": {
         "label": "Announcement",
@@ -179,7 +185,9 @@
       "sendNow": "Send now",
       "sendNowHeader": "Send announcement now",
       "sendNowText": "Send \"{message}\" now instead of at its scheduled time?",
-      "moreRecipients": "and {count} more"
+      "moreRecipients": "and {count} more",
+      "endTakeover": "End takeover",
+      "takeoverRunning": "The big screen shows this announcement until {time}."
     },
     "chatRooms": {
       "header": "Chat rooms",
@@ -1979,6 +1987,7 @@
       "helpDeskOpen": "{n} open help request | {n} open help requests",
       "more": "+{n} more",
       "offline": "Offline since {time}",
+      "enableSound": "Click to enable sound",
       "pollWhere": "Vote at {address}",
       "poll": "Poll",
       "pollResult": "Poll result",
