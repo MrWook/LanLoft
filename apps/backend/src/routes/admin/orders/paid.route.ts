@@ -28,17 +28,17 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       },
     },
     async (request) => {
+      let isUpdated = false
       try {
-        if (
-          !(await new OrdersRepository(fastify.db).setPaid(
-            request.params.id,
-            request.body.isPaid,
-          ))
-        ) {
-          throw fastify.customErrors.notFound({ origin: 'ordersAdminUpdate' })
-        }
+        isUpdated = await new OrdersRepository(fastify.db).setPaid(
+          request.params.id,
+          request.body.isPaid,
+        )
       } catch (error) {
         rethrowOrderError(fastify, error, 'ordersAdminUpdate')
+      }
+      if (!isUpdated) {
+        throw fastify.customErrors.notFound({ origin: 'ordersAdminUpdate' })
       }
     },
   )

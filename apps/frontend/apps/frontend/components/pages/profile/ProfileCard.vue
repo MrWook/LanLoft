@@ -102,7 +102,8 @@ const isLoading = ref(false)
 const submit = async () => {
   isLoading.value = true
   try {
-    if (await save({ ...model.value })) {
+    const isSaved = await save({ ...model.value })
+    if (isSaved) {
       formKey.value++
     }
   } finally {

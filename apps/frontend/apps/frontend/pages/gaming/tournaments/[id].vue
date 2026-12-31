@@ -221,7 +221,8 @@ const selectTab = (value: unknown) => {
 // Every action loads the tournament again once the backend took it. The live update arrives as well, but only for the
 // ones who are connected.
 const reloadAfter = async (request: Promise<unknown>) => {
-  if (await request) {
+  const result = await request
+  if (result) {
     await refresh()
   }
 }
@@ -276,7 +277,8 @@ const askDelete = () => {
     confirmText: $i18n.t('pages.tournaments.admin.deleteDialog.confirm'),
     action: async () => {
       // the tournament is gone, there is nothing to load again
-      if (await $tournaments.apiDelete(id)) {
+      const isDeleted = await $tournaments.apiDelete(id)
+      if (isDeleted) {
         await navigateTo('/gaming/tournaments')
       }
     },

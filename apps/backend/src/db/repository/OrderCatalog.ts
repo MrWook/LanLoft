@@ -180,7 +180,8 @@ class OrderCatalogRepository {
   async removeItem(id: number): Promise<CatalogImage | null> {
     return await this.db.transaction(
       async (transaction) => {
-        if (!(await this.lockRow(transaction, 'items', id))) {
+        const isLocked = await this.lockRow(transaction, 'items', id)
+        if (!isLocked) {
           return null
         }
         const contents = await transaction
@@ -226,7 +227,8 @@ class OrderCatalogRepository {
   async updateBundle(id: number, bundle: OrderBundleBody): Promise<boolean> {
     return await this.db.transaction(
       async (transaction) => {
-        if (!(await this.lockRow(transaction, 'bundles', id))) {
+        const isLocked = await this.lockRow(transaction, 'bundles', id)
+        if (!isLocked) {
           return false
         }
         const merged = await this.lockContents(transaction, bundle.contents)
@@ -255,7 +257,8 @@ class OrderCatalogRepository {
   async removeBundle(id: number): Promise<CatalogImage | null> {
     return await this.db.transaction(
       async (transaction) => {
-        if (!(await this.lockRow(transaction, 'bundles', id))) {
+        const isLocked = await this.lockRow(transaction, 'bundles', id)
+        if (!isLocked) {
           return null
         }
 

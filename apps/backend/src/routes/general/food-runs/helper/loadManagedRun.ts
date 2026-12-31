@@ -18,7 +18,12 @@ const loadManagedRun = async (
     throw fastify.customErrors.notFound({ origin })
   }
 
-  if (!(await canManageFoodRun(fastify.db, user, run.host?.id ?? null))) {
+  const isManager = await canManageFoodRun(
+    fastify.db,
+    user,
+    run.host?.id ?? null,
+  )
+  if (!isManager) {
     throw fastify.customErrors.accessDenied({ origin })
   }
 

@@ -47,7 +47,8 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
           origin: 'permissionGroupsDelete',
         })
       // the users would be left without a group, they move to another one first
-      if ((await permissionGroupsRepository.countUsers(group.id)) > 0) {
+      const userCount = await permissionGroupsRepository.countUsers(group.id)
+      if (userCount > 0) {
         throw permissionGroupInUse()
       }
 

@@ -127,7 +127,11 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       try {
         if (hasNewName) {
           await usersRepository.withNameLock(async (users) => {
-            if (await users.isNameTaken(request.body.username, userData.id)) {
+            const isTaken = await users.isNameTaken(
+              request.body.username,
+              userData.id,
+            )
+            if (isTaken) {
               throw fastify.customErrors.usernameTaken({ origin: 'usersEdit' })
             }
             await users.update(userData.id, values)

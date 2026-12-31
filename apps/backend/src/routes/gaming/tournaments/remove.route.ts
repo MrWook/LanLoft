@@ -30,7 +30,8 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     async (request) => {
       const tournamentRepository = new TournamentRepository(fastify.db)
 
-      if (!(await tournamentRepository.remove(request.params.id))) {
+      const isRemoved = await tournamentRepository.remove(request.params.id)
+      if (!isRemoved) {
         throw fastify.customErrors.notFound({ origin: 'tournamentDelete' })
       }
     },

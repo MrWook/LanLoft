@@ -99,7 +99,8 @@ useLiveUpdates(LiveUpdateTopic.HELP_DESK, $helpDesk.load)
 const requestForm = ref<InstanceType<typeof HelpDeskRequestForm>>()
 
 const onCreate = async (body: CreateHelpDeskTicketBodySchema) => {
-  if (await $helpDesk.create(body)) {
+  const isCreated = await $helpDesk.create(body)
+  if (isCreated) {
     requestForm.value?.reset()
   }
 }

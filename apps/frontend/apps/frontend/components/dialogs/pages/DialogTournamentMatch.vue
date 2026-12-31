@@ -526,7 +526,8 @@ const run = async (request: () => Promise<unknown>) => {
   }
   isSaving.value = true
   try {
-    if (await request()) {
+    const isSaved = await request()
+    if (isSaved) {
       $emit('changed')
       isDialogOpen.value = false
     }

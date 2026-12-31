@@ -57,9 +57,11 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       }
 
       // the session alone doesn't do, as someone could use a computer left logged in at the party
-      if (
-        !(await bcrypt.compare(request.body.currentPassword, user.password))
-      ) {
+      const isCurrentPassword = await bcrypt.compare(
+        request.body.currentPassword,
+        user.password,
+      )
+      if (!isCurrentPassword) {
         throw fastify.customErrors.currentPasswordInvalid({
           origin: PASSWORD_CHANGE_ROUTE_NAME,
         })

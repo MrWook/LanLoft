@@ -41,7 +41,7 @@ In an agent session (std-env's `isAgent`, e.g. Claude Code) the tests print litt
 
 ### Code style
 
-Prettier runs inside ESLint (`prettier/prettier` in `packages/eslint-config`), so `yarn lint` formats every file it lints, `.vue` included, while `yarn format` covers only `ts`, `tsx` and `md`. That config switches `no-explicit-any` and the `no-unsafe-*` rules off for now (a TODO), so lint lets an `any` through: type the value anyway. Comments are `//` lines in full sentences that say why (see `services/orders/orderLines.ts`); the code uses no JSDoc.
+Prettier runs inside ESLint (`prettier/prettier` in `packages/eslint-config`), so `yarn lint` formats every file it lints, `.vue` included, while `yarn format` covers only `ts`, `tsx` and `md`. That config switches `no-explicit-any` and the `no-unsafe-*` rules off for now (a TODO), so lint lets an `any` through: type the value anyway. Comments are `//` lines in full sentences that say why (see `services/orders/orderLines.ts`); the code uses no JSDoc. An `if` condition never holds an `await`: the awaited value goes into a named const first and the `if` tests that (`const isRemoved = await repository.remove(id)`, then `if (!isRemoved)`); an await that only ran behind a `&&` or `||` stays behind it, in a nested `if` or in the const's own `&&`. `no-restricted-syntax` in `packages/eslint-config` enforces it.
 
 ## Area guides
 

@@ -76,10 +76,12 @@ export default class GamedigGameServerPoll {
         )
         return
       }
-      if (
+      const isClaimed =
         !online &&
         last.notifyPending &&
-        (await statusEvents.claimNotification(last.id)) &&
+        (await statusEvents.claimNotification(last.id))
+      if (
+        isClaimed &&
         Date.now() - last.at.getTime() <= DOWN_NOTIFICATION_MAX_AGE_MS
       ) {
         await onDown?.(gameServer)

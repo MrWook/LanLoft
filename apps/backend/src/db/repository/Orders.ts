@@ -307,10 +307,12 @@ class OrdersRepository {
   async setPaid(id: number, isPaid: boolean): Promise<boolean> {
     return await this.db.transaction(
       async (transaction) => {
-        if (!(await this.lockOrder(transaction, id))) {
+        const isLocked = await this.lockOrder(transaction, id)
+        if (!isLocked) {
           return false
         }
-        if ((await this.netOfTransactions(transaction, id)) < 0) {
+        const net = await this.netOfTransactions(transaction, id)
+        if (net < 0) {
           throw new OrderError(ErrorCodes.orderPaidByBalance)
         }
 

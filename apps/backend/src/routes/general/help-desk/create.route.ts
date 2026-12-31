@@ -46,10 +46,8 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       const tickets = new HelpDeskTicketsRepository(fastify.db)
 
       // Two requests at once can both pass this check. That is acceptable, since the limit only guards against spam.
-      if (
-        (await tickets.countUnclosedByUser(userId)) >=
-        HELP_DESK_MAX_OPEN_PER_USER
-      ) {
+      const openCount = await tickets.countUnclosedByUser(userId)
+      if (openCount >= HELP_DESK_MAX_OPEN_PER_USER) {
         throw fastify.customErrors.helpDeskTooManyOpen({
           origin: 'helpDeskCreate',
         })

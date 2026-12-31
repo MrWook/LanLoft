@@ -432,7 +432,8 @@ describe('UsersRepository', () => {
       username: string,
     ): Promise<'ok' | 'usernameTaken'> =>
       await users.withNameLock(async (locked) => {
-        if (await locked.isNameTaken(username)) {
+        const isTaken = await locked.isNameTaken(username)
+        if (isTaken) {
           return 'usernameTaken'
         }
         await locked.create({

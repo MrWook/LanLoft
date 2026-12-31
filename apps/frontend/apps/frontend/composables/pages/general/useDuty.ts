@@ -75,7 +75,8 @@ export default function useDuty() {
   })
 
   const changeAndReload = async (request: Promise<unknown>) => {
-    if (!(await request)) {
+    const result = await request
+    if (!result) {
       return false
     }
     await load()

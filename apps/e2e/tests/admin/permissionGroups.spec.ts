@@ -72,7 +72,8 @@ const showGroup = async (page: Page, name: string) => {
     .getByRole('main')
     .getByRole('combobox', { name: vuetifyDe.dataFooter.itemsPerPageText })
   await expect(row.or(pageSize).first()).toBeVisible()
-  if (!(await row.isVisible())) {
+  const isRowVisible = await row.isVisible()
+  if (!isRowVisible) {
     await selectOption(
       page.getByRole('main'),
       vuetifyDe.dataFooter.itemsPerPageText,

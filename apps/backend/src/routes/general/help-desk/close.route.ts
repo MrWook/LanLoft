@@ -41,7 +41,8 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
 
       const isAsker = ticket.userId === userId
       if (!isAsker) {
-        if (!(await canHandleTickets(fastify.db, request.user))) {
+        const isHandler = await canHandleTickets(fastify.db, request.user)
+        if (!isHandler) {
           throw fastify.customErrors.accessDenied({ origin: 'helpDeskClose' })
         }
         // Every group holds helpDeskClose so an asker can withdraw, which would file the duty's close as an attendee's

@@ -25,11 +25,10 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       },
     },
     async (request) => {
-      if (
-        !(await new BalanceRepository(fastify.db).unlinkCard(
-          request.params.userId,
-        ))
-      ) {
+      const isUnlinked = await new BalanceRepository(fastify.db).unlinkCard(
+        request.params.userId,
+      )
+      if (!isUnlinked) {
         throw fastify.customErrors.notFound({ origin: 'ordersBalanceEdit' })
       }
     },

@@ -347,12 +347,11 @@ class TournamentTeamsRepository {
       allowedStatuses,
       async (transaction, tournament) => {
         await this.requireTeam(transaction, tournamentId, teamId)
-        if (
-          checkedIn &&
-          (await this.countMembers(transaction, teamId)) <
-            tournament.minTeamSize
-        ) {
-          throw new TournamentError(ErrorCodes.tournamentTeamIncomplete)
+        if (checkedIn) {
+          const memberCount = await this.countMembers(transaction, teamId)
+          if (memberCount < tournament.minTeamSize) {
+            throw new TournamentError(ErrorCodes.tournamentTeamIncomplete)
+          }
         }
 
         await transaction

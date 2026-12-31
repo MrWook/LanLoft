@@ -30,7 +30,8 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       )
 
       const name = request.body.name.trim()
-      if (await permissionGroupsRepository.findByName(name)) {
+      const existing = await permissionGroupsRepository.findByName(name)
+      if (existing) {
         throw fastify.customErrors.permissionGroupAlreadyExists({
           origin: 'permissionGroupsCreate',
         })

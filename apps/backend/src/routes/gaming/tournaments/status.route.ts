@@ -50,7 +50,8 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       }
 
       // Nothing changes for a started tournament as well as for one that does not exist
-      if (!(await tournamentRepository.findById(request.params.id))) {
+      const tournament = await tournamentRepository.findById(request.params.id)
+      if (!tournament) {
         throw fastify.customErrors.notFound({ origin: 'tournamentStatus' })
       }
       throw fastify.customErrors.tournamentNotOpen({

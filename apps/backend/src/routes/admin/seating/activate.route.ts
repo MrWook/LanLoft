@@ -28,7 +28,10 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     async (request) => {
       const seatingRepository = new SeatingRepository(fastify.db)
 
-      if (!(await seatingRepository.activatePlan(request.params.id))) {
+      const isActivated = await seatingRepository.activatePlan(
+        request.params.id,
+      )
+      if (!isActivated) {
         throw fastify.customErrors.notFound({ origin: 'seatingPlanActivate' })
       }
     },

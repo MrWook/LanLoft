@@ -215,7 +215,8 @@ export default function useNotificationOptIn() {
     try {
       const registration = await findRegistration()
       // The backend sends a web push for it as well, which the service worker shows
-      if (await registration?.pushManager.getSubscription()) {
+      const subscription = await registration?.pushManager.getSubscription()
+      if (subscription) {
         return
       }
       const title = settings.value.config.name

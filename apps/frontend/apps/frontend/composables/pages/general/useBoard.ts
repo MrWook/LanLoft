@@ -58,7 +58,8 @@ export default function useBoard() {
 
   // the board shows what the change did, so every change that went through reloads the list
   const changeAndReload = async (request: Promise<unknown>) => {
-    if (!(await request)) {
+    const result = await request
+    if (!result) {
       return false
     }
     await load()

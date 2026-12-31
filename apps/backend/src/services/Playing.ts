@@ -19,11 +19,11 @@ class PlayingService {
   // false when the machine is new and the list is full
   public async add(data: PlayingTableNew): Promise<boolean> {
     const [previous] = await this.playingRepository.findByHash(data.hash)
-    if (
-      !previous &&
-      (await this.playingRepository.count()) >= MAX_PLAYING_MACHINES
-    ) {
-      return false
+    if (!previous) {
+      const machineCount = await this.playingRepository.count()
+      if (machineCount >= MAX_PLAYING_MACHINES) {
+        return false
+      }
     }
     await this.playingRepository.add(data)
 

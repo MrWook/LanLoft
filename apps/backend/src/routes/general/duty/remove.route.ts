@@ -25,9 +25,10 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       },
     },
     async (request) => {
-      if (
-        !(await new DutyShiftsRepository(fastify.db).remove(request.params.id))
-      ) {
+      const isRemoved = await new DutyShiftsRepository(fastify.db).remove(
+        request.params.id,
+      )
+      if (!isRemoved) {
         throw fastify.customErrors.notFound({ origin: 'dutyDelete' })
       }
     },

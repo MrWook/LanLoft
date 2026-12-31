@@ -32,11 +32,15 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       const { gameServerId } = request.body
 
       // A server that does not exist would fail on the foreign key of the match
-      if (
-        gameServerId !== null &&
-        !(await new GameServersRepository(fastify.db).findById(gameServerId))
-      ) {
-        throw fastify.customErrors.notFound({ origin: 'tournamentMatchServer' })
+      if (gameServerId !== null) {
+        const gameServer = await new GameServersRepository(fastify.db).findById(
+          gameServerId,
+        )
+        if (!gameServer) {
+          throw fastify.customErrors.notFound({
+            origin: 'tournamentMatchServer',
+          })
+        }
       }
 
       const isMatchFound = await new TournamentMatchesRepository(

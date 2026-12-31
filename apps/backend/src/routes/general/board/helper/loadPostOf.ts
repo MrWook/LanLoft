@@ -18,7 +18,8 @@ const loadPostOf = async (
   }
 
   if (post.userId !== user?.userId) {
-    if (!(await canModerateBoard(fastify.db, user))) {
+    const isModerator = await canModerateBoard(fastify.db, user)
+    if (!isModerator) {
       throw fastify.customErrors.accessDenied({ origin })
     }
     // The route belongs to the attendees, but a moderator acting on someone else's post is staff doing it.

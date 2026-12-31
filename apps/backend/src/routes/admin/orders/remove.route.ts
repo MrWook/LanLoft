@@ -29,13 +29,12 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       // the refund of a charge on the balance is booked by the staff user
       const user = requireRequestUser(fastify, request, 'ordersAdminRemove')
 
-      if (
-        !(await new OrdersRepository(fastify.db).remove(
-          request.params.id,
-          new Date(),
-          user.userId,
-        ))
-      ) {
+      const isRemoved = await new OrdersRepository(fastify.db).remove(
+        request.params.id,
+        new Date(),
+        user.userId,
+      )
+      if (!isRemoved) {
         throw fastify.customErrors.notFound({ origin: 'ordersAdminRemove' })
       }
     },

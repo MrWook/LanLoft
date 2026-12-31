@@ -35,11 +35,10 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       const tournament = await tournamentRepository.findById(request.params.id)
 
       // A draft does not exist for those who may not edit it
-      if (
-        !tournament ||
-        (tournament.status === TournamentStatus.DRAFT &&
-          !(await canEditTournaments(fastify.db, user)))
-      ) {
+      const isHidden =
+        tournament?.status === TournamentStatus.DRAFT &&
+        !(await canEditTournaments(fastify.db, user))
+      if (!tournament || isHidden) {
         throw fastify.customErrors.notFound({ origin: 'tournamentDetails' })
       }
 

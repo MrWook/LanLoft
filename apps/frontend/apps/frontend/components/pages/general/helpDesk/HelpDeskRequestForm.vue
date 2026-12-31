@@ -65,7 +65,8 @@ const ruleFilled = (value: string) =>
 
 const onSubmit = async (event: SubmitEventPromise) => {
   // a failed rule shows its message at the field
-  if (!(await event).valid) {
+  const { valid } = await event
+  if (!valid) {
     return
   }
   emit('submit', { category: category.value, text: text.value.trim() })

@@ -32,7 +32,8 @@ const archiveParty = async (
       // Two archives sent at once both find no recent row while the table is empty, and read committed takes no gap
       // locks; the name setting is always there, so its lock makes the second wait and then see the first one's row.
       await settings.lock('name')
-      if (await parties.lockArchivedWithinAMinute()) {
+      const isJustArchived = await parties.lockArchivedWithinAMinute()
+      if (isJustArchived) {
         throw new PartyArchiveError(ErrorCodes.partyJustArchived)
       }
 

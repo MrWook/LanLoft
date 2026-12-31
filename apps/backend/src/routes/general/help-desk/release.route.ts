@@ -47,7 +47,8 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
 
       // The conditional update decides a race with a close or another release, so the checks above only name the
       // common cases.
-      if (!(await tickets.release(ticket.id, userId))) {
+      const isReleased = await tickets.release(ticket.id, userId)
+      if (!isReleased) {
         const current = await tickets.findById(ticket.id)
         if (current !== null && current.closedAt !== null) {
           throw fastify.customErrors.helpDeskTicketClosed({

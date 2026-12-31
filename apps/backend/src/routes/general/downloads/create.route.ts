@@ -82,7 +82,8 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       }
 
       // before the files are stored, the insert below still catches a download of the same name created meanwhile
-      if (await downloadsRepository.findByName(name)) {
+      const existing = await downloadsRepository.findByName(name)
+      if (existing) {
         throw downloadNameTaken()
       }
 

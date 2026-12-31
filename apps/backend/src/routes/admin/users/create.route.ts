@@ -54,7 +54,8 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       try {
         // the response schema leaves out the password hash
         return await usersRepository.withNameLock(async (users) => {
-          if (await users.isNameTaken(request.body.username)) {
+          const isTaken = await users.isNameTaken(request.body.username)
+          if (isTaken) {
             throw fastify.customErrors.usernameTaken({ origin: 'usersCreate' })
           }
           // the fields this route sets, never the whole body

@@ -146,7 +146,8 @@ class UsersRepository {
     }
     const { nickname } = values
     return await this.withNameLock(async (users) => {
-      if (await users.isNameTaken(nickname, id)) {
+      const isTaken = await users.isNameTaken(nickname, id)
+      if (isTaken) {
         return 'nicknameTaken'
       }
       await users.update(id, values)
@@ -282,10 +283,11 @@ class UsersRepository {
         if (users[0].isSuper) {
           return 'superUser'
         }
-        if (
-          (await new BalanceRepository(this.db).balanceOf(id, transaction)) !==
-          0
-        ) {
+        const balance = await new BalanceRepository(this.db).balanceOf(
+          id,
+          transaction,
+        )
+        if (balance !== 0) {
           return 'hasBalance'
         }
 

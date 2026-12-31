@@ -38,7 +38,11 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       const fileIds = [downloadData.fileId, downloadData.imageId].filter(
         (fileId) => fileId !== null,
       )
-      if (!(await downloadsRepository.remove(request.params.id, fileIds))) {
+      const isRemoved = await downloadsRepository.remove(
+        request.params.id,
+        fileIds,
+      )
+      if (!isRemoved) {
         throw fastify.customErrors.notFound({ origin: 'downloadsDelete' })
       }
       if (downloadData.filePath) {

@@ -138,7 +138,8 @@ export default function useSeatingEditor(planId: number) {
       return 'failed'
     }
     const confirmed = pendingRemovals.value
-    if (await send(confirmed)) {
+    const isSaved = await send(confirmed)
+    if (isSaved) {
       return 'saved'
     }
     await refreshOccupants()

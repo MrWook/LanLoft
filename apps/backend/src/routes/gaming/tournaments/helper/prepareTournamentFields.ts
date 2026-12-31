@@ -32,11 +32,11 @@ const prepareTournamentFields = async (
     throw fastify.customErrors.tournamentSettingsInvalid({ origin })
   }
 
-  if (
-    body.gameName !== null &&
-    !(await new GamesRepository(fastify.db).findByName(body.gameName))
-  ) {
-    throw fastify.customErrors.gameDoesNotExists({ origin })
+  if (body.gameName !== null) {
+    const game = await new GamesRepository(fastify.db).findByName(body.gameName)
+    if (!game) {
+      throw fastify.customErrors.gameDoesNotExists({ origin })
+    }
   }
 
   return {

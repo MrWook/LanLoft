@@ -496,7 +496,8 @@ const changeStatus = async (status: FoodRunStatus) => {
   if (!run.value) {
     return
   }
-  if (await $foodRuns.setStatus(run.value.id, status)) {
+  const isChanged = await $foodRuns.setStatus(run.value.id, status)
+  if (isChanged) {
     await refresh()
   }
 }
@@ -505,7 +506,8 @@ const markPaid = async (userId: number, paid: boolean) => {
   if (!run.value) {
     return
   }
-  if (await $foodRuns.setPaid(run.value.id, userId, paid)) {
+  const isChanged = await $foodRuns.setPaid(run.value.id, userId, paid)
+  if (isChanged) {
     await refresh()
   }
 }

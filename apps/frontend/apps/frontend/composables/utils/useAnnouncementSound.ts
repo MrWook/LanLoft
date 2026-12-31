@@ -80,7 +80,9 @@ export default function useAnnouncementSound() {
       return
     }
     // without the storage the tabs can't agree, so each one plays
-    if (storage === undefined || (await claimChime(storage, newestId))) {
+    const isOwnChime =
+      storage === undefined || (await claimChime(storage, newestId))
+    if (isOwnChime) {
       playChime()
     }
   }

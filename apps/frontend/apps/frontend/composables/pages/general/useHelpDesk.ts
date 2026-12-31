@@ -77,7 +77,8 @@ export default function useHelpDesk() {
 
   // both lists show what the change did, so every change that went through reloads them
   const changeAndReload = async (request: Promise<unknown>) => {
-    if (!(await request)) {
+    const result = await request
+    if (!result) {
       return false
     }
     await load()

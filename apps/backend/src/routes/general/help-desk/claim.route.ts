@@ -42,10 +42,10 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       }
 
       // The conditional update decides a race, so the check of the row above only spares the common case.
-      if (
-        ticket.claimedByUserId !== null ||
-        !(await tickets.claim(ticket.id, userId, new Date()))
-      ) {
+      const isClaimed =
+        ticket.claimedByUserId === null &&
+        (await tickets.claim(ticket.id, userId, new Date()))
+      if (!isClaimed) {
         throw fastify.customErrors.helpDeskTicketTaken({
           origin: 'helpDeskClaim',
         })

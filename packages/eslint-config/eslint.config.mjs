@@ -55,6 +55,16 @@ export default defineConfig([
         },
       ],
       'no-await-in-loop': 'off',
+      // the awaited value goes into a const first, so the condition reads as a plain check and the call stands alone
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector:
+            'IfStatement > AwaitExpression.test, IfStatement > .test AwaitExpression',
+          message:
+            'Await into a const before the if, never inside its condition.',
+        },
+      ],
       'arrow-body-style': 0,
       // fastify plugin setup with callbacks is annoying so we always use the await even if we don't await something
       '@typescript-eslint/require-await': 'off',

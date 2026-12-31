@@ -71,7 +71,8 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       let user
       try {
         user = await usersRepository.withNameLock(async (users) => {
-          if (await users.isNameTaken(request.body.username)) {
+          const isTaken = await users.isNameTaken(request.body.username)
+          if (isTaken) {
             throw fastify.customErrors.usernameTaken({ origin: 'register' })
           }
           return await users.create({

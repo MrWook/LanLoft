@@ -27,12 +27,11 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       },
     },
     async (request) => {
-      if (
-        !(await new OrdersRepository(fastify.db).setLocked(
-          request.params.id,
-          request.body.isLocked,
-        ))
-      ) {
+      const isUpdated = await new OrdersRepository(fastify.db).setLocked(
+        request.params.id,
+        request.body.isLocked,
+      )
+      if (!isUpdated) {
         throw fastify.customErrors.notFound({ origin: 'ordersAdminUpdate' })
       }
     },
