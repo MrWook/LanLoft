@@ -7,7 +7,7 @@
     "access": "public"
   },
   "dependencies": {
-    "typescript": "5.9.3",
-    "@tsconfig/node24": "24.0.3"
+    "@tsconfig/node24": "24.0.4",
+    "typescript": "5.9.3"
   }
 }

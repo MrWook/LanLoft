@@ -6,7 +6,7 @@ import {
   int,
 } from 'drizzle-orm/mysql-core'
 import { createInsertSchema, createSelectSchema } from 'drizzle-typebox'
-import { type Static, Type } from '@fastify/type-provider-typebox'
+import { Type } from '@fastify/type-provider-typebox'
 
 const feedbackTable = mysqlTable('feedback', {
   id: int('id').autoincrement().primaryKey(),
@@ -26,10 +26,6 @@ export const insertFeedbackSchema = createInsertSchema(feedbackTable, {
   createdAt: Type.String({ format: 'date-time' }),
 })
 // Schema for selecting a user - can be used to validate API responses
-export const listFeedbackPayload = Type.Array(
-  createSelectSchema(feedbackTable, {
-    createdAt: Type.String({ format: 'date-time' }),
-  }),
-)
-
-export type ListFeedbackPayload = Static<typeof listFeedbackPayload>
+export const listFeedbackSchemaEntry = createSelectSchema(feedbackTable, {
+  createdAt: Type.String({ format: 'date-time' }),
+})
