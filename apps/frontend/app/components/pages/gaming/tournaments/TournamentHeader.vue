@@ -63,6 +63,13 @@
               @click="$emit('edit')"
             />
             <VListItem
+              v-if="$tournaments.isAllowedToCreateTemplate.value"
+              :prepend-icon="mdiContentSave"
+              :title="$t('pages.tournaments.admin.saveAsTemplate')"
+              data-testid="tournament-save-as-template"
+              @click="$emit('saveAsTemplate')"
+            />
+            <VListItem
               v-for="move in statusMoves"
               :key="move.status"
               :prepend-icon="move.icon"
@@ -158,6 +165,7 @@ import {
   mdiClockOutline,
   mdiCloseCircleOutline,
   mdiCog,
+  mdiContentSave,
   mdiDeleteOutline,
   mdiGamepadVariantOutline,
   mdiLogout,
@@ -190,6 +198,7 @@ interface StatusMove {
 const props = defineProps<Props>()
 defineEmits<{
   edit: []
+  saveAsTemplate: []
   delete: []
   status: [status: StatusMove['status']]
   start: []
@@ -296,6 +305,7 @@ const statusMoves = computed(() => {
 const hasAdminActions = computed(
   () =>
     $tournaments.isAllowedToEdit.value ||
+    $tournaments.isAllowedToCreateTemplate.value ||
     $tournaments.isAllowedToDelete.value ||
     statusMoves.value.length > 0 ||
     canStart.value ||

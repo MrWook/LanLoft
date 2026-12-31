@@ -35,7 +35,7 @@ chat messages, chat groups and direct messages, and the history of the game serv
 **Paid** is cleared. The attendees and game servers of the [party simulation](./settings#maintenance-and-archive) are
 deleted too.
 
-**Kept:** users and permission groups, games and game guides, the rules and the FAQ, downloads, seating plans, game
+**Kept:** users and permission groups, games and game guides, the tournament templates, the rules and the FAQ, downloads, seating plans, game
 servers, the chat rooms (empty), the shop's items and payment methods, the cards, restaurants, sponsors and the
 settings.
 

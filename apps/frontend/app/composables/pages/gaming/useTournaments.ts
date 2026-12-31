@@ -12,6 +12,10 @@ import type {
   EditTournamentBodySchema,
   EditTournamentPayloadSchema,
 } from '@repo/shared/src/api/gaming/tournaments/editTournament.schema'
+import type {
+  TournamentTemplate,
+  TournamentTemplateBodySchema,
+} from '@repo/shared/src/api/gaming/tournaments/templates.schema'
 import type { TournamentStatusBodySchema } from '@repo/shared/src/api/gaming/tournaments/tournamentStatus.schema'
 import type {
   AdminAddMemberBodySchema,
@@ -91,6 +95,54 @@ export default function useTournaments() {
       return 'saved'
     }
     return refusal.isTournamentChanged ? 'tournamentChanged' : 'failed'
+  }
+
+  const apiTemplateList = async () => {
+    return await useApiCall<TournamentTemplate[]>(
+      `${apiBasePath}/templates`,
+      {},
+    )
+  }
+
+  // A name that another template has stays in the dialog, which shows the error under the field and asks for another
+  // one, so there is no toast as well.
+  const sendTemplate = async (
+    url: string,
+    method: 'post' | 'put',
+    body: TournamentTemplateBodySchema,
+  ): Promise<'saved' | 'failed' | 'nameTaken'> => {
+    // TypeScript doesn't see the callback set a let and would keep it narrowed to false, so the flag sits in an object
+    const refusal = { isNameTaken: false }
+    const result = await useApiCall<CreateTournamentPayloadSchema>(
+      url,
+      { method, body },
+      undefined,
+      (code) => {
+        refusal.isNameTaken = code === 'tournamentTemplateNameTaken'
+        return refusal.isNameTaken
+      },
+    )
+    if (result) {
+      return 'saved'
+    }
+    return refusal.isNameTaken ? 'nameTaken' : 'failed'
+  }
+
+  const apiTemplateCreate = async (body: TournamentTemplateBodySchema) => {
+    return await sendTemplate(`${apiBasePath}/templates`, 'post', body)
+  }
+
+  const apiTemplateEdit = async (
+    id: number,
+    body: TournamentTemplateBodySchema,
+  ) => {
+    return await sendTemplate(`${apiBasePath}/templates/${id}`, 'put', body)
+  }
+
+  const apiTemplateRemove = async (id: number) => {
+    return await useApiCall<true>(`${apiBasePath}/templates/${id}`, {
+      method: 'delete',
+    })
   }
 
   const apiDelete = async (id: number) => {
@@ -390,6 +442,18 @@ export default function useTournaments() {
   const isAllowedToEditTeam = computed(() => {
     return $permissions.checkPermissionByRouteName('tournamentTeamEdit')
   })
+  const isAllowedToListTemplates = computed(() => {
+    return $permissions.checkPermissionByRouteName('tournamentTemplateList')
+  })
+  const isAllowedToCreateTemplate = computed(() => {
+    return $permissions.checkPermissionByRouteName('tournamentTemplateCreate')
+  })
+  const isAllowedToEditTemplate = computed(() => {
+    return $permissions.checkPermissionByRouteName('tournamentTemplateEdit')
+  })
+  const isAllowedToRemoveTemplate = computed(() => {
+    return $permissions.checkPermissionByRouteName('tournamentTemplateRemove')
+  })
 
   return {
     apiList,
@@ -397,6 +461,10 @@ export default function useTournaments() {
     apiDetails,
     apiCreate,
     apiUpdate,
+    apiTemplateList,
+    apiTemplateCreate,
+    apiTemplateEdit,
+    apiTemplateRemove,
     apiDelete,
     apiSetStatus,
     apiStart,
@@ -441,5 +509,9 @@ export default function useTournaments() {
     isAllowedToRemoveMember,
     isAllowedToEditSeeds,
     isAllowedToEditTeam,
+    isAllowedToListTemplates,
+    isAllowedToCreateTemplate,
+    isAllowedToEditTemplate,
+    isAllowedToRemoveTemplate,
   }
 }

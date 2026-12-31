@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, type PropType, toValue } from 'vue'
-import { screen, within } from '@testing-library/vue'
+import { screen, waitFor, within } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { flushPromises } from '@vue/test-utils'
 import type {
@@ -25,6 +25,7 @@ import {
   createTeam,
 } from '~~/tests/utils/tournamentDetails'
 import useUser from '~/composables/useUser'
+import useSettings from '~/composables/useSettings'
 import TournamentPage from './[id].vue'
 
 const api = vi.hoisted(() => ({
@@ -41,6 +42,7 @@ const api = vi.hoisted(() => ({
   apiAdminEditTeam: vi.fn(),
   apiAdminRemoveTeam: vi.fn(),
   apiAdminRemoveMember: vi.fn(),
+  apiTemplateCreate: vi.fn(),
 }))
 // The requests are mocked, the permissions follow the logged in user like in the app
 vi.mock('~/composables/pages/gaming/useTournaments', async (importOriginal) => {
@@ -76,11 +78,15 @@ const TournamentHeader = defineComponent({
     'signUp',
     'leave',
     'checkIn',
+    'saveAsTemplate',
   ],
   setup:
     (props, { emit }) =>
     () =>
       h('div', { 'data-testid': 'header-stub' }, [
+        button('header save as template', () => {
+          emit('saveAsTemplate')
+        }),
         h(
           'span',
           { 'data-testid': 'header-name' },
@@ -780,6 +786,58 @@ describe('tournament page', () => {
   })
 
   describe('the header actions', () => {
+    const nameField = () =>
+      screen.findByLabelText('pages.tournaments.templates.name')
+
+    it('should save the tournament as a template', async () => {
+      useSettings().settings.value.config.lanPartyStart = new Date(
+        '2019-11-22T16:00:00.000Z',
+      )
+      api.apiTemplateCreate.mockResolvedValue('saved')
+      await renderPage()
+
+      await click('header save as template')
+      const field = await nameField()
+      expect(field).toHaveValue('CS2 Cup')
+      await userEvent.clear(field)
+      await userEvent.type(field, 'Cup template')
+      await confirm('form.save')
+
+      expect(api.apiTemplateCreate).toHaveBeenCalledOnce()
+      expect(api.apiTemplateCreate).toHaveBeenCalledWith(
+        expect.objectContaining({
+          name: 'Cup template',
+          gameName: 'Counter-Strike 2',
+          // two hours after the start of the party
+          startOffsetMinutes: 120,
+        }),
+      )
+    })
+
+    it('should ask for another name when it is taken', async () => {
+      api.apiTemplateCreate.mockResolvedValue('nameTaken')
+      await renderPage()
+
+      await click('header save as template')
+      await nameField()
+      await confirm('form.save')
+
+      expect(
+        await screen.findByText('pages.tournaments.templates.nameTaken'),
+      ).toBeInTheDocument()
+      expect(await nameField()).toBeInTheDocument()
+
+      api.apiTemplateCreate.mockResolvedValue('saved')
+      await confirm('form.save')
+
+      expect(api.apiTemplateCreate).toHaveBeenCalledTimes(2)
+      await waitFor(() => {
+        expect(
+          screen.queryByText('pages.tournaments.templates.nameTaken'),
+        ).not.toBeInTheDocument()
+      })
+    })
+
     it('should open the tournament in the dialog to edit it and reload once it is saved', async () => {
       grantPermissions('tournamentEdit')
       await renderPage()

@@ -4,6 +4,7 @@
       <TournamentHeader
         :details="details"
         @edit="isEditDialogOpen = true"
+        @save-as-template="isTemplateDialogOpen = true"
         @delete="askDelete"
         @status="onStatus"
         @start="askStart"
@@ -78,6 +79,12 @@
       :data="tournament"
       @edit="refresh()"
     />
+    <DialogTournamentTemplateName
+      v-model="isTemplateDialogOpen"
+      :title="$t('pages.tournaments.templates.saveHeader')"
+      :initial-name="tournament.name"
+      :submit="saveAsTemplate"
+    />
     <DialogTournamentTeam
       v-model="isTeamDialogOpen"
       :tournament-id="tournament.id"
@@ -122,6 +129,7 @@ import DialogTournament from '~/components/dialogs/pages/DialogTournament.vue'
 import DialogTournamentMatch from '~/components/dialogs/pages/DialogTournamentMatch.vue'
 import DialogTournamentMember from '~/components/dialogs/pages/DialogTournamentMember.vue'
 import DialogTournamentSeeds from '~/components/dialogs/pages/DialogTournamentSeeds.vue'
+import DialogTournamentTemplateName from '~/components/dialogs/pages/DialogTournamentTemplateName.vue'
 import DialogTournamentTeam from '~/components/dialogs/pages/DialogTournamentTeam.vue'
 import TournamentHeader from '~/components/pages/gaming/tournaments/TournamentHeader.vue'
 import TournamentMatches from '~/components/pages/gaming/tournaments/TournamentMatches.vue'
@@ -129,7 +137,9 @@ import TournamentNextMatch from '~/components/pages/gaming/tournaments/Tournamen
 import TournamentOverview from '~/components/pages/gaming/tournaments/TournamentOverview.vue'
 import TournamentStandings from '~/components/pages/gaming/tournaments/TournamentStandings.vue'
 import TournamentTeams from '~/components/pages/gaming/tournaments/TournamentTeams.vue'
+import { toTemplateBody } from '~/components/pages/gaming/tournaments/tournamentTemplate'
 import useTournaments from '~/composables/pages/gaming/useTournaments'
+import useSettings from '~/composables/useSettings'
 import useConfirmationDialog from '~/composables/utils/useConfirmationDialog'
 import type {
   TournamentDetails,
@@ -161,6 +171,7 @@ const props = defineProps<Props>()
 const $i18n = useI18n()
 const route = useRoute()
 const $tournaments = useTournaments()
+const { settings } = useSettings()
 
 const details = computed(() => props.details)
 const tournament = computed(() => details.value.tournament)
@@ -236,6 +247,15 @@ const onConfirm = async (confirmation: Confirmation) => {
 
 // the header
 const isEditDialogOpen = ref(false)
+
+// The template keeps the start as the minutes after the party's start, so a template of one party starts at the right
+// time of the next
+const isTemplateDialogOpen = ref(false)
+const saveAsTemplate = async (name: string) => {
+  return await $tournaments.apiTemplateCreate(
+    toTemplateBody(tournament.value, name, settings.value.config.lanPartyStart),
+  )
+}
 
 const setStatus = async (status: TournamentStatusBodySchema['status']) => {
   await reloadAfter($tournaments.apiSetStatus(id.value, status))

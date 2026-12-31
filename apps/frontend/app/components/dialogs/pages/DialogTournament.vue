@@ -19,6 +19,22 @@
         {{ $t('pages.tournaments.dialog.settingsLocked') }}
       </VAlert>
       <VRow>
+        <VCol v-if="isTemplatePickerShown" cols="12">
+          <!-- fills the form below, which stays editable -->
+          <VSelect
+            v-model="templateId"
+            name="template"
+            :items="templates"
+            item-title="name"
+            item-value="id"
+            :label="$t('pages.tournaments.dialog.template')"
+            :hint="$t('pages.tournaments.dialog.templateHint')"
+            :loading="isLoadingTemplates"
+            persistent-hint
+            clearable
+            @update:model-value="fillFromTemplate"
+          />
+        </VCol>
         <VCol cols="12">
           <VTextField
             v-model="model.name"
@@ -38,6 +54,13 @@
             item-title="name"
             item-value="name"
             :label="$t('pages.tournaments.dialog.game')"
+            :hint="
+              isGameRequired
+                ? $t('pages.tournaments.dialog.templateGameMissing')
+                : undefined
+            "
+            :persistent-hint="isGameRequired"
+            :rules="isGameRequired ? [ruleRequireGame] : []"
             :loading="isLoadingGames"
             clearable
           />
@@ -183,13 +206,16 @@
 
 <script lang="ts" setup>
 import { addHours, format } from 'date-fns'
+import { getStartFromOffset } from '~/components/pages/gaming/tournaments/tournamentTemplate'
 import DialogEditAdd from '~/components/dialogs/DialogEditAdd.vue'
 import useGames from '~/composables/admin/useGames'
 import useTournaments from '~/composables/pages/gaming/useTournaments'
+import useSettings from '~/composables/useSettings'
 import useModelWrapper from '~/composables/utils/useModelWrapper'
 import type { ListGamesPayloadSchema } from '@repo/shared/src/api/admin/games/listGames.schema'
 import type { CreateTournamentBodySchema } from '@repo/shared/src/api/gaming/tournaments/createTournament.schema'
 import type { EditTournamentBodySchema } from '@repo/shared/src/api/gaming/tournaments/editTournament.schema'
+import type { TournamentTemplate } from '@repo/shared/src/api/gaming/tournaments/templates.schema'
 import type { TournamentDetails } from '@repo/shared/src/api/gaming/tournaments/tournamentDetails.schema'
 import {
   resolveTournamentSettings,
@@ -336,6 +362,10 @@ const createEmptyForm = (): TournamentForm => ({
 
 const model = ref<TournamentForm>(createEmptyForm())
 
+// The template the form was filled from. Its game may be gone since, which the form then asks to replace.
+const templateId = ref<number | null>(null)
+const isGameRequired = ref(false)
+
 // null for anything but a whole number
 const parseInteger = (value: string): number | null => {
   return /^-?\d+$/.test(value.trim()) ? Number(value) : null
@@ -365,6 +395,8 @@ const isShown = (setting: Setting) =>
 
 const resetForm = () => {
   model.value = createEmptyForm()
+  templateId.value = null
+  isGameRequired.value = false
 }
 
 // The settings of the mode before come from another mode's idea of them, e.g. a match size of 2 would give a
@@ -415,6 +447,75 @@ watch(
   { immediate: true },
 )
 
+// The templates are loaded every time the dialog opens, one saved meanwhile is there
+const $tournaments = useTournaments()
+const { settings: partySettings } = useSettings()
+const templates = ref<TournamentTemplate[]>([])
+const isLoadingTemplates = ref(false)
+const isTemplatePickerShown = computed(
+  () =>
+    !isEdit.value &&
+    $tournaments.isAllowedToListTemplates.value &&
+    templates.value.length > 0,
+)
+watch(
+  isDialogOpen,
+  async (isOpen) => {
+    if (
+      !isOpen ||
+      isEdit.value ||
+      !$tournaments.isAllowedToListTemplates.value ||
+      isLoadingTemplates.value
+    ) {
+      return
+    }
+    isLoadingTemplates.value = true
+    templates.value = (await $tournaments.apiTemplateList()) ?? []
+    isLoadingTemplates.value = false
+  },
+  { immediate: true },
+)
+
+const fillFromTemplate = (id: number | null) => {
+  const template = templates.value.find((entry) => entry.id === id)
+  if (!template) {
+    return
+  }
+  const { settings } = template
+  // an empty field is the default of the mode, as in a form that nobody filled
+  const text = (value: number | null | undefined) =>
+    value === null || value === undefined ? '' : String(value)
+  const start = getStartFromOffset(
+    template.startOffsetMinutes,
+    partySettings.value.config.lanPartyStart,
+  )
+  model.value = {
+    name: template.name,
+    gameName: template.gameName,
+    mode: template.mode,
+    // without an offset or a party start there is nothing to prefill, the field asks for one
+    startsAt: start ? toLocalDateTime(start) : '',
+    teamSize: String(template.teamSize),
+    minTeamSize: String(template.minTeamSize),
+    maxTeams: text(template.maxTeams),
+    description: template.description,
+    rules: template.rules,
+    matchSize: text(settings.matchSize),
+    advancePerMatch: text(settings.advancePerMatch),
+    bestOf: text(settings.bestOf),
+    groupCount: text(settings.groupCount),
+    advancePerGroup: text(settings.advancePerGroup),
+    pointsWin: text(settings.pointsWin),
+    pointsDraw: text(settings.pointsDraw),
+    pointsLoss: text(settings.pointsLoss),
+    rounds: text(settings.rounds),
+    pointsPerRank: settings.pointsPerRank?.join(', ') ?? '',
+    thirdPlaceMatch: settings.thirdPlaceMatch ?? false,
+  }
+  // the game was removed from the list since, or the template never had one
+  isGameRequired.value = template.gameName === null
+}
+
 // Validation: the limits of tournamentSettingsTypebox, so a value the backend refuses is refused here
 const numberLimits: Record<NumberSetting, { min: number; max: number }> = {
   matchSize: { min: 2, max: 64 },
@@ -445,6 +546,9 @@ const isInRange = (
 
 const ruleRequireText = (value: string) => {
   return value.trim() === '' ? $i18n.t('form.validation.required') : true
+}
+const ruleRequireGame = (value: string | null) => {
+  return value === null ? $i18n.t('form.validation.gameRequired') : true
 }
 const ruleInteger =
   (limits: { min: number; max: number }, isRequired: boolean) =>
@@ -615,7 +719,6 @@ const dialogClose = () => {
   isDialogOpen.value = false
 }
 
-const $tournaments = useTournaments()
 // add
 const onSave = async () => {
   const body = toBody()
@@ -699,7 +802,10 @@ watch(isDialogOpen, (isOpen) => {
   if (props.data) {
     // whatever was left in the form when the dialog closed is not what the tournament has
     fillForm(props.data)
-  } else if (new Date(model.value.startsAt) <= new Date()) {
+  } else if (
+    templateId.value === null &&
+    new Date(model.value.startsAt) <= new Date()
+  ) {
     // the default start is set when the form is reset, an hour later it may have passed while the page stayed open
     model.value.startsAt = createEmptyForm().startsAt
   }

@@ -3,8 +3,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, screen, waitFor } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { flushPromises } from '@vue/test-utils'
-import { defineComponent, h } from 'vue'
+import { defineComponent, h, ref } from 'vue'
 import type { ListGamesPayloadSchema } from '@repo/shared/src/api/admin/games/listGames.schema'
+import type { TournamentTemplate } from '@repo/shared/src/api/gaming/tournaments/templates.schema'
 import type { TournamentDetails } from '@repo/shared/src/api/gaming/tournaments/tournamentDetails.schema'
 import {
   TournamentMode,
@@ -12,15 +13,25 @@ import {
 } from '@repo/shared/src/api/gaming/tournaments/tournamentTypes'
 import renderComponent from '~~/tests/utils/renderComponent'
 import type useTournaments from '~/composables/pages/gaming/useTournaments'
+import useSettings from '~/composables/useSettings'
 import DialogTournament from './DialogTournament.vue'
 
-const { apiCreate, apiUpdate, apiListGames } = vi.hoisted(() => ({
-  apiCreate: vi.fn<ReturnType<typeof useTournaments>['apiCreate']>(),
-  apiUpdate: vi.fn<ReturnType<typeof useTournaments>['apiUpdate']>(),
-  apiListGames: vi.fn(),
-}))
+const { apiCreate, apiUpdate, apiTemplateList, apiListGames } = vi.hoisted(
+  () => ({
+    apiCreate: vi.fn<ReturnType<typeof useTournaments>['apiCreate']>(),
+    apiUpdate: vi.fn<ReturnType<typeof useTournaments>['apiUpdate']>(),
+    apiTemplateList:
+      vi.fn<ReturnType<typeof useTournaments>['apiTemplateList']>(),
+    apiListGames: vi.fn(),
+  }),
+)
 vi.mock('~/composables/pages/gaming/useTournaments', () => ({
-  default: () => ({ apiCreate, apiUpdate }),
+  default: () => ({
+    apiCreate,
+    apiUpdate,
+    apiTemplateList,
+    isAllowedToListTemplates: ref(true),
+  }),
 }))
 vi.mock('~/composables/admin/useGames', () => ({
   default: () => ({ apiList: apiListGames }),
@@ -79,6 +90,21 @@ const loaded = {
   description: 'Best of three',
   rules: '# Rules',
   settings: tournament.settings,
+}
+
+const template: TournamentTemplate = {
+  id: 3,
+  name: 'Finals',
+  gameName: 'Quake 3',
+  mode: TournamentMode.ROUND_ROBIN,
+  teamSize: 2,
+  minTeamSize: 1,
+  maxTeams: 8,
+  description: 'Last year',
+  rules: '# Rules',
+  settings: { bestOf: 5, pointsWin: 5 },
+  // two hours after the start of the party
+  startOffsetMinutes: 120,
 }
 
 const renderDialog = async (data?: Tournament, modelValue = true) => {
@@ -148,6 +174,10 @@ describe('DialogTournament', () => {
     vi.useFakeTimers({ now, toFake: ['Date'] })
     apiCreate.mockReset()
     apiUpdate.mockReset()
+    apiTemplateList.mockReset().mockResolvedValue([])
+    useSettings().settings.value.config.lanPartyStart = new Date(
+      '2019-11-22T16:00:00',
+    )
     apiListGames.mockReset().mockResolvedValue(games)
   })
 
@@ -1001,6 +1031,100 @@ describe('DialogTournament', () => {
           expect(view.emitted('edit')).toBeUndefined()
         })
       })
+    })
+  })
+
+  describe('templates', () => {
+    const getTemplate = () =>
+      screen.getByRole('combobox', { name: `${dialog}.template` })
+    const selectTemplate = async (name = template.name) => {
+      await userEvent.click(getTemplate())
+      await userEvent.click(await screen.findByRole('option', { name }))
+    }
+
+    it('should fill the form from a template', async () => {
+      apiTemplateList.mockResolvedValue([template])
+      await renderDialog()
+
+      await selectTemplate()
+
+      expect(getField('name')).toHaveValue('Finals')
+      expect(getField('teamSize')).toHaveValue(2)
+      expect(getField('minTeamSize')).toHaveValue(1)
+      expect(getField('maxTeams')).toHaveValue(8)
+      expect(getField('description')).toHaveValue('Last year')
+      expect(getField('rules')).toHaveValue('# Rules')
+      expect(getField('bestOf')).toHaveValue(5)
+      expect(getField('pointsWin')).toHaveValue(5)
+      expect(
+        screen.getByText('pages.tournaments.modes.roundRobin'),
+      ).toBeInTheDocument()
+      expect(screen.getByText('Quake 3')).toBeInTheDocument()
+    })
+
+    it('should prefill the start from the offset', async () => {
+      apiTemplateList.mockResolvedValue([template])
+      await renderDialog()
+
+      await selectTemplate()
+
+      expect(getField('startsAt')).toHaveValue('2019-11-22T18:00')
+    })
+
+    it('should leave the start empty without a party start', async () => {
+      useSettings().settings.value.config.lanPartyStart = new Date(NaN)
+      apiTemplateList.mockResolvedValue([template])
+      await renderDialog()
+
+      await selectTemplate()
+
+      expect(getField('startsAt')).toHaveValue('')
+    })
+
+    it('should leave the start empty for a template without an offset', async () => {
+      apiTemplateList.mockResolvedValue([
+        { ...template, startOffsetMinutes: null },
+      ])
+      await renderDialog()
+
+      await selectTemplate()
+
+      expect(getField('startsAt')).toHaveValue('')
+    })
+
+    it("should ask for a game when the template's game was removed", async () => {
+      apiTemplateList.mockResolvedValue([{ ...template, gameName: null }])
+      await renderDialog()
+      await selectTemplate()
+
+      expect(
+        screen.getByText(`${dialog}.templateGameMissing`),
+      ).toBeInTheDocument()
+
+      await submit()
+
+      expect(
+        await screen.findByText('form.validation.gameRequired'),
+      ).toBeInTheDocument()
+      expect(apiCreate).not.toHaveBeenCalled()
+    })
+
+    it('should not offer templates without any', async () => {
+      await renderDialog()
+
+      expect(
+        screen.queryByRole('combobox', { name: `${dialog}.template` }),
+      ).not.toBeInTheDocument()
+    })
+
+    it('should not offer templates when editing', async () => {
+      apiTemplateList.mockResolvedValue([template])
+      await renderDialog(tournament)
+
+      expect(apiTemplateList).not.toHaveBeenCalled()
+      expect(
+        screen.queryByRole('combobox', { name: `${dialog}.template` }),
+      ).not.toBeInTheDocument()
     })
   })
 

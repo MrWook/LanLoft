@@ -8,6 +8,7 @@ import type {
   ListTournamentsPayloadSchema,
   TournamentListEntry,
 } from '@repo/shared/src/api/gaming/tournaments/listTournaments.schema'
+import type { TournamentTemplate } from '@repo/shared/src/api/gaming/tournaments/templates.schema'
 import {
   TournamentMode,
   TournamentStatus,
@@ -91,10 +92,29 @@ const DialogTournament = defineComponent({
         : null,
 })
 
-const mockTournaments = (isAllowedToAdd = false) => {
+const template: TournamentTemplate = {
+  id: 3,
+  name: 'Finals',
+  gameName: null,
+  mode: TournamentMode.SINGLE_ELIMINATION,
+  teamSize: 1,
+  minTeamSize: 1,
+  maxTeams: null,
+  description: '',
+  rules: '',
+  settings: {},
+  startOffsetMinutes: null,
+}
+
+const mockTournaments = (isAllowedToAdd = false, isAllowedToList = false) => {
   const $tournaments = {
     apiList: vi.fn().mockResolvedValue(tournaments),
+    apiTemplateList: vi.fn().mockResolvedValue([template]),
+    apiTemplateRemove: vi.fn().mockResolvedValue(true),
     isAllowedToAdd: computed(() => isAllowedToAdd),
+    isAllowedToListTemplates: computed(() => isAllowedToList),
+    isAllowedToEditTemplate: computed(() => true),
+    isAllowedToRemoveTemplate: computed(() => true),
   }
   vi.mocked(useTournaments).mockReturnValue(
     $tournaments as unknown as ReturnType<typeof useTournaments>,
@@ -324,6 +344,45 @@ describe('tournaments page', () => {
       await userEvent.click(screen.getByRole('button', { name: 'dialog save' }))
 
       expect($tournaments.apiList).toHaveBeenCalledTimes(2)
+    })
+  })
+
+  describe('the templates', () => {
+    it('should list the templates for those who may', async () => {
+      const $tournaments = mockTournaments(false, true)
+
+      await renderPage()
+
+      expect($tournaments.apiTemplateList).toHaveBeenCalledOnce()
+      expect(screen.getByTestId('tournament-template')).toHaveTextContent(
+        'Finals',
+      )
+    })
+
+    it('should not load the templates without permission', async () => {
+      const $tournaments = mockTournaments()
+
+      await renderPage()
+
+      expect($tournaments.apiTemplateList).not.toHaveBeenCalled()
+      expect(
+        screen.queryByTestId('tournament-templates'),
+      ).not.toBeInTheDocument()
+    })
+
+    it('should reload the templates once one is deleted', async () => {
+      const $tournaments = mockTournaments(false, true)
+      await renderPage()
+
+      await userEvent.click(screen.getByTestId('tournament-template-delete'))
+      await userEvent.click(
+        await screen.findByRole('button', {
+          name: 'pages.tournaments.templates.deleteDialog.confirm',
+        }),
+      )
+      await flushPromises()
+
+      expect($tournaments.apiTemplateList).toHaveBeenCalledTimes(2)
     })
   })
 })

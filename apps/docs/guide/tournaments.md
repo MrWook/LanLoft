@@ -15,6 +15,21 @@ themselves, and the players report their results.
 5. Under **Settings**, set what the mode offers: best of how many games, a third place match, the groups, the points.
 6. Save. The tournament starts as a **Draft**, which only your team sees.
 
+## Templates
+
+A template keeps a tournament's settings, and unlike the tournaments it survives the [archive](./after-the-party) of a
+party, so next year's tournaments are a few clicks.
+
+- **Save one:** open the tournament, choose **Manage → Save as template** and enter a name. The name must be new. The
+  template remembers when the tournament starts as the time after the start of the party, so a tournament that starts
+  two hours into the party starts two hours into the next one. A start more than a week from the party's start isn't
+  remembered.
+- **Use one:** in the dialog of **Add**, pick the **Template** at the top. It fills the form, and you can still change
+  everything. The **Starts** field stays empty if the template has no start or the party has none set. If the template's
+  game was removed, pick another one.
+- **Rename or delete:** the list of templates below the tournaments does that. Tournaments made from a template don't
+  change when you delete it.
+
 The list shows the tournaments with an open sign-up first, then the running ones, the drafts (only for your team) and
 the finished ones. A start time is given in the party's time zone. If a tournament can't be loaded, its page says so
 and offers to try again.

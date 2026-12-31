@@ -50,6 +50,16 @@
       </LayoutWidget>
     </VCol>
 
+    <VCol
+      v-if="templates.length > 0 && $tournaments.isAllowedToListTemplates.value"
+      cols="12"
+    >
+      <TournamentTemplates
+        :templates="templates"
+        @changed="refreshTemplates()"
+      />
+    </VCol>
+
     <DialogTournament
       v-if="$tournaments.isAllowedToAdd.value"
       v-model="isDialogAddOpen"
@@ -63,10 +73,12 @@ import { mdiTournament } from '@mdi/js'
 import DialogTournament from '~/components/dialogs/pages/DialogTournament.vue'
 import LayoutWidgetGrid from '~/components/layout/Widget/LayoutWidgetGrid.vue'
 import TournamentCard from '~/components/pages/gaming/tournaments/TournamentCard.vue'
+import TournamentTemplates from '~/components/pages/gaming/tournaments/TournamentTemplates.vue'
 import useTournaments from '~/composables/pages/gaming/useTournaments'
 import useLastLoaded from '~/composables/utils/useLastLoaded'
 import useLiveUpdates from '~/composables/utils/useLiveUpdates'
 import useUser from '~/composables/useUser'
+import type { TournamentTemplate } from '@repo/shared/src/api/gaming/tournaments/templates.schema'
 import type { TournamentListEntry } from '@repo/shared/src/api/gaming/tournaments/listTournaments.schema'
 import { TournamentStatus } from '@repo/shared/src/api/gaming/tournaments/tournamentTypes'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
@@ -90,6 +102,17 @@ watch(
     void refresh()
   },
 )
+
+// The templates are for the admins, who change them here and in the dialog of the tournament only, so no live update
+const { data: templateData, refresh: refreshTemplates } = await useAsyncData(
+  'tournament-templates',
+  async () => {
+    return $tournaments.isAllowedToListTemplates.value
+      ? await $tournaments.apiTemplateList()
+      : null
+  },
+)
+const templates = useLastLoaded<TournamentTemplate[]>(templateData, [])
 
 const tournaments = useLastLoaded<TournamentListEntry[]>(data, [])
 

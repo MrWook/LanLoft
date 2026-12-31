@@ -552,7 +552,8 @@
           "header": "Back to draft",
           "text": "Move “{name}” back to draft? Then only those who edit tournaments see it, and nobody can sign up or check in. The teams and their check-ins stay.",
           "confirm": "Back to draft"
-        }
+        },
+        "saveAsTemplate": "Save as template"
       },
       "match": {
         "header": "Match",
@@ -631,7 +632,10 @@
           "advanceInvalid": "Fewer teams must move on than play in the match, and the teams per match must split evenly among those moving on.",
           "groupsInvalid": "The number of groups times the teams moving on per group must be at least 2.",
           "pointsPerRankInvalid": "Enter numbers from 0 to 1000, separated by commas."
-        }
+        },
+        "template": "Template",
+        "templateHint": "Fills the form, which you can still change",
+        "templateGameMissing": "The game of this template was removed. Select another one."
       },
       "messages": {
         "setStatus": {
@@ -704,6 +708,20 @@
         "disputed": "The result is disputed, an admin decides.",
         "noOpenMatch": "Your team has no open match right now. The places are fixed once the tournament ends.",
         "finished": "Your team finished in place {place}."
+      },
+      "templates": {
+        "header": "Tournament templates",
+        "hint": "A template keeps the settings of a tournament for the next party. Create a tournament from one in the dialog for a new tournament.",
+        "name": "Name",
+        "nameTaken": "A template with this name exists already.",
+        "saveHeader": "Save as template",
+        "rename": "Rename",
+        "renameHeader": "Rename template",
+        "deleteDialog": {
+          "header": "Delete template",
+          "text": "Delete the template {name}? Tournaments created from it stay as they are.",
+          "confirm": "Delete"
+        }
       }
     },
     "playing": {

@@ -552,7 +552,8 @@
           "header": "Zurück zum Entwurf",
           "text": "Soll „{name}“ zurück zum Entwurf? Dann sehen es nur noch die, die Turniere bearbeiten, und niemand kann mehr teilnehmen oder einchecken. Die Teams und ihre Check-ins bleiben erhalten.",
           "confirm": "Zurück zum Entwurf"
-        }
+        },
+        "saveAsTemplate": "Als Vorlage speichern"
       },
       "match": {
         "header": "Match",
@@ -631,7 +632,10 @@
           "advanceInvalid": "Es müssen weniger Teams weiterkommen, als im Match spielen, und die Teams pro Match müssen sich gleichmäßig auf die Weiterkommenden aufteilen lassen.",
           "groupsInvalid": "Die Anzahl der Gruppen mal die Weiterkommenden pro Gruppe muss mindestens 2 ergeben.",
           "pointsPerRankInvalid": "Gib Zahlen von 0 bis 1000 an, durch Kommas getrennt."
-        }
+        },
+        "template": "Vorlage",
+        "templateHint": "Füllt das Formular, das du danach noch ändern kannst",
+        "templateGameMissing": "Das Spiel dieser Vorlage wurde entfernt. Wähle ein anderes."
       },
       "messages": {
         "setStatus": {
@@ -704,6 +708,20 @@
         "disputed": "Das Ergebnis ist angefochten, ein Admin entscheidet.",
         "noOpenMatch": "Euer Team hat gerade kein offenes Match. Die Plätze stehen fest, sobald das Turnier endet.",
         "finished": "Euer Team hat Platz {place} belegt."
+      },
+      "templates": {
+        "header": "Turniervorlagen",
+        "hint": "Eine Vorlage behält die Einstellungen eines Turniers für die nächste Party. Im Dialog für ein neues Turnier legst du eines daraus an.",
+        "name": "Name",
+        "nameTaken": "Eine Vorlage mit diesem Namen gibt es schon.",
+        "saveHeader": "Als Vorlage speichern",
+        "rename": "Umbenennen",
+        "renameHeader": "Vorlage umbenennen",
+        "deleteDialog": {
+          "header": "Vorlage löschen",
+          "text": "Die Vorlage {name} löschen? Turniere, die daraus entstanden sind, bleiben unverändert.",
+          "confirm": "Löschen"
+        }
       }
     },
     "playing": {

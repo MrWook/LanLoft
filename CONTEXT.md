@@ -147,6 +147,10 @@ A vote for a Poll item, cast by a logged in User. A User votes once per Poll (on
 A competition run in one of seven modes (single elimination, elimination with placements, double elimination, groups + playoffs, round robin, free for all by rank points or by in-game score), going from draft through registration and an optional check-in to running and done.
 _Avoid_: Bracket (only the elimination Matches of a Tournament, which may have several), cup, league
 
+**Tournament template**:
+The settings of a Tournament kept for later: name, game, mode, team sizes, texts, settings and a start given as minutes after the party's start, not as a date. It outlives the archive of a party, so the next party creates its Tournaments from it. A removed game leaves the template without one.
+_Avoid_: Preset, blueprint, copy
+
 **Tournament team**:
 Who plays in a Tournament: one or more members, signed up for that Tournament only, since there are no permanent teams. A single player signs up as a team of one.
 _Avoid_: Clan, squad, participant

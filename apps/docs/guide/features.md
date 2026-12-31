@@ -33,7 +33,8 @@ it. The **Menu** tab of the [settings](./settings#menu-selection) switches off e
   online.
 - **[Find teammates](./game-search):** a search for players that others join with one click.
 - **[Tournaments](./tournaments):** sign-up, teams, check-in, seeding and the brackets, in seven modes from single
-  elimination to free-for-all by score. Players report and confirm their results themselves.
+  elimination to free-for-all by score. Players report and confirm their results themselves. Templates keep a
+  tournament's settings for the next party.
 - **[Game guides](./games#game-guides):** how to install and set up a game, in Markdown with images.
 - **[Livestream](./livestream):** plays an FLV stream of the LAN in the browser.
 
