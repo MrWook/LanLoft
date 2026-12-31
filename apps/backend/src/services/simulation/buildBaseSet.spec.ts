@@ -1,13 +1,15 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
-import { count, eq } from 'drizzle-orm'
+import { count, eq, isNotNull } from 'drizzle-orm'
 import type { FastifyInstance } from 'fastify'
-import buildBaseSet from './buildBaseSet'
+import buildBaseSet, { SIM_GAME_SERVER_COUNT } from './buildBaseSet'
 import SimulationClient from './SimulationClient'
 import createServer from '~/src/createServer'
 import SettingsRepository from '~/src/db/repository/Settings'
 import SeatingRepository from '~/src/db/repository/Seating'
 import UsersRepository from '~/src/db/repository/Users'
 import usersTable from '~/src/db/schema/users'
+import gameServersTable from '~/src/db/schema/gameServers'
+import gamesTable from '~/src/db/schema/independent/games'
 import permissionGroupsTable from '~/src/db/schema/permissionGroups'
 import itemsTable from '~/src/db/schema/orders/items'
 import seatingPlansTable from '~/src/db/schema/seating/seatingPlans'
@@ -112,6 +114,58 @@ describe('buildBaseSet', () => {
       plans: await countRows(seatingPlansTable),
       items: await countRows(itemsTable),
     }).toEqual(before)
+  })
+
+  it('creates the simulated game servers once', async () => {
+    await buildBaseSet(fastify, new SimulationClient(fastify))
+    await buildBaseSet(fastify, new SimulationClient(fastify))
+
+    const servers = await isolated.db
+      .select()
+      .from(gameServersTable)
+      .where(eq(gameServersTable.isSimulated, true))
+      .execute()
+    const games = await isolated.db
+      .select({ gamedigId: gamesTable.gamedigId })
+      .from(gamesTable)
+      .execute()
+    const gamedigIds = games.flatMap((game) =>
+      game.gamedigId ? [game.gamedigId] : [],
+    )
+    expect(servers).toHaveLength(SIM_GAME_SERVER_COUNT)
+    for (const server of servers) {
+      expect(server.ip.startsWith('192.0.2.')).toBe(true)
+      expect(gamedigIds).toContain(server.gamedigId)
+    }
+  })
+
+  it('creates no game server without a game that GameDig knows', async () => {
+    const games = await isolated.db.select().from(gamesTable).execute()
+    await isolated.db
+      .delete(gameServersTable)
+      .where(eq(gameServersTable.isSimulated, true))
+      .execute()
+    await isolated.db
+      .update(gamesTable)
+      .set({ gamedigId: '' })
+      .where(isNotNull(gamesTable.name))
+      .execute()
+
+    await buildBaseSet(fastify, new SimulationClient(fastify))
+
+    const servers = await isolated.db
+      .select({ id: gameServersTable.id })
+      .from(gameServersTable)
+      .where(eq(gameServersTable.isSimulated, true))
+      .execute()
+    expect(servers).toHaveLength(0)
+    for (const game of games) {
+      await isolated.db
+        .update(gamesTable)
+        .set({ gamedigId: game.gamedigId })
+        .where(eq(gamesTable.name, game.name))
+        .execute()
+    }
   })
 
   it('SimulationClient sends as the user', async () => {

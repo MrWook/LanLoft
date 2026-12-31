@@ -1,6 +1,7 @@
 import type { FastifyInstance } from 'fastify'
 import bcrypt from 'bcrypt'
 import { randomBytes } from 'node:crypto'
+import { and, asc, eq, isNotNull, ne } from 'drizzle-orm'
 import { addDays, format, parseISO } from 'date-fns'
 import { UserStatus } from '@repo/shared/src/api/typeList.schema'
 import {
@@ -16,6 +17,9 @@ import SettingsRepository, {
 } from '../../db/repository/Settings'
 import SeatingRepository from '../../db/repository/Seating'
 import OrderCatalogRepository from '../../db/repository/OrderCatalog'
+import GameServersRepository from '../../db/repository/GameServers'
+import { gamesTable } from '../../db/schema/independent/games'
+import gameServersTable from '../../db/schema/gameServers'
 import type SimulationClient from './SimulationClient'
 import { SIMULATED_USERS, type SimUser } from './simulatedUsers'
 
@@ -27,6 +31,12 @@ const PLAN_NAME = 'Simulation'
 const PLAN_COLUMNS = 8
 const PLAN_ROWS = 6
 const HALL_CM = 1000
+export const SIM_GAME_SERVER_COUNT = 4
+// 192.0.2.0/24 is reserved for documentation (RFC 5737), so no simulated server can point at a real machine
+const GAME_SERVER_NETWORK = '192.0.2.'
+const FIRST_GAME_SERVER_HOST = 10
+// the usual port of the game is unknown, and the simulation feeds the status itself
+const GAME_SERVER_PORT = '27015'
 
 const CATALOG_ITEMS = [
   { name: 'Cola', description: 'Eiskalt', price: 250, stock: null },
@@ -212,6 +222,49 @@ const ensureCatalog = async (
   }
 }
 
+// Creates the missing simulated servers on games GameDig knows, and never a game, so a base set without such a game
+// has no servers.
+const ensureGameServers = async (fastify: FastifyInstance) => {
+  const existing = await fastify.db
+    .select({ ip: gameServersTable.ip })
+    .from(gameServersTable)
+    .where(eq(gameServersTable.isSimulated, true))
+    .execute()
+  const missing = SIM_GAME_SERVER_COUNT - existing.length
+  if (missing <= 0) {
+    return
+  }
+  const games = await fastify.db
+    .select({ gamedigId: gamesTable.gamedigId })
+    .from(gamesTable)
+    .where(and(isNotNull(gamesTable.gamedigId), ne(gamesTable.gamedigId, '')))
+    .orderBy(asc(gamesTable.name))
+    .execute()
+  const gamedigIds = games.flatMap((game) =>
+    game.gamedigId ? [game.gamedigId] : [],
+  )
+  if (gamedigIds.length === 0) {
+    return
+  }
+  const usedIps = new Set(existing.map((server) => server.ip))
+  const repository = new GameServersRepository(fastify.db)
+  let host = FIRST_GAME_SERVER_HOST
+  for (let index = existing.length; index < SIM_GAME_SERVER_COUNT; index++) {
+    while (usedIps.has(`${GAME_SERVER_NETWORK}${String(host)}`)) {
+      host++
+    }
+    const gamedigId = gamedigIds[index % gamedigIds.length]
+    await repository.create({
+      gamedigId,
+      ip: `${GAME_SERVER_NETWORK}${String(host)}`,
+      port: GAME_SERVER_PORT,
+      customServer: false,
+      isSimulated: true,
+    })
+    host++
+  }
+}
+
 // Every part is built only when it is missing, so a second start after a stop adds nothing
 export default async function buildBaseSet(
   fastify: FastifyInstance,
@@ -226,5 +279,6 @@ export default async function buildBaseSet(
   }
   await ensureSeatingPlan(fastify, client, orga)
   await ensureCatalog(fastify, client, seller)
+  await ensureGameServers(fastify)
   return users
 }

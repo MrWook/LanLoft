@@ -25,6 +25,10 @@ import balanceTransactionsTable from '~/src/db/schema/orders/balanceTransactions
 import ordersTable from '~/src/db/schema/orders/orders'
 import partiesTable from '~/src/db/schema/independent/parties'
 import usersTable from '~/src/db/schema/users'
+import gameServersTable from '~/src/db/schema/gameServers'
+import gameServersInfoTable from '~/src/db/schema/gameServersInfo'
+import gameServerStatusEventsTable from '~/src/db/schema/gameServerStatusEvents'
+import GameServersTestRepository from '~/tests/db/repositories/GameServersTest'
 import balanceCardsTable from '~/src/db/schema/orders/balanceCards'
 import pushSubscriptionsTable from '~/src/db/schema/pushSubscriptions'
 import timetableRemindersTable from '~/src/db/schema/timetableReminders'
@@ -207,6 +211,51 @@ describe('archiveParty', () => {
       .where(inArray(usersTable.id, [userId, simulated.id]))
       .execute()
     expect(remaining).toEqual([{ id: userId }])
+  })
+
+  it('deletes the simulated game servers and keeps the real ones', async () => {
+    const servers = new GameServersTestRepository(isolated.db)
+    const simulated = await servers.seedEntry({ isSimulated: true })
+    const real = await servers.seedEntry({ isSimulated: false })
+    for (const serverId of [simulated.id, real.id]) {
+      await isolated.db
+        .insert(gameServersInfoTable)
+        .values({ serverId, name: 'Info', map: 'map', maxPlayers: 8 })
+        .execute()
+      await isolated.db
+        .insert(gameServerStatusEventsTable)
+        .values({ gameServerId: serverId, online: true, at: new Date() })
+        .execute()
+    }
+
+    await expect(archiveParty(isolated.db, NEXT_PARTY)).resolves.toBeTypeOf(
+      'number',
+    )
+
+    const remaining = await isolated.db
+      .select({ id: gameServersTable.id })
+      .from(gameServersTable)
+      .where(inArray(gameServersTable.id, [simulated.id, real.id]))
+      .execute()
+    expect(remaining).toEqual([{ id: real.id }])
+    const infos = await isolated.db
+      .select({ serverId: gameServersInfoTable.serverId })
+      .from(gameServersInfoTable)
+      .where(inArray(gameServersInfoTable.serverId, [simulated.id, real.id]))
+      .execute()
+    expect(infos).toEqual([{ serverId: real.id }])
+    const events = await isolated.db
+      .select({ gameServerId: gameServerStatusEventsTable.gameServerId })
+      .from(gameServerStatusEventsTable)
+      .where(
+        inArray(gameServerStatusEventsTable.gameServerId, [
+          simulated.id,
+          real.id,
+        ]),
+      )
+      .execute()
+    // the wipe empties the whole status log, so no row of either server is left
+    expect(events).toEqual([])
   })
 
   it('refuses a setting that holds no day and keeps the party', async () => {
