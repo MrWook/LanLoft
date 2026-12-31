@@ -102,6 +102,8 @@ export default defineNuxtConfig({
     },
     registerType: 'autoUpdate',
     manifest,
+    // browsers fetch the manifest without credentials, so a proxy with basic auth in front of the app answers 401
+    useCredentials: true,
     workbox: {
       // shows the notifications of the web push, see apps/public/push-sw.js
       importScripts: ['/push-sw.js'],
