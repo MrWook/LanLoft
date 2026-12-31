@@ -71,6 +71,8 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         const gamedigText = await gamedigResponse.text()
 
         const gamedigGames = parseGamedigGames(gamedigText)
+        // TODO instead of parsing all files use the sqllite db and get the games with the names from there
+        // TODO https://github.com/eti-lan/LANPage/blob/master/db/game.db
         // Fetch ETI data (list of image files)
         const etiResponse = await fetch(
           'https://api.github.com/repos/eti-lan/LANPage/contents/assets/games',
