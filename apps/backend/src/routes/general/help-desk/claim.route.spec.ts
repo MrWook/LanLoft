@@ -15,6 +15,7 @@ import { ticketRow } from '../../../../tests/helpDesk/fixtures'
 import { HelpDeskCategory } from '@repo/shared/src/api/general/helpDesk/helpDeskFields.schema'
 import claimRoute from './claim.route'
 import type { ErrorBody } from '~/tests/utils/errorBody'
+import { missingReferenceError } from '~/tests/utils/missingReferenceError'
 
 const ORGA = { ...ATTENDEE, userId: 6, username: 'orga' }
 
@@ -93,6 +94,21 @@ describe('POST /general/help-desk/:id/claim', () => {
 
     expect(response.statusCode).toBe(400)
     expect(response.json<ErrorBody>().code).toBe(ErrorCodes.helpDeskTicketTaken)
+    expect(notifyMock).not.toHaveBeenCalled()
+  })
+
+  it('answers userNotFound when the claimer was deleted meanwhile', async () => {
+    claimMock.mockRejectedValue(
+      missingReferenceError(
+        'helpDeskTickets',
+        'helpDeskTickets_claimedByUserId_users_id_fkey',
+      ),
+    )
+
+    const response = await send()
+
+    expect(response.statusCode).toBe(400)
+    expect(response.json<ErrorBody>().code).toBe(ErrorCodes.userNotFound)
     expect(notifyMock).not.toHaveBeenCalled()
   })
 

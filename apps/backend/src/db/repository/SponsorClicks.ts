@@ -1,6 +1,7 @@
 import type { MySql2Database } from 'drizzle-orm/mysql2'
 import { sql } from 'drizzle-orm'
 import sponsorClicksTable from '../schema/sponsorClicks'
+import isMissingReference from '../isMissingReference'
 
 export interface SponsorClickCount {
   sponsorId: number
@@ -12,15 +13,26 @@ class SponsorClicksRepository {
     this.db = db
   }
 
-  // One statement, so two clicks at the same moment both count; the row of a sponsor's first click is created here
-  async count(sponsorId: number): Promise<void> {
-    await this.db
-      .insert(sponsorClicksTable)
-      .values({ sponsorId, count: 1 })
-      .onDuplicateKeyUpdate({
-        set: { count: sql`${sponsorClicksTable.count} + 1` },
-      })
-      .execute()
+  // One statement, so two clicks at the same moment both count; the row of a sponsor's first click is created here.
+  // false when the sponsor was deleted after the route read its link, so there is nothing to count for.
+  async count(sponsorId: number): Promise<boolean> {
+    try {
+      await this.db
+        .insert(sponsorClicksTable)
+        .values({ sponsorId, count: 1 })
+        .onDuplicateKeyUpdate({
+          set: { count: sql`${sponsorClicksTable.count} + 1` },
+        })
+        .execute()
+      return true
+    } catch (error) {
+      if (
+        isMissingReference(error, 'sponsorClicks_sponsorId_sponsors_id_fkey')
+      ) {
+        return false
+      }
+      throw error
+    }
   }
 
   // only the sponsors that got a click

@@ -13,6 +13,15 @@ import {
 import { BoardPostKind } from '@repo/shared/src/api/general/board/boardFields.schema'
 import boardPostsTable, { type BoardPostsTable } from '../schema/boardPosts'
 import usersTable from '../schema/users'
+import isMissingReference from '../isMissingReference'
+
+// Whether a write failed because its author was deleted after the request was authenticated
+export const isMissingBoardAuthor = (error: unknown): boolean =>
+  isMissingReference(error, 'boardPosts_userId_users_id_fkey')
+
+// Whether a lend failed because the borrower was deleted after the route checked it
+export const isMissingBoardBorrower = (error: unknown): boolean =>
+  isMissingReference(error, 'boardPosts_borrowerUserId_users_id_fkey')
 
 // A resolved post stays on the board for this long
 export const BOARD_RESOLVED_VISIBLE_MS = 24 * 60 * 60 * 1000

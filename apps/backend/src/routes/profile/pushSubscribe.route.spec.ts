@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import PushSubscriptionsRepository from '../../db/repository/PushSubscriptions'
 import setupFastify from '../../../tests/setup/setupFastify'
 import pushSubscribeRoute from './pushSubscribe.route'
+import type { ErrorBody } from '~/tests/utils/errorBody'
 
 // Stands in for the jwtVerify of the authentication hook, which sets request.user
 const setupApp = async ({ isLoggedIn = true } = {}) => {
@@ -31,7 +32,7 @@ describe('POST /profile/push', () => {
   it('should store the subscription of the caller', async () => {
     const upsertMock = vi
       .spyOn(PushSubscriptionsRepository.prototype, 'upsert')
-      .mockResolvedValue()
+      .mockResolvedValue(true)
     const app = await setupApp()
 
     const response = await app.inject({ method: 'POST', url: '/push', payload })
@@ -48,10 +49,22 @@ describe('POST /profile/push', () => {
     )
   })
 
+  it('should answer userNotFound when the caller was deleted meanwhile', async () => {
+    vi.spyOn(PushSubscriptionsRepository.prototype, 'upsert').mockResolvedValue(
+      false,
+    )
+    const app = await setupApp()
+
+    const response = await app.inject({ method: 'POST', url: '/push', payload })
+
+    expect(response.statusCode).toBe(400)
+    expect(response.json<ErrorBody>().code).toBe('userNotFound')
+  })
+
   it('should answer 401 without a login', async () => {
     const upsertMock = vi
       .spyOn(PushSubscriptionsRepository.prototype, 'upsert')
-      .mockResolvedValue()
+      .mockResolvedValue(true)
     const app = await setupApp({ isLoggedIn: false })
 
     const response = await app.inject({ method: 'POST', url: '/push', payload })
@@ -67,7 +80,7 @@ describe('POST /profile/push', () => {
   ])('should take the endpoint %s of a push service', async (endpoint) => {
     const upsertMock = vi
       .spyOn(PushSubscriptionsRepository.prototype, 'upsert')
-      .mockResolvedValue()
+      .mockResolvedValue(true)
     const app = await setupApp()
 
     const response = await app.inject({
@@ -92,7 +105,7 @@ describe('POST /profile/push', () => {
     async (endpoint) => {
       const upsertMock = vi
         .spyOn(PushSubscriptionsRepository.prototype, 'upsert')
-        .mockResolvedValue()
+        .mockResolvedValue(true)
       const app = await setupApp()
 
       const response = await app.inject({
@@ -115,7 +128,7 @@ describe('POST /profile/push', () => {
   ])('should refuse %s', async (_name, change) => {
     const upsertMock = vi
       .spyOn(PushSubscriptionsRepository.prototype, 'upsert')
-      .mockResolvedValue()
+      .mockResolvedValue(true)
     const app = await setupApp()
 
     const response = await app.inject({

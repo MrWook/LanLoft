@@ -60,9 +60,14 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       }
       const key = `${request.ip}:${id}`
       if (!lastCounted.has(key)) {
-        // Only a counted click blocks the next one, so a failed count does not swallow it
-        await new SponsorClicksRepository(fastify.db).count(id)
-        lastCounted.set(key, now)
+        // Only a counted click blocks the next one, so a failed count does not swallow it. A sponsor deleted after the
+        // read above counts nothing, but the visitor still gets the link they clicked.
+        const isCounted = await new SponsorClicksRepository(fastify.db).count(
+          id,
+        )
+        if (isCounted) {
+          lastCounted.set(key, now)
+        }
       }
 
       // A browser must not replay the redirect from its cache, or the click would go uncounted

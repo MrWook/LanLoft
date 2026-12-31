@@ -5,7 +5,9 @@ import {
   HelpDeskCategory,
   helpDeskTicketParamsSchema,
 } from '@repo/shared/src/api/general/helpDesk/helpDeskFields.schema'
-import HelpDeskTicketsRepository from '../../../db/repository/HelpDeskTickets'
+import HelpDeskTicketsRepository, {
+  isMissingTicketClaimer,
+} from '../../../db/repository/HelpDeskTickets'
 import UsersRepository from '../../../db/repository/Users'
 import { NotificationKey } from '../../../services/notifications/messages'
 import { HELP_DESK_HANDLE_PERMISSION } from './helper/canHandleTickets'
@@ -46,9 +48,18 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       }
 
       // The conditional update decides a race, so the check of the row above only spares the common case.
-      const isClaimed =
-        ticket.claimedByUserId === null &&
-        (await tickets.claim(ticket.id, userId, new Date()))
+      let isClaimed = false
+      if (ticket.claimedByUserId === null) {
+        try {
+          isClaimed = await tickets.claim(ticket.id, userId, new Date())
+        } catch (error) {
+          // the claimer was deleted after the request was authenticated
+          if (isMissingTicketClaimer(error)) {
+            throw fastify.customErrors.userNotFound({ origin: 'helpDeskClaim' })
+          }
+          throw error
+        }
+      }
       if (!isClaimed) {
         throw fastify.customErrors.helpDeskTicketTaken({
           origin: 'helpDeskClaim',

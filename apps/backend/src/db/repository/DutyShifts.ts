@@ -72,7 +72,7 @@ export interface DutySeriesFields {
 }
 
 // A deleted shift with the holder to tell, null for a shift nobody held
-export interface RemovedSeriesShift {
+export interface RemovedShift {
   title: string
   start: Date
   userId: number | null
@@ -87,7 +87,7 @@ export type RemoveSeriesResult =
   | {
       status: 'deleted'
       kept: number
-      removed: RemovedSeriesShift[]
+      removed: RemovedShift[]
     }
 
 export type OfferResult = 'offered' | 'alreadyOffered' | 'notHeld'
@@ -535,12 +535,31 @@ class DutyShiftsRepository {
     )
   }
 
-  async remove(id: number): Promise<boolean> {
-    const result = await this.db
-      .delete(dutyShiftsTable)
-      .where(eq(dutyShiftsTable.id, id))
-      .execute()
-    return result[0].affectedRows > 0
+  // The row is locked and read in the delete's transaction, so the holder returned is the one the delete took the
+  // shift from, not one a take or an edit replaced after a read before it. Null when the shift is gone.
+  async remove(id: number): Promise<RemovedShift | null> {
+    return await this.db.transaction(async (tx) => {
+      const locked = await tx
+        .select({
+          title: dutyShiftsTable.title,
+          start: dutyShiftsTable.start,
+          userId: dutyShiftsTable.userId,
+        })
+        .from(dutyShiftsTable)
+        .where(eq(dutyShiftsTable.id, id))
+        .for('update')
+        .execute()
+      const shift = locked.at(0)
+      if (!shift) {
+        return null
+      }
+
+      await tx
+        .delete(dutyShiftsTable)
+        .where(eq(dutyShiftsTable.id, id))
+        .execute()
+      return shift
+    })
   }
 }
 

@@ -218,6 +218,32 @@ describe('TournamentRepository', () => {
       })
     })
 
+    it('should refuse a game that is gone as gameDoesNotExists', async () => {
+      const error = await repository
+        .create({
+          name: 'someTournament',
+          gameName: `gone-${crypto.randomUUID()}`,
+          mode: TournamentMode.SINGLE_ELIMINATION,
+          status: TournamentStatus.DRAFT,
+          teamSize: 1,
+          minTeamSize: 1,
+          maxTeams: 8,
+          startsAt: new Date('2026-11-21T18:00:00.000Z'),
+          description: '',
+          rules: '',
+          settings: {},
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        })
+        .then(
+          () => null,
+          (reason: unknown) => reason,
+        )
+
+      expect(error).toBeInstanceOf(TournamentError)
+      expect(error).toMatchObject({ code: ErrorCodes.gameDoesNotExists })
+    })
+
     it('should find no tournament that does not exist', async () => {
       const tournament = await seedTournament()
       await repository.deleteEntry(tournament.id)
@@ -271,6 +297,16 @@ describe('TournamentRepository', () => {
       expect(await repository.findById(tournament.id)).toMatchObject({
         name: 'someTournament',
       })
+    })
+
+    it('should refuse a game that is gone as gameDoesNotExists', async () => {
+      const tournament = await seedTournament()
+
+      await expect(
+        repository.update(tournament.id, () => ({
+          gameName: `gone-${crypto.randomUUID()}`,
+        })),
+      ).rejects.toMatchObject({ code: ErrorCodes.gameDoesNotExists })
     })
 
     it('should return false for a tournament that does not exist', async () => {

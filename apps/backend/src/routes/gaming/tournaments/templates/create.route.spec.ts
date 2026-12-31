@@ -158,4 +158,17 @@ describe('POST /gaming/tournaments/templates', () => {
     expect(response.statusCode).toBe(409)
     expect(response.json<ErrorBody>().code).toBe('tournamentTemplateNameTaken')
   })
+
+  it('should refuse a game merged away after the check', async () => {
+    mockGame()
+    vi.spyOn(
+      TournamentTemplatesRepository.prototype,
+      'create',
+    ).mockResolvedValue({ status: 'gameMissing' })
+
+    const response = await inject(body)
+
+    expect(response.statusCode).toBe(400)
+    expect(response.json<ErrorBody>().code).toBe('gameDoesNotExists')
+  })
 })

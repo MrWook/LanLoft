@@ -3,12 +3,14 @@ import { flushPromises } from '@vue/test-utils'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import usePermissions from '~/composables/usePermissions'
 import useSettings from '~/composables/useSettings'
+import useTypes from '~/composables/useTypes'
 import useUser from '~/composables/useUser'
 import useToast from '~/composables/utils/useToast'
 import settingsAndPermissions from './settingsAndPermissions.client'
 
 vi.mock('~/composables/useSettings', () => ({ default: vi.fn() }))
 vi.mock('~/composables/usePermissions', () => ({ default: vi.fn() }))
+vi.mock('~/composables/useTypes', () => ({ default: vi.fn() }))
 vi.mock('~/composables/useUser', () => ({
   default: vi.fn(),
   PROFILE_PATH: '/profile',
@@ -17,6 +19,7 @@ vi.mock('~/composables/useUser', () => ({
 describe('settingsAndPermissions plugin', () => {
   const getSettings = vi.fn()
   const checkUser = vi.fn()
+  const getTypes = vi.fn()
   const checkIfRouteIsAllowed = vi.fn(() => true)
   const user = ref({ isLoggedIn: true, mustChangePassword: false })
   const listeners = new Map<LiveUpdateTopic, () => void>()
@@ -52,6 +55,10 @@ describe('settingsAndPermissions plugin', () => {
     checkIfRouteIsAllowed.mockReturnValue(true)
     getSettings.mockResolvedValue(undefined)
     checkUser.mockResolvedValue(undefined)
+    getTypes.mockResolvedValue(undefined)
+    vi.mocked(useTypes).mockReturnValue({
+      getTypes,
+    } as unknown as ReturnType<typeof useTypes>)
     useRoute().path = '/admin/games'
     vi.mocked(usePermissions).mockReturnValue({
       checkIfRouteIsAllowed,
@@ -85,6 +92,21 @@ describe('settingsAndPermissions plugin', () => {
     listeners.get(LiveUpdateTopic.PERMISSIONS)!()
 
     expect(checkUser).not.toHaveBeenCalled()
+  })
+
+  it('should reload the types on PERMISSION_GROUPS, so the view-as picker lists the current groups', () => {
+    listeners.get(LiveUpdateTopic.PERMISSION_GROUPS)!()
+
+    expect(getTypes).toHaveBeenCalledOnce()
+    expect(checkUser).not.toHaveBeenCalled()
+  })
+
+  it('should leave a guest alone on PERMISSION_GROUPS', () => {
+    user.value.isLoggedIn = false
+
+    listeners.get(LiveUpdateTopic.PERMISSION_GROUPS)!()
+
+    expect(getTypes).not.toHaveBeenCalled()
   })
 
   it('should send the viewer home once the open page is revoked by a permission', async () => {

@@ -19,6 +19,7 @@ import tournamentTeamMembersTable from '../schema/tournament/tournamentTeamMembe
 import gamesTable from '../schema/independent/games'
 import TournamentError from '../../services/tournament/TournamentError'
 import { ErrorCodes } from '../../fastify/errors/customErrors'
+import isMissingReference from '../isMissingReference'
 import { TournamentStatus } from '@repo/shared/src/api/gaming/tournaments/tournamentTypes'
 
 type Transaction = Parameters<Parameters<MySql2Database['transaction']>[0]>[0]
@@ -51,6 +52,15 @@ const refuseLimitsBelowSignUps = async (
       throw new TournamentError(ErrorCodes.tournamentLimitBelowSignUps)
     }
   }
+}
+
+// The routes check the game unlocked, so a merge can delete it before the write, whose foreign key check then waits
+// for the merge and fails once it commits. Such a write is refused as gameDoesNotExists.
+const refuseMissingGame = (error: unknown): never => {
+  if (isMissingReference(error, 'tournaments_gameName_games_name_fkey')) {
+    throw new TournamentError(ErrorCodes.gameDoesNotExists)
+  }
+  throw error
 }
 
 export interface TournamentListRow extends TournamentsTable {
@@ -166,10 +176,16 @@ class TournamentRepository {
   }
 
   async create(entry: TournamentsTableNew): Promise<{ id: number }> {
-    const [{ id }] = await this.db
-      .insert(tournamentsTable)
-      .values(entry)
-      .$returningId()
+    let inserted: { id: number }[]
+    try {
+      inserted = await this.db
+        .insert(tournamentsTable)
+        .values(entry)
+        .$returningId()
+    } catch (error) {
+      return refuseMissingGame(error)
+    }
+    const [{ id }] = inserted
     return { id }
   }
 
@@ -199,11 +215,15 @@ class TournamentRepository {
         // without the undefined a computed change may still hold
         const values: readonly unknown[] = Object.values(changes)
         if (values.some((value) => value !== undefined)) {
-          await transaction
-            .update(tournamentsTable)
-            .set(changes)
-            .where(eq(tournamentsTable.id, id))
-            .execute()
+          try {
+            await transaction
+              .update(tournamentsTable)
+              .set(changes)
+              .where(eq(tournamentsTable.id, id))
+              .execute()
+          } catch (error) {
+            refuseMissingGame(error)
+          }
         }
         return true
       },

@@ -44,6 +44,25 @@ describe('PushSubscriptionsRepository', () => {
     expect(rows[0].userId).toBe(secondUserId)
   })
 
+  it('should answer false for a user deleted after the request was authenticated', async () => {
+    const deletedUserId = (
+      await usersRepository.seedEntry({ permissionGroupId })
+    ).id
+    await usersRepository.deleteEntry(deletedUserId)
+    await repository.upsert(firstUserId, sub('https://push/a'), now)
+
+    const isStored = await repository.upsert(
+      deletedUserId,
+      sub('https://push/a'),
+      now,
+    )
+
+    expect(isStored).toBe(false)
+    const rows = await repository.findAll()
+    expect(rows).toHaveLength(1)
+    expect(rows[0].userId).toBe(firstUserId)
+  })
+
   it('should keep the owner of an endpoint that another user sends with other keys', async () => {
     await repository.upsert(firstUserId, sub('https://push/a'), now)
     await repository.upsert(

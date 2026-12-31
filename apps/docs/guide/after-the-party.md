@@ -13,6 +13,8 @@ next one".
 - **Hand back lent things** from the [notice board](./board).
 - Look at **Party → Recap**: below the Hall of Fame of the past parties, **This party so far** shows it as the
   archive will store it.
+- Archive once the attendees have stopped using LanLoft. What somebody writes while the archive runs (a chat message, a
+  vote, an order) may fail with an error, and if the archive itself fails, nothing is changed and you can start it again.
 
 ## Archive
 

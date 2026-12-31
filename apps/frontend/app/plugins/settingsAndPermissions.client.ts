@@ -1,5 +1,6 @@
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import useSettings from '~/composables/useSettings'
+import useTypes from '~/composables/useTypes'
 import useUser, { PROFILE_PATH } from '~/composables/useUser'
 import useLeaveRouteIfNotAllowed from '~/composables/utils/useLeaveRouteIfNotAllowed'
 
@@ -9,6 +10,7 @@ import useLeaveRouteIfNotAllowed from '~/composables/utils/useLeaveRouteIfNotAll
 export default defineNuxtPlugin((nuxtApp) => {
   const { getSettings } = useSettings()
   const { user, checkUser } = useUser()
+  const { getTypes } = useTypes()
 
   const leaveRouteIfNotAllowed = useLeaveRouteIfNotAllowed(nuxtApp)
   const route = useRoute()
@@ -42,6 +44,14 @@ export default defineNuxtPlugin((nuxtApp) => {
     // a guest holds no permissions (`/authenticate/me` answers none), so there is nothing of theirs to reload
     if (user.value.isLoggedIn) {
       reloadUser()
+    }
+  })
+  // The view-as picker and the users' group names come from the types, which init loads once, so a group another admin
+  // creates, renames or deletes would stay out of date in an open tab, and picking a deleted one would fail. Only
+  // logged-in users reach the pages that show them, so a guest's tab skips the reload.
+  nuxtApp.$liveUpdates.subscribe(LiveUpdateTopic.PERMISSION_GROUPS, () => {
+    if (user.value.isLoggedIn) {
+      void getTypes()
     }
   })
   // A logout, a password change or a view-as in another tab changes the cookie this tab sends too, and the backend

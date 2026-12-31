@@ -10,6 +10,7 @@ import type { AgentConfig } from '../config'
 import {
   describeError,
   describeFailure,
+  LANLOFT_REDIRECT,
   REQUEST_TIMEOUT_MS,
 } from '../requestHelpers'
 import { fetchDownload } from './fetchDownload'
@@ -108,15 +109,21 @@ export async function runDownloadRound(
   }
   const authorization = `Bearer ${config.token}`
   try {
-    const wantedResponse = await deps.fetch(
-      `${config.url}${AGENT_PATH}/wanted`,
-      {
-        headers: { Authorization: authorization },
-        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-      },
-    )
+    const wantedPath = `${AGENT_PATH}/wanted`
+    const wantedResponse = await deps.fetch(`${config.url}${wantedPath}`, {
+      headers: { Authorization: authorization },
+      redirect: LANLOFT_REDIRECT,
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    })
     if (!wantedResponse.ok) {
-      deps.log(describeFailure('Fetching the wanted downloads', wantedResponse))
+      deps.log(
+        describeFailure(
+          'Fetching the wanted downloads',
+          wantedResponse,
+          config.url,
+          wantedPath,
+        ),
+      )
       return
     }
     const payload: unknown = await wantedResponse.json()
@@ -300,8 +307,10 @@ async function postReport(
   deps: DownloadRoundDeps,
   body: AgentDownloadReportBody,
 ): Promise<void> {
-  const response = await deps.fetch(`${config.url}${AGENT_PATH}/report`, {
+  const path = `${AGENT_PATH}/report`
+  const response = await deps.fetch(`${config.url}${path}`, {
     method: 'POST',
+    redirect: LANLOFT_REDIRECT,
     headers: {
       'Authorization': `Bearer ${config.token}`,
       'Content-Type': 'application/json',
@@ -310,6 +319,13 @@ async function postReport(
     signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
   })
   if (!response.ok) {
-    deps.log(describeFailure('Sending the download report', response))
+    deps.log(
+      describeFailure(
+        'Sending the download report',
+        response,
+        config.url,
+        path,
+      ),
+    )
   }
 }

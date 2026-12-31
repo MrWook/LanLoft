@@ -15,6 +15,7 @@ import {
 import { OTHER_ATTENDEE, boardPost } from '../../../../tests/board/fixtures'
 import lendBoardPostRoute from './lend.route'
 import type { ErrorBody } from '~/tests/utils/errorBody'
+import { missingReferenceError } from '~/tests/utils/missingReferenceError'
 
 const lend = (
   borrowerUserId: number | null,
@@ -260,6 +261,26 @@ describe('PUT /general/board/:id/lend', () => {
 
     expect(response.statusCode).toBe(400)
     expect(response.json<ErrorBody>().code).toBe(ErrorCodes.boardLendInvalid)
+  })
+
+  it('should answer userNotFound when the borrower is deleted after the check', async () => {
+    vi.spyOn(BoardPostsRepository.prototype, 'findById').mockResolvedValue(
+      boardPost(),
+    )
+    vi.spyOn(UsersRepository.prototype, 'findById').mockResolvedValue(
+      storedUser({ id: 9 }),
+    )
+    vi.spyOn(BoardPostsRepository.prototype, 'lend').mockRejectedValue(
+      missingReferenceError(
+        'boardPosts',
+        'boardPosts_borrowerUserId_users_id_fkey',
+      ),
+    )
+
+    const response = await lend(9)
+
+    expect(response.statusCode).toBe(400)
+    expect(response.json<ErrorBody>().code).toBe(ErrorCodes.userNotFound)
   })
 
   it('should answer 404 for an unknown post', async () => {

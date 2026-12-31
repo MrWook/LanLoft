@@ -470,6 +470,17 @@ describe('PollRepository', () => {
       )
     })
 
+    it('should answer userMissing for a user deleted after the request was authenticated', async () => {
+      const poll = await repository.seedEntry()
+      const user = await seedUser()
+      await usersRepository.deleteEntry(user)
+
+      expect(
+        await repository.vote(poll.id, user, [poll.items[0].id], BEFORE_EXPIRY),
+      ).toBe('userMissing')
+      expect(await repository.findVotes(poll.id)).toEqual([])
+    })
+
     describe('at the same time', () => {
       // transactions on their own connections, the shared client has a single one
       let pool: Pool

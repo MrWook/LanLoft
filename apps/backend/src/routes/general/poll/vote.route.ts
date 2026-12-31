@@ -52,17 +52,23 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       }
 
       const result = await pollRepository.vote(poll.id, userId, itemIds, now)
-      if (result === 'notFound') {
-        throw fastify.customErrors.notFound({ origin: 'pollVote' })
-      }
-      if (result === 'expired') {
-        throw fastify.customErrors.pollExpired({ origin: 'pollVote' })
-      }
-      if (result === 'alreadyVoted') {
-        throw fastify.customErrors.pollAlreadyVoted({ origin: 'pollVote' })
-      }
-      if (result === 'itemsInvalid') {
-        throw fastify.customErrors.paramsInvalid({ origin: 'pollVote' })
+      switch (result) {
+        case 'voted':
+          return
+        case 'notFound':
+          throw fastify.customErrors.notFound({ origin: 'pollVote' })
+        case 'expired':
+          throw fastify.customErrors.pollExpired({ origin: 'pollVote' })
+        case 'alreadyVoted':
+          throw fastify.customErrors.pollAlreadyVoted({ origin: 'pollVote' })
+        case 'itemsInvalid':
+          throw fastify.customErrors.paramsInvalid({ origin: 'pollVote' })
+        case 'userMissing':
+          throw fastify.customErrors.userNotFound({ origin: 'pollVote' })
+        default: {
+          const unreachable: never = result
+          return unreachable
+        }
       }
     },
   )

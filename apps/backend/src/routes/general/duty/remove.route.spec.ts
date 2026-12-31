@@ -10,17 +10,10 @@ import {
 } from '../../../../tests/tournament/routeHarness'
 import removeDutyRoute from './remove.route'
 
-const storedShift = (userId: number | null) => ({
-  id: 3,
+const removedShift = (userId: number | null) => ({
   title: 'Entrance desk',
   userId,
   start: new Date('2026-11-21T08:00:00.000Z'),
-  end: new Date('2026-11-21T12:00:00.000Z'),
-  note: null,
-  offeredAt: null,
-  remindedUserId: null,
-  unheldNotifiedAt: null,
-  seriesId: null,
 })
 
 describe('DELETE /general/duty/:id', () => {
@@ -45,12 +38,9 @@ describe('DELETE /general/duty/:id', () => {
   })
 
   it('should remove the shift', async () => {
-    vi.spyOn(DutyShiftsRepository.prototype, 'findById').mockResolvedValue(
-      storedShift(null),
-    )
     const removeMock = vi
       .spyOn(DutyShiftsRepository.prototype, 'remove')
-      .mockResolvedValue(true)
+      .mockResolvedValue(removedShift(null))
 
     const response = await injectAs(removeDutyRoute, {
       method: 'DELETE',
@@ -62,11 +52,10 @@ describe('DELETE /general/duty/:id', () => {
     expect(notifyMock).not.toHaveBeenCalled()
   })
 
-  it('should notify the holder', async () => {
-    vi.spyOn(DutyShiftsRepository.prototype, 'findById').mockResolvedValue(
-      storedShift(8),
+  it('should notify the holder the delete took the shift from', async () => {
+    vi.spyOn(DutyShiftsRepository.prototype, 'remove').mockResolvedValue(
+      removedShift(8),
     )
-    vi.spyOn(DutyShiftsRepository.prototype, 'remove').mockResolvedValue(true)
 
     await injectAs(removeDutyRoute, {
       method: 'DELETE',
@@ -83,10 +72,9 @@ describe('DELETE /general/duty/:id', () => {
   })
 
   it('should still answer 200 when the notification fails', async () => {
-    vi.spyOn(DutyShiftsRepository.prototype, 'findById').mockResolvedValue(
-      storedShift(8),
+    vi.spyOn(DutyShiftsRepository.prototype, 'remove').mockResolvedValue(
+      removedShift(8),
     )
-    vi.spyOn(DutyShiftsRepository.prototype, 'remove').mockResolvedValue(true)
     notifyMock.mockRejectedValue(new Error('push down'))
 
     const response = await injectAs(removeDutyRoute, {
@@ -98,8 +86,7 @@ describe('DELETE /general/duty/:id', () => {
   })
 
   it('should answer 404 for an unknown shift', async () => {
-    vi.spyOn(DutyShiftsRepository.prototype, 'findById').mockResolvedValue(null)
-    vi.spyOn(DutyShiftsRepository.prototype, 'remove').mockResolvedValue(false)
+    vi.spyOn(DutyShiftsRepository.prototype, 'remove').mockResolvedValue(null)
 
     const response = await injectAs(removeDutyRoute, {
       method: 'DELETE',

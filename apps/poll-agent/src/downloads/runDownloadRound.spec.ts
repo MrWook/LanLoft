@@ -188,6 +188,7 @@ describe('runDownloadRound', () => {
       'https://lan.example/api/general/downloads/agent/wanted',
       {
         headers: { Authorization: 'Bearer secret-token' },
+        redirect: 'manual',
         signal: expect.any(AbortSignal) as AbortSignal,
       },
     )
@@ -224,6 +225,38 @@ describe('runDownloadRound', () => {
     await runDownloadRound(config, deps(fetchMock, log))
 
     expect(log).toHaveBeenCalledWith(expect.stringContaining('token is wrong'))
+  })
+
+  it('logs a redirect of the LanLoft with the URL to start the agent with', async () => {
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(
+      new Response(null, {
+        status: 301,
+        headers: {
+          location: 'https://lan.example/api/general/downloads/agent/wanted',
+        },
+      }),
+    )
+    const log = vi.fn()
+
+    await runDownloadRound(config, deps(fetchMock, log))
+
+    expect(log).toHaveBeenCalledWith(
+      'The LanLoft redirects to https://lan.example, start the agent with that URL',
+    )
+  })
+
+  it('sends the report without following a redirect', async () => {
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(answer(200, []))
+      .mockResolvedValueOnce(answer(204))
+
+    await runDownloadRound(config, deps(fetchMock))
+
+    expect(fetchMock).toHaveBeenLastCalledWith(
+      'https://lan.example/api/general/downloads/agent/report',
+      expect.objectContaining({ method: 'POST', redirect: 'manual' }),
+    )
   })
 
   it('replaces the file of a download whose name changed', async () => {

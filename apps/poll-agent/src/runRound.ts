@@ -5,6 +5,7 @@ import type { AgentConfig } from './config'
 import {
   describeError,
   describeFailure,
+  LANLOFT_REDIRECT,
   REQUEST_TIMEOUT_MS,
 } from './requestHelpers'
 
@@ -23,15 +24,21 @@ export async function runRound(
 ): Promise<void> {
   const authorization = `Bearer ${config.token}`
   try {
-    const serversResponse = await deps.fetch(
-      `${config.url}${AGENT_PATH}/servers`,
-      {
-        headers: { Authorization: authorization },
-        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-      },
-    )
+    const serversPath = `${AGENT_PATH}/servers`
+    const serversResponse = await deps.fetch(`${config.url}${serversPath}`, {
+      headers: { Authorization: authorization },
+      redirect: LANLOFT_REDIRECT,
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    })
     if (!serversResponse.ok) {
-      deps.log(describeFailure('Fetching the servers', serversResponse))
+      deps.log(
+        describeFailure(
+          'Fetching the servers',
+          serversResponse,
+          config.url,
+          serversPath,
+        ),
+      )
       return
     }
     const servers = (await serversResponse.json()) as AgentServersPayload
@@ -47,20 +54,26 @@ export async function runRound(
     const body: AgentReportBody = {
       results: results as AgentReportBody['results'],
     }
-    const reportResponse = await deps.fetch(
-      `${config.url}${AGENT_PATH}/report`,
-      {
-        method: 'POST',
-        headers: {
-          'Authorization': authorization,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(body),
-        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    const reportPath = `${AGENT_PATH}/report`
+    const reportResponse = await deps.fetch(`${config.url}${reportPath}`, {
+      method: 'POST',
+      redirect: LANLOFT_REDIRECT,
+      headers: {
+        'Authorization': authorization,
+        'Content-Type': 'application/json',
       },
-    )
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    })
     if (!reportResponse.ok) {
-      deps.log(describeFailure('Sending the report', reportResponse))
+      deps.log(
+        describeFailure(
+          'Sending the report',
+          reportResponse,
+          config.url,
+          reportPath,
+        ),
+      )
       return
     }
     const answering = results.filter((result) => result.online).length

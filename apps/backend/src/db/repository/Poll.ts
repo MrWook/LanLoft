@@ -13,6 +13,7 @@ import {
 import pollTable, { PollTable, PollTableNew } from '../schema/poll/poll'
 import pollItemsTable, { PollItemsTable } from '../schema/poll/pollItems'
 import pollVotesTable from '../schema/poll/pollVotes'
+import isMissingReference from '../isMissingReference'
 
 export interface PollWithResults extends PollTable {
   items: { id: number; name: string; votes: number }[]
@@ -29,8 +30,14 @@ export interface PollDetails extends PollTable {
 
 export type PollUpdateResult = 'updated' | 'notFound' | 'multiSelectLocked'
 
+// userMissing: the voter was deleted after the request was authenticated
 export type PollVoteResult =
-  'voted' | 'notFound' | 'expired' | 'alreadyVoted' | 'itemsInvalid'
+  | 'voted'
+  | 'notFound'
+  | 'expired'
+  | 'alreadyVoted'
+  | 'itemsInvalid'
+  | 'userMissing'
 
 export interface PollItemChange {
   id?: number
@@ -322,10 +329,17 @@ class PollRepository {
           return 'alreadyVoted'
         }
 
-        await transaction
-          .insert(pollVotesTable)
-          .values(itemIds.map((itemId) => ({ pollId, itemId, userId })))
-          .execute()
+        try {
+          await transaction
+            .insert(pollVotesTable)
+            .values(itemIds.map((itemId) => ({ pollId, itemId, userId })))
+            .execute()
+        } catch (error) {
+          if (isMissingReference(error, 'pollVotes_userId_users_id_fkey')) {
+            return 'userMissing'
+          }
+          throw error
+        }
         return 'voted'
       },
       { isolationLevel: 'read committed' },

@@ -180,8 +180,13 @@ describe('DutyShiftsRepository', () => {
       note: 'Cash only',
     })
 
-    expect(await repository.remove(id)).toBe(true)
-    expect(await repository.remove(id)).toBe(false)
+    // the delete returns the shift as it locked it, with the holder it took the shift from
+    expect(await repository.remove(id)).toEqual({
+      title: 'Bar',
+      start: at('11:00'),
+      userId: null,
+    })
+    expect(await repository.remove(id)).toBeNull()
     expect(await repository.update(id, shift, null)).toEqual({
       status: 'notFound',
     })
@@ -328,6 +333,18 @@ describe('DutyShiftsRepository', () => {
 
       expect(await repository.take(shift.id, thirdId, before)).toEqual({
         previousUserId: otherId,
+      })
+    })
+
+    it('names the holder at the delete, not the one before a take', async () => {
+      const shift = await seed({ userId })
+      await repository.offer(shift.id, userId, before)
+      await repository.take(shift.id, otherId, before)
+
+      expect(await repository.remove(shift.id)).toEqual({
+        title: shift.title,
+        start: shift.start,
+        userId: otherId,
       })
     })
 

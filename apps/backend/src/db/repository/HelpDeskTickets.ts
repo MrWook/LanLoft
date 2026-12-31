@@ -25,6 +25,11 @@ import seatingElementsTable from '../schema/seating/seatingElements'
 import seatingPlansTable from '../schema/seating/seatingPlans'
 import filesTable from '../schema/independent/files'
 import type { Executor } from './chat/ChatConversations'
+import isMissingReference from '../isMissingReference'
+
+// Whether a claim failed because the claimer was deleted after the request was authenticated
+export const isMissingTicketClaimer = (error: unknown): boolean =>
+  isMissingReference(error, 'helpDeskTickets_claimedByUserId_users_id_fkey')
 
 export interface HelpDeskTicketFields {
   userId: number

@@ -91,6 +91,23 @@ describe('TournamentTemplatesRepository', () => {
     })
   })
 
+  it('should answer a game that is gone instead of throwing', async () => {
+    const { id, fields } = await createTemplate()
+
+    expect(
+      await repository.create(
+        fieldsOf({ gameName: `gone-${crypto.randomUUID()}` }),
+        new Date(),
+      ),
+    ).toEqual({ status: 'gameMissing' })
+    expect(
+      await repository.update(id, {
+        ...fields,
+        gameName: `gone-${crypto.randomUUID()}`,
+      }),
+    ).toBe('gameMissing')
+  })
+
   it('should rename a template and refuse the name of another one', async () => {
     const first = await createTemplate()
     const second = await createTemplate()

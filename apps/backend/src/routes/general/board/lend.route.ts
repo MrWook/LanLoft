@@ -7,7 +7,9 @@ import {
 } from '@repo/shared/src/api/general/board/boardFields.schema'
 import { lendBoardPostBodySchema } from '@repo/shared/src/api/general/board/lendBoardPost.schema'
 import { UserStatus } from '@repo/shared/src/api/typeList.schema'
-import BoardPostsRepository from '../../../db/repository/BoardPosts'
+import BoardPostsRepository, {
+  isMissingBoardBorrower,
+} from '../../../db/repository/BoardPosts'
 import UsersRepository from '../../../db/repository/Users'
 import loadPostOf from './helper/loadPostOf'
 import { BOARD_MODERATE_PERMISSION } from './helper/canModerateBoard'
@@ -76,7 +78,16 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         throw fastify.customErrors.userNotFound({ origin: 'boardLend' })
       }
 
-      const lent = await repo.lend(id, borrowerUserId, new Date())
+      let lent: boolean
+      try {
+        lent = await repo.lend(id, borrowerUserId, new Date())
+      } catch (error) {
+        // the borrower was deleted after the check above
+        if (isMissingBoardBorrower(error)) {
+          throw fastify.customErrors.userNotFound({ origin: 'boardLend' })
+        }
+        throw error
+      }
       if (!lent) {
         // another lend, an edit or a delete landed after the read above
         const current = await repo.findById(id)
