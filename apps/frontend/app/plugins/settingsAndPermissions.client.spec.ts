@@ -31,6 +31,7 @@ describe('settingsAndPermissions plugin', () => {
   }
   const nuxtApp = {
     $i18n: { t: (key: string) => key },
+    runWithContext: <T>(run: () => T) => run(),
     $liveUpdates: {
       subscribe: (topic: LiveUpdateTopic, listener: () => void) => {
         listeners.set(topic, listener)
@@ -199,6 +200,19 @@ describe('settingsAndPermissions plugin', () => {
       await flushPromises()
 
       expect(navigateTo).toHaveBeenCalledWith('/')
+      expect(refreshNuxtData).not.toHaveBeenCalled()
+    })
+
+    it('should load the data of a page that stays open again for the new session', async () => {
+      endSession()
+      await flushPromises()
+
+      expect(refreshNuxtData).toHaveBeenCalledOnce()
+      expect(navigateTo).not.toHaveBeenCalled()
+      // the data is asked for once the new user is known, or it would come for the old session again
+      expect(checkUser.mock.invocationCallOrder[0]).toBeLessThan(
+        vi.mocked(refreshNuxtData).mock.invocationCallOrder[0],
+      )
     })
 
     it('should send the user to the profile when the new session must change its password', async () => {
@@ -211,6 +225,15 @@ describe('settingsAndPermissions plugin', () => {
       await flushPromises()
 
       expect(navigateTo).toHaveBeenCalledExactlyOnceWith('/profile')
+      expect(refreshNuxtData).not.toHaveBeenCalled()
     })
+  })
+
+  it('should leave the data of the page alone on PERMISSIONS', async () => {
+    listeners.get(LiveUpdateTopic.PERMISSIONS)?.()
+    await flushPromises()
+
+    expect(checkUser).toHaveBeenCalledOnce()
+    expect(refreshNuxtData).not.toHaveBeenCalled()
   })
 })

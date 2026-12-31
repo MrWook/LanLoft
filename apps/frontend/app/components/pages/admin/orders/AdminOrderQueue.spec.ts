@@ -224,6 +224,43 @@ describe('AdminOrderQueue', () => {
       expect(screen.getByTestId('admin-orders-empty')).toBeInTheDocument()
     })
 
+    describe('hydrated after a load that failed on the server', () => {
+      // The browser takes over the null of the server's render without running the handler, which runs only on a
+      // refresh
+      beforeEach(() => {
+        vi.stubGlobal(
+          'useAsyncData',
+          vi.fn((_key: string, handler: () => Promise<unknown>) => {
+            const data = ref<unknown>(null)
+            const refresh = async () => {
+              data.value = await handler()
+            }
+            return Promise.resolve({ data, status: ref('error'), refresh })
+          }),
+        )
+      })
+
+      it('should say the orders could not be loaded, not that there are none', async () => {
+        await renderQueue()
+
+        expect(api.apiList).not.toHaveBeenCalled()
+        expect(screen.getByTestId('load-failed')).toBeInTheDocument()
+        expect(
+          screen.queryByTestId('admin-orders-empty'),
+        ).not.toBeInTheDocument()
+      })
+
+      it('should show the orders once the retry loads them', async () => {
+        await renderQueue()
+
+        await userEvent.click(screen.getByTestId('load-failed-retry'))
+        await flushPromises()
+
+        expect(orderIds()).toEqual(['#4', '#5', '#6', '#7'])
+        expect(screen.queryByTestId('load-failed')).not.toBeInTheDocument()
+      })
+    })
+
     it('should keep the orders shown when a reload fails', async () => {
       await renderQueue()
       api.apiList.mockResolvedValue(null)
