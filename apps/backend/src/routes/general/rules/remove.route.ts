@@ -1,4 +1,5 @@
 import { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox'
+import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import {
   removeRuleParamsSchema,
   removeRulePayloadSchema,
@@ -17,7 +18,14 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   }
   fastify.delete(
     '/:id',
-    { schema, config: { isPermissionNeeded: true, name: 'rulesDelete' } },
+    {
+      schema,
+      config: {
+        isPermissionNeeded: true,
+        name: 'rulesDelete',
+        liveUpdateTopics: [LiveUpdateTopic.RULES],
+      },
+    },
     async (request) => {
       const listRepository = new ListsRepository(fastify.db)
 

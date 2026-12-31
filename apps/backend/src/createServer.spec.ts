@@ -32,6 +32,56 @@ describe('routes', () => {
   ] as const)('should serve %s %s', (method, url) => {
     expect(app.hasRoute({ method, url })).toBe(true)
   })
+
+  describe('live updates', () => {
+    // wrapped, so awaiting the connection doesn't wait for the message as well
+    const connect = async () => {
+      const socket = await app.injectWS('/api/live-updates')
+      const nextMessage = new Promise<unknown>((resolve) => {
+        socket.once('message', (data) => {
+          resolve(JSON.parse((data as Buffer).toString()))
+          socket.terminate()
+        })
+      })
+      return { nextMessage }
+    }
+
+    it('should tell the clients when a machine reports another game', async () => {
+      const { nextMessage } = await connect()
+
+      const response = await app.inject({
+        method: 'GET',
+        url: '/api/gaming/playing/eti',
+        query: {
+          macaddr1: `live-updates-${Date.now()}`,
+          board_manufacturer: 'test',
+          baseboard: 'test',
+          system_product_name: 'test',
+          bios_release: 'test',
+          cpu: 'test',
+          windows_edition: 'test',
+          player_name: 'Player1',
+          current_game: 'cs2',
+        },
+      })
+
+      expect(response.statusCode).toBe(200)
+      expect(await nextMessage).toEqual({ topics: ['playing'] })
+    })
+
+    it('should tell the clients about the topics of a route once it succeeded', async () => {
+      const { nextMessage } = await connect()
+
+      const response = await app.inject({
+        method: 'POST',
+        url: '/api/admin/feedback',
+        payload: { feedback: 'More pizza', username: 'Player1' },
+      })
+
+      expect(response.statusCode).toBe(200)
+      expect(await nextMessage).toEqual({ topics: ['feedback'] })
+    })
+  })
 })
 
 describe('game server polling', () => {

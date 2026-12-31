@@ -5,6 +5,9 @@ import { screen, within } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { type ListRulesEntry } from '@repo/shared/src/api/general/rules/listRules.schema'
 import { renderAsyncComponent } from '~~/tests/utils/renderComponent'
+import { flushPromises } from '@vue/test-utils'
+import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
+import { publishLiveUpdate } from '~~/tests/utils/liveUpdates'
 import useRules from '~/composables/pages/general/useRules'
 import pollInterval from '~/utils/pollInterval'
 import PageRules from './PageRules.vue'
@@ -125,7 +128,7 @@ describe('PageRules', () => {
     expect(screen.queryByTestId('layout-widget-list')).not.toBeInTheDocument()
   })
 
-  it('should reload the rules every poll interval', async () => {
+  it('should reload the rules every poll interval while the live updates are down', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
     const $rules = mockRules()
     await renderPage()
@@ -134,6 +137,21 @@ describe('PageRules', () => {
     ])
 
     await vi.advanceTimersByTimeAsync(pollInterval)
+
+    expect($rules.apiList).toHaveBeenCalledTimes(2)
+    expect(screen.getByText('No spawn camping')).toBeInTheDocument()
+    expect(screen.queryByText('Be nice')).not.toBeInTheDocument()
+  })
+
+  it('should reload the rules on a live update', async () => {
+    const $rules = mockRules()
+    await renderPage()
+    $rules.apiList.mockResolvedValue([
+      { id: 4, type: 'rule', text: 'No spawn camping', language: 'de' },
+    ])
+
+    publishLiveUpdate(LiveUpdateTopic.RULES)
+    await flushPromises()
 
     expect($rules.apiList).toHaveBeenCalledTimes(2)
     expect(screen.getByText('No spawn camping')).toBeInTheDocument()

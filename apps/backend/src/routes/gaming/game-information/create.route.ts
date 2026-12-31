@@ -1,4 +1,5 @@
 import { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox'
+import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import slugify from 'slugify'
 import {
   createGameInformationBodySchema,
@@ -21,7 +22,11 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     '',
     {
       schema,
-      config: { isPermissionNeeded: true, name: 'gameInformationCreate' },
+      config: {
+        isPermissionNeeded: true,
+        name: 'gameInformationCreate',
+        liveUpdateTopics: [LiveUpdateTopic.GAME_INFORMATION],
+      },
     },
     async (request) => {
       const gameInformationRepository = new GameInformationRepository(

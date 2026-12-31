@@ -6,6 +6,12 @@ import { screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { type TimetableEntry } from '@repo/shared/src/api/gaming/timetable/listTimetable.schema'
 import { renderAsyncComponent } from '~~/tests/utils/renderComponent'
+import { flushPromises } from '@vue/test-utils'
+import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
+import {
+  publishLiveUpdate,
+  setLiveUpdatesConnected,
+} from '~~/tests/utils/liveUpdates'
 import useTimetable from '~/composables/pages/gaming/useTimetable'
 import type { TimetableEvent } from '~/components/pages/gaming/timetable/formTimetable/formTimetable.props'
 import pollInterval from '~/utils/pollInterval'
@@ -302,13 +308,56 @@ describe('timetable page', () => {
     },
   )
 
-  it('should reload the entries every poll interval', async () => {
+  it('should reload the entries every poll interval while the live updates are down', async () => {
     vi.useFakeTimers({ now, toFake: ['Date', 'setTimeout', 'clearTimeout'] })
     const $timetable = mockTimetable()
     await renderPage()
     $timetable.apiList.mockResolvedValue([editedEntry])
 
     await vi.advanceTimersByTimeAsync(pollInterval)
+
+    expect($timetable.apiList).toHaveBeenCalledTimes(2)
+    expect(shownEvents()).toEqual([
+      expect.objectContaining({ id: 2, title: 'CS2 Finals' }),
+    ])
+  })
+
+  it('should give an event the status of the current time, without a reload', async () => {
+    vi.useFakeTimers({
+      now,
+      toFake: [
+        'Date',
+        'setTimeout',
+        'clearTimeout',
+        'setInterval',
+        'clearInterval',
+      ],
+    })
+    setLiveUpdatesConnected(true)
+    const $timetable = mockTimetable()
+    await renderPage()
+    expect(shownEvent(3)?.status).toBe('upcoming')
+
+    // the CS2 Tournament ended at 16:00, the Quake Duel starts at 18:00
+    vi.setSystemTime(new Date('2026-10-16T18:00:00.000Z'))
+    await vi.advanceTimersByTimeAsync(pollInterval)
+
+    expect(shownEvent(2)?.status).toBe('past')
+    expect(shownEvent(3)).toMatchObject({
+      status: 'running',
+      color: 'green-darken-3',
+    })
+    expect($timetable.apiList).toHaveBeenCalledOnce()
+  })
+
+  it('should reload the entries on a live update', async () => {
+    vi.useFakeTimers({ now, toFake: ['Date'] })
+    const $timetable = mockTimetable()
+    await renderPage()
+    $timetable.apiList.mockResolvedValue([editedEntry])
+
+    publishLiveUpdate(LiveUpdateTopic.TIMETABLE)
+    await flushPromises()
 
     expect($timetable.apiList).toHaveBeenCalledTimes(2)
     expect(shownEvents()).toEqual([

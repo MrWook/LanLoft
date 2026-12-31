@@ -8,7 +8,8 @@ import {
   type Ref,
 } from 'vue'
 import { afterEach, beforeEach, vi } from 'vitest'
-import { useTimeoutPoll } from '@vueuse/core'
+import { useIntervalFn, useNow, useTimeoutPoll } from '@vueuse/core'
+import { createFakeLiveUpdates } from '../utils/liveUpdates'
 
 // The specs import the files directly instead of running Nuxt, so everything
 // Nuxt auto-imports has to exist as a global.
@@ -23,6 +24,8 @@ Object.assign(globalThis, {
   toRefs,
   watch,
   // auto-imported by @vueuse/nuxt
+  useIntervalFn,
+  useNow,
   useTimeoutPoll,
   defineNuxtPlugin: <Plugin>(plugin: Plugin) => plugin,
   defineNitroPlugin: <Plugin>(plugin: Plugin) => plugin,
@@ -58,6 +61,8 @@ beforeEach(() => {
   }
   const nuxtApp = {
     $i18n: i18n,
+    // disconnected, change it with tests/utils/liveUpdates.ts
+    $liveUpdates: createFakeLiveUpdates(),
     runWithContext: <Result>(callback: () => Result) => callback(),
   }
   const route = reactive({

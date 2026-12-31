@@ -1,4 +1,5 @@
 import { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox'
+import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import { MultipartFile } from '@fastify/multipart'
 import {
   createDownloadsBodySchema,
@@ -20,7 +21,14 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
 
   fastify.post(
     '',
-    { schema, config: { isPermissionNeeded: true, name: 'downloadsCreate' } },
+    {
+      schema,
+      config: {
+        isPermissionNeeded: true,
+        name: 'downloadsCreate',
+        liveUpdateTopics: [LiveUpdateTopic.DOWNLOADS],
+      },
+    },
     async (request) => {
       const downloadsRepository = new DownloadsRepository(fastify.db)
 

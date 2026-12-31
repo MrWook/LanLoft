@@ -5,6 +5,9 @@ import { screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { renderAsyncComponent } from '~~/tests/utils/renderComponent'
+import { flushPromises } from '@vue/test-utils'
+import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
+import { publishLiveUpdate } from '~~/tests/utils/liveUpdates'
 import useMarkup from '~/composables/pages/general/useMarkup'
 import useSettings from '~/composables/useSettings'
 import { Language } from '~/types'
@@ -344,13 +347,27 @@ describe('PageFaq', () => {
     ).not.toBeInTheDocument()
   })
 
-  it('should reload the faq every poll interval', async () => {
+  it('should reload the faq every poll interval while the live updates are down', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
     const $markup = mockMarkup()
     await renderPage()
     $markup.apiDetail.mockResolvedValue({ id: 4, content: '# Updated FAQ' })
 
     await vi.advanceTimersByTimeAsync(pollInterval)
+
+    expect($markup.apiDetail).toHaveBeenCalledTimes(2)
+    expect(
+      screen.getByRole('heading', { name: 'Updated FAQ' }),
+    ).toBeInTheDocument()
+  })
+
+  it('should reload the faq on a live update', async () => {
+    const $markup = mockMarkup()
+    await renderPage()
+    $markup.apiDetail.mockResolvedValue({ id: 4, content: '# Updated FAQ' })
+
+    publishLiveUpdate(LiveUpdateTopic.MARKUP)
+    await flushPromises()
 
     expect($markup.apiDetail).toHaveBeenCalledTimes(2)
     expect(
@@ -366,6 +383,16 @@ describe('PageFaq', () => {
     await vi.advanceTimersByTimeAsync(pollInterval * 3)
 
     expect($markup.apiDetail).toHaveBeenCalledTimes(1)
+  })
+
+  it('should not reload the faq on a live update while it can be edited', async () => {
+    const $markup = mockMarkup(true)
+    await renderPage()
+
+    publishLiveUpdate(LiveUpdateTopic.MARKUP)
+    await flushPromises()
+
+    expect($markup.apiDetail).toHaveBeenCalledOnce()
   })
 
   it('should stop reloading once unmounted', async () => {

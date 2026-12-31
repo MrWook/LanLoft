@@ -5,6 +5,9 @@ import { screen, within } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { type GamesListPayloadSchema } from '@repo/shared/src/api/gaming/playing/gamesList.schema'
 import { renderAsyncComponent } from '~~/tests/utils/renderComponent'
+import { flushPromises } from '@vue/test-utils'
+import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
+import { publishLiveUpdate } from '~~/tests/utils/liveUpdates'
 import usePlaying from '~/composables/pages/gaming/usePlaying'
 import pollInterval from '~/utils/pollInterval'
 import PagePlaying from './PagePlaying.vue'
@@ -143,7 +146,7 @@ describe('PagePlaying', () => {
     ).not.toBeInTheDocument()
   })
 
-  it('should reload the games every poll interval', async () => {
+  it('should reload the games every poll interval while the live updates are down', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
     const $playing = mockPlaying()
     await renderPage()
@@ -158,6 +161,27 @@ describe('PagePlaying', () => {
     ])
 
     await vi.advanceTimersByTimeAsync(pollInterval)
+
+    expect($playing.apiList).toHaveBeenCalledTimes(2)
+    expect(screen.getByText('Terraria')).toBeInTheDocument()
+    expect(screen.queryByText('Minecraft')).not.toBeInTheDocument()
+  })
+
+  it('should reload the games on a live update', async () => {
+    const $playing = mockPlaying()
+    await renderPage()
+    $playing.apiList.mockResolvedValue([
+      {
+        gameName: 'Terraria',
+        gamedigId: null,
+        etiGameId: 'terraria',
+        playerAmount: 1,
+        players: ['Dave'],
+      },
+    ])
+
+    publishLiveUpdate(LiveUpdateTopic.PLAYING)
+    await flushPromises()
 
     expect($playing.apiList).toHaveBeenCalledTimes(2)
     expect(screen.getByText('Terraria')).toBeInTheDocument()

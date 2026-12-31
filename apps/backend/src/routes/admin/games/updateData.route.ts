@@ -1,4 +1,5 @@
 import { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox'
+import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import { updateGamesDataResponseSchema } from '@repo/shared/src/api/admin/games/updateGamesData.schema'
 import type {
   GamesTable,
@@ -183,7 +184,15 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
 
   fastify.post(
     '/update-data',
-    { schema, config: { isPermissionNeeded: true, name: 'gamesUpdateData' } },
+    {
+      schema,
+      config: {
+        isPermissionNeeded: true,
+        name: 'gamesUpdateData',
+        // the played games only list the players of games that are known by their ETI id
+        liveUpdateTopics: [LiveUpdateTopic.PLAYING],
+      },
+    },
     async () => {
       const gamesRepository = new GamesRepository(fastify.db)
 

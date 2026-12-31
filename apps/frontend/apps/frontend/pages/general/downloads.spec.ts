@@ -5,6 +5,9 @@ import { screen, within } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { type ListDownloadsEntry } from '@repo/shared/src/api/general/downloads/listDownloads.schema'
 import { renderAsyncComponent } from '~~/tests/utils/renderComponent'
+import { flushPromises } from '@vue/test-utils'
+import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
+import { publishLiveUpdate } from '~~/tests/utils/liveUpdates'
 import useDownloads from '~/composables/pages/general/useDownloads'
 import pollInterval from '~/utils/pollInterval'
 import Downloads from './downloads.vue'
@@ -217,13 +220,25 @@ describe('downloads page', () => {
     ).not.toBeInTheDocument()
   })
 
-  it('should reload the downloads every poll interval', async () => {
+  it('should reload the downloads every poll interval while the live updates are down', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
     const $downloads = mockDownloads()
     await renderPage()
     $downloads.apiList.mockResolvedValue([downloads[1]])
 
     await vi.advanceTimersByTimeAsync(pollInterval)
+
+    expect($downloads.apiList).toHaveBeenCalledTimes(2)
+    expect(screen.queryByText('Map Pack')).not.toBeInTheDocument()
+  })
+
+  it('should reload the downloads on a live update', async () => {
+    const $downloads = mockDownloads()
+    await renderPage()
+    $downloads.apiList.mockResolvedValue([downloads[1]])
+
+    publishLiveUpdate(LiveUpdateTopic.DOWNLOADS)
+    await flushPromises()
 
     expect($downloads.apiList).toHaveBeenCalledTimes(2)
     expect(screen.queryByText('Map Pack')).not.toBeInTheDocument()

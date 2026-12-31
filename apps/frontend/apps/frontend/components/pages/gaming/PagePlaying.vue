@@ -105,7 +105,8 @@ import ButtonDelete from '~/components/common/buttons/ButtonDelete.vue'
 import getGameImage from '~/utils/getGameImage'
 import ImageWithFallback from '~/components/common/ImageWithFallback.vue'
 import LayoutWidgetGrid from '~/components/layout/Widget/LayoutWidgetGrid.vue'
-import pollInterval from '~/utils/pollInterval'
+import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
+import useLiveUpdates from '~/composables/utils/useLiveUpdates'
 
 interface Props {
   maxEntries?: number
@@ -131,7 +132,7 @@ const { data: playing, refresh } = await useAsyncData(
     },
   },
 )
-useTimeoutPoll(refresh, pollInterval)
+useLiveUpdates(LiveUpdateTopic.PLAYING, refresh)
 
 const playingFiltered = computed(() => {
   if (playing.value && props.maxEntries) {

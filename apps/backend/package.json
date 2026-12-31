@@ -68,6 +68,7 @@
     "@types/gamedig": "5.0.3",
     "@types/mysql": "2.15.28",
     "@types/node": "24.1.0",
+    "@types/ws": "8.18.2",
     "@vitest/coverage-v8": "4.1.5",
     "@vitest/ui": "4.1.5",
     "bun-types": "1.4.3",

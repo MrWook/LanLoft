@@ -16,6 +16,7 @@ const entry = {
 describe('PlayingService', () => {
   it('should add an entry and notify listeners afterwards', async () => {
     const calls: string[] = []
+    vi.spyOn(PlayingRepository.prototype, 'findByHash').mockResolvedValue([])
     const addMock = vi
       .spyOn(PlayingRepository.prototype, 'add')
       .mockImplementation(async (data) => {
@@ -52,7 +53,48 @@ describe('PlayingService', () => {
     expect(calls).toEqual(['remove', 'updated'])
   })
 
+  it.each([
+    ['game', { ...entry, etiGameId: 'game2' }],
+    ['player name', { ...entry, player: 'Player2' }],
+  ])(
+    'should notify listeners when the machine reports another %s',
+    async (_change, previousEntry) => {
+      vi.spyOn(PlayingRepository.prototype, 'findByHash').mockResolvedValue([
+        previousEntry,
+      ])
+      const addMock = vi
+        .spyOn(PlayingRepository.prototype, 'add')
+        .mockImplementation(async (data) => data)
+      const service = createService()
+      const listener = vi.fn()
+      service.event.on(PlayingServiceEvent.UPDATED, listener)
+
+      await service.add(entry)
+
+      expect(addMock).toHaveBeenCalledWith(entry)
+      expect(listener).toHaveBeenCalledOnce()
+    },
+  )
+
+  it('should store but not notify listeners when the machine reports the same game again', async () => {
+    vi.spyOn(PlayingRepository.prototype, 'findByHash').mockResolvedValue([
+      { ...entry, ip: '127.0.0.2' },
+    ])
+    const addMock = vi
+      .spyOn(PlayingRepository.prototype, 'add')
+      .mockImplementation(async (data) => data)
+    const service = createService()
+    const listener = vi.fn()
+    service.event.on(PlayingServiceEvent.UPDATED, listener)
+
+    await service.add(entry)
+
+    expect(addMock).toHaveBeenCalledWith(entry)
+    expect(listener).not.toHaveBeenCalled()
+  })
+
   it('should not notify listeners when the repository fails', async () => {
+    vi.spyOn(PlayingRepository.prototype, 'findByHash').mockResolvedValue([])
     vi.spyOn(PlayingRepository.prototype, 'add').mockRejectedValue(
       new Error('Database error'),
     )

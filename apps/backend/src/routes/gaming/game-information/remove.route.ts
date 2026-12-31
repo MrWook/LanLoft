@@ -1,4 +1,5 @@
 import { FastifyPluginAsyncTypebox, Type } from '@fastify/type-provider-typebox'
+import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import {
   removeGameInformationParamsSchema,
   removeGameInformationPayloadSchema,
@@ -22,7 +23,11 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     '/:slug',
     {
       schema,
-      config: { isPermissionNeeded: true, name: 'gameInformationDelete' },
+      config: {
+        isPermissionNeeded: true,
+        name: 'gameInformationDelete',
+        liveUpdateTopics: [LiveUpdateTopic.GAME_INFORMATION],
+      },
     },
     async (request) => {
       const gameInformationRepository = new GameInformationRepository(

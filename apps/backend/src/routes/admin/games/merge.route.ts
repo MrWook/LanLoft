@@ -1,4 +1,5 @@
 import { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox'
+import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import {
   mergeGamesBodySchema,
   mergeGamesResponseSchema,
@@ -31,7 +32,18 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
 
   fastify.post(
     '/merge',
-    { schema, config: { isPermissionNeeded: true, name: 'gamesMerge' } },
+    {
+      schema,
+      config: {
+        isPermissionNeeded: true,
+        name: 'gamesMerge',
+        // the players of the ETI id and the servers of the GameDig id now show the merged game
+        liveUpdateTopics: [
+          LiveUpdateTopic.PLAYING,
+          LiveUpdateTopic.GAME_SERVERS,
+        ],
+      },
+    },
     async (request) => {
       const { targetName, sourceName } = request.body
       const gamesRepository = new GamesRepository(fastify.db)

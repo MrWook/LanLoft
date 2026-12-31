@@ -12,9 +12,17 @@ class PlayingService {
   constructor(private playingRepository: PlayingRepository) {}
 
   public async add(data: PlayingTableNew) {
+    const [previous] = await this.playingRepository.findByHash(data.hash)
     await this.playingRepository.add(data)
 
-    this.event.emit(PlayingServiceEvent.UPDATED)
+    // The ETI clients report again and again, mostly the same game. The list of the played games only changes
+    // with another game or player name, a changed ip isn't shown.
+    if (
+      previous?.etiGameId !== data.etiGameId ||
+      previous.player !== data.player
+    ) {
+      this.event.emit(PlayingServiceEvent.UPDATED)
+    }
   }
 
   public async remove(etiGameId: string) {

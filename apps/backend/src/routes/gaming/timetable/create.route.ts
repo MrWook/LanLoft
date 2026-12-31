@@ -1,4 +1,5 @@
 import { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox'
+import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import {
   createTimetableBodySchema,
   createTimetablePayloadSchema,
@@ -18,7 +19,14 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
 
   fastify.post(
     '',
-    { schema, config: { isPermissionNeeded: true, name: 'timetableCreate' } },
+    {
+      schema,
+      config: {
+        isPermissionNeeded: true,
+        name: 'timetableCreate',
+        liveUpdateTopics: [LiveUpdateTopic.TIMETABLE],
+      },
+    },
     async (request) => {
       const timetableRepository = new TimetableRepository(fastify.db)
 

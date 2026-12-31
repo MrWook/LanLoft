@@ -34,7 +34,8 @@
 import type { DataTableHeader } from '~/types'
 import useApiCall from '~/composables/utils/useApiCall'
 import type { ListFeedbackPayloadSchema } from '@repo/shared/src/api/admin/feedback/listFeedback.schema'
-import pollInterval from '~/utils/pollInterval'
+import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
+import useLiveUpdates from '~/composables/utils/useLiveUpdates'
 import fitsOnFirstPage, { itemsPerPage } from '~/utils/fitsOnFirstPage'
 
 const $i18n = useI18n()
@@ -46,7 +47,7 @@ const { data, refresh } = await useAsyncData('feedback-list', async () => {
     method: 'get',
   })
 })
-useTimeoutPoll(refresh, pollInterval)
+useLiveUpdates(LiveUpdateTopic.FEEDBACK, refresh)
 
 // the columns next to the message get a fixed width, so the message takes the rest of the row
 const headers: DataTableHeader[] = [

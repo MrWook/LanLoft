@@ -95,7 +95,8 @@ import { mdiGamepadVariantOutline } from '@mdi/js'
 import { type GamesListPayloadSchema } from '@repo/shared/src/api/gaming/playing/gamesList.schema'
 import usePlaying from '~/composables/pages/gaming/usePlaying'
 import ImageWithFallback from '~/components/common/ImageWithFallback.vue'
-import pollInterval from '~/utils/pollInterval'
+import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
+import useLiveUpdates from '~/composables/utils/useLiveUpdates'
 
 interface Props {
   showMoreLink?: string
@@ -118,7 +119,7 @@ const { data: playing, refresh } = await useAsyncData(
     },
   },
 )
-useTimeoutPoll(refresh, pollInterval)
+useLiveUpdates(LiveUpdateTopic.PLAYING, refresh)
 
 // the most played games, the list is sorted by the player amount
 const playingShown = computed(() => {

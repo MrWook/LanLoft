@@ -3,6 +3,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { screen } from '@testing-library/vue'
 import { type ListFeedbackPayloadSchema } from '@repo/shared/src/api/admin/feedback/listFeedback.schema'
 import { renderAsyncComponent } from '~~/tests/utils/renderComponent'
+import { flushPromises } from '@vue/test-utils'
+import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
+import { publishLiveUpdate } from '~~/tests/utils/liveUpdates'
 import useApiCall from '~/composables/utils/useApiCall'
 import pollInterval from '~/utils/pollInterval'
 import Feedback from './feedback.vue'
@@ -134,13 +137,26 @@ describe('feedback page', () => {
     expect(screen.queryByText('Gordon')).not.toBeInTheDocument()
   })
 
-  it('should reload the feedback every poll interval', async () => {
+  it('should reload the feedback every poll interval while the live updates are down', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
     vi.mocked(useApiCall).mockResolvedValue(feedback)
     await renderAsyncComponent(Feedback)
     vi.mocked(useApiCall).mockResolvedValue([feedback[1]])
 
     await vi.advanceTimersByTimeAsync(pollInterval)
+
+    expect(useApiCall).toHaveBeenCalledTimes(2)
+    expect(screen.queryByText('More pizza please')).not.toBeInTheDocument()
+    expect(screen.getByText('Louder music')).toBeInTheDocument()
+  })
+
+  it('should reload the feedback on a live update', async () => {
+    vi.mocked(useApiCall).mockResolvedValue(feedback)
+    await renderAsyncComponent(Feedback)
+    vi.mocked(useApiCall).mockResolvedValue([feedback[1]])
+
+    publishLiveUpdate(LiveUpdateTopic.FEEDBACK)
+    await flushPromises()
 
     expect(useApiCall).toHaveBeenCalledTimes(2)
     expect(screen.queryByText('More pizza please')).not.toBeInTheDocument()

@@ -15,7 +15,7 @@
           <!-- by CSS instead of useDisplay, so the server renders the one that fits as well -->
           <div class="d-none d-md-block" data-testid="timetable-calendar">
             <FormTimetable
-              :events="events"
+              :events="shownEvents"
               @edit="onEditEvent"
               @delete="onDelete"
             />
@@ -23,7 +23,7 @@
           <!-- a wrapper of its own, the display of the list's root would override d-md-none -->
           <div class="d-md-none" data-testid="timetable-list">
             <TimetableAgenda
-              :events="events"
+              :events="shownEvents"
               @edit="onEditEvent"
               @delete="onDelete"
             />
@@ -54,7 +54,9 @@ import LayoutWidget from '~/components/layout/Widget/LayoutWidget.vue'
 import FormTimetable from '~/components/pages/gaming/timetable/formTimetable/FormTimetable.vue'
 import TimetableLegend from '~/components/pages/gaming/timetable/TimetableLegend.vue'
 import TimetableAgenda from '~/components/pages/gaming/timetable/TimetableAgenda.vue'
-import toTimetableEvent from '~/components/pages/gaming/timetable/toTimetableEvent'
+import toTimetableEvent, {
+  withTimetableEventStatus,
+} from '~/components/pages/gaming/timetable/toTimetableEvent'
 import { useI18n } from 'vue-i18n'
 import type { TimetableEvent } from '~/components/pages/gaming/timetable/formTimetable/formTimetable.props'
 import DialogConfirm from '~/components/dialogs/DialogConfirm.vue'
@@ -64,6 +66,8 @@ import useConfirmationDialog from '~/composables/utils/useConfirmationDialog'
 import useEditAddDialog from '~/composables/utils/useEditAddDialog'
 import { type TimetableEntry } from '@repo/shared/src/api/gaming/timetable/listTimetable.schema'
 import pollInterval from '~/utils/pollInterval'
+import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
+import useLiveUpdates from '~/composables/utils/useLiveUpdates'
 
 const $i18n = useI18n()
 useHead({
@@ -83,7 +87,7 @@ const parseBackendEventToCalendar = (entry: TimetableEntry): TimetableEvent => {
 const { data, refresh } = await useAsyncData('timetable', async () => {
   return await $timetable.apiList()
 })
-useTimeoutPoll(refresh, pollInterval)
+useLiveUpdates(LiveUpdateTopic.TIMETABLE, refresh)
 watch(
   data,
   (newData) => {
@@ -95,6 +99,13 @@ watch(
   },
   { immediate: true, deep: true },
 )
+// The status follows the clock, so an event moves on from upcoming to running without a reload
+const now = useNow({
+  scheduler: (callback) => useIntervalFn(callback, pollInterval),
+})
+const shownEvents = computed(() => {
+  return events.value.map((event) => withTimetableEventStatus(event, now.value))
+})
 
 const { openEditAddDialog, openAdd, isDialogEditAddOpen, editData } =
   useEditAddDialog<TimetableEntry>()

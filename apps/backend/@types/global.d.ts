@@ -4,6 +4,8 @@ import type { CustomErrors } from '../src/fastify/plugins/customErrors'
 import type { Config } from '../src/fastify/plugins/env'
 import type { JsonSchema } from '../src/types'
 import PlayingService from '../src/services/Playing'
+import LiveUpdatesService from '../src/services/LiveUpdates'
+import type { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import {
   CreateFile,
   RemoveFile,
@@ -16,6 +18,7 @@ declare module 'fastify' {
     db: MySql2Database
     customErrors: CustomErrors
     playingService: PlayingService
+    liveUpdates: LiveUpdatesService
     createFile: CreateFile
     resolvePublicFile: ResolvePublicFile
     removeFile: RemoveFile
@@ -26,6 +29,8 @@ declare module 'fastify' {
   export interface FastifyContextConfig {
     isPermissionNeeded?: boolean
     name: string
+    // published to the clients of the live updates once the route succeeded, see plugins/liveUpdates.ts
+    liveUpdateTopics?: LiveUpdateTopic[]
   }
 }
 declare global {

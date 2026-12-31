@@ -1,4 +1,5 @@
 import { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox'
+import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import {
   removeTimetableParamsSchema,
   removeTimetablePayloadSchema,
@@ -17,7 +18,14 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   }
   fastify.delete(
     '/:id',
-    { schema, config: { isPermissionNeeded: true, name: 'timetableDelete' } },
+    {
+      schema,
+      config: {
+        isPermissionNeeded: true,
+        name: 'timetableDelete',
+        liveUpdateTopics: [LiveUpdateTopic.TIMETABLE],
+      },
+    },
     async (request) => {
       const timetableRepository = new TimetableRepository(fastify.db)
 

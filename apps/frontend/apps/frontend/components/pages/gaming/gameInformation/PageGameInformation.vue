@@ -98,7 +98,8 @@ import getGameImage from '~/utils/getGameImage'
 import useConfirmationDialog from '~/composables/utils/useConfirmationDialog'
 import useEditAddDialog from '~/composables/utils/useEditAddDialog'
 import { type ListGameInformationPayloadEntrySchema } from '@repo/shared/src/api/gaming/gameInformation/listGameInformation.schema'
-import pollInterval from '~/utils/pollInterval'
+import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
+import useLiveUpdates from '~/composables/utils/useLiveUpdates'
 
 // Only rendered for admins, async so that its form fields stay out of the bundle of everyone else
 const DialogGame = defineAsyncComponent(
@@ -128,7 +129,7 @@ const { data, refresh } = await useAsyncData(
     return await $gameInformation.apiList(settings.value.config.language)
   },
 )
-useTimeoutPoll(refresh, pollInterval)
+useLiveUpdates(LiveUpdateTopic.GAME_INFORMATION, refresh)
 
 const dataFiltered = computed(() => {
   if (data.value && props.maxEntries) {

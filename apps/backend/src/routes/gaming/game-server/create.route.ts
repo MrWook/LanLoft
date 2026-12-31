@@ -1,4 +1,5 @@
 import { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox'
+import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import {
   createGameServerBodySchema,
   createGameServerPayloadSchema,
@@ -19,7 +20,14 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
 
   fastify.post(
     '',
-    { schema, config: { isPermissionNeeded: true, name: 'gameServerCreate' } },
+    {
+      schema,
+      config: {
+        isPermissionNeeded: true,
+        name: 'gameServerCreate',
+        liveUpdateTopics: [LiveUpdateTopic.GAME_SERVERS],
+      },
+    },
     async (request) => {
       const gameServersRepository = new GameServersRepository(fastify.db)
 

@@ -1,4 +1,5 @@
 import { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox'
+import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import {
   removeMarkupParamsSchema,
   removeMarkupPayloadSchema,
@@ -17,7 +18,14 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   }
   fastify.delete(
     '/:id',
-    { schema, config: { isPermissionNeeded: true, name: 'markupDelete' } },
+    {
+      schema,
+      config: {
+        isPermissionNeeded: true,
+        name: 'markupDelete',
+        liveUpdateTopics: [LiveUpdateTopic.MARKUP],
+      },
+    },
     async (request) => {
       const markupContentRepository = new MarkupContentRepository(fastify.db)
 

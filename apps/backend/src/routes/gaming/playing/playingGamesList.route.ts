@@ -58,20 +58,6 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
 
       return formatGames(games)
     },
-    // wsHandler: (socket) => {
-    //   const playingRepository = new PlayingRepository(fastify.db)
-    //
-    //   // eslint-disable-next-line @typescript-eslint/no-misused-promises
-    //   socket.on('message', async () => {
-    //     const games = await playingRepository.findAll()
-    //     socket.send(JSON.stringify(formatGames(games)))
-    //   })
-    //
-    //   fastify.playingService.onUpdate(async () => {
-    //     const games = await playingRepository.findAll()
-    //     socket.send(JSON.stringify(formatGames(games)))
-    //   })
-    // },
   })
 }
 

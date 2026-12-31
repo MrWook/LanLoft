@@ -4,6 +4,9 @@ import { computed, defineComponent, h } from 'vue'
 import { screen } from '@testing-library/vue'
 import { type GamesListPayloadSchema } from '@repo/shared/src/api/gaming/playing/gamesList.schema'
 import { renderAsyncComponent } from '~~/tests/utils/renderComponent'
+import { flushPromises } from '@vue/test-utils'
+import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
+import { publishLiveUpdate } from '~~/tests/utils/liveUpdates'
 import usePlaying from '~/composables/pages/gaming/usePlaying'
 import pollInterval from '~/utils/pollInterval'
 import PlayingStats from './playingStats.vue'
@@ -191,7 +194,7 @@ describe('playingStats', () => {
     expect(screen.getByText('showMore')).toBeInTheDocument()
   })
 
-  it('should reload the games every poll interval', async () => {
+  it('should reload the games every poll interval while the live updates are down', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
     const $playing = mockPlaying()
     await renderStats()
@@ -201,6 +204,29 @@ describe('playingStats', () => {
     ])
 
     await vi.advanceTimersByTimeAsync(pollInterval)
+
+    expect($playing.apiList).toHaveBeenCalledTimes(2)
+    expect(getGameRow('Counter-Strike 2')).toHaveTextContent(
+      'pages.gaming.playing.players(1)',
+    )
+    expect(getGameRow('Minecraft')).toHaveTextContent(
+      'pages.gaming.playing.players(3)',
+    )
+    expect(
+      getGameRow('Minecraft').querySelector('[role="progressbar"]'),
+    ).toHaveAttribute('aria-valuenow', '75')
+  })
+
+  it('should reload the games on a live update', async () => {
+    const $playing = mockPlaying()
+    await renderStats()
+    $playing.apiList.mockResolvedValue([
+      { ...playing[0], playerAmount: 1, players: ['Alice'] },
+      { ...playing[1], playerAmount: 3, players: ['Bob', 'Carol', 'Dave'] },
+    ])
+
+    publishLiveUpdate(LiveUpdateTopic.PLAYING)
+    await flushPromises()
 
     expect($playing.apiList).toHaveBeenCalledTimes(2)
     expect(getGameRow('Counter-Strike 2')).toHaveTextContent(

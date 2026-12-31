@@ -1,0 +1,239 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { effectScope, type EffectScope } from 'vue'
+import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
+import createLiveUpdates from './createLiveUpdates'
+
+// Opens, receives and drops only when a test says so
+class FakeWebSocket {
+  static instances: FakeWebSocket[] = []
+
+  onopen?: () => void
+  onclose?: (event: { code: number }) => void
+  onmessage?: (event: { data: string }) => void
+  send = vi.fn()
+  // a browser fires the close event later, see drop()
+  close = vi.fn()
+
+  constructor(public url: string) {
+    FakeWebSocket.instances.push(this)
+  }
+
+  open() {
+    this.onopen?.()
+  }
+
+  receive(data: string) {
+    this.onmessage?.({ data })
+  }
+
+  drop() {
+    this.onclose?.({ code: 1006 })
+  }
+}
+
+const latestSocket = () => FakeWebSocket.instances.at(-1)!
+
+let scope: EffectScope
+
+const create = (apiUrl = 'http://localhost:3000') => {
+  return scope.run(() => createLiveUpdates(apiUrl))!
+}
+
+describe('createLiveUpdates', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+    FakeWebSocket.instances = []
+    vi.stubGlobal('WebSocket', FakeWebSocket)
+    scope = effectScope()
+  })
+
+  afterEach(() => {
+    scope.stop()
+    vi.useRealTimers()
+  })
+
+  it.each([
+    ['http://localhost:3000', 'ws://localhost:3000/api/live-updates'],
+    ['https://api.lan.party', 'wss://api.lan.party/api/live-updates'],
+    // relative to the page, jsdom serves it from http://localhost:3000/
+    ['/backend', 'ws://localhost:3000/backend/api/live-updates'],
+  ])('should connect to the live updates of %s', (apiUrl, url) => {
+    create(apiUrl)
+
+    expect(FakeWebSocket.instances).toHaveLength(1)
+    expect(latestSocket().url).toBe(url)
+  })
+
+  it('should be connected only while the socket is open', () => {
+    const { isConnected } = create()
+
+    expect(isConnected.value).toBe(false)
+    latestSocket().open()
+    expect(isConnected.value).toBe(true)
+    latestSocket().drop()
+    expect(isConnected.value).toBe(false)
+  })
+
+  it('should call the listeners of the topics of a message', () => {
+    const liveUpdates = create()
+    const onPlaying = vi.fn()
+    const onTimetable = vi.fn()
+    const onRules = vi.fn()
+    liveUpdates.subscribe(LiveUpdateTopic.PLAYING, onPlaying)
+    liveUpdates.subscribe(LiveUpdateTopic.TIMETABLE, onTimetable)
+    liveUpdates.subscribe(LiveUpdateTopic.RULES, onRules)
+    latestSocket().open()
+
+    latestSocket().receive(JSON.stringify({ topics: ['playing', 'timetable'] }))
+
+    expect(onPlaying).toHaveBeenCalledOnce()
+    expect(onTimetable).toHaveBeenCalledOnce()
+    expect(onRules).not.toHaveBeenCalled()
+  })
+
+  it('should call every listener of a topic', () => {
+    const liveUpdates = create()
+    const listenerA = vi.fn()
+    const listenerB = vi.fn()
+    liveUpdates.subscribe(LiveUpdateTopic.PLAYING, listenerA)
+    liveUpdates.subscribe(LiveUpdateTopic.PLAYING, listenerB)
+    latestSocket().open()
+
+    latestSocket().receive(JSON.stringify({ topics: ['playing'] }))
+
+    expect(listenerA).toHaveBeenCalledOnce()
+    expect(listenerB).toHaveBeenCalledOnce()
+  })
+
+  it('should no longer call an unsubscribed listener', () => {
+    const liveUpdates = create()
+    const listener = vi.fn()
+    const unsubscribe = liveUpdates.subscribe(LiveUpdateTopic.PLAYING, listener)
+    latestSocket().open()
+
+    unsubscribe()
+    latestSocket().receive(JSON.stringify({ topics: ['playing'] }))
+
+    expect(listener).not.toHaveBeenCalled()
+  })
+
+  it.each(['not json', 'null', '{}', '{"topics":"playing"}'])(
+    'should ignore the message %s',
+    (data) => {
+      const liveUpdates = create()
+      const listener = vi.fn()
+      liveUpdates.subscribe(LiveUpdateTopic.PLAYING, listener)
+      latestSocket().open()
+
+      expect(() => {
+        latestSocket().receive(data)
+      }).not.toThrow()
+      expect(listener).not.toHaveBeenCalled()
+    },
+  )
+
+  it('should not call the listeners on the first connect, the pages just loaded their data', () => {
+    const liveUpdates = create()
+    const listener = vi.fn()
+    liveUpdates.subscribe(LiveUpdateTopic.PLAYING, listener)
+
+    latestSocket().open()
+
+    expect(listener).not.toHaveBeenCalled()
+  })
+
+  it('should reconnect after the connection dropped and then call every listener, as updates were missed', async () => {
+    const liveUpdates = create()
+    const onPlaying = vi.fn()
+    const onRules = vi.fn()
+    liveUpdates.subscribe(LiveUpdateTopic.PLAYING, onPlaying)
+    liveUpdates.subscribe(LiveUpdateTopic.RULES, onRules)
+    latestSocket().open()
+
+    latestSocket().drop()
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(FakeWebSocket.instances).toHaveLength(2)
+    expect(onPlaying).not.toHaveBeenCalled()
+    latestSocket().open()
+
+    expect(liveUpdates.isConnected.value).toBe(true)
+    expect(onPlaying).toHaveBeenCalledOnce()
+    expect(onRules).toHaveBeenCalledOnce()
+  })
+
+  it('should call every listener once connected after the first attempt failed', async () => {
+    const liveUpdates = create()
+    const listener = vi.fn()
+    liveUpdates.subscribe(LiveUpdateTopic.PLAYING, listener)
+
+    latestSocket().drop()
+    await vi.advanceTimersByTimeAsync(1000)
+    latestSocket().open()
+
+    expect(listener).toHaveBeenCalledOnce()
+  })
+
+  it('should wait longer with every failed attempt, at most 30 seconds', async () => {
+    create()
+
+    for (const delay of [1000, 2000, 4000, 8000, 16000, 30000, 30000]) {
+      const attempts = FakeWebSocket.instances.length
+      latestSocket().drop()
+      await vi.advanceTimersByTimeAsync(delay - 1)
+      expect(FakeWebSocket.instances).toHaveLength(attempts)
+      await vi.advanceTimersByTimeAsync(1)
+      expect(FakeWebSocket.instances).toHaveLength(attempts + 1)
+    }
+  })
+
+  it('should send a ping every 30 seconds while connected', async () => {
+    create()
+    latestSocket().open()
+
+    await vi.advanceTimersByTimeAsync(30000)
+    expect(latestSocket().send).toHaveBeenCalledExactlyOnceWith('ping')
+    latestSocket().receive('pong')
+    await vi.advanceTimersByTimeAsync(30000)
+
+    expect(latestSocket().send).toHaveBeenCalledTimes(2)
+    expect(latestSocket().close).not.toHaveBeenCalled()
+  })
+
+  it('should give up a connection that answers no ping, to reconnect', async () => {
+    const liveUpdates = create()
+    latestSocket().open()
+    const silentSocket = latestSocket()
+
+    await vi.advanceTimersByTimeAsync(30000 + 10000)
+
+    expect(silentSocket.close).toHaveBeenCalledOnce()
+    expect(liveUpdates.isConnected.value).toBe(false)
+    silentSocket.drop()
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(FakeWebSocket.instances).toHaveLength(2)
+  })
+
+  it('should not pass the pong on to the listeners', () => {
+    const liveUpdates = create()
+    const listener = vi.fn()
+    liveUpdates.subscribe(LiveUpdateTopic.PLAYING, listener)
+    latestSocket().open()
+
+    latestSocket().receive('pong')
+
+    expect(listener).not.toHaveBeenCalled()
+  })
+
+  it('should close the connection once its scope is stopped', async () => {
+    create()
+    latestSocket().open()
+
+    scope.stop()
+    latestSocket().drop()
+    await vi.advanceTimersByTimeAsync(30000)
+
+    expect(latestSocket().close).toHaveBeenCalledOnce()
+    expect(FakeWebSocket.instances).toHaveLength(1)
+  })
+})

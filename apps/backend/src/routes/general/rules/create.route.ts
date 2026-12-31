@@ -1,4 +1,5 @@
 import { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox'
+import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import { ListTypes } from '../../../db/schema/independent/list'
 import {
   createRuleBodySchema,
@@ -19,7 +20,14 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
 
   fastify.post(
     '',
-    { schema, config: { isPermissionNeeded: true, name: 'rulesCreate' } },
+    {
+      schema,
+      config: {
+        isPermissionNeeded: true,
+        name: 'rulesCreate',
+        liveUpdateTopics: [LiveUpdateTopic.RULES],
+      },
+    },
     async (request) => {
       const listRepository = new ListsRepository(fastify.db)
 

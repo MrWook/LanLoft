@@ -5,6 +5,9 @@ import { screen, within } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { type ListGameServerEntry } from '@repo/shared/src/api/gaming/gameServer/listGameServer.schema'
 import { renderAsyncComponent } from '~~/tests/utils/renderComponent'
+import { flushPromises } from '@vue/test-utils'
+import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
+import { publishLiveUpdate } from '~~/tests/utils/liveUpdates'
 import useGameServers from '~/composables/pages/gaming/useGameServers'
 import pollInterval from '~/utils/pollInterval'
 import PageServer from './PageServer.vue'
@@ -294,7 +297,7 @@ describe('PageServer', () => {
     },
   )
 
-  it('should reload the servers every poll interval', async () => {
+  it('should reload the servers every poll interval while the live updates are down', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
     const $gameServers = mockGameServers()
     await renderPage()
@@ -303,6 +306,21 @@ describe('PageServer', () => {
     ])
 
     await vi.advanceTimersByTimeAsync(pollInterval)
+
+    expect($gameServers.apiList).toHaveBeenCalledTimes(2)
+    expect(screen.getByText('Factorio')).toBeInTheDocument()
+    expect(screen.queryByText('Minecraft')).not.toBeInTheDocument()
+  })
+
+  it('should reload the servers on a live update', async () => {
+    const $gameServers = mockGameServers()
+    await renderPage()
+    $gameServers.apiList.mockResolvedValue([
+      createServer({ id: 4, gameName: 'Factorio' }),
+    ])
+
+    publishLiveUpdate(LiveUpdateTopic.GAME_SERVERS)
+    await flushPromises()
 
     expect($gameServers.apiList).toHaveBeenCalledTimes(2)
     expect(screen.getByText('Factorio')).toBeInTheDocument()

@@ -58,7 +58,8 @@ import ButtonDelete from '~/components/common/buttons/ButtonDelete.vue'
 import ButtonEdit from '~/components/common/buttons/ButtonEdit.vue'
 import useConfirmationDialog from '~/composables/utils/useConfirmationDialog'
 import useEditAddDialog from '~/composables/utils/useEditAddDialog'
-import pollInterval from '~/utils/pollInterval'
+import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
+import useLiveUpdates from '~/composables/utils/useLiveUpdates'
 
 // Only rendered for admins, async so that its form fields stay out of the bundle of everyone else
 const DialogRule = defineAsyncComponent(
@@ -92,7 +93,7 @@ const { data, refresh } = await useAsyncData('rules-list', async () => {
     return lastSuccessful.value ?? []
   }
 })
-useTimeoutPoll(refresh, pollInterval)
+useLiveUpdates(LiveUpdateTopic.RULES, refresh)
 
 const dataFiltered = computed(() => {
   if (data.value && props.maxEntries) {

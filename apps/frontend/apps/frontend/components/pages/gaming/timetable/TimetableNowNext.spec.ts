@@ -4,6 +4,12 @@ import { computed } from 'vue'
 import { screen } from '@testing-library/vue'
 import { type TimetableEntry } from '@repo/shared/src/api/gaming/timetable/listTimetable.schema'
 import { renderAsyncComponent } from '~~/tests/utils/renderComponent'
+import { flushPromises } from '@vue/test-utils'
+import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
+import {
+  publishLiveUpdate,
+  setLiveUpdatesConnected,
+} from '~~/tests/utils/liveUpdates'
 import useTimetable from '~/composables/pages/gaming/useTimetable'
 import pollInterval from '~/utils/pollInterval'
 import TimetableNowNext from './TimetableNowNext.vue'
@@ -147,12 +153,46 @@ describe('TimetableNowNext', () => {
     )
   })
 
-  it('should reload the events every poll interval', async () => {
+  it('should reload the events every poll interval while the live updates are down', async () => {
     vi.useFakeTimers({ now, toFake: ['Date', 'setTimeout', 'clearTimeout'] })
     const $timetable = mockTimetable()
     await renderNowNext()
 
     await vi.advanceTimersByTimeAsync(pollInterval)
+
+    expect($timetable.apiList).toHaveBeenCalledTimes(2)
+  })
+
+  it('should move an event from next to now once it starts, without a reload', async () => {
+    vi.useFakeTimers({
+      now,
+      toFake: [
+        'Date',
+        'setTimeout',
+        'clearTimeout',
+        'setInterval',
+        'clearInterval',
+      ],
+    })
+    setLiveUpdatesConnected(true)
+    const $timetable = mockTimetable()
+    await renderNowNext()
+
+    // the CS2 Tournament ended at 16:00, the Quake Duel starts at 18:00
+    vi.setSystemTime(new Date('2026-10-16T18:00:00.000Z'))
+    await vi.advanceTimersByTimeAsync(pollInterval)
+
+    expect(shownTitles()).toEqual(['Quake Duel', 'Award ceremony'])
+    expect($timetable.apiList).toHaveBeenCalledOnce()
+  })
+
+  it('should reload the events on a live update', async () => {
+    vi.useFakeTimers({ now, toFake: ['Date'] })
+    const $timetable = mockTimetable()
+    await renderNowNext()
+
+    publishLiveUpdate(LiveUpdateTopic.TIMETABLE)
+    await flushPromises()
 
     expect($timetable.apiList).toHaveBeenCalledTimes(2)
   })

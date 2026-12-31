@@ -1,4 +1,5 @@
 import { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox'
+import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import {
   editTimetableParamsSchema,
   editTimetableBodySchema,
@@ -20,7 +21,14 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
 
   fastify.put(
     '/:id',
-    { schema, config: { isPermissionNeeded: true, name: 'timetableEdit' } },
+    {
+      schema,
+      config: {
+        isPermissionNeeded: true,
+        name: 'timetableEdit',
+        liveUpdateTopics: [LiveUpdateTopic.TIMETABLE],
+      },
+    },
     async (request) => {
       const timetableRepository = new TimetableRepository(fastify.db)
 

@@ -6,6 +6,9 @@ import { screen, waitFor, within } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { type ListGameInformationPayloadSchema } from '@repo/shared/src/api/gaming/gameInformation/listGameInformation.schema'
 import { renderAsyncComponent } from '~~/tests/utils/renderComponent'
+import { flushPromises } from '@vue/test-utils'
+import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
+import { publishLiveUpdate } from '~~/tests/utils/liveUpdates'
 import useGameInformation from '~/composables/pages/gaming/useGameInformation'
 import useSettings from '~/composables/useSettings'
 import { Language } from '~/types'
@@ -214,7 +217,7 @@ describe('PageGameInformation', () => {
     },
   )
 
-  it('should reload the games every poll interval', async () => {
+  it('should reload the games every poll interval while the live updates are down', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
     const $gameInformation = mockGameInformation()
     await renderPage()
@@ -223,6 +226,21 @@ describe('PageGameInformation', () => {
     ])
 
     await vi.advanceTimersByTimeAsync(pollInterval)
+
+    expect($gameInformation.apiList).toHaveBeenCalledTimes(2)
+    expect(screen.getByText('Terraria')).toBeInTheDocument()
+    expect(screen.queryByText('Minecraft')).not.toBeInTheDocument()
+  })
+
+  it('should reload the games on a live update', async () => {
+    const $gameInformation = mockGameInformation()
+    await renderPage()
+    $gameInformation.apiList.mockResolvedValue([
+      { slug: 'terraria', name: 'Terraria', etiId: null },
+    ])
+
+    publishLiveUpdate(LiveUpdateTopic.GAME_INFORMATION)
+    await flushPromises()
 
     expect($gameInformation.apiList).toHaveBeenCalledTimes(2)
     expect(screen.getByText('Terraria')).toBeInTheDocument()

@@ -1,4 +1,5 @@
 import { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox'
+import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import {
   updateContentParamsSchema,
   updateContentBodySchema,
@@ -25,6 +26,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       config: {
         isPermissionNeeded: true,
         name: 'gameInformationUpdateContent',
+        liveUpdateTopics: [LiveUpdateTopic.GAME_INFORMATION],
       },
     },
     async (request) => {

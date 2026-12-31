@@ -1,4 +1,5 @@
 import { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox'
+import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import {
   editRuleParamsSchema,
   editRuleBodySchema,
@@ -20,7 +21,14 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
 
   fastify.put(
     '/:id',
-    { schema, config: { isPermissionNeeded: true, name: 'rulesEdit' } },
+    {
+      schema,
+      config: {
+        isPermissionNeeded: true,
+        name: 'rulesEdit',
+        liveUpdateTopics: [LiveUpdateTopic.RULES],
+      },
+    },
     async (request) => {
       const listRepository = new ListsRepository(fastify.db)
 

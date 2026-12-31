@@ -164,7 +164,8 @@ import useEditAddDialog from '~/composables/utils/useEditAddDialog'
 import ButtonDelete from '~/components/common/buttons/ButtonDelete.vue'
 import ButtonEdit from '~/components/common/buttons/ButtonEdit.vue'
 import { type ListGameServerEntry } from '@repo/shared/src/api/gaming/gameServer/listGameServer.schema'
-import pollInterval from '~/utils/pollInterval'
+import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
+import useLiveUpdates from '~/composables/utils/useLiveUpdates'
 
 // Only rendered for admins, async so that its form fields stay out of the bundle of everyone else
 const DialogServer = defineAsyncComponent(
@@ -193,7 +194,7 @@ const { data: servers, refresh } = await useAsyncData(
     return await $gameServers.apiList()
   },
 )
-useTimeoutPoll(refresh, pollInterval)
+useLiveUpdates(LiveUpdateTopic.GAME_SERVERS, refresh)
 
 // Every server has an info, the poll stores an empty name when the server does not answer
 // and the name is null until the first poll

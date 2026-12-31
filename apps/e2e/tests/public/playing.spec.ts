@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { etiMachine, reportPlaying } from '../../support/eti'
+import { waitForLiveUpdates } from '../../support/nuxt'
 import { widgetByTitle } from '../../support/vuetify'
 
 // Seeded games with an ETI id that nobody plays at a LAN party by accident.
@@ -23,6 +24,26 @@ test('a machine reporting a game through ETI is listed with its player', async (
   ).toBeVisible()
   // only users with the deletePlaying permission may clear a game
   await expect(game.getByTestId('button-delete')).toBeHidden()
+
+  await reportPlaying(request, machine)
+})
+
+test('a machine starting a game shows up on the open page without a reload', async ({
+  page,
+  request,
+}) => {
+  const machine = etiMachine('playing-live')
+  await page.goto('/gaming/playing')
+  // connected, so the page doesn't poll and only the pushed update can bring the player in
+  await waitForLiveUpdates(page)
+
+  await reportPlaying(request, machine, snakeybus.etiId)
+
+  await expect(
+    widgetByTitle(page, snakeybus.name).getByText(machine.player_name, {
+      exact: true,
+    }),
+  ).toBeVisible()
 
   await reportPlaying(request, machine)
 })

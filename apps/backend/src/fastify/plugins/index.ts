@@ -18,6 +18,7 @@ import pluginEnv from './env'
 import pluginDrizzle from './drizzle'
 import pluginAuthentication from './authenticate/authentication'
 import pluginCreateFile from './createFile'
+import pluginLiveUpdates from './liveUpdates'
 
 // Register plugins
 const pluginRegister: FastifyPluginAsync = async (fastify) => {
@@ -51,7 +52,11 @@ const pluginRegister: FastifyPluginAsync = async (fastify) => {
   await fastify.register(pluginAuthentication)
   // TODO use one of the plugins cookie/session/securedSession
   // fastify.register(pluginCsrfProtection, { sessionPlugin: '@fastify/cookie' })
-  await fastify.register(pluginWebsocket)
+  await fastify.register(pluginWebsocket, {
+    // the clients of the live updates only ever send a ping
+    options: { maxPayload: 1024 },
+  })
+  await fastify.register(pluginLiveUpdates)
   await fastify.register(pluginRoutes)
   await fastify.register(pluginSwagger, {
     openapi: {

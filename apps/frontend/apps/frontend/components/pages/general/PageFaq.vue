@@ -81,7 +81,8 @@ import FaqAccordion from '~/components/pages/general/FaqAccordion.vue'
 import useSettings from '~/composables/useSettings'
 import markdownFactory from '~/utils/markdownFactory'
 import markdownHeadings from '~/utils/markdownHeadings'
-import pollInterval from '~/utils/pollInterval'
+import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
+import useLiveUpdates from '~/composables/utils/useLiveUpdates'
 
 // Only rendered for admins, async so that the editor stays out of the bundle of everyone else
 const FormTextArea = defineAsyncComponent(
@@ -110,11 +111,10 @@ const $markup = useMarkup()
 const { data, refresh } = await useAsyncData('faq-details', async () => {
   return await $markup.apiDetail(markupName)
 })
-const poll = useTimeoutPoll(refresh, pollInterval, { immediate: false })
-// resume only in the browser, a timer started during SSR would keep polling on the server without a Nuxt context
-onMounted(() => {
+// Not while the FAQ can be edited here, a refresh would overwrite the changes that aren't saved yet
+useLiveUpdates(LiveUpdateTopic.MARKUP, async () => {
   if (!$markup.isAllowedToUpdate.value) {
-    poll.resume()
+    await refresh()
   }
 })
 

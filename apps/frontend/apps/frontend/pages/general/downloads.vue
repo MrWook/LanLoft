@@ -132,7 +132,8 @@ import ButtonDelete from '~/components/common/buttons/ButtonDelete.vue'
 import { type ListDownloadsEntry } from '@repo/shared/src/api/general/downloads/listDownloads.schema'
 import ImageWithFallback from '~/components/common/ImageWithFallback.vue'
 import LayoutWidgetGrid from '~/components/layout/Widget/LayoutWidgetGrid.vue'
-import pollInterval from '~/utils/pollInterval'
+import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
+import useLiveUpdates from '~/composables/utils/useLiveUpdates'
 import formatFileSize from '~/utils/formatFileSize'
 
 // Page setup
@@ -155,7 +156,7 @@ const { data: downloads, refresh } = await useAsyncData(
     return await $downloads.apiList()
   },
 )
-useTimeoutPoll(refresh, pollInterval)
+useLiveUpdates(LiveUpdateTopic.DOWNLOADS, refresh)
 
 const { isConfirmDialogOpen, confirmDialogData, onDelete } =
   useConfirmationDialog<ListDownloadsEntry>()

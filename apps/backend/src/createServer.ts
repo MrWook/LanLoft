@@ -8,6 +8,7 @@ import PlayingService from './services/Playing'
 import PlayingRepository from './db/repository/Playing'
 import GameServersRepository from './db/repository/GameServers'
 import GamedigGameServerPoll from './helper/GamedigGameServerPoll'
+import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 
 interface CreateServerOptions {
   // Only the running app (src/startServer.ts) polls the game servers, the tests and the
@@ -48,6 +49,9 @@ const createServer = async ({
     'playingService',
     new PlayingService(new PlayingRepository(fastify.db)),
   )
+  fastify.playingService.onUpdate(async () => {
+    fastify.liveUpdates.publish([LiveUpdateTopic.PLAYING])
+  })
 
   await fastify.register(pluginAutoload, {
     dir: path.join(__dirname, 'routes'),
@@ -66,6 +70,9 @@ const createServer = async ({
   if (pollGameServers) {
     const gamedigGameServerPoll = new GamedigGameServerPoll(
       new GameServersRepository(fastify.db),
+      () => {
+        fastify.liveUpdates.publish([LiveUpdateTopic.GAME_SERVERS])
+      },
     )
     let firstPoll: Promise<void> | undefined
     fastify.addHook('onListen', async () => {

@@ -48,8 +48,11 @@ const emptyInfo = (serverId: number) => ({
   bots: '[]',
 })
 
-const createPoll = () =>
-  new GamedigGameServerPoll(new GameServersRepository({} as MySql2Database))
+const createPoll = (onPolled?: () => void) =>
+  new GamedigGameServerPoll(
+    new GameServersRepository({} as MySql2Database),
+    onPolled,
+  )
 
 describe('GamedigGameServerPoll', () => {
   beforeEach(() => {
@@ -152,6 +155,37 @@ describe('GamedigGameServerPoll', () => {
 
     expect(findAllWithInfoMock).toHaveBeenCalledTimes(2)
     expect(updateMock).toHaveBeenCalledTimes(2)
+  })
+
+  it('should report a poll once the info of every server is stored', async () => {
+    vi.spyOn(
+      GameServersRepository.prototype,
+      'findAllWithInfo',
+    ).mockResolvedValue([createServerRow(1), createServerRow(2)])
+    const updateMock = vi
+      .spyOn(GameServersRepository.prototype, 'updateGameServerInfos')
+      .mockResolvedValue(undefined)
+    queryMock.mockResolvedValue(queryResult)
+    const onPolled = vi.fn(() => {
+      expect(updateMock).toHaveBeenCalledTimes(2)
+    })
+
+    await createPoll(onPolled).handlePolling()
+
+    expect(onPolled).toHaveBeenCalledOnce()
+  })
+
+  it('should not report a failed poll', async () => {
+    vi.spyOn(
+      GameServersRepository.prototype,
+      'findAllWithInfo',
+    ).mockRejectedValue(new Error('Database error'))
+    const onPolled = vi.fn()
+
+    await expect(createPoll(onPolled).handlePolling()).rejects.toThrow(
+      'Database error',
+    )
+    expect(onPolled).not.toHaveBeenCalled()
   })
 
   describe('startPoll', () => {

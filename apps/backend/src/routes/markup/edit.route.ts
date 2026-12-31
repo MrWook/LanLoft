@@ -1,4 +1,5 @@
 import { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox'
+import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import {
   editMarkupParamsSchema,
   editMarkupBodySchema,
@@ -20,7 +21,14 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
 
   fastify.put(
     '/:id',
-    { schema, config: { isPermissionNeeded: true, name: 'markupEdit' } },
+    {
+      schema,
+      config: {
+        isPermissionNeeded: true,
+        name: 'markupEdit',
+        liveUpdateTopics: [LiveUpdateTopic.MARKUP],
+      },
+    },
     async (request) => {
       const markupContentRepository = new MarkupContentRepository(fastify.db)
 

@@ -11,7 +11,11 @@ export default class GamedigGameServerPoll {
 
   private intervalPromise?: Promise<void>
 
-  constructor(private gameServersRepository: GameServersRepository) {}
+  constructor(
+    private gameServersRepository: GameServersRepository,
+    // called once the info of every server is stored
+    private onPolled?: () => void,
+  ) {}
 
   private fetchServersToPoll() {
     return this.gameServersRepository.findAllWithInfo()
@@ -66,6 +70,7 @@ export default class GamedigGameServerPoll {
           )
         })
         await Promise.all(promises)
+        this.onPolled?.()
       } finally {
         // a failed poll must not block all following ones
         this.isPolling = false

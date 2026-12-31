@@ -36,6 +36,8 @@ import toTimetableEvent from '~/components/pages/gaming/timetable/toTimetableEve
 import type { TimetableEvent } from '~/components/pages/gaming/timetable/formTimetable/formTimetable.props'
 import useTimetable from '~/composables/pages/gaming/useTimetable'
 import pollInterval from '~/utils/pollInterval'
+import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
+import useLiveUpdates from '~/composables/utils/useLiveUpdates'
 
 interface Props {
   showMoreLink?: string
@@ -52,14 +54,17 @@ const $timetable = useTimetable()
 const { data, refresh } = await useAsyncData('timetable-now-next', async () => {
   return await $timetable.apiList()
 })
-useTimeoutPoll(refresh, pollInterval)
+useLiveUpdates(LiveUpdateTopic.TIMETABLE, refresh)
+// The status follows the clock, so an event moves on from next to now without a reload
+const now = useNow({
+  scheduler: (callback) => useIntervalFn(callback, pollInterval),
+})
 
-// What is running right now first, then what comes next, without the past.
-// The status is taken on every reload, so an event moves on from next to now.
+// What is running right now first, then what comes next, without the past
 const shownEvents = computed(() => {
   const events = (data.value ?? [])
     .map((entry) =>
-      toTimetableEvent(entry, { editable: false, deletable: false }),
+      toTimetableEvent(entry, { editable: false, deletable: false }, now.value),
     )
     .sort((eventA, eventB) => eventA.start.getTime() - eventB.start.getTime())
   const running = events.filter((event) => event.status === 'running')
@@ -68,6 +73,6 @@ const shownEvents = computed(() => {
 })
 
 const isToday = (event: TimetableEvent) => {
-  return isSameDay(event.start, new Date())
+  return isSameDay(event.start, now.value)
 }
 </script>

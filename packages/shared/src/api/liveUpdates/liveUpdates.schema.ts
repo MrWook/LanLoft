@@ -1,0 +1,20 @@
+// What the backend tells the clients over the websocket /api/live-updates: the topics whose data changed. The
+// message carries no data, the clients refetch it through the usual routes, with the usual permission checks.
+export enum LiveUpdateTopic {
+  PLAYING = 'playing',
+  GAME_SERVERS = 'gameServers',
+  TIMETABLE = 'timetable',
+  GAME_INFORMATION = 'gameInformation',
+  MARKUP = 'markup',
+  RULES = 'rules',
+  DOWNLOADS = 'downloads',
+  FEEDBACK = 'feedback',
+}
+
+export interface LiveUpdatesMessage {
+  topics: LiveUpdateTopic[]
+}
+
+// The clients send the ping now and then, a connection that gets no pong back has dropped
+export const LIVE_UPDATES_PING = 'ping'
+export const LIVE_UPDATES_PONG = 'pong'
