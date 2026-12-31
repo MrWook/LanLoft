@@ -1,10 +1,12 @@
 import type { FastifyBaseLogger } from 'fastify'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import type { AnnouncementTarget } from '@repo/shared/src/api/general/announcements/announcementTargets.schema'
+import { WebhookEventKind } from '@repo/shared/src/api/admin/settings/webhooks.schema'
 import type ScheduledAnnouncementsRepository from '../../db/repository/ScheduledAnnouncements'
 import type SettingsRepository from '../../db/repository/Settings'
 import type Notifier from '../notifications/Notifier'
 import type { AnnouncementResult } from '../notifications/Notifier'
+import type { WebhookEvent } from '../webhooks/formatPayload'
 import nextScheduledSend, {
   findPartySchedule,
   type RepeatingEntry,
@@ -25,6 +27,40 @@ interface SendAnnouncementDependencies {
     authorId: number | null
     message: string
   }) => Promise<void>
+  // stores one delivery per webhook that receives the event, resolves how many
+  enqueueWebhooks: (event: WebhookEvent) => Promise<number>
+  // lets the sender take the deliveries just stored
+  wakeWebhooks: () => void
+}
+
+// The announcement is stored by then, so a delivery that can't be stored is only logged: the webhooks miss it, while
+// the attendees have it.
+const enqueueToWebhooks = async (
+  {
+    enqueueWebhooks,
+    wakeWebhooks,
+    log,
+  }: Pick<
+    SendAnnouncementDependencies,
+    'enqueueWebhooks' | 'wakeWebhooks' | 'log'
+  >,
+  message: string,
+): Promise<void> => {
+  try {
+    const count = await enqueueWebhooks({
+      kind: WebhookEventKind.ANNOUNCEMENT,
+      text: message,
+      sentAt: new Date(),
+    })
+    if (count > 0) {
+      wakeWebhooks()
+    }
+  } catch (error) {
+    log.warn(
+      { err: error },
+      'The announcement could not be stored for the webhooks, they miss it',
+    )
+  }
 }
 
 // The one path of an announcement to its recipients, for the route of an immediate one and for the scheduler. The
@@ -35,7 +71,8 @@ interface SendAnnouncementDependencies {
 // A repeating entry (`repeat`) is moved to its next time after the run instead of deleted, and the previous
 // announcement of its series is replaced. It is `nobody` when the targets have no recipients, which is not an error.
 // An announcement to everyone that was stored (outcome `sent` with an id) is also posted into the announcement room of
-// the chat, as `authorId`, after the announcement is committed, so a failed post changes no outcome.
+// the chat, as `authorId`, after the announcement is committed, so a failed post changes no outcome. It goes to the
+// webhooks as well, never a targeted one, as that is private to its recipients.
 export default async function sendAnnouncement(
   {
     notifier,
@@ -44,6 +81,8 @@ export default async function sendAnnouncement(
     publish,
     log,
     postToChat,
+    enqueueWebhooks,
+    wakeWebhooks,
   }: SendAnnouncementDependencies,
   entry: {
     message: string
@@ -96,6 +135,7 @@ export default async function sendAnnouncement(
       takeoverSeconds,
     )
     if (result.outcome === 'sent' && result.id !== null) {
+      await enqueueToWebhooks({ enqueueWebhooks, wakeWebhooks, log }, message)
       await postToChat({ authorId, message })
     }
     return result

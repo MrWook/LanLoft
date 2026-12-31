@@ -1,6 +1,21 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest'
 import { AnnouncementTargetKind } from '@repo/shared/src/api/general/announcements/announcementTargets.schema'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
+import { WebhookEventKind } from '@repo/shared/src/api/admin/settings/webhooks.schema'
+import WebhooksTestRepository from '~/tests/db/repositories/WebhooksTest'
+import WebhookDeliveriesTestRepository from '~/tests/db/repositories/WebhookDeliveriesTest'
+import createIsolatedDatabase, {
+  ISOLATED_DATABASE_TIMEOUT,
+  type IsolatedDatabase,
+} from '~/tests/setup/createIsolatedDatabase'
 import sendAnnouncement from './sendAnnouncement'
 
 const announceWithId = vi.fn()
@@ -10,6 +25,8 @@ const publish = vi.fn()
 const findAll = vi.fn()
 const log = { warn: vi.fn() }
 const postToChat = vi.fn()
+const enqueueWebhooks = vi.fn()
+const wakeWebhooks = vi.fn()
 
 // a claim that moves the entry to the given time, null for none
 const movingTo = (nextSendAt: Date | null): unknown => {
@@ -24,6 +41,8 @@ const deps = () => ({
   publish,
   log,
   postToChat,
+  enqueueWebhooks,
+  wakeWebhooks,
 })
 
 describe('sendAnnouncement', () => {
@@ -39,6 +58,8 @@ describe('sendAnnouncement', () => {
     publish.mockReset()
     log.warn.mockReset()
     postToChat.mockReset().mockResolvedValue(undefined)
+    enqueueWebhooks.mockReset().mockResolvedValue(1)
+    wakeWebhooks.mockReset()
   })
 
   it('should send an announcement without targets to everyone', async () => {
@@ -283,6 +304,180 @@ describe('sendAnnouncement', () => {
       expect(settleUnchanged).toHaveBeenCalledExactlyOnceWith(
         movingTo(new Date('2019-11-23T02:00:00.000Z')),
       )
+    })
+  })
+
+  describe('the webhooks', () => {
+    it('should enqueue a public announcement and wake the sender', async () => {
+      vi.useFakeTimers({ toFake: ['Date'] })
+      vi.setSystemTime(new Date('2026-12-27T20:00:00.000Z'))
+      try {
+        await sendAnnouncement(deps(), {
+          message: 'Pizza is here',
+          targets: [],
+          authorId: 5,
+        })
+      } finally {
+        vi.useRealTimers()
+      }
+
+      expect(enqueueWebhooks).toHaveBeenCalledExactlyOnceWith({
+        kind: WebhookEventKind.ANNOUNCEMENT,
+        text: 'Pizza is here',
+        sentAt: new Date('2026-12-27T20:00:00.000Z'),
+      })
+      expect(wakeWebhooks).toHaveBeenCalledOnce()
+      expect(enqueueWebhooks.mock.invocationCallOrder[0]).toBeLessThan(
+        wakeWebhooks.mock.invocationCallOrder[0],
+      )
+    })
+
+    it('should not wake the sender when no webhook receives the event', async () => {
+      enqueueWebhooks.mockResolvedValue(0)
+
+      await sendAnnouncement(deps(), {
+        message: 'Pizza is here',
+        targets: [],
+        authorId: 5,
+      })
+
+      expect(wakeWebhooks).not.toHaveBeenCalled()
+    })
+
+    it('leaves out a targeted announcement', async () => {
+      resolveRecipients.mockResolvedValue([4, 5])
+
+      await sendAnnouncement(deps(), {
+        message: 'Finals',
+        targets: [{ kind: AnnouncementTargetKind.TOURNAMENT, id: 2 }],
+        authorId: 5,
+      })
+
+      expect(announceWithId).toHaveBeenCalledOnce()
+      expect(enqueueWebhooks).not.toHaveBeenCalled()
+      expect(wakeWebhooks).not.toHaveBeenCalled()
+    })
+
+    it.each([
+      { outcome: 'failed', id: null },
+      { outcome: 'sent', id: null },
+    ])(
+      'should enqueue nothing when the outcome is $outcome without an id',
+      async (result) => {
+        announceWithId.mockResolvedValue(result)
+
+        await sendAnnouncement(deps(), {
+          message: 'Doors close',
+          targets: [],
+          authorId: 5,
+        })
+
+        expect(enqueueWebhooks).not.toHaveBeenCalled()
+      },
+    )
+
+    it('enqueues a scheduled announcement', async () => {
+      await sendAnnouncement(deps(), {
+        message: 'Doors close',
+        targets: [],
+        authorId: 5,
+        scheduledId: 7,
+        dueBy: new Date('2019-11-22T20:00:30.000Z'),
+      })
+
+      expect(enqueueWebhooks).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          kind: WebhookEventKind.ANNOUNCEMENT,
+          text: 'Doors close',
+        }) as unknown,
+      )
+      expect(wakeWebhooks).toHaveBeenCalledOnce()
+    })
+
+    it('sends the announcement when enqueueing fails', async () => {
+      const failure = new Error('Deadlock found')
+      enqueueWebhooks.mockRejectedValue(failure)
+
+      await expect(
+        sendAnnouncement(deps(), {
+          message: 'Doors close',
+          targets: [],
+          authorId: 5,
+        }),
+      ).resolves.toEqual({ outcome: 'sent', id: 1 })
+
+      expect(log.warn).toHaveBeenCalledExactlyOnceWith(
+        { err: failure },
+        expect.any(String),
+      )
+      expect(wakeWebhooks).not.toHaveBeenCalled()
+      // the room gets it all the same
+      expect(postToChat).toHaveBeenCalledOnce()
+    })
+
+    // On a database of its own, as it counts and empties the webhooks and their deliveries
+    describe('on the database', () => {
+      let drizzleSetup: IsolatedDatabase
+      let webhooks: WebhooksTestRepository
+      let deliveries: WebhookDeliveriesTestRepository
+
+      const send = async () =>
+        await sendAnnouncement(
+          {
+            ...deps(),
+            enqueueWebhooks: async (event) =>
+              await deliveries.enqueue(drizzleSetup.db, event),
+          },
+          { message: 'Pizza is here', targets: [], authorId: 5 },
+        )
+
+      const deliveredTo = async () =>
+        (await deliveries.findAll()).map(({ webhookId }) => webhookId)
+
+      beforeAll(async () => {
+        drizzleSetup = await createIsolatedDatabase()
+        webhooks = new WebhooksTestRepository(drizzleSetup.db)
+        deliveries = new WebhookDeliveriesTestRepository(drizzleSetup.db)
+      }, ISOLATED_DATABASE_TIMEOUT)
+
+      beforeEach(async () => {
+        await deliveries.deleteAll()
+        await webhooks.deleteAll()
+      })
+
+      afterAll(async () => {
+        await drizzleSetup.stop()
+      })
+
+      it('enqueues a public announcement once per matching webhook', async () => {
+        const discord = await webhooks.seedEntry({ events: 'announcement' })
+        const json = await webhooks.seedEntry({
+          events: 'announcement,tournamentFinished',
+        })
+
+        await send()
+
+        expect(await deliveredTo()).toEqual([discord.id, json.id])
+        expect(wakeWebhooks).toHaveBeenCalledOnce()
+      })
+
+      it('leaves out a webhook without the event', async () => {
+        const receiver = await webhooks.seedEntry({ events: 'announcement' })
+        await webhooks.seedEntry({ events: 'tournamentFinished' })
+
+        await send()
+
+        expect(await deliveredTo()).toEqual([receiver.id])
+      })
+
+      it('leaves out an inactive webhook', async () => {
+        const receiver = await webhooks.seedEntry({ events: 'announcement' })
+        await webhooks.seedEntry({ events: 'announcement', isActive: false })
+
+        await send()
+
+        expect(await deliveredTo()).toEqual([receiver.id])
+      })
     })
   })
 })

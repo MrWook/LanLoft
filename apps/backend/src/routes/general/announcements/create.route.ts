@@ -7,6 +7,7 @@ import {
 import SettingsRepository from '../../../db/repository/Settings'
 import ScheduledAnnouncementsRepository from '../../../db/repository/ScheduledAnnouncements'
 import postAnnouncementToChat from '../../../services/announcements/postAnnouncementToChat'
+import announcementWebhooks from '../../../services/webhooks/announcementWebhooks'
 import sendAnnouncement from '../../../services/announcements/sendAnnouncement'
 import collectTargets from '../../../services/announcements/collectTargets'
 import readRepeat from '../../../services/announcements/readRepeat'
@@ -122,6 +123,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
           postToChat: async (input) => {
             await postAnnouncementToChat(fastify, input)
           },
+          ...announcementWebhooks(fastify),
         },
         {
           message,

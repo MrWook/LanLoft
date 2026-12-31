@@ -22,7 +22,10 @@ import type {
   TournamentState,
 } from '../../services/tournament/types'
 import { resolveTournamentSettings } from '@repo/shared/src/api/gaming/tournaments/tournamentSettings'
-import { TournamentMatchStatus } from '@repo/shared/src/api/gaming/tournaments/tournamentTypes'
+import {
+  TournamentMatchStatus,
+  type TournamentStatus,
+} from '@repo/shared/src/api/gaming/tournaments/tournamentTypes'
 
 const { PENDING, READY, REPORTED, DONE } = TournamentMatchStatus
 
@@ -34,7 +37,46 @@ export interface StoredMatch extends EngineMatch {
   server: { id: number; ip: string; port: string; gamedigId: string } | null
 }
 
-type Transaction = Parameters<Parameters<MySql2Database['transaction']>[0]>[0]
+export type Transaction = Parameters<
+  Parameters<MySql2Database['transaction']>[0]
+>[0]
+
+// A change as stored, for a hook that runs in its transaction right after it
+export interface AppliedTournamentChange {
+  transaction: Transaction
+  tournamentId: number
+  statusBefore: TournamentStatus
+  statusAfter: TournamentStatus
+  // the state after the change, its new matches still keyed as the change created them
+  state: TournamentState
+}
+
+// Rejecting rolls the change back, so a hook that must not block it catches its own errors
+export type AfterTournamentChange = (
+  applied: AppliedTournamentChange,
+) => Promise<void>
+
+// The state a change leaves: the teams it names replace theirs, the matches it gives replace all
+const stateAfter = (
+  state: TournamentState,
+  change: StateChange,
+): TournamentState => {
+  const changedTeams = new Map(
+    (change.teams ?? []).map((team) => [team.id, team]),
+  )
+
+  return {
+    ...state,
+    status: change.status ?? state.status,
+    teams: state.teams.map((team) => {
+      const changed = changedTeams.get(team.id)
+      return changed === undefined
+        ? team
+        : { ...team, status: changed.status, seed: changed.seed }
+    }),
+    matches: change.matches ?? state.matches,
+  }
+}
 
 // What the loading queries need, so that they run on the database as well as in a transaction
 type Reader = Pick<MySql2Database, 'select'>
@@ -234,6 +276,7 @@ class TournamentMatchesRepository {
     tournamentId: number,
     change: (state: TournamentState) => StateChange,
     now: Date,
+    afterChange?: AfterTournamentChange,
   ): Promise<number[]> {
     return await this.db.transaction(
       async (transaction) => {
@@ -263,14 +306,26 @@ class TournamentMatchesRepository {
 
         // The change gets a copy: the state itself is what the difference is taken from, so a change that mutates what
         // it gets can't hide its own writes
-        return await this.store(
+        const applied = change(structuredClone(state))
+        const readyIds = await this.store(
           transaction,
           tournamentId,
           state,
           stored,
-          change(structuredClone(state)),
+          applied,
           now,
         )
+        if (afterChange !== undefined) {
+          const after = stateAfter(state, applied)
+          await afterChange({
+            transaction,
+            tournamentId,
+            statusBefore: state.status,
+            statusAfter: after.status,
+            state: after,
+          })
+        }
+        return readyIds
       },
       { isolationLevel: 'read committed' },
     )

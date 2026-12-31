@@ -5,6 +5,7 @@ import {
   TournamentStatus,
 } from '@repo/shared/src/api/gaming/tournaments/tournamentTypes'
 import TournamentMatchesRepository from '../../../db/repository/TournamentMatches'
+import TournamentFinishedWebhook from '../../../services/webhooks/TournamentFinishedWebhook'
 import {
   ATTENDEE,
   injectAs,
@@ -57,6 +58,22 @@ describe('POST /gaming/tournaments/:id/matches/:matchId/confirm', () => {
     ])
   })
 
+  it('should hand the change the webhook of the finished tournament and wake the sender after it', async () => {
+    const { applyChangeMock } = runChangeOn(reportedFinalState())
+    const wakeSpy = vi
+      .spyOn(TournamentFinishedWebhook.prototype, 'wakeIfEnqueued')
+      .mockImplementation(() => undefined)
+
+    const response = await confirm()
+
+    expect(response.statusCode).toBe(200)
+    const [hook] = applyChangeMock.mock.calls[0].slice(3)
+    expect(hook).toBeTypeOf('function')
+    expect(wakeSpy).toHaveBeenCalledOnce()
+    expect(applyChangeMock.mock.invocationCallOrder[0]).toBeLessThan(
+      wakeSpy.mock.invocationCallOrder[0],
+    )
+  })
   it('should let the other team confirm the result, which finishes the final and the tournament', async () => {
     const { applyChangeMock, changes } = runChangeOn(reportedFinalState())
 
@@ -67,6 +84,7 @@ describe('POST /gaming/tournaments/:id/matches/:matchId/confirm', () => {
       3,
       expect.any(Function),
       new Date('2019-11-22T13:00:00.000Z'),
+      expect.any(Function),
     )
     expect(changes).toHaveLength(1)
     expect(changes[0].status).toBe(TournamentStatus.DONE)

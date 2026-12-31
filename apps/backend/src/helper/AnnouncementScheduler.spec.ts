@@ -101,6 +101,8 @@ describe('AnnouncementScheduler', () => {
           publish: vi.fn(),
           log: { warn: vi.fn() },
           postToChat: vi.fn(),
+          enqueueWebhooks: vi.fn(),
+          wakeWebhooks: vi.fn(),
         },
         entry,
       )

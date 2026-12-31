@@ -8,6 +8,7 @@ import {
   TournamentTeamStatus,
 } from '@repo/shared/src/api/gaming/tournaments/tournamentTypes'
 import TournamentMatchesRepository from '../../../db/repository/TournamentMatches'
+import TournamentFinishedWebhook from '../../../services/webhooks/TournamentFinishedWebhook'
 import TournamentRepository from '../../../db/repository/Tournament'
 import { ErrorCodes } from '../../../fastify/errors/customErrors'
 import Notifier from '../../../services/notifications/Notifier'
@@ -55,6 +56,22 @@ describe('POST /gaming/tournaments/:id/admin/teams/:teamId/withdraw', () => {
     ])
   })
 
+  it('should hand the change the webhook of the finished tournament and wake the sender after it', async () => {
+    const { applyChangeMock } = runChangeOn(stateOf(swissOfFour()))
+    const wakeSpy = vi
+      .spyOn(TournamentFinishedWebhook.prototype, 'wakeIfEnqueued')
+      .mockImplementation(() => undefined)
+
+    const response = await withdraw()
+
+    expect(response.statusCode).toBe(200)
+    const [hook] = applyChangeMock.mock.calls[0].slice(3)
+    expect(hook).toBeTypeOf('function')
+    expect(wakeSpy).toHaveBeenCalledOnce()
+    expect(applyChangeMock.mock.invocationCallOrder[0]).toBeLessThan(
+      wakeSpy.mock.invocationCallOrder[0],
+    )
+  })
   it('should withdraw the team and give its open match to the opponent', async () => {
     const { applyChangeMock, changes } = runChangeOn(stateOf(swissOfFour()))
 
@@ -65,6 +82,7 @@ describe('POST /gaming/tournaments/:id/admin/teams/:teamId/withdraw', () => {
       3,
       expect.any(Function),
       new Date('2019-11-22T13:00:00.000Z'),
+      expect.any(Function),
     )
     expect(changes).toHaveLength(1)
     expect(changes[0].teams).toEqual([

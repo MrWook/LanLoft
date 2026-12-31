@@ -33,6 +33,7 @@ import DutyShiftsRepository from './db/repository/DutyShifts'
 import ShopReopener from './helper/ShopReopener'
 import WebhookSender from './helper/WebhookSender'
 import WebhookDeliveriesRepository from './db/repository/WebhookDeliveries'
+import announcementWebhooks from './services/webhooks/announcementWebhooks'
 import assertPublicAddress from './services/webhooks/assertPublicAddress'
 import findHelpDeskRecipients from './routes/general/help-desk/helper/findHelpDeskRecipients'
 import HelpDeskTicketsRepository from './db/repository/HelpDeskTickets'
@@ -463,6 +464,7 @@ const createServer = async ({
             postToChat: async (input) => {
               await postAnnouncementToChat(fastify, input)
             },
+            ...announcementWebhooks(fastify),
           },
           entry,
         ),

@@ -7,6 +7,7 @@ import { withdrawTeam } from '../../../services/tournament/stateChanges'
 import notifyMatchPlayers from './helper/notifyMatchPlayers'
 import { NotificationKey } from '../../../services/notifications/messages'
 import rethrowTournamentError from './helper/rethrowTournamentError'
+import finishedWebhook from './helper/finishedWebhook'
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   const schema = {
@@ -33,13 +34,16 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     },
     async (request) => {
       const matchesRepository = new TournamentMatchesRepository(fastify.db)
+      const webhook = finishedWebhook(fastify, request.log)
 
       try {
         const readyIds = await matchesRepository.applyChange(
           request.params.id,
           (state) => withdrawTeam(state, request.params.teamId),
           new Date(),
+          webhook.afterChange,
         )
+        webhook.wakeIfEnqueued()
         await notifyMatchPlayers(fastify, request.params.id, [
           { matchIds: readyIds, key: NotificationKey.MATCH_READY },
         ])

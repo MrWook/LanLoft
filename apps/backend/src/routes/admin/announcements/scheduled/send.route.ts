@@ -9,6 +9,7 @@ import ScheduledAnnouncementsRepository, {
   type DueScheduledAnnouncement,
 } from '../../../../db/repository/ScheduledAnnouncements'
 import postAnnouncementToChat from '../../../../services/announcements/postAnnouncementToChat'
+import announcementWebhooks from '../../../../services/webhooks/announcementWebhooks'
 import sendAnnouncement from '../../../../services/announcements/sendAnnouncement'
 
 const isSameTime = (first: Date | null, second: Date | null) =>
@@ -69,6 +70,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         ) => {
           await postAnnouncementToChat(fastify, input)
         },
+        ...announcementWebhooks(fastify),
       }
       const toSendable = (entry: DueScheduledAnnouncement) => ({
         message: entry.message,
