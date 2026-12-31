@@ -24,6 +24,8 @@ import foodRunParticipantsTable from '../schema/foodRuns/foodRunParticipants'
 import boardPostsTable from '../schema/boardPosts'
 import BalanceRepository from './Balance'
 import TournamentTeamsRepository from './TournamentTeams'
+import auditLogTable from '../schema/auditLog'
+import feedbackTable from '../schema/independent/feedback'
 
 export type UserRemoveResult =
   | 'removed'
@@ -32,6 +34,9 @@ export type UserRemoveResult =
   | 'hasBalance'
   | 'hasFoodRunShare'
   | 'hasLentPost'
+
+// What the audit log and the feedback of a deleted user show instead of their name
+export const DELETED_USERNAME = 'deleted user'
 
 // A blank value is no value
 const toNullable = (value: string | null): string | null => {
@@ -324,7 +329,10 @@ class UsersRepository {
       async (transaction) => {
         await teams.lockTournamentsOf(transaction, id)
         const users = await transaction
-          .select({ isSuper: usersTable.isSuper })
+          .select({
+            isSuper: usersTable.isSuper,
+            username: usersTable.username,
+          })
           .from(usersTable)
           .where(eq(usersTable.id, id))
           .for('update')
@@ -388,6 +396,24 @@ class UsersRepository {
         if (posts.some((post) => post.borrowerUserId !== null)) {
           return 'hasLentPost'
         }
+
+        // The rows outlive the user, so no name, change or address may stay in them. The staff rows record what a
+        // member of the staff did and stay as they are. Feedback has no user id, only the name.
+        await transaction
+          .update(auditLogTable)
+          .set({ username: DELETED_USERNAME, change: null })
+          .where(
+            and(
+              eq(auditLogTable.userId, id),
+              eq(auditLogTable.scope, 'attendee'),
+            ),
+          )
+          .execute()
+        await transaction
+          .update(feedbackTable)
+          .set({ username: DELETED_USERNAME, ip: '' })
+          .where(eq(feedbackTable.username, users[0].username))
+          .execute()
 
         await teams.removeUserFromTeams(transaction, id)
         await transaction

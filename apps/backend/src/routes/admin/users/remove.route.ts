@@ -29,7 +29,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         name: 'usersDelete',
         // what refers to the user is deleted with them: their game searches and memberships, tournament team
         // memberships, seat, poll votes, their card and their place among the recipients of targeted announcements;
-        // their orders and balance transactions stay, without a user, and so do their duty shifts; their board posts go, and the loans they hold are returned; a lent post or an open food run share refuses the delete
+        // their orders and balance transactions stay, without a user, and so do their duty shifts; their board posts go, and the loans they hold are returned; their attendee audit rows and their feedback stay, anonymised; a lent post or an open food run share refuses the delete
         liveUpdateTopics: [
           LiveUpdateTopic.GAME_SEARCH,
           LiveUpdateTopic.TOURNAMENTS,
