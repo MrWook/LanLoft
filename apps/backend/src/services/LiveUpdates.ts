@@ -2,7 +2,12 @@ import type { WebSocket } from '@fastify/websocket'
 import type { RequestUser } from '../fastify/plugins/authenticate/findRequestUser'
 import type { ViewAs } from '../fastify/plugins/authenticate/effectivePermissions'
 import type { ChatEvent } from '@repo/shared/src/api/general/chat/chatEvents'
-import { CHAT_PRESENCE_GRACE_MS } from '@repo/shared/src/api/general/chat/chat.schema'
+import {
+  CHAT_PRESENCE_GRACE_MS,
+  type Presence,
+  type PresenceClientMessage,
+  type PresenceState,
+} from '@repo/shared/src/api/general/chat/chat.schema'
 import {
   type LiveUpdatesMessage,
   LiveUpdateTopic,
@@ -16,6 +21,8 @@ export interface LiveUpdatesSession {
 
 type ChatReceiverCheck = (session: SocketSession) => boolean
 
+type SocketActivity = PresenceClientMessage['state']
+
 interface SocketSession extends LiveUpdatesSession {
   held: ReadonlySet<string>
   // The chat events sent before the first load of the permissions settled, which decides whether a room event reaches
@@ -26,6 +33,8 @@ interface SocketSession extends LiveUpdatesSession {
   heldRequests: number
   // A reload failed, so the next heartbeat loads the permissions again
   isStale: boolean
+  // Whether the tab had input within PRESENCE_IDLE_MS, as the tab last told
+  activity: SocketActivity
 }
 
 // The close code of a socket whose user is gone, blocked or has to log in again
@@ -51,6 +60,22 @@ class LiveUpdatesService {
 
   private offlineTimers = new Map<number, NodeJS.Timeout>()
 
+  // The activity a socket sent before its user was looked up, which the session takes over once it is added
+  private pendingActivity = new WeakMap<WebSocket, SocketActivity>()
+
+  // The users the ETI shows in a game, held in memory so the presence is known without a query; reloaded when what is
+  // played or a user's status changes
+  private playingUserIds: ReadonlySet<number> = new Set()
+
+  // Only one load of the players runs at a time; a reload asked for meanwhile runs once after it, since the running
+  // load may have read the data before the change
+  private playingLoad: Promise<void> | null = null
+
+  private isPlayingReloadQueued = false
+
+  // The last state each user was announced with; a user missing from it was announced offline or never seen
+  private announced = new Map<number, PresenceState>()
+
   private pendingTopics = new Set<LiveUpdateTopic>()
 
   private timeout: NodeJS.Timeout | null = null
@@ -67,6 +92,9 @@ class LiveUpdatesService {
       viewAs?: ViewAs,
     ) => Promise<readonly string[]> = async () => [],
     private presenceGrace = CHAT_PRESENCE_GRACE_MS,
+    private loadPlayingUserIds: () => Promise<
+      readonly number[]
+    > = async () => [],
   ) {}
 
   // A guest has no session
@@ -84,7 +112,9 @@ class LiveUpdatesService {
         verifyRequests: 0,
         heldRequests: 0,
         isStale: false,
+        activity: this.pendingActivity.get(client) ?? 'active',
       })
+      this.pendingActivity.delete(client)
       this.userConnected(session.user.userId)
       void this.reloadHeld(client)
     }
@@ -111,6 +141,13 @@ class LiveUpdatesService {
     topics.forEach((topic) => {
       this.pendingTopics.add(topic)
     })
+    // A game started or ended, a link changed, or a user was blocked, all of which change who is playing
+    if (
+      topics.includes(LiveUpdateTopic.PLAYING) ||
+      topics.includes(LiveUpdateTopic.USERS)
+    ) {
+      void this.reloadPlaying()
+    }
     this.timeout ??= setTimeout(() => {
       this.send()
     }, this.delay)
@@ -152,11 +189,88 @@ class LiveUpdatesService {
     return (this.socketCounts.get(userId) ?? 0) > 0
   }
 
-  // A user whose last socket closed stays online until the grace is over, so a reload doesn't flicker
-  public onlineUserIds() {
-    return [
-      ...new Set([...this.socketCounts.keys(), ...this.offlineTimers.keys()]),
-    ]
+  // A tab tells only a change of its activity. A message can arrive before the lookup of the user finished, so it waits
+  // for the session; the socket of a guest never gets one and shows no presence.
+  public setSocketActivity(client: WebSocket, state: SocketActivity): void {
+    const session = this.sessions.get(client)
+    if (!session) {
+      this.pendingActivity.set(client, state)
+      return
+    }
+    session.activity = state
+    this.refreshPresence(session.user.userId)
+  }
+
+  public presenceOf(userId: number): PresenceState {
+    const sessions = [...this.sessions.values()].filter(
+      (session) => session.user.userId === userId,
+    )
+    if (sessions.some((session) => session.activity === 'active')) {
+      return 'online'
+    }
+    if (this.playingUserIds.has(userId)) {
+      return 'playing'
+    }
+    if (sessions.length > 0) {
+      return 'away'
+    }
+    // A user whose last socket closed keeps their state until the grace is over, so a reload doesn't flicker
+    if (this.offlineTimers.has(userId)) {
+      return this.announced.get(userId) ?? 'offline'
+    }
+    return 'offline'
+  }
+
+  // Tells the holders of chatList when the state of a user changed, and nothing when it stayed
+  public refreshPresence(userId: number): void {
+    const state = this.presenceOf(userId)
+    if (state === (this.announced.get(userId) ?? 'offline')) {
+      return
+    }
+    if (state === 'offline') {
+      this.announced.delete(userId)
+    } else {
+      this.announced.set(userId, state)
+    }
+    // Public like the seat, so a block doesn't hide it
+    this.sendToHolders('chatList', {
+      kind: 'presence.changed',
+      userId,
+      state,
+      doNotDisturb: false,
+    })
+  }
+
+  // Every user who is not offline
+  public presences(): Presence[] {
+    const userIds = new Set([
+      ...this.socketCounts.keys(),
+      ...this.offlineTimers.keys(),
+      ...this.playingUserIds,
+    ])
+    return [...userIds]
+      .sort((a, b) => a - b)
+      .map((userId) => ({
+        userId,
+        state: this.presenceOf(userId),
+        doNotDisturb: false,
+      }))
+      .filter((presence) => presence.state !== 'offline')
+  }
+
+  // Reads who is playing and announces the users who started or stopped. A failed load keeps the players known before.
+  public async reloadPlaying(): Promise<void> {
+    if (this.playingLoad) {
+      this.isPlayingReloadQueued = true
+      await this.playingLoad
+      return
+    }
+    this.playingLoad = this.loadPlaying()
+    try {
+      await this.playingLoad
+    } finally {
+      this.playingLoad = null
+    }
   }
 
   public stop() {
@@ -164,6 +278,7 @@ class LiveUpdatesService {
       clearTimeout(timer)
     })
     this.offlineTimers.clear()
+    this.isPlayingReloadQueued = false
     if (this.timeout) {
       clearTimeout(this.timeout)
       this.timeout = null
@@ -188,6 +303,31 @@ class LiveUpdatesService {
     })
   }
 
+  private async loadPlaying() {
+    do {
+      this.isPlayingReloadQueued = false
+      let loaded: readonly number[]
+      try {
+        loaded = await this.loadPlayingUserIds()
+      } catch {
+        // The next change of what is played loads them again
+        continue
+      }
+      const previous = this.playingUserIds
+      const next = new Set(loaded)
+      this.playingUserIds = next
+      const changed = [
+        ...[...previous].filter((userId) => !next.has(userId)),
+        ...[...next].filter((userId) => !previous.has(userId)),
+      ]
+      changed.forEach((userId) => {
+        this.refreshPresence(userId)
+      })
+      // A reload asked for during the await above set the flag again
+      // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
+    } while (this.isPlayingReloadQueued)
+  }
+
   private userConnected(userId: number) {
     const timer = this.offlineTimers.get(userId)
     const count = this.socketCounts.get(userId) ?? 0
@@ -196,17 +336,16 @@ class LiveUpdatesService {
       // back within the grace: nobody was told the user left
       clearTimeout(timer)
       this.offlineTimers.delete(userId)
-      return
     }
-    if (count === 0) {
-      this.announcePresence(userId, true)
-    }
+    this.refreshPresence(userId)
   }
 
   private userDisconnected(userId: number) {
     const count = (this.socketCounts.get(userId) ?? 1) - 1
     if (count > 0) {
       this.socketCounts.set(userId, count)
+      // The closed tab may have been the only active one
+      this.refreshPresence(userId)
       return
     }
     this.socketCounts.delete(userId)
@@ -214,17 +353,9 @@ class LiveUpdatesService {
       userId,
       setTimeout(() => {
         this.offlineTimers.delete(userId)
-        this.announcePresence(userId, false)
+        this.refreshPresence(userId)
       }, this.presenceGrace).unref(),
     )
-  }
-
-  private announcePresence(userId: number, isOnline: boolean) {
-    this.sendToHolders('chatList', {
-      kind: 'presence.changed',
-      userId,
-      isOnline,
-    })
   }
 
   private async reloadHeld(client: WebSocket) {

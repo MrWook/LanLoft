@@ -4,7 +4,7 @@ import { chatPresencePayloadTypebox } from '@repo/shared/src/api/general/chat/ch
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   const schema = {
     description:
-      'The users who have a live-updates socket open, so the chat can show who is online',
+      'The presence of every user who is not offline: online, away or playing',
     tags: ['chat'],
     response: {
       200: chatPresencePayloadTypebox,
@@ -16,7 +16,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       schema,
       config: { isPermissionNeeded: true, name: 'chatList' },
     },
-    async () => ({ userIds: fastify.liveUpdates.onlineUserIds() }),
+    async () => ({ presences: fastify.liveUpdates.presences() }),
   )
 }
 

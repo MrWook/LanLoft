@@ -162,6 +162,22 @@ class EtiGameSessionsRepository {
       .where(isNull(etiGameSessionsTable.endedAt))
       .execute()
   }
+  // The active users linked to a player in an open session, of any game and source, for the chat presence
+  async findPlayingUserIds(): Promise<number[]> {
+    const rows = await this.db
+      .selectDistinct({ userId: usersTable.id })
+      .from(etiGameSessionsTable)
+      .innerJoin(
+        etiPlayersTable,
+        eq(etiGameSessionsTable.playerId, etiPlayersTable.id),
+      )
+      .innerJoin(etiPlayerLinksTable, linkJoin)
+      .innerJoin(usersTable, linkedUserJoin)
+      .where(and(isNull(etiGameSessionsTable.endedAt), isLinkedUserActive))
+      .execute()
+    return rows.map((row) => row.userId)
+  }
+
   // 0 when no lan-server session is stored, so the sync reads the source from its first id.
   async findMaxLanServerSessionId(): Promise<number> {
     const results = await this.db

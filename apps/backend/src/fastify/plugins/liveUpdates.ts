@@ -1,8 +1,34 @@
 import type { FastifyPluginAsync } from 'fastify'
+import type { WebSocket } from '@fastify/websocket'
+import type { RawData } from 'ws'
 import fastifyPlugin from 'fastify-plugin'
+import { Value } from 'typebox/value'
+import { presenceClientMessageSchema } from '@repo/shared/src/api/general/chat/chat.schema'
 import PermissionsRepository from '../../db/repository/Permissions'
+import EtiGameSessionsRepository from '../../db/repository/EtiGameSessions'
 import effectivePermissions from './authenticate/effectivePermissions'
 import LiveUpdatesService from '../../services/LiveUpdates'
+
+// A message a client sent over the socket, other than the ping. Anything that isn't a valid presence message is
+// ignored, as a client of an older or a broken build must not close the socket or crash the server.
+export const handleClientMessage = (
+  liveUpdates: Pick<LiveUpdatesService, 'setSocketActivity'>,
+  socket: WebSocket,
+  data: RawData,
+): void => {
+  if (!Buffer.isBuffer(data)) {
+    return
+  }
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(data.toString())
+  } catch {
+    return
+  }
+  if (Value.Check(presenceClientMessageSchema, parsed)) {
+    liveUpdates.setSocketActivity(socket, parsed.state)
+  }
+}
 
 // A route names the topics whose data it changes in `config.liveUpdateTopics`, they are published once it
 // succeeded. The clients connect through routes/live-updates/liveUpdates.route.ts.
@@ -26,6 +52,8 @@ const liveUpdatesPlugin: FastifyPluginAsync = async (fastify) => {
         })
         return held === 'all' ? [] : [...held]
       },
+      undefined,
+      () => new EtiGameSessionsRepository(fastify.db).findPlayingUserIds(),
     ),
   )
 

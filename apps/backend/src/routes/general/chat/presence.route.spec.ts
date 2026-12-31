@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import LiveUpdatesService from '../../../services/LiveUpdates'
 import { ATTENDEE, injectAs } from '../../../../tests/tournament/routeHarness'
 import { chatLiveUpdates, configsOf } from '../../../../tests/chat/chatRoutes'
+import type { Presence } from '@repo/shared/src/api/general/chat/chat.schema'
 import presenceRoute from './presence.route'
 
 describe('GET /general/chat/presence', () => {
@@ -14,9 +15,15 @@ describe('GET /general/chat/presence', () => {
     ])
   })
 
-  it('lists the online ids', async () => {
+  it('returns the four states', async () => {
     const { liveUpdates, prepare } = chatLiveUpdates()
-    vi.spyOn(liveUpdates, 'onlineUserIds').mockReturnValue([5, 8])
+    const presences = [
+      { userId: 5, state: 'online', doNotDisturb: false },
+      { userId: 6, state: 'away', doNotDisturb: false },
+      { userId: 7, state: 'playing', doNotDisturb: false },
+      { userId: 8, state: 'offline', doNotDisturb: false },
+    ] satisfies Presence[]
+    vi.spyOn(liveUpdates, 'presences').mockReturnValue(presences)
 
     const response = await injectAs(
       presenceRoute,
@@ -27,7 +34,7 @@ describe('GET /general/chat/presence', () => {
     )
 
     expect(response.statusCode).toBe(200)
-    expect(response.json<unknown>()).toEqual({ userIds: [5, 8] })
+    expect(response.json<unknown>()).toEqual({ presences })
     expect(liveUpdates).toBeInstanceOf(LiveUpdatesService)
   })
 })

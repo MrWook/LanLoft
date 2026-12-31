@@ -116,7 +116,12 @@ export default function useChat() {
       {},
     )
     if (payload) {
-      onlineIds.value = new Set(payload.userIds)
+      // Until the dot shows the four states, every state but offline counts as online
+      onlineIds.value = new Set(
+        payload.presences
+          .filter((presence) => presence.state !== 'offline')
+          .map((presence) => presence.userId),
+      )
     }
   }
 
@@ -801,7 +806,7 @@ export default function useChat() {
         break
       case 'presence.changed': {
         const online = new Set(onlineIds.value)
-        if (event.isOnline) {
+        if (event.state !== 'offline') {
           online.add(event.userId)
         } else {
           online.delete(event.userId)

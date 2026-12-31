@@ -106,7 +106,9 @@ const mockServer = () => {
       return Promise.resolve({ conversations: server.conversations })
     }
     if (url === '/general/chat/presence') {
-      return Promise.resolve({ userIds: [2] })
+      return Promise.resolve({
+        presences: [{ userId: 2, state: 'online', doNotDisturb: false }],
+      })
     }
     if (url === '/general/chat/users') {
       return Promise.resolve({

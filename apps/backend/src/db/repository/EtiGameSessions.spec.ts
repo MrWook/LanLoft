@@ -197,6 +197,22 @@ describe('EtiGameSessionsRepository', () => {
     })
   })
 
+  // Any open session counts for the presence, whatever its game, and a blocked user shows no presence at all
+  it('should find the active users whose linked player is in an open session', async () => {
+    const playing = await seedLinkedPlayer({ username: `p-${Math.random()}` })
+    const blocked = await seedLinkedPlayer({
+      username: `b-${Math.random()}`,
+      status: UserStatus.BLOCKED,
+    })
+    const ended = await seedLinkedPlayer({ username: `e-${Math.random()}` })
+    await sessions.endOpenByPlayer(ended.player.id, new Date())
+
+    const playingIds = await sessions.findPlayingUserIds()
+
+    expect(playingIds).toEqual([playing.user.id])
+    expect(playingIds).not.toContain(blocked.user.id)
+  })
+
   it('should not list ended sessions or games unknown to LanLoft', async () => {
     await games.seedEntry({ etiId: 'known' })
     const ended = await players.seedEntry()

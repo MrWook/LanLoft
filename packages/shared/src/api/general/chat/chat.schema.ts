@@ -11,6 +11,8 @@ export const CHAT_UNREAD_CAP = 10
 export const CHAT_PUSH_TEXT_LENGTH = 100
 // A user whose last socket closed stays online this long, so a reload doesn't flicker the presence
 export const CHAT_PRESENCE_GRACE_MS = 30_000
+// A tab without input this long tells the server it is idle, so a user whose tabs are all idle shows away
+export const PRESENCE_IDLE_MS = 5 * 60 * 1000
 export const CHAT_NAME_MAX_LENGTH = 64
 // Pinned messages in one conversation
 export const CHAT_PIN_LIMIT = 5
@@ -243,8 +245,33 @@ export const chatMessagesPayloadTypebox = Type.Object({
 })
 export type ChatMessagesPayload = Static<typeof chatMessagesPayloadTypebox>
 
+// Online with any tab active, playing while the ETI shows a game and no tab is active, away with only idle tabs, offline
+// without a socket since the grace and no game
+export const presenceStateTypebox = Type.Union([
+  Type.Literal('online'),
+  Type.Literal('away'),
+  Type.Literal('playing'),
+  Type.Literal('offline'),
+])
+export type PresenceState = Static<typeof presenceStateTypebox>
+
+export const presenceTypebox = Type.Object({
+  userId: Type.Number(),
+  state: presenceStateTypebox,
+  doNotDisturb: Type.Boolean(),
+})
+export type Presence = Static<typeof presenceTypebox>
+
+// What a tab sends over the live-updates socket, only when its activity changed
+export const presenceClientMessageSchema = Type.Object({
+  type: Type.Literal('presence'),
+  state: Type.Union([Type.Literal('active'), Type.Literal('idle')]),
+})
+export type PresenceClientMessage = Static<typeof presenceClientMessageSchema>
+
+// The users who are not offline; a user missing from the list is offline
 export const chatPresencePayloadTypebox = Type.Object({
-  userIds: Type.Array(Type.Number()),
+  presences: Type.Array(presenceTypebox),
 })
 export type ChatPresencePayload = Static<typeof chatPresencePayloadTypebox>
 

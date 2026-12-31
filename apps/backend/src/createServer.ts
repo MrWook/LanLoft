@@ -125,6 +125,11 @@ const createServer = async ({
   fastify.playingService.onUpdate(() => {
     fastify.liveUpdates.publish([LiveUpdateTopic.PLAYING])
   })
+  // The presence holds who is playing in memory, so it reads the sessions left open from before the start once; every
+  // change after it publishes PLAYING, which reloads them.
+  fastify.addHook('onListen', async () => {
+    await fastify.liveUpdates.reloadPlaying()
+  })
 
   // The downloads page links to the agent's copy only while the agent is online, so its flips are news to it too.
   const checkAgentOnline = watchAgentOnline(
