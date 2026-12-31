@@ -25,7 +25,6 @@ export default defineNuxtConfig({
         'workbox-window',
         'date-fns',
         '@fastify/type-provider-typebox',
-        'showdown', // CJS
         'xss', // CJS
       ],
     },

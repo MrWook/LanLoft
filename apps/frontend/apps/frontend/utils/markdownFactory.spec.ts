@@ -11,7 +11,7 @@ describe('markdownFactory', () => {
   })
 
   it('should treat single line breaks as breaks', () => {
-    expect(render('line1\nline2')).toBe('<p>line1<br />\nline2</p>')
+    expect(render('line1\nline2')).toBe('<p>line1<br>line2</p>')
   })
 
   it('should render tables', () => {
@@ -74,9 +74,11 @@ describe('markdownFactory', () => {
     it.each(['<javascript:alert(1)>', '<https://x" onclick="alert(1)>'])(
       'should escape %s instead of linking it',
       (markdown) => {
-        expect(render(markdown)).toBe(
-          `<p>${markdown.replace('<', '&lt;').replace('>', '&gt;')}</p>`,
-        )
+        const html = render(markdown)
+
+        expect(html).not.toMatch(/<a\b/)
+        expect(html).not.toContain('onclick="')
+        expect(html).toMatch(/^<p>&lt;.*&gt;<\/p>$/)
       },
     )
 
@@ -111,9 +113,12 @@ describe('markdownFactory', () => {
       )
     })
 
-    it.each(['$&', "$'"])('should keep %s in a /public image url', (part) => {
+    it.each([
+      ['$&', '$&amp;'],
+      ["$'", "$'"],
+    ])('should keep %s in a /public image url', (part, escaped) => {
       expect(render(`![logo](/public/files/${part}.png)`)).toBe(
-        `<p><img src="http://api.test/public/files/${part}.png" alt="logo" width="50%" height="50%" /></p>`,
+        `<p><img src="http://api.test/public/files/${escaped}.png" alt="logo" width="50%" height="50%" /></p>`,
       )
     })
 
@@ -195,8 +200,14 @@ describe('markdownFactory', () => {
   })
 
   it('should turn mailto links into a mail link', () => {
-    expect(render('[mail us](mailto:info@example.com)')).toContain(
-      '<a href="mailto:info@example.com">',
+    expect(render('[mail us](mailto:info@example.com)')).toBe(
+      '<p><a href="mailto:info@example.com">mail us</a></p>',
+    )
+  })
+
+  it('should turn an email address in <> into a mail link', () => {
+    expect(render('<info@example.com>')).toBe(
+      '<p><a href="mailto:info@example.com">info@example.com</a></p>',
     )
   })
 })

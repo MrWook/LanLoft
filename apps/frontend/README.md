@@ -24,7 +24,7 @@
 
 ## Markdown pages
 
-All markdown pages are using [showdownjs](http://demo.showdownjs.com/). Additionally, you can upload
+All markdown pages are rendered with [marked](https://marked.js.org/). Additionally, you can upload
 images with copy/paste into the textarea
 
 ## Demo
