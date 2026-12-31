@@ -1546,6 +1546,54 @@
         "priceInvalid": "A price from 0 to 1000 € with at most two decimals, e.g. 9.50.",
         "deadlineFuture": "The order deadline has to be in the future."
       },
+      "detail": {
+        "status": "Status",
+        "back": "Back to the food runs",
+        "closesIn": "Closes in {time} h",
+        "description": "Description",
+        "edit": "Edit",
+        "send": "Send the order",
+        "deliver": "Food is here",
+        "cancel": "Cancel the run",
+        "cancelWarning": "The run is canceled for everyone. Shares charged from a balance are refunded, cash paid to the host has to be handed back by hand.",
+        "print": "Print",
+        "notFound": "This food run does not exist."
+      },
+      "join": {
+        "title": "Your order",
+        "note": "Note",
+        "less": "One less",
+        "more": "One more",
+        "paymentLabel": "Payment",
+        "payment": {
+          "balance": "From my balance",
+          "cash": "In cash to the host"
+        },
+        "ownBalance": "Your balance",
+        "balanceLow": "Your balance does not cover this. If it is still too low when the order goes out, you pay in cash.",
+        "closed": "The deadline has passed, the order can no longer be changed.",
+        "total": "Your share",
+        "save": "Save my order"
+      },
+      "summary": {
+        "itemTotals": "To order",
+        "people": "By person",
+        "total": "Total",
+        "noLines": "Nobody has ordered yet.",
+        "payment": {
+          "host": "Host",
+          "charged": "Charged from the balance",
+          "refunded": "Refunded to the balance",
+          "balance": "From the balance",
+          "cashPaid": "Paid in cash",
+          "cashOpen": "Pays in cash"
+        },
+        "markPaid": "Mark paid",
+        "markUnpaid": "Mark unpaid"
+      },
+      "print": {
+        "print": "Print"
+      },
       "messages": {
         "create": {
           "success": "The food run has started."

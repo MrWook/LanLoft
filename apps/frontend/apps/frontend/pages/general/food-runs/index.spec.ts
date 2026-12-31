@@ -76,6 +76,17 @@ describe('food runs page', () => {
     expect(within(second).queryByTestId('food-run-own-share')).toBeNull()
   })
 
+  it('links every card to the page of its run', async () => {
+    mockList([run(1), run(2)])
+    await renderAsyncComponent(FoodRunsPage)
+
+    expect(
+      screen
+        .getAllByTestId('food-run-link')
+        .map((link) => link.getAttribute('href')),
+    ).toEqual(['/general/food-runs/1', '/general/food-runs/2'])
+  })
+
   it('tells when nobody started a run yet', async () => {
     mockList([])
     await renderAsyncComponent(FoodRunsPage)

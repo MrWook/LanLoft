@@ -124,31 +124,36 @@ describe('DialogFoodRun', () => {
     },
   )
 
-  it('the dialog adds and removes menu rows up to 50', async () => {
-    renderComponent(DialogFoodRun, { props: { modelValue: true } })
-    const rows = () => screen.getAllByTestId('food-run-menu-row')
-    const add = () => screen.getByTestId('food-run-menu-add')
+  // 49 clicks that each render a row take a few seconds alone, more while the whole suite runs.
+  it(
+    'the dialog adds and removes menu rows up to 50',
+    { timeout: 15_000 },
+    async () => {
+      renderComponent(DialogFoodRun, { props: { modelValue: true } })
+      const rows = () => screen.getAllByTestId('food-run-menu-row')
+      const add = () => screen.getByTestId('food-run-menu-add')
 
-    expect(rows()).toHaveLength(1)
-    // The last row stays, since a run without a menu takes no orders.
-    expect(screen.getByTestId('food-run-menu-remove')).toBeDisabled()
+      expect(rows()).toHaveLength(1)
+      // The last row stays, since a run without a menu takes no orders.
+      expect(screen.getByTestId('food-run-menu-remove')).toBeDisabled()
 
-    await userEvent.click(add())
-    expect(rows()).toHaveLength(2)
-    await userEvent.type(
-      screen.getAllByLabelText(`${labels}.itemName`)[1],
-      'Salami',
-    )
-    await userEvent.click(screen.getAllByTestId('food-run-menu-remove')[0])
-    expect(rows()).toHaveLength(1)
-    expect(screen.getByLabelText(`${labels}.itemName`)).toHaveValue('Salami')
+      await userEvent.click(add())
+      expect(rows()).toHaveLength(2)
+      await userEvent.type(
+        screen.getAllByLabelText(`${labels}.itemName`)[1],
+        'Salami',
+      )
+      await userEvent.click(screen.getAllByTestId('food-run-menu-remove')[0])
+      expect(rows()).toHaveLength(1)
+      expect(screen.getByLabelText(`${labels}.itemName`)).toHaveValue('Salami')
 
-    for (let count = 1; count < FOOD_RUN_MENU_MAX_ITEMS; count++) {
-      await fireEvent.click(add())
-    }
-    expect(rows()).toHaveLength(FOOD_RUN_MENU_MAX_ITEMS)
-    expect(add()).toBeDisabled()
-  })
+      for (let count = 1; count < FOOD_RUN_MENU_MAX_ITEMS; count++) {
+        await fireEvent.click(add())
+      }
+      expect(rows()).toHaveLength(FOOD_RUN_MENU_MAX_ITEMS)
+      expect(add()).toBeDisabled()
+    },
+  )
 
   it('the dialog requires a future deadline on create', async () => {
     renderComponent(DialogFoodRun, { props: { modelValue: true } })
@@ -198,5 +203,33 @@ describe('DialogFoodRun', () => {
       ],
     })
     expect(view.emitted('edit')).toHaveLength(1)
+  })
+
+  it('drops discarded edits when the dialog opens again in edit mode', async () => {
+    const view = renderComponent(DialogFoodRun, {
+      props: { modelValue: true, data: run },
+    })
+    await userEvent.type(screen.getByLabelText(`${labels}.title`), ' Calzone')
+    await userEvent.click(screen.getByTestId('food-run-menu-add'))
+
+    await view.rerender({ modelValue: false, data: run })
+    await view.rerender({ modelValue: true, data: run })
+
+    expect(screen.getByLabelText(`${labels}.title`)).toHaveValue('Pizza')
+    expect(screen.getAllByTestId('food-run-menu-row')).toHaveLength(2)
+  })
+
+  it('keeps the typing when the run reloads while the dialog is open', async () => {
+    const view = renderComponent(DialogFoodRun, {
+      props: { modelValue: true, data: run },
+    })
+    await userEvent.type(screen.getByLabelText(`${labels}.title`), ' Calzone')
+
+    // A live update hands the page a new object of the same run.
+    await view.rerender({ modelValue: true, data: { ...run, total: 950 } })
+
+    expect(screen.getByLabelText(`${labels}.title`)).toHaveValue(
+      'Pizza Calzone',
+    )
   })
 })

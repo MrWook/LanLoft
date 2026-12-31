@@ -1546,6 +1546,54 @@
         "priceInvalid": "Ein Preis von 0 bis 1000 € mit höchstens zwei Nachkommastellen, z. B. 9,50.",
         "deadlineFuture": "Der Bestellschluss muss in der Zukunft liegen."
       },
+      "detail": {
+        "status": "Status",
+        "back": "Zurück zu den Sammelbestellungen",
+        "closesIn": "Schließt in {time} h",
+        "description": "Beschreibung",
+        "edit": "Bearbeiten",
+        "send": "Bestellung abschicken",
+        "deliver": "Essen ist da",
+        "cancel": "Bestellung absagen",
+        "cancelWarning": "Die Bestellung wird für alle abgesagt. Vom Guthaben gebuchte Anteile werden erstattet, bar an den Host gezahltes Geld muss von Hand zurückgegeben werden.",
+        "print": "Drucken",
+        "notFound": "Diese Sammelbestellung gibt es nicht."
+      },
+      "join": {
+        "title": "Deine Bestellung",
+        "note": "Hinweis",
+        "less": "Eins weniger",
+        "more": "Eins mehr",
+        "paymentLabel": "Bezahlung",
+        "payment": {
+          "balance": "Von meinem Guthaben",
+          "cash": "Bar an den Host"
+        },
+        "ownBalance": "Dein Guthaben",
+        "balanceLow": "Dein Guthaben reicht dafür nicht. Ist es beim Abschicken noch zu niedrig, zahlst du bar.",
+        "closed": "Die Frist ist abgelaufen, die Bestellung lässt sich nicht mehr ändern.",
+        "total": "Dein Anteil",
+        "save": "Meine Bestellung speichern"
+      },
+      "summary": {
+        "itemTotals": "Zu bestellen",
+        "people": "Nach Person",
+        "total": "Summe",
+        "noLines": "Noch hat niemand bestellt.",
+        "payment": {
+          "host": "Host",
+          "charged": "Vom Guthaben gebucht",
+          "refunded": "Dem Guthaben erstattet",
+          "balance": "Vom Guthaben",
+          "cashPaid": "Bar bezahlt",
+          "cashOpen": "Zahlt bar"
+        },
+        "markPaid": "Als bezahlt markieren",
+        "markUnpaid": "Als unbezahlt markieren"
+      },
+      "print": {
+        "print": "Drucken"
+      },
       "messages": {
         "create": {
           "success": "Die Sammelbestellung ist gestartet."

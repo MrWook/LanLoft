@@ -171,20 +171,18 @@ const createFormOf = (run: GetFoodRunResponse): FoodRunForm => ({
   menu: run.menu.map((item) => createRow(item)),
 })
 
-const model = ref<FoodRunForm>(createEmptyForm())
+const createForm = () =>
+  props.data ? createFormOf(props.data) : createEmptyForm()
 
-watch(
-  () => props.data,
-  (run) => {
-    model.value = run ? createFormOf(run) : createEmptyForm()
-  },
-  { immediate: true },
-)
+// The form does not follow the run while the dialog is open: the page reloads the run on every live update, which
+// would wipe what the host is typing.
+const model = ref<FoodRunForm>(createForm())
 
 watch(isDialogOpen, (isOpen) => {
-  // The default deadline is the next hour, which a dialog left alive since an earlier opening has outlived.
-  if (isOpen && !props.data) {
-    model.value = createEmptyForm()
+  // Every opening starts from the saved run, so edits the host closed the dialog on are gone. A new run gets the next
+  // hour as its deadline, which a dialog left alive since an earlier opening has outlived.
+  if (isOpen) {
+    model.value = createForm()
   }
 })
 

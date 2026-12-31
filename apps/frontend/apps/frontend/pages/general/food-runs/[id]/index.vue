@@ -1,0 +1,560 @@
+<template>
+  <VRow>
+    <VCol cols="12">
+      <LayoutWidgetPageHeader
+        name="foodRuns"
+        :title="run?.title ?? $t('pages.foodRuns.header')"
+      >
+        <template #prepend>
+          <VBtn
+            to="/general/food-runs"
+            :icon="mdiArrowLeft"
+            :aria-label="$t('pages.foodRuns.detail.back')"
+            variant="text"
+          />
+        </template>
+        <template v-if="run" #actions>
+          <template v-if="run.canManage">
+            <VBtn
+              v-if="run.status === FoodRunStatus.OPEN"
+              :prepend-icon="mdiPencil"
+              data-testid="food-run-edit"
+              @click="isEditOpen = true"
+            >
+              {{ $t('pages.foodRuns.detail.edit') }}
+            </VBtn>
+            <VBtn
+              v-if="canChangeTo(FoodRunStatus.ORDERED)"
+              :prepend-icon="mdiSend"
+              data-testid="food-run-send"
+              @click="changeStatus(FoodRunStatus.ORDERED)"
+            >
+              {{ $t('pages.foodRuns.detail.send') }}
+            </VBtn>
+            <VBtn
+              v-if="canChangeTo(FoodRunStatus.DELIVERED)"
+              :prepend-icon="mdiCheck"
+              data-testid="food-run-deliver"
+              @click="changeStatus(FoodRunStatus.DELIVERED)"
+            >
+              {{ $t('pages.foodRuns.detail.deliver') }}
+            </VBtn>
+            <VBtn
+              v-if="canChangeTo(FoodRunStatus.CANCELED)"
+              :prepend-icon="mdiClose"
+              color="error"
+              data-testid="food-run-cancel"
+              @click="isCancelOpen = true"
+            >
+              {{ $t('pages.foodRuns.detail.cancel') }}
+            </VBtn>
+          </template>
+          <VBtn
+            :to="`/general/food-runs/${run.id}/print`"
+            :prepend-icon="mdiPrinter"
+            data-testid="food-run-print"
+          >
+            {{ $t('pages.foodRuns.detail.print') }}
+          </VBtn>
+        </template>
+      </LayoutWidgetPageHeader>
+    </VCol>
+
+    <template v-if="run">
+      <VCol cols="12" md="5">
+        <LayoutWidget :enable-header="false">
+          <template #widget-content>
+            <dl class="food-run-facts">
+              <dt>{{ $t('pages.foodRuns.detail.status') }}</dt>
+              <dd>
+                <VChip
+                  :color="foodRunStatusColors[run.status]"
+                  size="small"
+                  data-testid="food-run-status"
+                >
+                  {{ $t(`pages.foodRuns.statuses.${run.status}`) }}
+                </VChip>
+              </dd>
+              <dt>{{ $t('pages.foodRuns.deadline') }}</dt>
+              <dd data-testid="food-run-deadline">
+                {{ $d(new Date(run.deadline), 'dateDayTime') }}
+                <span
+                  v-if="isAccepting"
+                  class="text-medium-emphasis"
+                  data-testid="food-run-countdown"
+                >
+                  ({{
+                    $t('pages.foodRuns.detail.closesIn', { time: timeLeft })
+                  }})
+                </span>
+              </dd>
+              <dt>{{ $t('pages.foodRuns.host') }}</dt>
+              <dd data-testid="food-run-host">
+                {{ run.host?.displayName ?? $t('pages.foodRuns.deletedHost') }}
+              </dd>
+              <template v-if="run.description">
+                <dt>{{ $t('pages.foodRuns.detail.description') }}</dt>
+                <dd
+                  class="food-run-description"
+                  data-testid="food-run-description"
+                >
+                  {{ run.description }}
+                </dd>
+              </template>
+            </dl>
+          </template>
+        </LayoutWidget>
+
+        <LayoutWidget
+          v-if="isJoinShown"
+          :title="$t('pages.foodRuns.join.title')"
+          class="mt-4"
+          data-testid="food-run-join"
+        >
+          <template #widget-content>
+            <VAlert
+              v-if="!isAccepting"
+              type="info"
+              variant="tonal"
+              density="compact"
+              class="mb-4"
+              data-testid="food-run-join-closed"
+            >
+              {{ $t('pages.foodRuns.join.closed') }}
+            </VAlert>
+
+            <div
+              v-for="item in run.menu"
+              :key="item.id"
+              class="food-run-join-row"
+              data-testid="food-run-join-row"
+            >
+              <div class="food-run-join-row__head">
+                <div class="food-run-join-row__name">
+                  <div>{{ item.name }}</div>
+                  <div class="text-medium-emphasis text-body-2">
+                    {{ $n(item.price / 100, 'currency') }}
+                  </div>
+                </div>
+                <div class="food-run-join-row__quantity">
+                  <VBtn
+                    v-if="isAccepting"
+                    :icon="mdiMinus"
+                    size="small"
+                    variant="text"
+                    :aria-label="$t('pages.foodRuns.join.less')"
+                    :disabled="quantityOf(item.id) === 0"
+                    data-testid="food-run-quantity-less"
+                    @click="changeQuantity(item.id, -1)"
+                  />
+                  <span data-testid="food-run-quantity">
+                    {{ quantityOf(item.id) }}
+                  </span>
+                  <VBtn
+                    v-if="isAccepting"
+                    :icon="mdiPlus"
+                    size="small"
+                    variant="text"
+                    :aria-label="$t('pages.foodRuns.join.more')"
+                    :disabled="!canAddOne(item.id)"
+                    data-testid="food-run-quantity-more"
+                    @click="changeQuantity(item.id, 1)"
+                  />
+                </div>
+              </div>
+              <VTextField
+                v-if="quantityOf(item.id) > 0"
+                v-model="form.notes[item.id]"
+                :label="$t('pages.foodRuns.join.note')"
+                :maxlength="ORDER_NOTE_MAX_LENGTH"
+                :readonly="!isAccepting"
+                density="compact"
+                hide-details
+                class="mt-2"
+              />
+            </div>
+
+            <VRadioGroup
+              v-model="form.payment"
+              :label="$t('pages.foodRuns.join.paymentLabel')"
+              :disabled="!isAccepting"
+              hide-details
+              class="mt-4"
+            >
+              <VRadio
+                :value="FoodRunPayment.BALANCE"
+                :label="$t('pages.foodRuns.join.payment.balance')"
+              />
+              <VRadio
+                :value="FoodRunPayment.CASH"
+                :label="$t('pages.foodRuns.join.payment.cash')"
+              />
+            </VRadioGroup>
+            <p v-if="balance !== null" class="text-body-2 mt-2">
+              {{ $t('pages.foodRuns.join.ownBalance') }}:
+              <span data-testid="food-run-own-balance">
+                {{ $n(balance / 100, 'currency') }}
+              </span>
+            </p>
+            <VAlert
+              v-if="isBalanceLow"
+              type="warning"
+              variant="tonal"
+              density="compact"
+              class="mt-2"
+              data-testid="food-run-balance-low"
+            >
+              {{ $t('pages.foodRuns.join.balanceLow') }}
+            </VAlert>
+
+            <div class="food-run-join-total mt-4">
+              <span>{{ $t('pages.foodRuns.join.total') }}</span>
+              <span class="font-weight-bold" data-testid="food-run-join-total">
+                {{ $n(formTotal / 100, 'currency') }}
+              </span>
+            </div>
+            <VBtn
+              v-if="isAccepting"
+              color="primary"
+              block
+              class="mt-4"
+              :disabled="!isDirty || isSaving"
+              :loading="isSaving"
+              data-testid="food-run-join-save"
+              @click="saveLines"
+            >
+              {{ $t('pages.foodRuns.join.save') }}
+            </VBtn>
+          </template>
+        </LayoutWidget>
+      </VCol>
+
+      <VCol cols="12" md="7">
+        <LayoutWidget :enable-header="false">
+          <template #widget-content>
+            <FoodRunSummary
+              :run="run"
+              :can-mark-paid="run.canManage"
+              @paid="markPaid"
+            />
+          </template>
+        </LayoutWidget>
+      </VCol>
+
+      <DialogFoodRun
+        v-if="run.canManage"
+        v-model="isEditOpen"
+        :data="run"
+        @edit="refresh"
+      />
+      <DialogConfirm
+        v-if="run.canManage"
+        v-model="isCancelOpen"
+        :data="run.id"
+        :title="$t('pages.foodRuns.detail.cancel')"
+        :text="$t('pages.foodRuns.detail.cancelWarning')"
+        :confirm-text="$t('pages.foodRuns.detail.cancel')"
+        @confirm="changeStatus(FoodRunStatus.CANCELED)"
+      />
+    </template>
+
+    <VCol v-else-if="isLoaded" cols="12">
+      <p class="text-medium-emphasis" data-testid="food-run-not-found">
+        {{ $t('pages.foodRuns.detail.notFound') }}
+      </p>
+    </VCol>
+  </VRow>
+</template>
+
+<script lang="ts" setup>
+import {
+  mdiArrowLeft,
+  mdiCheck,
+  mdiClose,
+  mdiMinus,
+  mdiPencil,
+  mdiPlus,
+  mdiPrinter,
+  mdiSend,
+} from '@mdi/js'
+import DialogConfirm from '~/components/dialogs/DialogConfirm.vue'
+import DialogFoodRun from '~/components/dialogs/pages/DialogFoodRun.vue'
+import LayoutWidgetPageHeader from '~/components/layout/Widget/LayoutWidgetPageHeader.vue'
+import FoodRunSummary from '~/components/pages/general/FoodRunSummary.vue'
+import useUser from '~/composables/useUser'
+import useFoodRuns from '~/composables/pages/general/useFoodRuns'
+import useOrders from '~/composables/pages/general/useOrders'
+import useLiveUpdates from '~/composables/utils/useLiveUpdates'
+import foodRunStatusColors from '~/utils/foodRunStatusColors'
+import pollInterval from '~/utils/pollInterval'
+import type { GetFoodRunResponse } from '@repo/shared/src/api/general/foodRuns/getFoodRun.schema'
+import type { LinesFoodRunBody } from '@repo/shared/src/api/general/foodRuns/linesFoodRun.schema'
+import {
+  FOOD_RUN_MAX_LINES,
+  FoodRunPayment,
+  FoodRunStatus,
+  isFoodRunAcceptingLines,
+  isFoodRunStatusChangeAllowed,
+} from '@repo/shared/src/api/general/foodRuns/foodRunTypes'
+import {
+  ORDER_LINE_MAX_QUANTITY,
+  ORDER_NOTE_MAX_LENGTH,
+} from '@repo/shared/src/api/general/orders/orderTypes'
+import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
+
+interface JoinForm {
+  payment: FoodRunPayment
+  // By menu item id.
+  quantities: Record<number, number>
+  notes: Record<number, string>
+}
+
+const $i18n = useI18n()
+const $foodRuns = useFoodRuns()
+const $orders = useOrders()
+const { user } = useUser()
+
+const run = ref<GetFoodRunResponse | null>(null)
+// Tells a run that does not exist from one that is still loading.
+const isLoaded = ref(false)
+const balance = ref<number | null>(null)
+
+const routeId = String(useRoute().params.id)
+// An id that is no number names no run, so the page says so without asking the server for /food-runs/NaN.
+const runId = /^[1-9]\d*$/.test(routeId) ? Number(routeId) : null
+
+const loadBalance = async () => {
+  if (!$orders.isAllowedToListOwn.value) {
+    return
+  }
+  const payload = await $orders.apiBalance()
+  // A failed reload keeps the balance shown.
+  if (payload) {
+    balance.value = payload.balance
+  }
+}
+
+const refresh = async () => {
+  if (runId !== null) {
+    const [loaded] = await Promise.all([$foodRuns.get(runId), loadBalance()])
+    // A failed reload keeps the run shown.
+    if (loaded) {
+      run.value = loaded
+    }
+  }
+  isLoaded.value = true
+}
+
+// The run and the balance depend on the login, so the browser loads them.
+onMounted(refresh)
+// Sending the order books the balances, which the orders topic announces.
+useLiveUpdates([LiveUpdateTopic.FOOD_RUNS, LiveUpdateTopic.ORDERS], refresh)
+
+useHead({
+  title: computed(() => run.value?.title ?? $i18n.t('menu.general.foodRuns')),
+})
+
+// The deadline passes without a push, so the form follows a clock.
+const now = useNow({
+  scheduler: (callback) => useIntervalFn(callback, pollInterval),
+})
+const isAccepting = computed(
+  () => run.value !== null && isFoodRunAcceptingLines(run.value, now.value),
+)
+const timeLeft = computed(() => {
+  if (!run.value) {
+    return ''
+  }
+  // Rounded up, so the last minute before the deadline does not read 0:00.
+  const minutes = Math.max(
+    0,
+    Math.ceil((Date.parse(run.value.deadline) - now.value.getTime()) / 60000),
+  )
+  return `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, '0')}`
+})
+
+// Once the run is ordered, the own lines show in the summary only.
+const isJoinShown = computed(
+  () => $foodRuns.canJoin.value && run.value?.status === FoodRunStatus.OPEN,
+)
+
+const ownPerson = computed(
+  () =>
+    run.value?.people.find((person) => person.userId === user.value.userId) ??
+    null,
+)
+
+// The form shows one row per menu item, so lines of the same item merge, within the limits the server takes.
+const createJoinForm = (): JoinForm => {
+  const form: JoinForm = {
+    payment: ownPerson.value?.payment ?? FoodRunPayment.BALANCE,
+    quantities: {},
+    notes: {},
+  }
+  ownPerson.value?.lines.forEach((line) => {
+    form.quantities[line.menuItemId] = Math.min(
+      ORDER_LINE_MAX_QUANTITY,
+      (form.quantities[line.menuItemId] ?? 0) + line.quantity,
+    )
+    if (line.note) {
+      const note = form.notes[line.menuItemId]
+      form.notes[line.menuItemId] = (
+        note ? `${note}; ${line.note}` : line.note
+      ).slice(0, ORDER_NOTE_MAX_LENGTH)
+    }
+  })
+  return form
+}
+
+const form = ref<JoinForm>(createJoinForm())
+
+// The form starts over when the own lines change, after saving or from another tab, but not when someone else
+// orders, which would wipe what the viewer is choosing.
+watch(
+  () => JSON.stringify([ownPerson.value?.payment, ownPerson.value?.lines]),
+  () => {
+    form.value = createJoinForm()
+  },
+)
+
+const quantityOf = (menuItemId: number) =>
+  form.value.quantities[menuItemId] ?? 0
+
+// One line per menu item, in the order of the menu, so the saved form and the typed one compare as they are.
+const toBody = (joinForm: JoinForm): LinesFoodRunBody => ({
+  payment: joinForm.payment,
+  lines: (run.value?.menu ?? [])
+    .filter((item) => (joinForm.quantities[item.id] ?? 0) > 0)
+    .map((item) => ({
+      menuItemId: item.id,
+      quantity: joinForm.quantities[item.id],
+      note: (joinForm.notes[item.id] ?? '').trim(),
+    })),
+})
+
+const lineCount = computed(() => toBody(form.value).lines.length)
+const canAddOne = (menuItemId: number) => {
+  const quantity = quantityOf(menuItemId)
+  return (
+    quantity < ORDER_LINE_MAX_QUANTITY &&
+    (quantity > 0 || lineCount.value < FOOD_RUN_MAX_LINES)
+  )
+}
+
+const changeQuantity = (menuItemId: number, by: number) => {
+  if (by > 0 && !canAddOne(menuItemId)) {
+    return
+  }
+  form.value.quantities[menuItemId] = Math.max(0, quantityOf(menuItemId) + by)
+}
+
+const formTotal = computed(() =>
+  (run.value?.menu ?? []).reduce(
+    (total, item) => total + item.price * quantityOf(item.id),
+    0,
+  ),
+)
+
+// The server falls back to cash when the balance does not cover the share at send time, so this only warns.
+const isBalanceLow = computed(
+  () =>
+    form.value.payment === FoodRunPayment.BALANCE &&
+    balance.value !== null &&
+    balance.value < formTotal.value,
+)
+
+const isDirty = computed(
+  () =>
+    JSON.stringify(toBody(form.value)) !==
+    JSON.stringify(toBody(createJoinForm())),
+)
+
+const isSaving = ref(false)
+const saveLines = async () => {
+  if (!run.value) {
+    return
+  }
+  isSaving.value = true
+  const success = await $foodRuns.setLines(run.value.id, toBody(form.value))
+  isSaving.value = false
+  if (success) {
+    await refresh()
+  }
+}
+
+const canChangeTo = (status: FoodRunStatus) =>
+  run.value !== null && isFoodRunStatusChangeAllowed(run.value.status, status)
+
+const changeStatus = async (status: FoodRunStatus) => {
+  if (!run.value) {
+    return
+  }
+  if (await $foodRuns.setStatus(run.value.id, status)) {
+    await refresh()
+  }
+}
+
+const markPaid = async (userId: number, paid: boolean) => {
+  if (!run.value) {
+    return
+  }
+  if (await $foodRuns.setPaid(run.value.id, userId, paid)) {
+    await refresh()
+  }
+}
+
+const isEditOpen = ref(false)
+const isCancelOpen = ref(false)
+</script>
+
+<style lang="scss" scoped>
+.food-run-facts {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 8px 16px;
+  margin: 0;
+
+  dt {
+    color: rgba(var(--v-theme-on-surface), var(--v-medium-emphasis-opacity));
+  }
+
+  dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+}
+
+.food-run-description {
+  white-space: pre-line;
+}
+
+.food-run-join-row {
+  padding: 8px 0;
+  border-bottom: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+}
+
+.food-run-join-row__head,
+.food-run-join-total {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.food-run-join-row__name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.food-run-join-row__quantity {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: 0 0 auto;
+
+  span {
+    min-width: 2ch;
+    text-align: center;
+  }
+}
+</style>
