@@ -7,7 +7,13 @@ export const pushKeyPayloadSchema = Type.Object({
 })
 
 export const pushSubscribeBodySchema = Type.Object({
-  endpoint: Type.String({ minLength: 1, maxLength: 512 }),
+  // the server calls this address to send a push, so it has to be an https URL
+  endpoint: Type.String({
+    format: 'uri',
+    pattern: '^https://',
+    minLength: 1,
+    maxLength: 512,
+  }),
   keys: Type.Object({
     p256dh: Type.String({ minLength: 1, maxLength: 191 }),
     auth: Type.String({ minLength: 1, maxLength: 191 }),

@@ -55,4 +55,23 @@ describe('POST /profile/push', () => {
     expect(response.statusCode).toBe(401)
     expect(upsertMock).not.toHaveBeenCalled()
   })
+
+  it.each(['http://10.0.0.1:22/x', 'ftp://x'])(
+    'should refuse the endpoint %s, as the server would call it',
+    async (endpoint) => {
+      const upsertMock = vi
+        .spyOn(PushSubscriptionsRepository.prototype, 'upsert')
+        .mockResolvedValue()
+      const app = await setupApp()
+
+      const response = await app.inject({
+        method: 'POST',
+        url: '/push',
+        payload: { ...payload, endpoint },
+      })
+
+      expect(response.statusCode).toBe(400)
+      expect(upsertMock).not.toHaveBeenCalled()
+    },
+  )
 })
