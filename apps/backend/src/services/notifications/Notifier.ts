@@ -1,0 +1,66 @@
+import type { FastifyBaseLogger } from 'fastify'
+import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
+import type AnnouncementsRepository from '../../db/repository/Announcements'
+import type SettingsRepository from '../../db/repository/Settings'
+import { type NotificationKey, notificationText } from './messages'
+
+export interface PushSender {
+  send(userIds: number[], text: string): Promise<void>
+}
+
+interface NotifierDependencies {
+  announcements: Pick<AnnouncementsRepository, 'create'>
+  settings: Pick<SettingsRepository, 'findValue'>
+  publish: (topics: LiveUpdateTopic[]) => void
+  push: PushSender | null
+  log: FastifyBaseLogger
+  now?: () => Date
+}
+
+export default class Notifier {
+  private readonly now: () => Date
+
+  constructor(private readonly dependencies: NotifierDependencies) {
+    this.now = dependencies.now ?? (() => new Date())
+  }
+
+  // A notification must never fail the request that caused it, so every error is only logged.
+  async notify(
+    userIds: (number | null)[],
+    key: NotificationKey,
+    params: Record<string, string | number> = {},
+    exceptUserId?: number,
+  ): Promise<void> {
+    try {
+      const recipients = [...new Set(userIds)].filter(
+        (id): id is number => id !== null && id !== exceptUserId,
+      )
+      if (recipients.length === 0) {
+        return
+      }
+
+      const { announcements, settings, publish, push, log } = this.dependencies
+      const language = (await settings.findValue('language')) ?? 'en'
+      const text = notificationText(language, key, params)
+      const created = await announcements.create(
+        { message: text, createdAt: this.now() },
+        recipients,
+      )
+      // The recipients were deleted in the meantime, so there is nothing to show or push.
+      if (!created) {
+        return
+      }
+      publish([LiveUpdateTopic.ANNOUNCEMENTS])
+
+      // Not awaited: a slow push service must not hold up the response of the route.
+      void push?.send(recipients, text).catch((error: unknown) => {
+        log.warn({ err: error }, 'Sending the push notification failed')
+      })
+    } catch (error) {
+      this.dependencies.log.error(
+        { err: error },
+        'Creating the notification failed',
+      )
+    }
+  }
+}

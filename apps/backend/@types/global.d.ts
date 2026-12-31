@@ -5,6 +5,7 @@ import type { Config } from '../src/fastify/plugins/env'
 import type { JsonSchema } from '../src/types'
 import PlayingService from '../src/services/Playing'
 import LiveUpdatesService from '../src/services/LiveUpdates'
+import Notifier from '../src/services/notifications/Notifier'
 import type { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import {
   CreateFile,
@@ -20,6 +21,7 @@ declare module 'fastify' {
     customErrors: CustomErrors
     playingService: PlayingService
     liveUpdates: LiveUpdatesService
+    notifier: Notifier
     createFile: CreateFile
     receiveUpload: ReceiveUpload
     resolvePublicFile: ResolvePublicFile

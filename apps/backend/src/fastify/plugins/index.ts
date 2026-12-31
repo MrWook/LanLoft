@@ -19,6 +19,7 @@ import pluginDrizzle from './drizzle'
 import pluginAuthentication from './authenticate/authentication'
 import pluginCreateFile from './createFile'
 import pluginLiveUpdates from './liveUpdates'
+import pluginNotifications from './notifications'
 import createUploadHeaders from './uploadHeaders'
 
 // Register plugins
@@ -64,6 +65,7 @@ const pluginRegister: FastifyPluginAsync = async (fastify) => {
     options: { maxPayload: 1024 },
   })
   await fastify.register(pluginLiveUpdates)
+  await fastify.register(pluginNotifications)
   await fastify.register(pluginRoutes)
   await fastify.register(pluginSwagger, {
     openapi: {
