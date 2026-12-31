@@ -34,7 +34,11 @@ const pluginRegister: FastifyPluginAsync = async (fastify) => {
     allowedHeaders: fastify.config.APP_STATIC.headers.request,
     credentials: true,
   })
-  await fastify.register(pluginHelmet)
+  await fastify.register(pluginHelmet, {
+    crossOriginResourcePolicy: {
+      policy: 'cross-origin',
+    },
+  })
   await fastify.register(pluginCookie)
   await fastify.register(pluginJwt, {
     cookie: {
@@ -69,7 +73,8 @@ const pluginRegister: FastifyPluginAsync = async (fastify) => {
   })
   await fastify.register(pluginSwaggerUi)
   await fastify.register(pluginMultipart, {
-    // attachFieldsToBody: true,
+    attachFieldsToBody: true,
+    sharedSchemaId: '#multipartSharedSchema',
   })
   await fastify.register(pluginStatic, {
     root: path.join(__dirname, '..', 'public'),

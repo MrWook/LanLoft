@@ -4,7 +4,6 @@ import { stdTimeFunctions, stdSerializers } from 'pino'
 import path from 'node:path'
 import pluginAutoload from '@fastify/autoload'
 import pluginRegister from './plugins'
-import routeRegister from './routes'
 import PlayingService from './services/Playing'
 import PlayingRepository from './db/repository/Playing'
 
@@ -39,28 +38,31 @@ const createServer = async () => {
     new PlayingService(new PlayingRepository(fastify.db)),
   )
 
-  // fastify.register(pluginAutoload, {
-  //   dir: path.join(__dirname, 'routes'),
-  //   matchFilter: /.*.route.ts/,
-  //   prefix: '/api',
-  // })
-  await fastify.register(routeRegister, { prefix: 'api' })
+  fastify.register(pluginAutoload, {
+    dir: path.join(__dirname, 'routes'),
+    matchFilter: /.*.route.ts/,
+    options: {
+      prefix: 'api',
+    },
+  })
 
   // eslint-disable-next-line @typescript-eslint/no-empty-function
   fastify.get('/.well-known/server-health', async () => {})
 
-  // const someRoutes = Array.from(fastify.routes)
-  //   .map(([, entry]) => {
-  //     return entry
-  //       .filter((subEntry) => {
-  //         return subEntry.method !== 'HEAD'
-  //       })
-  //       .map((subEntry) => {
-  //         return `${subEntry.method} ${subEntry.path}`
-  //       })
-  //   })
-  //   .flat()
-  // console.log(someRoutes)
+  // setTimeout(() => {
+  //   const someRoutes = Array.from(fastify.routes)
+  //     .map(([, entry]) => {
+  //       return entry
+  //         .filter((subEntry) => {
+  //           return subEntry.method !== 'HEAD'
+  //         })
+  //         .map((subEntry) => {
+  //           return `${subEntry.method} ${subEntry.path}`
+  //         })
+  //     })
+  //     .flat()
+  //   console.log(someRoutes)
+  // }, 2000)
   await fastify.ready()
   fastify.swagger()
   return fastify
