@@ -145,15 +145,20 @@ useLiveUpdates(LiveUpdateTopic.SEATING, refresh)
 // Those who handle help requests see them on the plan. Everyone else doesn't load the queue at all, as its route
 // would refuse them.
 const $helpDesk = useHelpDesk()
-const canSeeRequests = $helpDesk.isAllowedToClaim
+// loadQueue does nothing without helpDeskQueue, so both are needed for a mark to come
+const canSeeRequests = computed(
+  () => $helpDesk.isAllowedToClaim.value && $helpDesk.isAllowedToSeeQueue.value,
+)
 const loadRequests = async () => {
   if (canSeeRequests.value) {
     await $helpDesk.loadQueue()
   }
 }
-// the queue sits behind the login, so the browser loads it and the server renders none
-onMounted(loadRequests)
-// a seat the asker took or left moves the mark, a ticket that was claimed or closed changes or drops it
+// the queue sits behind the login, so the browser loads it and the server renders none; a permission that arrives later
+// loads it then
+watch(canSeeRequests, loadRequests, { immediate: true })
+// a seat the asker took or left moves the mark, a ticket that was claimed or closed changes or drops it; attendees
+// have nothing to reload
 useLiveUpdates(
   [LiveUpdateTopic.HELP_DESK, LiveUpdateTopic.SEATING],
   loadRequests,

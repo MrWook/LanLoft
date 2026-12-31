@@ -181,6 +181,16 @@ describe('help desk page', () => {
     expect(screen.queryByText('Problem 1')).not.toBeInTheDocument()
   })
 
+  it('reloads when someone moves on the seating plan', async () => {
+    await renderAsyncComponent(HelpDeskPage)
+    await screen.findByText('Problem 1')
+
+    mineTickets = [ticket(9)]
+    publishLiveUpdate(LiveUpdateTopic.SEATING)
+
+    await screen.findByText('Problem 9')
+  })
+
   // every group holds helpDeskClose so an asker can withdraw, but the backend lets only a handler close another's ticket
   it('offers to close a ticket of the queue only to a handler or its asker', async () => {
     grantPermissions('helpDeskMine', 'helpDeskQueue', 'helpDeskClose')

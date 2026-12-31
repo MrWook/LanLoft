@@ -146,7 +146,11 @@ const $user = useUser()
 
 // the lists sit behind the login, so the browser loads them and the server renders none
 onMounted($helpDesk.load)
-useLiveUpdates(LiveUpdateTopic.HELP_DESK, $helpDesk.load)
+// the asker's current seat comes with the tickets, so a move on the plan changes them too
+useLiveUpdates(
+  [LiveUpdateTopic.HELP_DESK, LiveUpdateTopic.SEATING],
+  $helpDesk.load,
+)
 
 // A closed ticket can't be opened again, so a slip of the button would leave the asker to file the problem anew
 const {

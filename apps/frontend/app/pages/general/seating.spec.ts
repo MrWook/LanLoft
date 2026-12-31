@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { computed, defineComponent, h, nextTick, ref, type PropType } from 'vue'
+import { computed, defineComponent, h, nextTick, type PropType } from 'vue'
 import { screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { flushPromises } from '@vue/test-utils'
@@ -20,7 +20,8 @@ import type {
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import { renderAsyncComponent } from '~~/tests/utils/renderComponent'
 import { publishLiveUpdate } from '~~/tests/utils/liveUpdates'
-import useHelpDesk from '~/composables/pages/general/useHelpDesk'
+import useApiCall from '~/composables/utils/useApiCall'
+import grantPermissions from '~~/tests/utils/grantPermissions'
 import useSeating from '~/composables/pages/general/useSeating'
 import useUser from '~/composables/useUser'
 import type { DraftSeat } from '~/utils/seating/draft'
@@ -29,9 +30,7 @@ import Seating from './seating.vue'
 vi.mock('~/composables/pages/general/useSeating', () => ({
   default: vi.fn(),
 }))
-vi.mock('~/composables/pages/general/useHelpDesk', () => ({
-  default: vi.fn(),
-}))
+vi.mock('~/composables/utils/useApiCall')
 vi.mock('~/composables/pages/admin/useUsers', () => ({
   default: () => ({
     apiList: vi.fn().mockResolvedValue([]),
@@ -181,25 +180,24 @@ const ticket = (
   currentSeat: seatId === null ? null : { id: seatId, label: `${seatId}` },
 })
 
-// The queue is what the next load puts in, as the real one does after a live update
+// The real composable reads the queue through the mocked call. The queue is what the next load puts in, as the real
+// one does after a live update.
+const queueUrl = '/general/help-desk'
 const mockHelpDesk = (
-  isAllowedToClaim: boolean,
-  tickets: HelpDeskTicketEntry[],
+  permissions: readonly string[],
+  tickets: readonly HelpDeskTicketEntry[],
 ) => {
-  const queue = ref(tickets)
   const next = { tickets }
-  const $helpDesk = {
-    queue,
-    isAllowedToClaim: computed(() => isAllowedToClaim),
-    loadQueue: vi.fn(() => {
-      queue.value = next.tickets
-      return Promise.resolve()
-    }),
-    claim: vi.fn().mockResolvedValue(true),
-  }
-  vi.mocked(useHelpDesk).mockReturnValue($helpDesk as never)
-  return { $helpDesk, next }
+  vi.mocked(useApiCall).mockImplementation(async (url) => {
+    await Promise.resolve()
+    return url === queueUrl ? { tickets: next.tickets } : { ok: true }
+  })
+  grantPermissions(...permissions)
+  return { next }
 }
+const claimer = ['helpDeskClaim', 'helpDeskQueue']
+const queueLoads = () =>
+  vi.mocked(useApiCall).mock.calls.filter(([url]) => url === queueUrl)
 
 const renderPage = () =>
   renderAsyncComponent(Seating, {
@@ -209,7 +207,8 @@ const renderPage = () =>
 describe('seating page', () => {
   // an attendee, unless a test says otherwise
   beforeEach(() => {
-    mockHelpDesk(false, [])
+    vi.mocked(useApiCall).mockReset()
+    mockHelpDesk([], [])
   })
 
   it('should set the page title', async () => {
@@ -397,7 +396,7 @@ describe('seating page', () => {
 
     it('should mark the seats for a helpDeskClaim holder', async () => {
       mockSeating({ plan })
-      mockHelpDesk(true, [ticket(1, HelpDeskStatus.OPEN, 11)])
+      mockHelpDesk(claimer, [ticket(1, HelpDeskStatus.OPEN, 11)])
 
       await renderPage()
 
@@ -407,24 +406,51 @@ describe('seating page', () => {
 
     it('should load no queue for an attendee', async () => {
       mockSeating({ plan })
-      const { $helpDesk } = mockHelpDesk(false, [
-        ticket(1, HelpDeskStatus.OPEN, 11),
-      ])
+      mockHelpDesk([], [ticket(1, HelpDeskStatus.OPEN, 11)])
 
       await renderPage()
       publishLiveUpdate(LiveUpdateTopic.HELP_DESK)
       await flushPromises()
 
-      expect($helpDesk.loadQueue).not.toHaveBeenCalled()
+      expect(queueLoads()).toHaveLength(0)
       expect(marked('2')).not.toBeInTheDocument()
       expect(
         screen.queryByTestId('seating-legend-requests'),
       ).not.toBeInTheDocument()
     })
 
+    it('should show no requests without helpDeskQueue', async () => {
+      mockSeating({ plan })
+      mockHelpDesk(['helpDeskClaim'], [ticket(1, HelpDeskStatus.OPEN, 11)])
+
+      await renderPage()
+      await flushPromises()
+
+      expect(queueLoads()).toHaveLength(0)
+      expect(marked('2')).not.toBeInTheDocument()
+      expect(
+        screen.queryByTestId('seating-legend-requests'),
+      ).not.toBeInTheDocument()
+    })
+
+    it('should load the queue when the permission arrives', async () => {
+      mockSeating({ plan })
+      mockHelpDesk([], [ticket(1, HelpDeskStatus.OPEN, 11)])
+      await renderPage()
+      expect(queueLoads()).toHaveLength(0)
+
+      grantPermissions(...claimer)
+      await flushPromises()
+
+      expect(queueLoads()).toHaveLength(1)
+      expect(marked('2')).toHaveClass('seat__mark--untaken')
+    })
+
     it('should drop the mark of a closed ticket', async () => {
       mockSeating({ plan })
-      const { next } = mockHelpDesk(true, [ticket(1, HelpDeskStatus.OPEN, 11)])
+      const { next } = mockHelpDesk(claimer, [
+        ticket(1, HelpDeskStatus.OPEN, 11),
+      ])
       await renderPage()
 
       next.tickets = [ticket(1, HelpDeskStatus.CLOSED, 11)]
@@ -436,7 +462,9 @@ describe('seating page', () => {
 
     it("should move the mark with the asker's seat", async () => {
       mockSeating({ plan })
-      const { next } = mockHelpDesk(true, [ticket(1, HelpDeskStatus.OPEN, 11)])
+      const { next } = mockHelpDesk(claimer, [
+        ticket(1, HelpDeskStatus.OPEN, 11),
+      ])
       await renderPage()
 
       next.tickets = [ticket(1, HelpDeskStatus.OPEN, 10)]
@@ -449,7 +477,7 @@ describe('seating page', () => {
 
     it('should hide the marks with the switch off and remember it', async () => {
       mockSeating({ plan })
-      mockHelpDesk(true, [ticket(1, HelpDeskStatus.OPEN, 11)])
+      mockHelpDesk(claimer, [ticket(1, HelpDeskStatus.OPEN, 11)])
       await renderPage()
 
       await userEvent.click(screen.getByRole('checkbox'))
@@ -461,7 +489,7 @@ describe('seating page', () => {
     it('should start with the marks hidden when the switch was left off', async () => {
       localStorage.setItem('seating.showHelpRequests', 'false')
       mockSeating({ plan })
-      mockHelpDesk(true, [ticket(1, HelpDeskStatus.OPEN, 11)])
+      mockHelpDesk(claimer, [ticket(1, HelpDeskStatus.OPEN, 11)])
 
       await renderPage()
       await flushPromises()
