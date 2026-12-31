@@ -1,8 +1,8 @@
 import { FastifyPluginAsyncTypebox, Type } from '@fastify/type-provider-typebox'
 import { createSelectSchema } from 'drizzle-typebox'
-import SettingsRepository from '../db/repository/Settings'
-import MenuRepository from '../db/repository/Menu'
-import menuTable, { MenuTable } from '../db/schema/independent/menu'
+import SettingsRepository from '../../../db/repository/Settings'
+import MenuRepository from '../../../db/repository/Menu'
+import menuTable, { MenuTable } from '../../../db/schema/independent/menu'
 
 interface MenuApi extends MenuTable {
   open: boolean

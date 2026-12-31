@@ -35,6 +35,17 @@ const createServer = async () => {
   // eslint-disable-next-line @typescript-eslint/no-empty-function
   fastify.get('/.well-known/server-health', async () => {})
 
+  // const someRoutes = Array.from(fastify.routes)
+  //   .map(([, entry]) => {
+  //     return entry
+  //       .filter((subEntry) => {
+  //         return subEntry.method !== 'HEAD'
+  //       })
+  //       .map((subEntry) => {
+  //         return `${subEntry.method} ${subEntry.path}`
+  //       })
+  //   })
+  //   .flat()
   await fastify.ready()
   fastify.swagger()
   return fastify

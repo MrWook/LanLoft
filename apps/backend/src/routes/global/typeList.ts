@@ -1,7 +1,7 @@
 import { FastifyPluginAsyncTypebox, Type } from '@fastify/type-provider-typebox'
-import { UserStatus } from '../db/schema/users'
-import PermissionGroupsRepository from '../db/repository/PermissionGroups'
-import { selectPermissionGroupsSchema } from '../db/schema/permissionGroups'
+import { UserStatus } from '../../db/schema/users'
+import PermissionGroupsRepository from '../../db/repository/PermissionGroups'
+import { selectPermissionGroupsSchema } from '../../db/schema/permissionGroups'
 
 const schema = {
   description: 'List all types',

@@ -1,0 +1,43 @@
+import type { MySql2Database } from 'drizzle-orm/mysql2'
+import { eq } from 'drizzle-orm'
+import markupContentTable, {
+  MarkupContentTable,
+  MarkupContentTableNew,
+} from '../schema/independent/markupContent'
+
+class MarkupContentRepository {
+  constructor(private db: MySql2Database) {
+    this.db = db
+  }
+
+  async findById(id: number): Promise<MarkupContentTable[]> {
+    return await this.db
+      .select()
+      .from(markupContentTable)
+      .where(eq(markupContentTable.id, id))
+      .execute()
+  }
+
+  async remove(id: number) {
+    await this.db
+      .delete(markupContentTable)
+      .where(eq(markupContentTable.id, id))
+      .execute()
+  }
+
+  async create(listEntry: MarkupContentTableNew) {
+    return await this.db
+      .insert(markupContentTable)
+      .values(listEntry)
+      .$returningId()
+  }
+
+  async update(id: number, listEntry: MarkupContentTableNew) {
+    await this.db
+      .update(markupContentTable)
+      .set(listEntry)
+      .where(eq(markupContentTable.id, id))
+  }
+}
+
+export default MarkupContentRepository

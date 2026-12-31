@@ -1,18 +1,16 @@
 import type { FastifyPluginAsync } from 'fastify'
-import routeFeedbackCreate from './feedbackCreate'
 import routeAuthenticate from './authenticate'
-import routeTypeList from './typeList'
-import routeSettingsList from './settingsList'
+import routeGlobal from './global'
 import routeGaming from './gaming'
 import routeAdmin from './admin'
+import routeGeneral from './general'
 
 // Register plugins
 const routesRegister: FastifyPluginAsync = async (fastify) => {
-  await fastify.register(routeFeedbackCreate)
   await fastify.register(routeAuthenticate, { prefix: 'auth/' })
-  await fastify.register(routeTypeList)
-  await fastify.register(routeSettingsList, { prefix: 'admin/' })
+  await fastify.register(routeGlobal)
   await fastify.register(routeGaming)
+  await fastify.register(routeGeneral)
   await fastify.register(routeAdmin, { prefix: 'admin/' })
 }
 

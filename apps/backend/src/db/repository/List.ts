@@ -23,6 +23,14 @@ class ListsRepository {
       .execute()
   }
 
+  async findById(id: number): Promise<ListsTable[]> {
+    return await this.db
+      .select()
+      .from(listsTable)
+      .where(eq(listsTable.id, id))
+      .execute()
+  }
+
   async remove(id: number) {
     await this.db.delete(listsTable).where(eq(listsTable.id, id)).execute()
   }
