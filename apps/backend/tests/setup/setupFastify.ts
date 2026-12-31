@@ -40,6 +40,7 @@ export default async function setupFastify({
       new Notifier({
         announcements: { create: async () => ({ id: 1 }) },
         settings: { findValue: async () => null },
+        preferences: { findByUserIds: async () => new Map() },
         publish: () => undefined,
         push: null,
         log: fastify.log,

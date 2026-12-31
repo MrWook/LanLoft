@@ -1,25 +1,39 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { FastifyBaseLogger } from 'fastify'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
+import {
+  NotificationArea,
+  QuietHoursMode,
+} from '@repo/shared/src/api/notificationAreas'
 import Notifier, { type PushSender } from './Notifier'
 import { NotificationKey } from './messages'
 
 const NOW = new Date('2026-11-20T12:00:00.000Z')
 
-const setup = (push: PushSender | null = null) => {
+const setup = (push: PushSender | null = null, now: Date = NOW) => {
   const create = vi.fn().mockResolvedValue({ id: 1 })
-  const findValue = vi.fn().mockResolvedValue('en')
+  const settingValues: Record<string, string> = {
+    language: 'en',
+    timeZone: 'Europe/Berlin',
+    quietHoursStart: '01:00',
+    quietHoursEnd: '09:00',
+  }
+  const findValue = vi.fn((name: string): Promise<string | null> =>
+    Promise.resolve(settingValues[name] ?? null),
+  )
+  const findByUserIds = vi.fn().mockResolvedValue(new Map())
   const publish = vi.fn()
   const log = { error: vi.fn(), warn: vi.fn() }
   const notifier = new Notifier({
     announcements: { create },
     settings: { findValue },
+    preferences: { findByUserIds },
     publish,
     push,
     log: log as unknown as FastifyBaseLogger,
-    now: () => NOW,
+    now: () => now,
   })
-  return { notifier, create, findValue, publish, log }
+  return { notifier, create, findValue, findByUserIds, publish, log }
 }
 
 describe('Notifier', () => {
@@ -32,6 +46,7 @@ describe('Notifier', () => {
     expect(create).toHaveBeenCalledWith(
       { message: 'Your order #1 is ready for pickup.', createdAt: NOW },
       [3, 5],
+      [],
     )
     expect(publish).toHaveBeenCalledWith([LiveUpdateTopic.ANNOUNCEMENTS])
   })
@@ -41,7 +56,7 @@ describe('Notifier', () => {
 
     await notifier.notify([3, 5], NotificationKey.ORDER_READY, {}, 3)
 
-    expect(create).toHaveBeenCalledWith(expect.anything(), [5])
+    expect(create).toHaveBeenCalledWith(expect.anything(), [5], [])
   })
 
   it('skips null and empty recipients', async () => {
@@ -131,7 +146,9 @@ describe('Notifier', () => {
 
   it('writes the text in the language of the party', async () => {
     const { notifier, create, findValue } = setup()
-    findValue.mockResolvedValue('de')
+    findValue.mockImplementation((name: string) =>
+      Promise.resolve(name === 'language' ? 'de' : null),
+    )
 
     await notifier.notify([3], NotificationKey.SEAT_ASSIGNED, { seat: 'A1' })
 
@@ -139,6 +156,87 @@ describe('Notifier', () => {
     expect(create).toHaveBeenCalledWith(
       { message: 'Dir wurde der Platz A1 zugewiesen.', createdAt: NOW },
       [3],
+      [],
     )
+  })
+
+  describe('loud and silent', () => {
+    const NIGHT = new Date('2026-11-20T02:00:00.000Z')
+    const preferences = (
+      mutedAreas: NotificationArea[],
+      quietHoursMode: QuietHoursMode,
+    ) => ({
+      mutedAreas,
+      quietHoursMode,
+      quietHoursStart: null,
+      quietHoursEnd: null,
+    })
+
+    it('keeps the muted and the night ones silent and pushes the rest', async () => {
+      const send = vi.fn().mockResolvedValue(undefined)
+      const { notifier, create, findByUserIds } = setup({ send }, NIGHT)
+      findByUserIds.mockResolvedValue(
+        new Map([
+          [1, preferences([NotificationArea.TOURNAMENTS], QuietHoursMode.OFF)],
+          [2, preferences([], QuietHoursMode.DEFAULT)],
+          [3, preferences([], QuietHoursMode.OFF)],
+        ]),
+      )
+
+      await notifier.notify([1, 2, 3], NotificationKey.MATCH_READY)
+
+      expect(findByUserIds).toHaveBeenCalledWith([1, 2, 3])
+      expect(create).toHaveBeenCalledWith(expect.anything(), [1, 2, 3], [1, 2])
+      expect(send).toHaveBeenCalledWith(
+        [3],
+        expect.any(String),
+        expect.any(String),
+      )
+    })
+
+    it('stores but does not push when everybody is silent', async () => {
+      const send = vi.fn().mockResolvedValue(undefined)
+      const { notifier, create, publish } = setup({ send }, NIGHT)
+
+      await notifier.notify([1, 2], NotificationKey.ORDER_READY)
+
+      expect(create).toHaveBeenCalledWith(expect.anything(), [1, 2], [1, 2])
+      expect(publish).toHaveBeenCalledWith([LiveUpdateTopic.ANNOUNCEMENTS])
+      expect(send).not.toHaveBeenCalled()
+    })
+
+    it('pushes everybody by day when nobody muted', async () => {
+      const send = vi.fn().mockResolvedValue(undefined)
+      const { notifier, create } = setup({ send })
+
+      await notifier.notify([1, 2], NotificationKey.MATCH_READY)
+
+      expect(create).toHaveBeenCalledWith(expect.anything(), [1, 2], [])
+      expect(send).toHaveBeenCalledWith(
+        [1, 2],
+        expect.any(String),
+        expect.any(String),
+      )
+    })
+
+    it('treats a recipient without preferences as default without mutes', async () => {
+      const { notifier, create } = setup(null, NIGHT)
+
+      await notifier.notify([9], NotificationKey.ORDER_READY)
+
+      expect(create).toHaveBeenCalledWith(expect.anything(), [9], [9])
+    })
+
+    it('resolves false when the preferences cannot be read', async () => {
+      const { notifier, create, findByUserIds, log } = setup()
+      findByUserIds.mockRejectedValue(new Error('db down'))
+
+      await expect(
+        notifier.notify([3], NotificationKey.ORDER_READY),
+      ).resolves.toBe(false)
+
+      expect(create).not.toHaveBeenCalled()
+      expect(log.error).toHaveBeenCalledTimes(1)
+    })
   })
 })

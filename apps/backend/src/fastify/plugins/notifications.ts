@@ -2,6 +2,7 @@ import type { FastifyPluginAsync } from 'fastify'
 import fastifyPlugin from 'fastify-plugin'
 import { setVapidDetails } from 'web-push'
 import AnnouncementsRepository from '../../db/repository/Announcements'
+import NotificationPreferencesRepository from '../../db/repository/NotificationPreferences'
 import PushSubscriptionsRepository from '../../db/repository/PushSubscriptions'
 import SettingsRepository from '../../db/repository/Settings'
 import Notifier from '../../services/notifications/Notifier'
@@ -34,6 +35,7 @@ const notificationsPlugin: FastifyPluginAsync = async (fastify) => {
     new Notifier({
       announcements: new AnnouncementsRepository(fastify.db),
       settings,
+      preferences: new NotificationPreferencesRepository(fastify.db),
       publish: (topics) => {
         fastify.liveUpdates.publish(topics)
       },
