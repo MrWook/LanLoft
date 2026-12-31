@@ -24,6 +24,8 @@ const run: ListFoodRunsEntry = {
   participantCount: 2,
   total: 2200,
   ownShare: 950,
+  isHost: false,
+  ownPayment: null,
 }
 
 const body = {

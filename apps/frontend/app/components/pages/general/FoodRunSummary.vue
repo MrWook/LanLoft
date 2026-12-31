@@ -107,18 +107,9 @@ import type {
   GetFoodRunResponse,
 } from '@repo/shared/src/api/general/foodRuns/getFoodRun.schema'
 import {
-  FoodRunPayment,
-  FoodRunStatus,
-} from '@repo/shared/src/api/general/foodRuns/foodRunTypes'
-
-type PaymentState =
-  | 'host'
-  | 'charged'
-  | 'refunded'
-  | 'balance'
-  | 'cashPaid'
-  | 'cashOpen'
-  | 'cashHandBack'
+  type FoodRunPaymentState,
+  foodRunPaymentState,
+} from '~/utils/foodRunPaymentState'
 
 interface Props {
   run: GetFoodRunResponse
@@ -129,32 +120,16 @@ interface Props {
 const props = withDefaults(defineProps<Props>(), { canMarkPaid: false })
 defineEmits<{ paid: [person: FoodRunPerson, paid: boolean] }>()
 
-const paymentStateOf = (person: FoodRunPerson): PaymentState | null => {
-  const { run } = props
-  // The host paid the shop and is credited with the shares of the others, so their own share settles itself.
-  if (person.userId === run.host?.id) {
-    return 'host'
-  }
-  if (person.chargedAmount > 0) {
-    return run.status === FoodRunStatus.CANCELED ? 'refunded' : 'charged'
-  }
-  // Nobody owes anything on a canceled run, but cash already paid to the host has to be handed back by hand, so the
-  // host needs to see whom to pay. Nothing can be marked anymore, so the state is no cash state.
-  if (run.status === FoodRunStatus.CANCELED) {
-    return person.paidAt ? 'cashHandBack' : null
-  }
-  // The balance is charged when the order goes out. A balance payer whom nothing was charged by then fell back to
-  // cash, since the balance did not cover the share.
-  if (
-    run.status === FoodRunStatus.OPEN &&
-    person.payment === FoodRunPayment.BALANCE
-  ) {
-    return 'balance'
-  }
-  return person.paidAt ? 'cashPaid' : 'cashOpen'
-}
+const paymentStateOf = (person: FoodRunPerson) =>
+  foodRunPaymentState({
+    status: props.run.status,
+    isHost: person.userId === props.run.host?.id,
+    payment: person.payment,
+    chargedAmount: person.chargedAmount,
+    paidAt: person.paidAt,
+  })
 
-const isCash = (state: PaymentState | null) =>
+const isCash = (state: FoodRunPaymentState | null) =>
   state === 'cashOpen' || state === 'cashPaid'
 
 const rows = computed(() =>

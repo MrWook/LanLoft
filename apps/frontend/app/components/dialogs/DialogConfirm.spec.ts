@@ -138,4 +138,20 @@ describe('DialogConfirm', () => {
     expect(view.emitted('confirm')).toBeUndefined()
     expect(view.emitted('update:modelValue')).toEqual([[false]])
   })
+
+  it('should name the way out as given', async () => {
+    const view = renderComponent(DialogConfirm, {
+      props: { modelValue: true, data: { id: 7 }, cancelText: 'Keep order' },
+    })
+
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Keep order' }),
+    )
+
+    expect(
+      screen.queryByRole('button', { name: 'form.cancel' }),
+    ).not.toBeInTheDocument()
+    expect(view.emitted('confirm')).toBeUndefined()
+    expect(view.emitted('update:modelValue')).toEqual([[false]])
+  })
 })

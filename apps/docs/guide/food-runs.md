@@ -18,11 +18,14 @@ the saved restaurants.
 ## Join one
 
 Attendees open the run, pick their dishes and pay **From my balance** (see [balances](./orders#balances-and-cards)) or
-**In cash to the host**, then **Save my order**.
+**In cash to the host**, then **Save my order**. Leaving the run with dishes not saved yet asks first. The list of the
+food runs shows each attendee whether their own share is paid, will be charged from the balance or is still owed in
+cash.
 
 ## After the deadline
 
 1. **Send the order** and confirm: the run closes for changes and the shares paid from a balance are charged. **Print** gives a list for the phone call.
+   On a phone, the host's other actions sit in the **More actions** menu next to **Print**.
 2. **Food is here** tells everyone to come and get it.
 3. In the summary, **Mark paid** whoever paid in cash.
 

@@ -3,7 +3,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { screen, within } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import type { ListFoodRunsEntry } from '@repo/shared/src/api/general/foodRuns/listFoodRuns.schema'
-import { FoodRunStatus } from '@repo/shared/src/api/general/foodRuns/foodRunTypes'
+import {
+  FoodRunPayment,
+  FoodRunStatus,
+} from '@repo/shared/src/api/general/foodRuns/foodRunTypes'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import { renderAsyncComponent } from '~~/tests/utils/renderComponent'
 import grantPermissions from '~~/tests/utils/grantPermissions'
@@ -28,6 +31,12 @@ const run = (
   participantCount: 2,
   total: 2200,
   ownShare: 950,
+  isHost: false,
+  ownPayment: {
+    payment: FoodRunPayment.CASH,
+    chargedAmount: 0,
+    paidAt: null,
+  },
   ...overrides,
 })
 
@@ -79,6 +88,48 @@ describe('food runs page', () => {
       'pages.foodRuns.deletedHost',
     )
     expect(within(second).queryByTestId('food-run-own-share')).toBeNull()
+  })
+
+  it('tells whether the own share is settled', async () => {
+    mockList([
+      run(1),
+      run(2, {
+        ownPayment: {
+          payment: FoodRunPayment.BALANCE,
+          chargedAmount: 950,
+          paidAt: null,
+        },
+        status: FoodRunStatus.ORDERED,
+      }),
+      run(3, { isHost: true }),
+      run(4, {
+        status: FoodRunStatus.CANCELED,
+        ownPayment: {
+          payment: FoodRunPayment.CASH,
+          chargedAmount: 0,
+          paidAt: null,
+        },
+      }),
+      run(5, { ownShare: 0, ownPayment: null }),
+    ])
+    await renderAsyncComponent(FoodRunsPage)
+
+    const states = screen
+      .getAllByTestId('food-run-card')
+      .map(
+        (card) =>
+          within(card)
+            .queryByTestId('food-run-own-payment')
+            ?.textContent.trim() ?? null,
+      )
+    expect(states).toEqual([
+      '(pages.foodRuns.ownPayment.cashOpen)',
+      '(pages.foodRuns.ownPayment.charged)',
+      '(pages.foodRuns.ownPayment.host)',
+      // finished runs are listed after the running ones; a canceled run with nothing paid owes nothing
+      null,
+      null,
+    ])
   })
 
   it('keeps the running runs apart from the finished ones', async () => {

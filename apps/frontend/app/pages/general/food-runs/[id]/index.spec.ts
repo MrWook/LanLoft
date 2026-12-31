@@ -464,6 +464,123 @@ describe('food run page', () => {
     expect(screen.getByTestId('food-run-deliver')).not.toBeDisabled()
   })
 
+  describe('on a phone', () => {
+    // jsdom's window is 1024px wide, so these specs narrow it to a phone's, below Vuetify's sm breakpoint.
+    const jsdomWidth = window.innerWidth
+    const setWindowWidth = (width: number) => {
+      Object.defineProperty(window, 'innerWidth', {
+        value: width,
+        configurable: true,
+      })
+    }
+
+    beforeEach(() => {
+      setWindowWidth(400)
+    })
+
+    afterEach(() => {
+      setWindowWidth(jsdomWidth)
+    })
+
+    it('keeps the host actions in one menu and print as a button', async () => {
+      get.mockResolvedValue(createRun({ canManage: true }))
+      await renderPage()
+
+      expect(screen.queryByTestId('food-run-edit')).toBeNull()
+      expect(screen.getByTestId('food-run-print')).toBeInTheDocument()
+      await userEvent.click(screen.getByTestId('food-run-actions'))
+      expect(await screen.findByTestId('food-run-edit')).toBeVisible()
+      expect(screen.getByTestId('food-run-cancel')).toBeVisible()
+      await userEvent.click(screen.getByTestId('food-run-send'))
+
+      const sendDialog = within(await screen.findByRole('dialog'))
+      expect(sendDialog.getByTestId('dialog-confirm-text')).toHaveTextContent(
+        `${detail}.sendWarning`,
+      )
+      expect(setStatus).not.toHaveBeenCalled()
+    })
+
+    it('shows no menu to a participant who manages nothing', async () => {
+      await renderPage()
+
+      expect(screen.queryByTestId('food-run-actions')).toBeNull()
+      expect(screen.getByTestId('food-run-print')).toBeInTheDocument()
+    })
+  })
+
+  describe('leaving with unsaved dishes', () => {
+    const leaveGuard = () => {
+      const call = vi.mocked(onBeforeRouteLeave).mock.lastCall as
+        [() => boolean] | undefined
+      return call?.[0] ?? (() => true)
+    }
+
+    it('leaves without asking while the dishes are saved', async () => {
+      await renderPage()
+      const confirm = vi.spyOn(window, 'confirm')
+
+      expect(leaveGuard()()).toBe(true)
+      expect(confirm).not.toHaveBeenCalled()
+    })
+
+    it('asks before leaving a changed choice of dishes', async () => {
+      await renderPage()
+      await userEvent.click(screen.getAllByTestId('food-run-quantity-more')[1])
+      const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+
+      expect(leaveGuard()()).toBe(false)
+      expect(confirm).toHaveBeenCalledExactlyOnceWith(
+        'pages.foodRuns.join.leaveConfirm',
+      )
+      confirm.mockRestore()
+    })
+
+    it('lets the browser ask before closing with a changed choice', async () => {
+      await renderPage()
+
+      const clean = new Event('beforeunload', { cancelable: true })
+      window.dispatchEvent(clean)
+      expect(clean.defaultPrevented).toBe(false)
+
+      await userEvent.click(screen.getAllByTestId('food-run-quantity-more')[1])
+      const edited = new Event('beforeunload', { cancelable: true })
+      window.dispatchEvent(edited)
+      expect(edited.defaultPrevented).toBe(true)
+    })
+
+    it('leaves without asking once the changed dishes are saved', async () => {
+      await renderPage()
+      const [margherita] = screen.getAllByTestId('food-run-join-row')
+      await userEvent.click(
+        within(margherita).getByTestId('food-run-quantity-more'),
+      )
+      // The reload after the save brings the two Margheritas back as the own lines.
+      get.mockResolvedValue(
+        createRun({
+          people: [bob, { ...own, lines: [{ ...own.lines[0], quantity: 2 }] }],
+        }),
+      )
+      await userEvent.click(screen.getByTestId('food-run-join-save'))
+      await waitFor(() => {
+        expect(get).toHaveBeenCalledTimes(2)
+      })
+      await flushPromises()
+      const confirm = vi.spyOn(window, 'confirm')
+
+      expect(leaveGuard()()).toBe(true)
+      expect(confirm).not.toHaveBeenCalled()
+    })
+
+    it('leaves without asking after the deadline, when nothing can be saved', async () => {
+      get.mockResolvedValue(createRun({ deadline: '2020-11-24T19:00:00.000Z' }))
+      await renderPage()
+      const confirm = vi.spyOn(window, 'confirm')
+
+      expect(leaveGuard()()).toBe(true)
+      expect(confirm).not.toHaveBeenCalled()
+    })
+  })
+
   describe('restaurant', () => {
     const luigi = { id: 2, name: 'Luigi', phone: '0123 45' }
 
@@ -663,7 +780,8 @@ describe('food run page', () => {
     })
 
     it('lets an adder change only their own dishes', async () => {
-      get.mockResolvedValue(createRun({ menu }))
+      // Nobody ordered a dish, so the remove button follows the adder alone.
+      get.mockResolvedValue(createRun({ menu, people: [] }))
       await renderPage()
 
       expect(changeButtons('food-run-menu-item-edit')).toEqual([
@@ -821,12 +939,34 @@ describe('food run page', () => {
       })
     })
 
-    it('removes a dish after the confirmation', async () => {
-      get.mockResolvedValue(createRun({ menu }))
+    it('offers no removal of a dish someone ordered, which the server refuses', async () => {
+      // Zoe ordered her own Margherita and Bob the Salami.
+      get.mockResolvedValue(createRun({ menu, canManage: true }))
+      await renderPage()
+
+      expect(changeButtons('food-run-menu-item-edit')).toEqual([
+        true,
+        true,
+        true,
+      ])
+      expect(changeButtons('food-run-menu-item-remove')).toEqual([
+        false,
+        false,
+        true,
+      ])
+    })
+
+    it('removes a dish after a confirmation that names it', async () => {
+      // Nobody ordered a dish, so each may be removed.
+      get.mockResolvedValue(createRun({ menu, people: [] }))
       await renderPage()
 
       await userEvent.click(screen.getByTestId('food-run-menu-item-remove'))
       expect(removeMenuItem).not.toHaveBeenCalled()
+      const dialog = within(await screen.findByRole('dialog'))
+      expect(dialog.getByTestId('dialog-confirm-text')).toHaveTextContent(
+        'pages.foodRuns.join.removeDishWarning {"name":"Margherita"}',
+      )
       await userEvent.click(screen.getByRole('button', { name: 'form.delete' }))
 
       await waitFor(() => {

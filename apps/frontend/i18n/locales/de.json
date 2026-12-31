@@ -1358,27 +1358,31 @@
       "cart": {
         "title": "Warenkorb",
         "total": "Summe",
-        "checkout": "Bestellen",
+        "checkout": "Zur Kasse",
         "unavailable": "Gibt es nicht mehr",
         "stock": "Nicht mehr so viel da",
         "less": "{name}: eine weniger",
         "more": "{name}: eine mehr"
       },
       "checkout": {
-        "title": "Bestellung abschicken",
+        "title": "Deine Bestellung",
         "paymentMethod": "Zahlungsart",
         "note": "Notiz",
         "noteHint": "z. B. ohne Zwiebeln",
         "noPaymentMethod": "Gerade ist keine Zahlungsart verfügbar.",
-        "place": "Kostenpflichtig bestellen"
+        "place": "Kostenpflichtig bestellen",
+        "lines": "Was du bestellst",
+        "problem": "Eine Position im Warenkorb hat sich inzwischen geändert. Schließe den Dialog und korrigiere die markierte Position im Warenkorb."
       },
       "own": {
-        "title": "Meine Bestellungen",
+        "title": "Meine offenen Bestellungen",
         "paid": "Bezahlt",
         "unpaid": "Offen",
         "locked": "In Bearbeitung, nicht mehr stornierbar",
         "cancel": "Stornieren",
-        "confirmCancel": "Bestellung stornieren?"
+        "confirmCancel": "Bestellung #{id} stornieren?",
+        "past": "Frühere Bestellungen",
+        "keep": "Behalten"
       },
       "status": {
         "ordered": "Bestellt",
@@ -1392,7 +1396,7 @@
         "title": "Guthaben",
         "card": "Karte verknüpft",
         "noCard": "Keine Karte verknüpft",
-        "notEnough": "Dein Guthaben reicht nicht.",
+        "notEnough": "Deinem Guthaben fehlen {missing}.",
         "kinds": {
           "topUp": "Aufgeladen",
           "payout": "Ausgezahlt",
@@ -1410,6 +1414,10 @@
         "cancel": {
           "success": "Bestellung storniert."
         }
+      },
+      "cartBar": {
+        "summary": "{count} im Warenkorb",
+        "show": "Zum Warenkorb"
       }
     },
     "gaming": {
@@ -2060,7 +2068,8 @@
         "cancelWarning": "Die Bestellung wird für alle abgesagt. Vom Guthaben gebuchte Anteile werden erstattet, bar an den Host gezahltes Geld muss von Hand zurückgegeben werden.",
         "print": "Drucken",
         "notFound": "Diese Sammelbestellung gibt es nicht.",
-        "sendWarning": "Die Bestellung lässt sich danach nicht mehr ändern, und jeder Anteil, der vom Guthaben bezahlt wird, wird jetzt abgebucht."
+        "sendWarning": "Die Bestellung lässt sich danach nicht mehr ändern, und jeder Anteil, der vom Guthaben bezahlt wird, wird jetzt abgebucht.",
+        "more": "Weitere Aktionen"
       },
       "join": {
         "title": "Deine Bestellung",
@@ -2079,10 +2088,11 @@
         "addDish": "Gericht hinzufügen",
         "editDish": "{name} ändern",
         "removeDish": "Gericht entfernen",
-        "removeDishWarning": "Das Gericht wird von der Speisekarte entfernt.",
+        "removeDishWarning": "„{name}“ wird von der Speisekarte entfernt.",
         "total": "Dein Anteil",
         "save": "Meine Bestellung speichern",
-        "removeDishNamed": "{name} entfernen"
+        "removeDishNamed": "{name} entfernen",
+        "leaveConfirm": "Deine Gerichte sind noch nicht gespeichert. Willst du die Seite trotzdem verlassen?"
       },
       "summary": {
         "itemTotals": "Zu bestellen",
@@ -2102,7 +2112,8 @@
         "markUnpaid": "Als unbezahlt markieren"
       },
       "print": {
-        "print": "Drucken"
+        "print": "Drucken",
+        "back": "Zurück zur Sammelbestellung"
       },
       "messages": {
         "create": {
@@ -2129,6 +2140,15 @@
         "menuRemove": {
           "success": "Das Gericht ist entfernt."
         }
+      },
+      "ownPayment": {
+        "host": "Du bist Host",
+        "charged": "Von deinem Guthaben gebucht",
+        "refunded": "Deinem Guthaben erstattet",
+        "balance": "Wird beim Bestellen von deinem Guthaben gebucht",
+        "cashPaid": "Bar bezahlt",
+        "cashOpen": "Noch bar zu bezahlen",
+        "cashHandBack": "Bar bezahlt, wird zurückgegeben"
       }
     },
     "auditLog": {

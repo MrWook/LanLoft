@@ -9,11 +9,30 @@
     </VCol>
 
     <VCol v-if="canOrder && rows.length" cols="12">
-      <OrderCart
-        :rows="rows"
-        @quantity="onQuantity"
-        @checkout="isCheckoutOpen = true"
-      />
+      <!-- The bar below brings the attendee here, so it takes the focus without a tab stop of its own. -->
+      <div ref="cartElement" tabindex="-1" class="orders-cart">
+        <OrderCart
+          :rows="rows"
+          @quantity="onQuantity"
+          @checkout="isCheckoutOpen = true"
+        />
+      </div>
+    </VCol>
+
+    <VCol v-if="openOrders.length" cols="12">
+      <h2 class="text-h6 mb-4" data-testid="orders-own">
+        {{ $t('pages.orders.own.title') }}
+      </h2>
+      <!-- in the order of the route, the newest first -->
+      <LayoutWidgetGrid>
+        <OrderCard
+          v-for="order in openOrders"
+          :key="order.id"
+          :order="order"
+          :can-cancel="$orders.isAllowedToCancel.value"
+          @cancel="onDelete(order)"
+        />
+      </LayoutWidgetGrid>
     </VCol>
 
     <VCol v-if="hasOffer" cols="12">
@@ -74,20 +93,28 @@
       </LayoutWidget>
     </VCol>
 
-    <VCol v-if="$orders.isAllowedToListOwn.value && ownOrders.length" cols="12">
-      <h2 class="text-h6 mb-4" data-testid="orders-own">
-        {{ $t('pages.orders.own.title') }}
+    <VCol v-if="pastOrders.length" cols="12">
+      <h2 class="text-h6 mb-4" data-testid="orders-past">
+        {{ $t('pages.orders.own.past') }}
       </h2>
-      <!-- in the order of the route, the newest first -->
       <LayoutWidgetGrid>
+        <!-- a done, rejected or canceled order can't be canceled -->
         <OrderCard
-          v-for="order in ownOrders"
+          v-for="order in pastOrders"
           :key="order.id"
           :order="order"
-          :can-cancel="$orders.isAllowedToCancel.value"
-          @cancel="onDelete(order)"
+          :can-cancel="false"
         />
       </LayoutWidgetGrid>
+    </VCol>
+
+    <!-- On a phone the cart sits far above the offer, so an add would show nothing without this bar. -->
+    <VCol
+      v-if="canOrder && rows.length && !isCartVisible"
+      cols="12"
+      class="orders-cart-bar"
+    >
+      <OrderCartBar :rows="rows" @show="onShowCart" />
     </VCol>
 
     <DialogOrderCheckout
@@ -103,8 +130,11 @@
       v-model="isConfirmDialogOpen"
       :data="confirmDialogData"
       :title="$t('pages.orders.own.cancel')"
-      :text="$t('pages.orders.own.confirmCancel')"
+      :text="
+        $t('pages.orders.own.confirmCancel', { id: confirmDialogData?.id })
+      "
       :confirm-text="$t('pages.orders.own.cancel')"
+      :cancel-text="$t('pages.orders.own.keep')"
       @confirm="onConfirmCancel"
     />
   </VRow>
@@ -112,6 +142,7 @@
 
 <script lang="ts" setup>
 import { mdiStorefrontOutline } from '@mdi/js'
+import { useElementVisibility } from '@vueuse/core'
 import LoadFailed from '~/components/common/LoadFailed.vue'
 import DialogConfirm from '~/components/dialogs/DialogConfirm.vue'
 import DialogOrderCheckout from '~/components/dialogs/pages/DialogOrderCheckout.vue'
@@ -119,6 +150,7 @@ import LayoutWidgetGrid from '~/components/layout/Widget/LayoutWidgetGrid.vue'
 import OrderBalance from '~/components/pages/general/orders/OrderBalance.vue'
 import OrderCard from '~/components/pages/general/orders/OrderCard.vue'
 import OrderCart from '~/components/pages/general/orders/OrderCart.vue'
+import OrderCartBar from '~/components/pages/general/orders/OrderCartBar.vue'
 import OrderOfferCard from '~/components/pages/general/orders/OrderOfferCard.vue'
 import OrderTagFilter from '~/components/pages/general/orders/OrderTagFilter.vue'
 import useOrders from '~/composables/pages/general/useOrders'
@@ -149,6 +181,7 @@ import type {
   OrderListPayload,
 } from '@repo/shared/src/api/general/orders/orderList.schema'
 import {
+  OPEN_ORDER_STATUSES,
   OrderLineKind,
   PaymentMethodKind,
 } from '@repo/shared/src/api/general/orders/orderTypes'
@@ -212,6 +245,21 @@ const catalog = useLastLoaded<OrderCatalogPayload>(catalogData, {
 })
 // the newest first
 const ownOrders = useLastLoaded<OrderListPayload>(ownData, [])
+// The open orders are what the attendee waits for, so they come before the offer; the done, rejected and canceled ones
+// follow below it.
+const shownOwnOrders = computed(() =>
+  $orders.isAllowedToListOwn.value ? ownOrders.value : [],
+)
+const openOrders = computed(() =>
+  shownOwnOrders.value.filter(({ status }) =>
+    OPEN_ORDER_STATUSES.includes(status),
+  ),
+)
+const pastOrders = computed(() =>
+  shownOwnOrders.value.filter(
+    ({ status }) => !OPEN_ORDER_STATUSES.includes(status),
+  ),
+)
 
 // the offer is what the page is about, so only a failed catalog tells that it could not be loaded
 const isCatalogLoadFailed = useLoadFailed(catalogData)
@@ -278,6 +326,14 @@ const onQuantity = (kind: OrderLineKind, id: number, quantity: number) => {
   cart.value = setCartQuantity(cart.value, kind, id, quantity)
 }
 
+// The bar shows the cart's count and total while the cart itself is out of view, e.g. far above the offer on a phone
+const cartElement = useTemplateRef<HTMLElement>('cartElement')
+const isCartVisible = useElementVisibility(cartElement)
+const onShowCart = () => {
+  cartElement.value?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  cartElement.value?.focus({ preventScroll: true })
+}
+
 // Logging in and out happens on the page, without a reload. The own orders belong to the viewer, so whoever comes next
 // starts without them: they are dropped at once, in case loading the next viewer's fails, and loaded again if the
 // viewer may list them.
@@ -311,3 +367,16 @@ const onConfirmCancel = async (order: OrderEntry) => {
   await refresh()
 }
 </script>
+
+<style lang="scss" scoped>
+.orders-cart:focus:not(:focus-visible) {
+  outline: none;
+}
+
+// The bar stays at the bottom of the screen above the bottom navigation, while the page scrolls past the offer
+.orders-cart-bar {
+  position: sticky;
+  bottom: var(--v-layout-bottom, 0px);
+  z-index: 1;
+}
+</style>

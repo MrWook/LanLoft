@@ -209,8 +209,15 @@ test('an attendee cancels their order and the stock is back', async ({
   await ownOrder.getByTestId('order-cancel').click()
   const confirm = attendee.getByRole('dialog')
   await expect(confirm.getByTestId('dialog-confirm-text')).toHaveText(
-    labels.own.confirmCancel,
+    // names the order, whose number the test does not know
+    new RegExp(
+      `^${labels.own.confirmCancel.replace('#{id}', '#\\d+').replace('?', '\\?')}$`,
+    ),
   )
+  // the way out reads "Keep", so it is not mistaken for the cancel
+  await expect(
+    confirm.getByRole('button', { name: labels.own.keep, exact: true }),
+  ).toBeVisible()
   await confirm
     .getByRole('button', { name: labels.own.cancel, exact: true })
     .click()
@@ -225,7 +232,7 @@ test('an attendee cancels their order and the stock is back', async ({
   await expect(offer.getByTestId('order-offer-stock')).toHaveText(stockLeft(3))
 })
 
-test('the last item goes to the order that comes first, the other cart is refused and marks the line', async ({
+test('the last item goes to the order that comes first, the other checkout marks the line and refuses to place', async ({
   browser,
   request,
 }) => {
@@ -245,12 +252,21 @@ test('the last item goes to the order that comes first, the other cart is refuse
     note: `${note}-second`,
     lines: [{ kind: OrderLineKind.ITEM, id: itemId, quantity: 1 }],
   })
-  await dialog.getByRole('button', { name: labels.checkout.place }).click()
-  await expect(first.attendee.getByTestId('toast')).toContainText(
-    de.fetch.errors.orderOutOfStock,
+  // the live update reaches the open checkout, which marks the line and holds the order back
+  await expect(dialog.getByTestId('order-checkout-problem')).toHaveText(
+    labels.checkout.problem,
   )
+  await expect(
+    dialog
+      .getByTestId('order-checkout-line')
+      .filter({ hasText: itemName })
+      .getByTestId('order-checkout-line-problem'),
+  ).toHaveText(labels.cart.stock)
+  await expect(
+    dialog.getByRole('button', { name: labels.checkout.place }),
+  ).toBeDisabled()
 
-  // the refused order stays in the cart, whose line says why
+  // the order stays in the cart, whose line says why
   await dialog.getByRole('button', { name: de.form.cancel }).click()
   await expect(dialog).toHaveCount(0)
   const row = first.attendee

@@ -166,7 +166,16 @@ const ownBalance: OwnBalancePayload = {
   ],
 }
 
-const renderPage = () => renderAsyncComponent(Orders)
+const renderPage = () =>
+  renderAsyncComponent(Orders, {
+    global: {
+      mocks: {
+        // with the parameters, so the specs see what the page puts into the texts
+        $t: (key: string, params?: Record<string, unknown>) =>
+          params ? `${key} ${JSON.stringify(params)}` : key,
+      },
+    },
+  })
 
 const cardNames = () =>
   screen
@@ -388,6 +397,49 @@ describe('orders page', () => {
       expect(screen.queryByTestId('order-offer-add')).not.toBeInTheDocument()
     })
 
+    it('should show the bar with the cart while the cart is out of view', async () => {
+      await renderPage()
+      expect(screen.queryByTestId('order-cart-bar')).not.toBeInTheDocument()
+
+      await addToCart('Cola')
+      await addToCart('Menü')
+
+      // jsdom sees no element on screen, so the cart counts as out of view
+      expect(screen.getByTestId('order-cart-bar-summary')).toHaveTextContent(
+        'pages.orders.cartBar.summary {"count":2}',
+      )
+      expect(screen.getByTestId('order-cart-bar-summary')).toHaveTextContent(
+        'currency 7.5',
+      )
+    })
+
+    it('should scroll to the cart from the bar', async () => {
+      await renderPage()
+      await addToCart('Cola')
+      const scrollIntoView = vi.spyOn(Element.prototype, 'scrollIntoView')
+
+      await userEvent.click(screen.getByTestId('order-cart-bar-show'))
+
+      expect(scrollIntoView).toHaveBeenCalledExactlyOnceWith({
+        behavior: 'smooth',
+        block: 'start',
+      })
+      // The page scrolls the wrapper of the cart, which it also focuses.
+      const wrapper = screen.getByTestId('order-cart').closest('.orders-cart')
+      expect(wrapper).not.toBeNull()
+      expect(scrollIntoView.mock.contexts).toEqual([wrapper])
+    })
+
+    it('should not show the bar without the permission to order', async () => {
+      await renderPage()
+      await addToCart('Cola')
+
+      grantPermissions('ordersList')
+      await flushPromises()
+
+      expect(screen.queryByTestId('order-cart-bar')).not.toBeInTheDocument()
+    })
+
     it('should mark a line when an entry in it has fewer left than the cart holds', async () => {
       await renderPage()
       for (let times = 0; times < 3; times++) {
@@ -585,6 +637,55 @@ describe('orders page', () => {
       expect(orderNumbers()).toEqual(['#9', '#7'])
     })
 
+    it('should show the open orders above the offer and the past ones below it', async () => {
+      grantPermissions('ordersList')
+      apiOwnOrders.mockResolvedValue([
+        createOrder(12, { status: OrderStatus.DONE }),
+        createOrder(11, { status: OrderStatus.READY }),
+        createOrder(10, { status: OrderStatus.CANCELED }),
+        createOrder(8),
+        createOrder(6, { status: OrderStatus.REJECTED }),
+      ])
+
+      await renderPage()
+
+      const open = screen.getByTestId('orders-own')
+      const past = screen.getByTestId('orders-past')
+      expect(past).toHaveTextContent('pages.orders.own.past')
+      const firstOffer = screen.getAllByTestId('order-offer-card')[0]
+      // the open orders come before the offer, the past ones after it
+      expect(
+        open.compareDocumentPosition(firstOffer) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy()
+      expect(
+        past.compareDocumentPosition(firstOffer) &
+          Node.DOCUMENT_POSITION_PRECEDING,
+      ).toBeTruthy()
+      expect(orderNumbers()).toEqual(['#11', '#8', '#12', '#10', '#6'])
+    })
+
+    it('should leave out the past section without a past order', async () => {
+      grantPermissions('ordersList')
+
+      await renderPage()
+
+      expect(screen.getByTestId('orders-own')).toBeInTheDocument()
+      expect(screen.queryByTestId('orders-past')).not.toBeInTheDocument()
+    })
+
+    it('should leave out the open section without an open order', async () => {
+      grantPermissions('ordersList')
+      apiOwnOrders.mockResolvedValue([
+        createOrder(12, { status: OrderStatus.DONE }),
+      ])
+
+      await renderPage()
+
+      expect(screen.queryByTestId('orders-own')).not.toBeInTheDocument()
+      expect(orderNumbers()).toEqual(['#12'])
+    })
+
     it('should keep the orders when loading them fails', async () => {
       grantPermissions('ordersList')
       await renderPage()
@@ -630,7 +731,7 @@ describe('orders page', () => {
       const dialog = await cancelOrder('#7')
 
       expect(dialog.getByTestId('dialog-confirm-text')).toHaveTextContent(
-        'pages.orders.own.confirmCancel',
+        'pages.orders.own.confirmCancel {"id":7}',
       )
       expect(apiCancel).not.toHaveBeenCalled()
     })
@@ -661,7 +762,10 @@ describe('orders page', () => {
       await renderPage()
       const dialog = await cancelOrder('#7')
 
-      await userEvent.click(dialog.getByRole('button', { name: 'form.cancel' }))
+      // "Keep order", so the way out doesn't read like the cancel itself
+      await userEvent.click(
+        dialog.getByRole('button', { name: 'pages.orders.own.keep' }),
+      )
 
       expect(apiCancel).not.toHaveBeenCalled()
     })

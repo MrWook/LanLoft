@@ -28,8 +28,16 @@ on the **Shopping list** with how many to buy.
 
 ## How attendees order
 
-On **Party → Order**, attendees **Add to cart**, pick a **Payment method**, add a **Note** if needed and **Place
-order**. Under **My orders** they follow it, and can **Cancel order** until the counter locks it.
+On **Party → Order**, attendees **Add to cart** and go to the **Checkout**. While the cart is out of view, e.g. on a
+phone further down the offer, a bar at the bottom shows how much is in it and leads back with **View cart**. The
+checkout lists what they order with the prices, and they pick a **Payment method**, add a **Note** if needed and
+**Place order**. When their balance doesn't cover the order, the checkout says how much is missing and picks a method
+paid at the counter instead. When an item sells out while they are at the checkout, it marks the line and holds the
+order back until they fix the cart.
+
+Their open orders show under **My open orders**, right below the cart, where they follow them and can **Cancel
+order** until the counter locks it. The handed out, rejected and canceled ones move to **Past orders** below the
+offer.
 
 Above the offer attendees filter by **Diet** and leave out what they avoid under **Without**, e.g. milk or alcohol.
 The filter only lives on the page and starts empty again on a reload.

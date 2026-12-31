@@ -111,9 +111,11 @@ export const cartRows = (
   })
 
 // In cents
-export const cartTotal = (rows: CartRow[]): number =>
+export const cartTotal = (rows: readonly CartRow[]): number =>
   rows.reduce((sum, row) => sum + row.price * row.quantity, 0)
 
 // What the order route takes: the server works out names and prices itself
-export const toRequestLines = (cart: CartLine[]): RequestedOrderLine[] =>
+export const toRequestLines = (
+  cart: readonly CartLine[],
+): RequestedOrderLine[] =>
   cart.map(({ kind, id, quantity }) => ({ kind, id, quantity }))

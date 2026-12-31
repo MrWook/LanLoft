@@ -86,6 +86,7 @@ class FoodRunRepository {
         status: foodRunsTable.status,
         deadline: foodRunsTable.deadline,
         hostDisplayName,
+        hostUserId: foodRunsTable.hostUserId,
       })
       .from(foodRunsTable)
       .leftJoin(usersTable, eq(usersTable.id, foodRunsTable.hostUserId))
@@ -123,18 +124,46 @@ class FoodRunRepository {
       .where(inArray(foodRunLinesTable.foodRunId, runIds))
       .groupBy(foodRunLinesTable.foodRunId)
       .execute()
+    // The viewer's own participation, so the list says whether their share is settled without opening each run
+    const ownParticipations = await this.db
+      .select({
+        foodRunId: foodRunParticipantsTable.foodRunId,
+        payment: foodRunParticipantsTable.payment,
+        chargedAmount: foodRunParticipantsTable.chargedAmount,
+        paidAt: foodRunParticipantsTable.paidAt,
+      })
+      .from(foodRunParticipantsTable)
+      .where(
+        and(
+          inArray(foodRunParticipantsTable.foodRunId, runIds),
+          eq(foodRunParticipantsTable.userId, userId),
+        ),
+      )
+      .execute()
     const countOf = new Map(
       participantCounts.map((row) => [row.foodRunId, row.participantCount]),
     )
     const sumsOf = new Map(sums.map((row) => [row.foodRunId, row]))
+    const ownOf = new Map(ownParticipations.map((row) => [row.foodRunId, row]))
 
-    return runs.map(({ deadline, ...run }) => ({
-      ...run,
-      deadline: deadline.toISOString(),
-      participantCount: countOf.get(run.id) ?? 0,
-      total: sumsOf.get(run.id)?.total ?? 0,
-      ownShare: sumsOf.get(run.id)?.ownShare ?? 0,
-    }))
+    return runs.map(({ deadline, hostUserId, ...run }) => {
+      const own = ownOf.get(run.id)
+      return {
+        ...run,
+        deadline: deadline.toISOString(),
+        participantCount: countOf.get(run.id) ?? 0,
+        total: sumsOf.get(run.id)?.total ?? 0,
+        ownShare: sumsOf.get(run.id)?.ownShare ?? 0,
+        isHost: hostUserId === userId,
+        ownPayment: own
+          ? {
+              payment: own.payment,
+              chargedAmount: own.chargedAmount ?? 0,
+              paidAt: own.paidAt?.toISOString() ?? null,
+            }
+          : null,
+      }
+    })
   }
 
   // The host and the title of the run, all a change of one dish needs to know before its transaction; null when there

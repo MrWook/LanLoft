@@ -22,6 +22,7 @@
       :btn-secondary-show="btnSecondaryShow"
       :btn-secondary-text="btnSecondaryText"
       :is-loading="isLoading"
+      :is-primary-disabled="isPrimaryDisabled"
       @primary="save"
       @secondary="close"
     >

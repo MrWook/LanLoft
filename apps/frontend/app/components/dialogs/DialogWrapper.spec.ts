@@ -175,6 +175,19 @@ describe('DialogWrapper', () => {
     expect(view.emitted('save')).toBeUndefined()
   })
 
+  it('should disable save without a spinner while the primary is disabled', async () => {
+    const view = renderComponent(DialogWrapper, {
+      props: { modelValue: true, isPrimaryDisabled: true },
+    })
+
+    const saveButton = await screen.findByRole('button', { name: 'form.save' })
+    expect(saveButton).toBeDisabled()
+    expect(saveButton).not.toHaveClass('v-btn--loading')
+    await userEvent.click(saveButton, { pointerEventsCheck: 0 })
+
+    expect(view.emitted('save')).toBeUndefined()
+  })
+
   it('should close on the secondary button', async () => {
     const view = renderComponent(DialogWrapper, {
       props: { modelValue: true },

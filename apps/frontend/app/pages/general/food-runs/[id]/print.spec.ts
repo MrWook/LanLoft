@@ -4,6 +4,7 @@ import type { Mock } from 'vitest'
 import { screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { flushPromises } from '@vue/test-utils'
+import { createMemoryHistory, createRouter } from 'vue-router'
 import type { GetFoodRunResponse } from '@repo/shared/src/api/general/foodRuns/getFoodRun.schema'
 import {
   FoodRunPayment,
@@ -52,6 +53,19 @@ const run: GetFoodRunResponse = {
   total: 950,
   restaurant: null,
 }
+
+// The back button is a router link, which has no href without a router.
+const renderWithRouter = () =>
+  renderComponent(PrintPage, {
+    global: {
+      plugins: [
+        createRouter({
+          history: createMemoryHistory(),
+          routes: [{ path: '/:path(.*)*', component: { render: () => null } }],
+        }),
+      ],
+    },
+  })
 
 describe('food run print page', () => {
   // The spy itself is asserted on, since window.print would be an unbound method in expect.
@@ -124,5 +138,29 @@ describe('food run print page', () => {
     expect(screen.getByTestId('food-run-print-title')).toHaveTextContent(
       'Pizza',
     )
+  })
+
+  it('leads back to the run, as the sheet has no layout', async () => {
+    renderWithRouter()
+    await flushPromises()
+
+    const back = screen.getByTestId('food-run-print-back')
+    expect(back).toHaveAttribute('href', '/general/food-runs/5')
+    expect(back).toHaveTextContent('pages.foodRuns.print.back')
+  })
+
+  it('leads back to the list when the run does not exist', async () => {
+    get.mockImplementation(
+      async (_id: number, onError: (code: unknown) => boolean) => {
+        onError('notFound')
+        return null
+      },
+    )
+    renderWithRouter()
+    await flushPromises()
+
+    const back = screen.getByTestId('food-run-print-back')
+    expect(back).toHaveAttribute('href', '/general/food-runs')
+    expect(back).toHaveTextContent('pages.foodRuns.detail.back')
   })
 })

@@ -1,5 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
-import { FoodRunStatus } from '@repo/shared/src/api/general/foodRuns/foodRunTypes'
+import {
+  FoodRunPayment,
+  FoodRunStatus,
+} from '@repo/shared/src/api/general/foodRuns/foodRunTypes'
 import FoodRunRepository from '../../../db/repository/FoodRuns'
 import {
   ATTENDEE,
@@ -17,6 +20,12 @@ const entry = {
   participantCount: 2,
   total: 2400,
   ownShare: 800,
+  isHost: false,
+  ownPayment: {
+    payment: FoodRunPayment.CASH,
+    chargedAmount: 0,
+    paidAt: '2026-11-24T19:00:00.000Z',
+  },
 }
 
 // The shared route harness mounts every route under the /tournaments prefix, so the URLs below start with it.

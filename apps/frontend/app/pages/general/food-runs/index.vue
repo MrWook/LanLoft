@@ -81,6 +81,17 @@
                     <dt>{{ $t('pages.foodRuns.ownShare') }}</dt>
                     <dd data-testid="food-run-own-share">
                       {{ $n(run.ownShare / 100, 'currency') }}
+                      <span
+                        v-if="ownPaymentState(run)"
+                        class="text-medium-emphasis"
+                        data-testid="food-run-own-payment"
+                      >
+                        ({{
+                          $t(
+                            `pages.foodRuns.ownPayment.${ownPaymentState(run)}`,
+                          )
+                        }})
+                      </span>
                     </dd>
                   </template>
                 </dl>
@@ -128,6 +139,7 @@ import DialogFoodRun from '~/components/dialogs/pages/DialogFoodRun.vue'
 import LayoutWidgetGrid from '~/components/layout/Widget/LayoutWidgetGrid.vue'
 import useFoodRuns from '~/composables/pages/general/useFoodRuns'
 import useLiveUpdates from '~/composables/utils/useLiveUpdates'
+import { foodRunPaymentState } from '~/utils/foodRunPaymentState'
 import foodRunStatusColors from '~/utils/foodRunStatusColors'
 import formatTimeLeft from '~/utils/formatTimeLeft'
 import pollInterval from '~/utils/pollInterval'
@@ -135,6 +147,7 @@ import {
   FoodRunStatus,
   isFoodRunAcceptingLines,
 } from '@repo/shared/src/api/general/foodRuns/foodRunTypes'
+import type { ListFoodRunsEntry } from '@repo/shared/src/api/general/foodRuns/listFoodRuns.schema'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 
 const $i18n = useI18n()
@@ -154,6 +167,16 @@ const isDialogOpen = ref(false)
 const now = useNow({
   scheduler: (callback) => useIntervalFn(callback, pollInterval),
 })
+
+// The list tells whether one's own share is settled, so nobody has to open every run to find a cash debt.
+const ownPaymentState = (run: Readonly<ListFoodRunsEntry>) =>
+  run.ownPayment
+    ? foodRunPaymentState({
+        status: run.status,
+        isHost: run.isHost,
+        ...run.ownPayment,
+      })
+    : null
 
 const FINISHED_STATUSES = new Set([
   FoodRunStatus.DELIVERED,

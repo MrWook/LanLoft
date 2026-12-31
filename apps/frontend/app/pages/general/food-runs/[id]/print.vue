@@ -2,6 +2,20 @@
   <!-- light on paper whatever theme the viewer picked -->
   <VApp theme="light">
     <main class="food-run-print">
+      <!-- The sheet has no layout, so it brings its own way back to the run, the list for an unknown one. -->
+      <VBtn
+        :to="run ? `/general/food-runs/${run.id}` : '/general/food-runs'"
+        :prepend-icon="mdiArrowLeft"
+        variant="text"
+        class="food-run-print__screen-only mb-2"
+        data-testid="food-run-print-back"
+      >
+        {{
+          run
+            ? $t('pages.foodRuns.print.back')
+            : $t('pages.foodRuns.detail.back')
+        }}
+      </VBtn>
       <template v-if="run">
         <div class="food-run-print__head">
           <h1
@@ -13,7 +27,7 @@
           <VBtn
             :prepend-icon="mdiPrinter"
             color="primary"
-            class="food-run-print__button"
+            class="food-run-print__screen-only"
             data-testid="food-run-print-button"
             @click="print"
           >
@@ -45,7 +59,7 @@
 </template>
 
 <script lang="ts" setup>
-import { mdiPrinter } from '@mdi/js'
+import { mdiArrowLeft, mdiPrinter } from '@mdi/js'
 import LoadFailed from '~/components/common/LoadFailed.vue'
 import FoodRunSummary from '~/components/pages/general/FoodRunSummary.vue'
 import useFoodRuns from '~/composables/pages/general/useFoodRuns'
@@ -124,7 +138,7 @@ const print = () => {
 }
 
 @media print {
-  .food-run-print__button {
+  .food-run-print__screen-only {
     display: none;
   }
 

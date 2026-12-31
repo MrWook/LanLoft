@@ -1416,27 +1416,31 @@
       "cart": {
         "title": "Cart",
         "total": "Total",
-        "checkout": "Order",
+        "checkout": "Checkout",
         "unavailable": "No longer available",
         "stock": "Not that many left",
         "less": "{name}: one fewer",
         "more": "{name}: one more"
       },
       "checkout": {
-        "title": "Send order",
+        "title": "Your order",
         "paymentMethod": "Payment method",
         "note": "Note",
         "noteHint": "e.g. no onions",
         "noPaymentMethod": "No payment method is available right now.",
-        "place": "Place order"
+        "place": "Place order",
+        "lines": "What you order",
+        "problem": "A line of the cart changed meanwhile. Close the dialog and fix the marked line in the cart."
       },
       "own": {
-        "title": "My orders",
+        "title": "My open orders",
         "paid": "Paid",
         "unpaid": "Unpaid",
         "locked": "Being prepared, can't be canceled anymore",
         "cancel": "Cancel order",
-        "confirmCancel": "Cancel the order?"
+        "confirmCancel": "Cancel order #{id}?",
+        "past": "Past orders",
+        "keep": "Keep order"
       },
       "status": {
         "ordered": "Ordered",
@@ -1450,7 +1454,7 @@
         "title": "Balance",
         "card": "Card linked",
         "noCard": "No card linked",
-        "notEnough": "Your balance isn't enough.",
+        "notEnough": "Your balance is {missing} short.",
         "kinds": {
           "topUp": "Topped up",
           "payout": "Paid out",
@@ -1468,6 +1472,10 @@
         "cancel": {
           "success": "Order canceled."
         }
+      },
+      "cartBar": {
+        "summary": "{count} in the cart",
+        "show": "View cart"
       }
     },
     "checkIn": {
@@ -2060,7 +2068,8 @@
         "cancelWarning": "The run is canceled for everyone. Shares charged from a balance are refunded, cash paid to the host has to be handed back by hand.",
         "print": "Print",
         "notFound": "This food run does not exist.",
-        "sendWarning": "The run closes for changes, and every share paid from a balance is charged now."
+        "sendWarning": "The run closes for changes, and every share paid from a balance is charged now.",
+        "more": "More actions"
       },
       "join": {
         "title": "Your order",
@@ -2079,10 +2088,11 @@
         "addDish": "Add a dish",
         "editDish": "Change {name}",
         "removeDish": "Remove the dish",
-        "removeDishWarning": "The dish is removed from the menu.",
+        "removeDishWarning": "“{name}” is removed from the menu.",
         "total": "Your share",
         "save": "Save my order",
-        "removeDishNamed": "Remove {name}"
+        "removeDishNamed": "Remove {name}",
+        "leaveConfirm": "Your dishes aren't saved yet. Leave the page anyway?"
       },
       "summary": {
         "itemTotals": "To order",
@@ -2102,7 +2112,8 @@
         "markUnpaid": "Mark unpaid"
       },
       "print": {
-        "print": "Print"
+        "print": "Print",
+        "back": "Back to the food run"
       },
       "messages": {
         "create": {
@@ -2129,6 +2140,15 @@
         "menuRemove": {
           "success": "The dish is removed."
         }
+      },
+      "ownPayment": {
+        "host": "You host it",
+        "charged": "Charged from your balance",
+        "refunded": "Refunded to your balance",
+        "balance": "Charged from your balance when ordered",
+        "cashPaid": "Paid in cash",
+        "cashOpen": "Still to pay in cash",
+        "cashHandBack": "Paid in cash, to be handed back"
       }
     },
     "auditLog": {

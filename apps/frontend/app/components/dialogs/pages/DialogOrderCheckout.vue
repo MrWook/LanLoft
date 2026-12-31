@@ -3,11 +3,54 @@
     v-model="isDialogOpen"
     :title="$t('pages.orders.checkout.title')"
     :btn-primary-text="$t('pages.orders.checkout.place')"
-    :is-loading="isPlacing || !paymentMethods.length || isBalanceShort"
+    :is-loading="isPlacing"
+    :is-primary-disabled="
+      !paymentMethods.length || isBalanceShort || hasProblem
+    "
     @save="onSave"
   >
     <template #default>
       <VRow>
+        <VCol cols="12">
+          <ul
+            class="order-checkout__lines"
+            :aria-label="$t('pages.orders.checkout.lines')"
+          >
+            <li
+              v-for="row in rows"
+              :key="`${row.kind}-${row.id}`"
+              class="order-checkout__line"
+              data-testid="order-checkout-line"
+            >
+              <span>
+                <span data-testid="order-checkout-line-name">
+                  {{ row.quantity }}× {{ row.name }}
+                </span>
+                <span
+                  v-if="row.problem"
+                  class="d-block text-error text-body-2"
+                  data-testid="order-checkout-line-problem"
+                >
+                  {{ $t(`pages.orders.cart.${row.problem}`) }}
+                </span>
+              </span>
+              <span data-testid="order-checkout-line-price">
+                {{ $n((row.price * row.quantity) / 100, 'currency') }}
+              </span>
+            </li>
+          </ul>
+          <!-- The offer follows the live updates, so a line that sells out while the dialog is open shows here. -->
+          <VAlert
+            v-if="hasProblem"
+            type="error"
+            variant="tonal"
+            density="compact"
+            class="mt-2"
+            data-testid="order-checkout-problem"
+          >
+            {{ $t('pages.orders.checkout.problem') }}
+          </VAlert>
+        </VCol>
         <VCol cols="12">
           <VRadioGroup
             v-if="paymentMethods.length"
@@ -45,7 +88,11 @@
             class="mt-2"
             data-testid="order-checkout-not-enough"
           >
-            {{ $t('pages.orders.balance.notEnough') }}
+            {{
+              $t('pages.orders.balance.notEnough', {
+                missing: $n(missingAmount / 100, 'currency'),
+              })
+            }}
           </VAlert>
         </VCol>
         <VCol cols="12">
@@ -84,8 +131,8 @@ import {
 interface Props {
   modelValue: boolean
   // the cart, with the prices of the offer as it is now
-  rows: CartRow[]
-  paymentMethods: OfferPaymentMethod[]
+  rows: readonly CartRow[]
+  paymentMethods: readonly OfferPaymentMethod[]
   // the attendee's balance in cents, null while it is not known
   balance: number | null
 }
@@ -128,6 +175,34 @@ const isBalanceShort = computed(
     props.balance < cartTotal(props.rows),
 )
 
+// What the balance lacks for the order, shown so the attendee knows how much to top up
+const missingAmount = computed(() =>
+  props.balance === null
+    ? 0
+    : Math.max(cartTotal(props.rows) - props.balance, 0),
+)
+
+// The balance being short is known when the dialog opens, so a manual method is picked from the start instead of a
+// balance method that can't place the order. A method the attendee picks afterwards stays.
+watch(
+  () => props.modelValue,
+  (isOpen) => {
+    if (!isOpen || !isBalanceShort.value) {
+      return
+    }
+    const manual = props.paymentMethods.find(
+      ({ kind }) => kind === PaymentMethodKind.MANUAL,
+    )
+    if (manual) {
+      paymentMethodId.value = manual.id
+    }
+  },
+  { immediate: true },
+)
+
+// A line that sold out or was switched off while the dialog is open would be refused, so it can't be placed
+const hasProblem = computed(() => props.rows.some(({ problem }) => problem))
+
 // The button is disabled while the request is on its way, so a second click can't send the order twice
 const isPlacing = ref(false)
 const onSave = async () => {
@@ -135,7 +210,8 @@ const onSave = async () => {
   if (
     paymentMethodId.value === null ||
     !props.rows.length ||
-    isBalanceShort.value
+    isBalanceShort.value ||
+    hasProblem.value
   ) {
     return
   }
@@ -159,3 +235,17 @@ const onSave = async () => {
   }
 }
 </script>
+
+<style lang="scss" scoped>
+.order-checkout__lines {
+  list-style: none;
+  padding: 0;
+}
+
+.order-checkout__line {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 4px 0;
+}
+</style>

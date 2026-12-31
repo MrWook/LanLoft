@@ -14,64 +14,42 @@
           />
         </template>
         <template v-if="run" #actions>
-          <template v-if="run.canManage">
-            <VBtn
-              v-if="run.status === FoodRunStatus.OPEN"
-              :prepend-icon="mdiPencil"
-              data-testid="food-run-edit"
-              @click="isEditOpen = true"
-            >
-              {{ $t('pages.foodRuns.detail.edit') }}
-            </VBtn>
-            <template v-if="$restaurants.isAllowedToSave.value">
+          <!-- On a phone the host's actions share one menu, so the header does not take up the screen. -->
+          <VMenu v-if="manageActions.length > 0 && xs">
+            <template #activator="{ props: activator }">
               <VBtn
-                v-if="run.restaurant"
-                :prepend-icon="mdiContentSave"
-                :disabled="run.menu.length === 0"
-                data-testid="food-run-restaurant-save-back"
-                @click="isSaveBackOpen = true"
-              >
-                {{ $t('pages.restaurants.saveBack') }}
-              </VBtn>
-              <VBtn
-                v-else
-                :prepend-icon="mdiContentSave"
-                :disabled="run.menu.length === 0"
-                data-testid="food-run-restaurant-save"
-                @click="isSaveOpen = true"
-              >
-                {{ $t('pages.restaurants.save') }}
-              </VBtn>
+                v-bind="activator"
+                :icon="mdiDotsVertical"
+                :aria-label="$t('pages.foodRuns.detail.more')"
+                :loading="isStatusChanging"
+                data-testid="food-run-actions"
+              />
             </template>
+            <VList density="compact">
+              <VListItem
+                v-for="action in manageActions"
+                :key="action.testId"
+                :prepend-icon="action.icon"
+                :title="action.title"
+                :base-color="action.color"
+                :disabled="action.isDisabled"
+                :data-testid="action.testId"
+                @click="action.run"
+              />
+            </VList>
+          </VMenu>
+          <template v-else>
             <VBtn
-              v-if="canChangeTo(FoodRunStatus.ORDERED)"
-              :prepend-icon="mdiSend"
-              :loading="isStatusChanging"
-              :disabled="isStatusChanging"
-              data-testid="food-run-send"
-              @click="isSendOpen = true"
+              v-for="action in manageActions"
+              :key="action.testId"
+              :prepend-icon="action.icon"
+              :color="action.color"
+              :loading="action.isLoading"
+              :disabled="action.isDisabled"
+              :data-testid="action.testId"
+              @click="action.run"
             >
-              {{ $t('pages.foodRuns.detail.send') }}
-            </VBtn>
-            <VBtn
-              v-if="canChangeTo(FoodRunStatus.DELIVERED)"
-              :prepend-icon="mdiCheck"
-              :loading="isStatusChanging"
-              :disabled="isStatusChanging"
-              data-testid="food-run-deliver"
-              @click="changeStatus(FoodRunStatus.DELIVERED)"
-            >
-              {{ $t('pages.foodRuns.detail.deliver') }}
-            </VBtn>
-            <VBtn
-              v-if="canChangeTo(FoodRunStatus.CANCELED)"
-              :prepend-icon="mdiClose"
-              color="error"
-              :disabled="isStatusChanging"
-              data-testid="food-run-cancel"
-              @click="isCancelOpen = true"
-            >
-              {{ $t('pages.foodRuns.detail.cancel') }}
+              {{ action.title }}
             </VBtn>
           </template>
           <VBtn
@@ -195,6 +173,7 @@
                       @click="openMenuItemDialog(item)"
                     />
                     <VBtn
+                      v-if="!isOrdered(item)"
                       :icon="mdiDelete"
                       size="small"
                       variant="text"
@@ -337,9 +316,12 @@
         <DialogConfirm
           v-model="isRemoveOpen"
           :data="removedItem?.id"
-          :item-name="removedItem?.name"
           :title="$t('pages.foodRuns.join.removeDish')"
-          :text="$t('pages.foodRuns.join.removeDishWarning')"
+          :text="
+            $t('pages.foodRuns.join.removeDishWarning', {
+              name: shortName(removedItem?.name ?? ''),
+            })
+          "
           @confirm="removeMenuItem"
         />
       </template>
@@ -404,12 +386,14 @@ import {
   mdiClose,
   mdiContentSave,
   mdiDelete,
+  mdiDotsVertical,
   mdiMinus,
   mdiPencil,
   mdiPlus,
   mdiPrinter,
   mdiSend,
 } from '@mdi/js'
+import { useDisplay } from 'vuetify'
 import LoadFailed from '~/components/common/LoadFailed.vue'
 import DialogConfirm from '~/components/dialogs/DialogConfirm.vue'
 import DialogFoodRunMenuItem from '~/components/dialogs/pages/DialogFoodRunMenuItem.vue'
@@ -427,6 +411,7 @@ import useNewestRequest from '~/composables/utils/useNewestRequest'
 import foodRunStatusColors from '~/utils/foodRunStatusColors'
 import formatTimeLeft from '~/utils/formatTimeLeft'
 import pollInterval from '~/utils/pollInterval'
+import shortName from '~/utils/shortName'
 import type {
   FoodRunPerson,
   GetFoodRunResponse,
@@ -459,6 +444,7 @@ const $foodRuns = useFoodRuns()
 const $orders = useOrders()
 const $restaurants = useRestaurants()
 const { user } = useUser()
+const { xs } = useDisplay()
 
 const run = ref<GetFoodRunResponse | null>(null)
 // Tells a run that does not exist from one that is still loading and from a load that failed, which only a retry helps.
@@ -687,6 +673,12 @@ const markPaid = async (person: FoodRunPerson, paid: boolean) => {
 
 type MenuItem = GetFoodRunResponse['menu'][number]
 
+// The server refuses to remove a dish someone ordered, so the page does not offer it.
+const isOrdered = (item: MenuItem) =>
+  run.value?.people.some((person) =>
+    person.lines.some((line) => line.menuItemId === item.id),
+  ) ?? false
+
 // A manager changes every dish while the run is open, an adder only their own while it takes lines.
 const canChangeItem = (item: MenuItem) => {
   if (!run.value) {
@@ -751,6 +743,110 @@ const isCancelOpen = ref(false)
 const isSendOpen = ref(false)
 const isSaveOpen = ref(false)
 const isSaveBackOpen = ref(false)
+
+interface ManageAction {
+  testId: string
+  icon: string
+  title: string
+  color?: string
+  isLoading?: boolean
+  isDisabled?: boolean
+  run: () => void
+}
+
+// The header shows these as buttons and, on a phone, in one menu, so both list the same actions.
+const manageActions = computed((): ManageAction[] => {
+  if (!run.value?.canManage) {
+    return []
+  }
+  const actions: ManageAction[] = []
+  if (run.value.status === FoodRunStatus.OPEN) {
+    actions.push({
+      testId: 'food-run-edit',
+      icon: mdiPencil,
+      title: $i18n.t('pages.foodRuns.detail.edit'),
+      run: () => {
+        isEditOpen.value = true
+      },
+    })
+  }
+  if ($restaurants.isAllowedToSave.value) {
+    const isMenuEmpty = run.value.menu.length === 0
+    actions.push(
+      run.value.restaurant
+        ? {
+            testId: 'food-run-restaurant-save-back',
+            icon: mdiContentSave,
+            title: $i18n.t('pages.restaurants.saveBack'),
+            isDisabled: isMenuEmpty,
+            run: () => {
+              isSaveBackOpen.value = true
+            },
+          }
+        : {
+            testId: 'food-run-restaurant-save',
+            icon: mdiContentSave,
+            title: $i18n.t('pages.restaurants.save'),
+            isDisabled: isMenuEmpty,
+            run: () => {
+              isSaveOpen.value = true
+            },
+          },
+    )
+  }
+  if (canChangeTo(FoodRunStatus.ORDERED)) {
+    actions.push({
+      testId: 'food-run-send',
+      icon: mdiSend,
+      title: $i18n.t('pages.foodRuns.detail.send'),
+      isLoading: isStatusChanging.value,
+      isDisabled: isStatusChanging.value,
+      run: () => {
+        isSendOpen.value = true
+      },
+    })
+  }
+  if (canChangeTo(FoodRunStatus.DELIVERED)) {
+    actions.push({
+      testId: 'food-run-deliver',
+      icon: mdiCheck,
+      title: $i18n.t('pages.foodRuns.detail.deliver'),
+      isLoading: isStatusChanging.value,
+      isDisabled: isStatusChanging.value,
+      run: () => {
+        void changeStatus(FoodRunStatus.DELIVERED)
+      },
+    })
+  }
+  if (canChangeTo(FoodRunStatus.CANCELED)) {
+    actions.push({
+      testId: 'food-run-cancel',
+      icon: mdiClose,
+      title: $i18n.t('pages.foodRuns.detail.cancel'),
+      color: 'error',
+      isDisabled: isStatusChanging.value,
+      run: () => {
+        isCancelOpen.value = true
+      },
+    })
+  }
+  return actions
+})
+
+// Choosing dishes and saving are two steps, so leaving in between would drop the choice without a word.
+const hasUnsavedLines = computed(
+  () => isJoinShown.value && isAccepting.value && isDirty.value,
+)
+onBeforeRouteLeave(
+  () =>
+    !hasUnsavedLines.value ||
+    window.confirm($i18n.t('pages.foodRuns.join.leaveConfirm')),
+)
+useEventListener('beforeunload', (event: BeforeUnloadEvent) => {
+  if (hasUnsavedLines.value) {
+    event.preventDefault()
+  }
+})
 </script>
 
 <style lang="scss" scoped>

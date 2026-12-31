@@ -50,10 +50,18 @@ const renderDialog = async (
     modelValue?: boolean
     paymentMethods?: OfferPaymentMethod[]
     balance?: number | null
+    rows?: CartRow[]
   } = {},
 ) => {
   const view = renderComponent(DialogOrderCheckout, {
     props: { modelValue: true, rows, paymentMethods, balance: null, ...props },
+    global: {
+      mocks: {
+        // the parameters show, so the missing amount can be checked
+        $t: (key: string, params?: Record<string, unknown>) =>
+          params ? `${key} ${JSON.stringify(params)}` : key,
+      },
+    },
   })
   await flushPromises()
   return view
@@ -77,6 +85,61 @@ describe('DialogOrderCheckout', () => {
 
     expect(screen.getByText(`${dialog}.title`)).toBeInTheDocument()
     expect(screen.getByText(`${dialog}.noteHint`)).toBeInTheDocument()
+  })
+
+  it('should list the lines of the cart with their prices', async () => {
+    await renderDialog()
+
+    expect(
+      screen
+        .getAllByTestId('order-checkout-line-name')
+        .map((name) => name.textContent.trim()),
+    ).toEqual(['2× Cola', '1× Menü'])
+    expect(
+      screen
+        .getAllByTestId('order-checkout-line-price')
+        .map((price) => price.textContent.trim()),
+    ).toEqual(['currency 5', 'currency 5'])
+    expect(
+      screen.queryByTestId('order-checkout-line-problem'),
+    ).not.toBeInTheDocument()
+  })
+
+  describe('a line that changed meanwhile', () => {
+    const soldOut: CartRow[] = [
+      rows[0],
+      { ...rows[1], available: 0, problem: 'stock' },
+    ]
+
+    it('should mark the line and not let the order be sent', async () => {
+      const view = await renderDialog({ rows: soldOut })
+
+      expect(
+        screen.getByTestId('order-checkout-line-problem'),
+      ).toHaveTextContent('pages.orders.cart.stock')
+      expect(screen.getByTestId('order-checkout-problem')).toHaveTextContent(
+        `${dialog}.problem`,
+      )
+      expect(getPlaceButton()).toBeDisabled()
+      // disabled, not busy: nothing is on its way
+      expect(getPlaceButton()).not.toHaveClass('v-btn--loading')
+
+      await place()
+
+      expect(apiPlace).not.toHaveBeenCalled()
+      expect(view.emitted('placed')).toBeUndefined()
+    })
+
+    // the offer follows the live updates while the dialog is open
+    it('should stop the order when a line sells out while the dialog is open', async () => {
+      const view = await renderDialog()
+      expect(getPlaceButton()).toBeEnabled()
+
+      await view.rerender({ rows: soldOut })
+
+      expect(screen.getByTestId('order-checkout-problem')).toBeVisible()
+      expect(getPlaceButton()).toBeDisabled()
+    })
   })
 
   it('should show the total', async () => {
@@ -202,8 +265,9 @@ describe('DialogOrderCheckout', () => {
       })
       await payFromBalance()
 
+      // 10 € in the cart against 5 € on the balance
       expect(screen.getByTestId('order-checkout-not-enough')).toHaveTextContent(
-        'pages.orders.balance.notEnough',
+        'pages.orders.balance.notEnough {"missing":"currency 5"}',
       )
       expect(getPlaceButton()).toBeDisabled()
 
@@ -211,6 +275,45 @@ describe('DialogOrderCheckout', () => {
 
       expect(apiPlace).not.toHaveBeenCalled()
       expect(view.emitted('placed')).toBeUndefined()
+    })
+
+    describe('when the dialog opens', () => {
+      const balanceFirst: OfferPaymentMethod[] = [
+        { id: 9, name: 'Guthaben', kind: PaymentMethodKind.BALANCE },
+        { id: 2, name: 'Bar', kind: PaymentMethodKind.MANUAL },
+      ]
+
+      it('should pick a manual method when the balance is short', async () => {
+        await renderDialog({ paymentMethods: balanceFirst, balance: 500 })
+
+        expect(screen.getByRole('radio', { name: 'Bar' })).toBeChecked()
+        expect(getPlaceButton()).toBeEnabled()
+      })
+
+      it('should keep the balance method when the balance covers the order', async () => {
+        await renderDialog({ paymentMethods: balanceFirst, balance: 1500 })
+
+        expect(screen.getByRole('radio', { name: 'Guthaben' })).toBeChecked()
+      })
+
+      it('should pick a manual method each time it opens with too little', async () => {
+        const view = await renderDialog({
+          paymentMethods: balanceFirst,
+          balance: 1500,
+          modelValue: false,
+        })
+
+        await view.rerender({ balance: 500, modelValue: true })
+
+        expect(screen.getByRole('radio', { name: 'Bar' })).toBeChecked()
+      })
+
+      it('should keep the balance method when there is no manual one', async () => {
+        await renderDialog({ paymentMethods: [balanceFirst[0]], balance: 500 })
+
+        expect(screen.getByRole('radio', { name: 'Guthaben' })).toBeChecked()
+        expect(screen.getByTestId('order-checkout-not-enough')).toBeVisible()
+      })
     })
 
     it('should let a balance of exactly the total pay', async () => {

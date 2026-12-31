@@ -1167,10 +1167,45 @@ describe('FoodRunRepository', () => {
     }
     expect(
       (await repository.list(a.id)).filter((run) => run.id === id),
-    ).toEqual([{ ...entry, ownShare: 2200 }])
+    ).toEqual([
+      {
+        ...entry,
+        ownShare: 2200,
+        isHost: false,
+        ownPayment: {
+          payment: FoodRunPayment.BALANCE,
+          chargedAmount: 0,
+          paidAt: null,
+        },
+      },
+    ])
     expect(
       (await repository.list(stranger.id)).filter((run) => run.id === id),
-    ).toEqual([{ ...entry, ownShare: 0 }])
+    ).toEqual([{ ...entry, ownShare: 0, isHost: false, ownPayment: null }])
+    expect(
+      (await repository.list(host.id)).find((run) => run.id === id),
+    ).toMatchObject({ isHost: true })
+  })
+
+  it('lists the own share as charged after the send and a cash share as paid once marked', async () => {
+    const { id, host, a, c } = await seedSentScenario()
+    await repository.send(id, host.id, SENT_AT)
+    await markPaid(id, c.id, true)
+
+    expect(
+      (await repository.list(a.id)).find((run) => run.id === id)?.ownPayment,
+    ).toEqual({
+      payment: FoodRunPayment.BALANCE,
+      chargedAmount: 2200,
+      paidAt: null,
+    })
+    expect(
+      (await repository.list(c.id)).find((run) => run.id === id)?.ownPayment,
+    ).toEqual({
+      payment: FoodRunPayment.CASH,
+      chargedAmount: 0,
+      paidAt: LATER.toISOString(),
+    })
   })
 
   it('lists a run nobody joined yet with nothing counted', async () => {
@@ -1179,7 +1214,13 @@ describe('FoodRunRepository', () => {
 
     expect(
       (await repository.list(host.id)).find((run) => run.id === id),
-    ).toMatchObject({ participantCount: 0, total: 0, ownShare: 0 })
+    ).toMatchObject({
+      participantCount: 0,
+      total: 0,
+      ownShare: 0,
+      isHost: true,
+      ownPayment: null,
+    })
   })
 
   describe('menu items', () => {

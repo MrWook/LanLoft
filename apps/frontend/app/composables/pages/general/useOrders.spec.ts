@@ -123,7 +123,10 @@ describe('the order texts', () => {
     'title': ['Guthaben', 'Balance'],
     'card': ['Karte verknüpft', 'Card linked'],
     'noCard': ['Keine Karte verknüpft', 'No card linked'],
-    'notEnough': ['Dein Guthaben reicht nicht.', "Your balance isn't enough."],
+    'notEnough': [
+      'Deinem Guthaben fehlen {missing}.',
+      'Your balance is {missing} short.',
+    ],
     'kinds.topUp': ['Aufgeladen', 'Topped up'],
     'kinds.payout': ['Ausgezahlt', 'Paid out'],
     'kinds.payment': ['Bezahlt', 'Paid'],

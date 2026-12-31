@@ -4,6 +4,7 @@
     :title="title ?? $t('dialog.confirm.header')"
     :btn-primary-text="confirmText ?? $t('form.delete')"
     :btn-primary-color="confirmColor"
+    :btn-secondary-text="cancelText"
     :max-width="560"
     @save="onSave"
   >
@@ -36,6 +37,8 @@ interface Props {
   title?: string
   text?: string
   confirmText?: string
+  // Names the way out when "Cancel" would read like the action itself, e.g. when an order is canceled
+  cancelText?: string
   confirmColor?: string
 }
 
@@ -44,6 +47,7 @@ const props = withDefaults(defineProps<Props>(), {
   title: undefined,
   text: undefined,
   confirmText: undefined,
+  cancelText: undefined,
   confirmColor: 'error',
 })
 const $emit = defineEmits(['update:modelValue', 'confirm'])
