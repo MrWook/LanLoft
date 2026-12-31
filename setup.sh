@@ -1,14 +1,15 @@
 #!/bin/sh
-# Prepares a LanLoft party on Linux or macOS: fetches docker-compose.yml and .env.example into the current folder when
-# they are missing, and writes a .env with fresh secrets. Running it again keeps every value that is already set, so
+# Prepares a LanLoft party on Linux or macOS: fetches docker-compose.yml and .env.example of the newest release into the
+# current folder when they are missing, and writes a .env with fresh secrets. Running it again keeps every value that is already set, so
 # it never changes the passwords MariaDB was created with.
 #   sh setup.sh                    prepares the .env
-#   sh setup.sh update [version]   backs up, then switches to the newest release or the given version
+#   sh setup.sh update [version]   backs up, then switches to the newest release or the given version, with its
+#                                  docker-compose.yml
 #   sh setup.sh backup             writes lanloft-backup-<date>.tar.gz of the database and the uploads
 #   sh setup.sh restore <file>     replaces the database and the uploads with the ones of a backup
 set -eu
 
-REPOSITORY_URL=https://raw.githubusercontent.com/MrWook/LanLoft/main
+REPOSITORY_URL=https://raw.githubusercontent.com/MrWook/LanLoft
 RELEASES_URL=https://api.github.com/repos/MrWook/LanLoft/releases/latest
 
 usage() {
@@ -25,10 +26,15 @@ setup() {
     echo "Warning: Docker Compose $compose_version is too old, LanLoft needs 2.23.1 or newer. Update Docker first."
   fi
 
+  # the files come from the tag of the newest release, as main may already expect more than the images of that release
+  # bring; without a release (no internet, or none yet) they come from main
+  release=$(curl -fsSL "$RELEASES_URL" 2>/dev/null | sed -n 's/.*"tag_name": *"v\{0,1\}\([^"]*\)".*/\1/p' | head -n1 || true)
   for file in docker-compose.yml .env.example; do
     if [ ! -f "$file" ]; then
       echo "Downloading $file"
-      curl -fsSL "$REPOSITORY_URL/$file" -o "$file"
+      if [ -z "$release" ] || ! curl -fsSL "$REPOSITORY_URL/v$release/$file" -o "$file"; then
+        curl -fsSL "$REPOSITORY_URL/main/$file" -o "$file"
+      fi
     fi
   done
 
@@ -36,7 +42,6 @@ setup() {
     cp .env.example .env
     # a fresh .env runs the newest release instead of latest, so a pull right before the party brings no surprise; an
     # update then switches it with `setup.sh update`
-    release=$(curl -fsSL "$RELEASES_URL" 2>/dev/null | sed -n 's/.*"tag_name": *"v\{0,1\}\([^"]*\)".*/\1/p' | head -n1 || true)
     if [ -n "$release" ]; then
       sed "s/^LANLOFT_VERSION=latest\$/LANLOFT_VERSION=$release/" .env > .env.tmp
       mv .env.tmp .env
@@ -154,9 +159,22 @@ restore() {
   # the backend stops for the restore, so no request writes into the tables the import drops and no session of before
   # outlives it, and the restore runs in a container of its own, so it also works while a backend that stopped on a
   # half-restored database keeps restarting
+  restorer=
+  is_data_at_risk=0
+  # a failure before the CLI starts (a full disk, a path Docker cannot read) replaced nothing, so the trap starts the
+  # backend again; once the CLI runs it decides, see below
+  restore_cleanup() {
+    if [ -n "$restorer" ]; then
+      docker rm -f "$restorer" > /dev/null 2>&1 || true
+    fi
+    if [ "$is_data_at_risk" -eq 0 ]; then
+      echo "The restore could not start. Nothing was replaced, starting LanLoft again."
+      docker compose up -d --wait || echo "LanLoft did not start, try: docker compose up -d --wait"
+    fi
+  }
+  trap restore_cleanup EXIT
   docker compose stop backend
   restorer=$(docker compose run -d backend sleep infinity)
-  trap 'docker rm -f "$restorer" > /dev/null 2>&1 || true' EXIT
   # docker cp reads a relative path with a colon as container:path
   case $file in
     /*) source_file=$file ;;
@@ -168,6 +186,7 @@ restore() {
   # the CLI names the reason when it refuses the backup, nothing was replaced then. Exit code 3 means it stopped after
   # it dropped the tables, which only a new restore of the same file repairs
   restore_exit_code=0
+  is_data_at_risk=1
   docker exec "$restorer" node -r esbuild-register src/cli/restoreBackup.ts /tmp/lanloft-restore.tar.gz || restore_exit_code=$?
   docker rm -f "$restorer" > /dev/null
   trap - EXIT
@@ -212,7 +231,21 @@ update() {
     echo "Warning: the backend is not running, so there is no backup of the data before the update."
     confirm "Update without a backup?"
   fi
+  # the compose file of the release, as a new version may need services, volumes or settings of it; latest has no tag,
+  # so it takes main's. Fetched before anything changes, so a refusal leaves LanLoft as it is
+  if [ "$version" = latest ]; then
+    compose_ref=main
+  else
+    compose_ref="v$version"
+  fi
+  if ! curl -fsSL "$REPOSITORY_URL/$compose_ref/docker-compose.yml" -o docker-compose.yml.new; then
+    rm -f docker-compose.yml.new
+    echo "The docker-compose.yml of $version could not be downloaded. Check the version and the internet connection."
+    exit 1
+  fi
   cp -p .env .env.before-update
+  cp -p docker-compose.yml docker-compose.yml.before-update
+  mv docker-compose.yml.new docker-compose.yml
   if grep -q '^LANLOFT_VERSION=' .env; then
     sed "s/^LANLOFT_VERSION=.*\$/LANLOFT_VERSION=$version/" .env > .env.tmp
     mv .env.tmp .env
@@ -220,13 +253,14 @@ update() {
     echo "LANLOFT_VERSION=$version" >> .env
   fi
   chmod 600 .env
-  # a failed pull leaves the running images as they were, so the .env goes back to their version
+  # a failed pull leaves the running images as they were, so the .env and the compose file go back to their version
   if ! docker compose pull; then
     mv .env.before-update .env
+    mv docker-compose.yml.before-update docker-compose.yml
     echo "The images of $version could not be downloaded. LanLoft stays on the version it runs."
     exit 1
   fi
-  rm -f .env.before-update
+  rm -f .env.before-update docker-compose.yml.before-update
   docker compose up -d --wait
   echo "LanLoft now runs version $(docker compose exec -T backend printenv APP_VERSION)"
 }

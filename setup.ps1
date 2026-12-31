@@ -1,9 +1,10 @@
-# Prepares a LanLoft party on Windows: fetches docker-compose.yml and .env.example into the current folder when they
-# are missing, and writes a .env with fresh secrets. Running it again keeps every value that is already set, so it
+# Prepares a LanLoft party on Windows: fetches docker-compose.yml and .env.example of the newest release into the
+# current folder when they are missing, and writes a .env with fresh secrets. Running it again keeps every value that is already set, so it
 # never changes the passwords MariaDB was created with. Run it with
 #   powershell -ExecutionPolicy Bypass -File setup.ps1
 # The same file backs up and updates, as setup.sh does:
-#   setup.ps1 update [version]   backs up, then switches to the newest release or the given version
+#   setup.ps1 update [version]   backs up, then switches to the newest release or the given version, with its
+#                                docker-compose.yml
 #   setup.ps1 backup             writes lanloft-backup-<date>.tar.gz of the database and the uploads
 #   setup.ps1 restore <file>     replaces the database and the uploads with the ones of a backup
 param(
@@ -14,7 +15,7 @@ $ErrorActionPreference = 'Stop'
 # Windows PowerShell 5.1 may still offer only TLS 1.0, which GitHub refuses
 [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 
-$repositoryUrl = 'https://raw.githubusercontent.com/MrWook/LanLoft/main'
+$repositoryUrl = 'https://raw.githubusercontent.com/MrWook/LanLoft'
 $releasesUrl = 'https://api.github.com/repos/MrWook/LanLoft/releases/latest'
 
 function Show-Usage {
@@ -31,17 +32,30 @@ function Invoke-Setup {
     Write-Host "Warning: Docker Compose $composeVersion is too old, LanLoft needs 2.23.1 or newer. Update Docker Desktop first."
   }
 
+  # the files come from the tag of the newest release, as main may already expect more than the images of that release
+  # bring; without a release (no internet, or none yet) they come from main
+  $release = try { (Invoke-RestMethod -UseBasicParsing $releasesUrl).tag_name -replace '^v', '' } catch { '' }
   foreach ($file in 'docker-compose.yml', '.env.example') {
     if (-not (Test-Path $file)) {
       Write-Host "Downloading $file"
-      Invoke-WebRequest -UseBasicParsing "$repositoryUrl/$file" -OutFile $file
+      $fetched = $false
+      if ($release) {
+        try {
+          Invoke-WebRequest -UseBasicParsing "$repositoryUrl/v$release/$file" -OutFile $file
+          $fetched = $true
+        } catch {
+          $fetched = $false
+        }
+      }
+      if (-not $fetched) {
+        Invoke-WebRequest -UseBasicParsing "$repositoryUrl/main/$file" -OutFile $file
+      }
     }
   }
 
   if (-not (Test-Path .env)) {
     # a fresh .env runs the newest release instead of latest, so a pull right before the party brings no surprise; an
     # update then switches it with `setup.ps1 update`
-    $release = try { (Invoke-RestMethod -UseBasicParsing $releasesUrl).tag_name -replace '^v', '' } catch { '' }
     $lines = Get-Content .env.example | ForEach-Object {
       if ($release -and $_ -eq 'LANLOFT_VERSION=latest') { "LANLOFT_VERSION=$release" } else { $_ }
     }
@@ -160,18 +174,32 @@ function Invoke-Restore([string] $file) {
   # the backend stops for the restore, so no request writes into the tables the import drops and no session of before
   # outlives it, and the restore runs in a container of its own, so it also works while a backend that stopped on a
   # half-restored database keeps restarting
-  Invoke-Docker compose stop backend
-  $restorer = Invoke-Docker compose run -d backend sleep infinity
+  $restorer = ''
+  # a failure before the CLI starts (a full disk, a path Docker cannot read) replaced nothing, so the finally block
+  # starts the backend again; once the CLI runs it decides, see below
+  $isDataAtRisk = $false
   try {
+    Invoke-Docker compose stop backend
+    $restorer = Invoke-Docker compose run -d backend sleep infinity
     Invoke-Docker cp (Resolve-Path -LiteralPath $file).Path "${restorer}:/tmp/lanloft-restore.tar.gz"
     # docker cp leaves the copy to root, with the mode of the file
     Invoke-Docker exec -u root $restorer chmod 644 /tmp/lanloft-restore.tar.gz
     # the CLI names the reason when it refuses the backup, nothing was replaced then. Exit code 3 means it stopped after
     # it dropped the tables, which only a new restore of the same file repairs
+    $isDataAtRisk = $true
     docker exec $restorer node -r esbuild-register src/cli/restoreBackup.ts /tmp/lanloft-restore.tar.gz
     $restoreExitCode = $LASTEXITCODE
   } finally {
-    docker rm -f $restorer | Out-Null
+    if ($restorer) {
+      docker rm -f $restorer | Out-Null
+    }
+    if (-not $isDataAtRisk) {
+      Write-Host 'The restore could not start. Nothing was replaced, starting LanLoft again.'
+      docker compose up -d --wait
+      if ($LASTEXITCODE -ne 0) {
+        Write-Host 'LanLoft did not start, try: docker compose up -d --wait'
+      }
+    }
   }
   if ($restoreExitCode -eq 3) {
     # the backend stays stopped, it would only start on the half-restored database
@@ -212,7 +240,19 @@ function Invoke-Update([string] $version) {
     Write-Host 'Warning: the backend is not running, so there is no backup of the data before the update.'
     Confirm-Yes 'Update without a backup?'
   }
+  # the compose file of the release, as a new version may need services, volumes or settings of it; latest has no tag,
+  # so it takes main's. Fetched before anything changes, so a refusal leaves LanLoft as it is
+  $composeRef = if ($version -eq 'latest') { 'main' } else { "v$version" }
+  try {
+    Invoke-WebRequest -UseBasicParsing "$repositoryUrl/$composeRef/docker-compose.yml" -OutFile docker-compose.yml.new
+  } catch {
+    Remove-Item -LiteralPath docker-compose.yml.new -ErrorAction SilentlyContinue
+    Write-Host "The docker-compose.yml of $version could not be downloaded. Check the version and the internet connection."
+    exit 1
+  }
   $envPath = Join-Path (Get-Location) '.env'
+  Copy-Item docker-compose.yml docker-compose.yml.before-update
+  Move-Item -Force docker-compose.yml.new docker-compose.yml
   $before = @(Get-Content .env)
   # the line keeps its place, so the .env still reads like the template
   $lines = @($before | ForEach-Object { if ($_ -match '^LANLOFT_VERSION=') { "LANLOFT_VERSION=$version" } else { $_ } })
@@ -221,13 +261,15 @@ function Invoke-Update([string] $version) {
   }
   # without a byte order mark, which docker compose would read as part of the first name
   [System.IO.File]::WriteAllLines($envPath, [string[]] $lines)
-  # a failed pull leaves the running images as they were, so the .env goes back to their version
+  # a failed pull leaves the running images as they were, so the .env and the compose file go back to their version
   docker compose pull
   if ($LASTEXITCODE -ne 0) {
     [System.IO.File]::WriteAllLines($envPath, [string[]] $before)
+    Move-Item -Force docker-compose.yml.before-update docker-compose.yml
     Write-Host "The images of $version could not be downloaded. LanLoft stays on the version it runs."
     exit 1
   }
+  Remove-Item docker-compose.yml.before-update
   Invoke-Docker compose up -d --wait
   $running = docker compose exec -T backend printenv APP_VERSION
   Write-Host "LanLoft now runs version $running"

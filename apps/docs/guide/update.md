@@ -24,12 +24,14 @@ A new LanLoft version brings fixes and features. Update at home, a few days befo
 
 3. Open LanLoft and check that it works.
 
-The script takes a [backup](./backup) first and tells you its file name. Then it sets `LANLOFT_VERSION` in the `.env`,
-downloads the new images and restarts LanLoft. The database and the files stay. LanLoft updates the database itself when
+The script takes a [backup](./backup) first and tells you its file name. Then it replaces `docker-compose.yml` with the
+one of the new version, sets `LANLOFT_VERSION` in the `.env`, downloads the new images and restarts LanLoft. A new
+version may bring services or settings the old compose file lacks, e.g. the lan-server, so the file has to match. Don't
+edit `docker-compose.yml` yourself, the update overwrites it. Put your settings into the `.env`. The database and the files stay. LanLoft updates the database itself when
 it starts.
 
-If the download fails, e.g. because the internet is gone, the script sets the old version back in the `.env` and
-LanLoft keeps running as before.
+If a download fails, e.g. because the internet is gone or the version doesn't exist, the script puts the old
+`.env` and `docker-compose.yml` back and LanLoft keeps running as before.
 
 When the backend isn't running, there is nothing to back up. The script then asks before it goes on.
 
@@ -37,15 +39,17 @@ When the backend isn't running, there is nothing to back up. The script then ask
 
 1. Take a [backup](./backup).
 2. Look up the newest version on the [releases page](https://github.com/MrWook/LanLoft/releases).
-3. In the `.env` of the LanLoft folder, set `LANLOFT_VERSION` to it, e.g. `LANLOFT_VERSION=1.4.0`.
-4. Run:
+3. Download the `docker-compose.yml` of that version, e.g. from
+   `https://raw.githubusercontent.com/MrWook/LanLoft/v1.4.0/docker-compose.yml`, over the one in the LanLoft folder.
+4. In the `.env` of the LanLoft folder, set `LANLOFT_VERSION` to it, e.g. `LANLOFT_VERSION=1.4.0`.
+5. Run:
 
    ```sh
    docker compose pull
    docker compose up -d --wait
    ```
 
-5. Open LanLoft and check that it works.
+6. Open LanLoft and check that it works.
 
 ## Go back
 
@@ -72,7 +76,8 @@ backup the update took: its file names the older version, so the older LanLoft a
    powershell -ExecutionPolicy Bypass -File setup.ps1 restore lanloft-backup-2026-12-08-1430.tar.gz
    ```
 
-By hand, set `LANLOFT_VERSION` back to the version before and run the two commands of the update again, then restore the
+By hand, put the `docker-compose.yml` of the version before back, set `LANLOFT_VERSION` back to it and run the two
+commands of the update again, then restore the
 backup as described [here](./backup#by-hand).
 
 ::: details `latest`

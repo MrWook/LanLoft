@@ -74,7 +74,8 @@ powershell -ExecutionPolicy Bypass -File setup.ps1 restore lanloft-backup-2026-1
 ```
 
 The script asks you to type `yes` first. It stops LanLoft for the restore and starts it again afterwards, so it also
-works when LanLoft doesn't start any more.
+works when LanLoft doesn't start any more. If the restore can't even start, e.g. because the disk is full or Docker
+can't read the file, nothing was replaced: the script says so and starts LanLoft again.
 
 ::: warning When a restore fails part way
 If the restore stops after it replaced the database in part, e.g. because the disk is full, the data is neither the old
