@@ -207,7 +207,11 @@ export interface Props extends LayoutWidgetFormProps {
   categories?: readonly DownloadCategory[]
 }
 
-const props = withDefaults(defineProps<Props>(), { categories: () => [] })
+const props = withDefaults(defineProps<Props>(), {
+  data: undefined,
+  agentFile: undefined,
+  categories: () => [],
+})
 const isEdit = computed(() => Boolean(props.data))
 const $config = useRuntimeConfig()
 const $emit = defineEmits(['update:modelValue', 'save', 'edit'])

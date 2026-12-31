@@ -150,7 +150,7 @@ class FilesRepository {
   // Deletes the rows of a stored path that no file column and no Markdown text names any more, and answers whether it
   // did, so the caller removes the file once that holds. A path without a row is none of ours and stays. A text saved
   // with the link between the check and the delete loses the image; the sweep only checks paths whose mark is past the
-  // grace period, so that takes an editor saving a link to an image dropped a day ago in that instant.
+  // grace period, so that takes an editor saving a link to an image dropped three days ago in that instant.
   async removeUnreferenced(filePath: string): Promise<boolean> {
     const rows = await this.db
       .select({ id: filesTable.id })

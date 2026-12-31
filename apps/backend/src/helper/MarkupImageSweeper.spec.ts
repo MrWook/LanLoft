@@ -21,11 +21,11 @@ describe('MarkupImageSweeper', () => {
     vi.useRealTimers()
   })
 
-  it('removes the images marked a day ago or earlier', async () => {
+  it('removes the images marked three days ago or earlier', async () => {
     await createSweeper(() => new Date('2026-12-29T12:00:00Z')).sweepNow()
 
     expect(removeMarked).toHaveBeenCalledExactlyOnceWith(
-      new Date('2026-12-28T12:00:00Z'),
+      new Date('2026-12-26T12:00:00Z'),
     )
   })
 

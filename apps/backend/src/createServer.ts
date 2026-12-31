@@ -78,7 +78,7 @@ interface CreateServerOptions {
   sendScheduledAnnouncements?: boolean
   // Only the running app prunes the audit log, the tests keep the rows they wrote
   pruneAuditLog?: boolean
-  // Only the running app removes the pasted images no text named for a day, the tests keep the files they stored
+  // Only the running app removes the pasted images no text named for three days, the tests keep the files they stored
   sweepMarkupImages?: boolean
   // Only the running app watches the free space and warns the admins, the tests don't notify anybody on their own
   watchStorage?: boolean

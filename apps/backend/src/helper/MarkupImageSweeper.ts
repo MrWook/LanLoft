@@ -1,9 +1,10 @@
 const HOUR_MS = 3_600_000
 
 // How long a pasted image no saved text names is kept: an editor that undoes the removal of an image and saves again,
-// or a dialog whose upload is saved later, names it again within it. A day outlasts any edit, an editor kept open
-// longer loses an image it removed and brings back after that.
-export const MARKUP_IMAGE_GRACE_MS = 24 * HOUR_MS
+// or a dialog whose upload is saved later, names it again within it. Three days outlast any edit and the party
+// itself, so an image is gone soon after the party; an editor kept open longer loses an image it removed and brings
+// back after that.
+export const MARKUP_IMAGE_GRACE_MS = 72 * HOUR_MS
 
 export const MARKUP_IMAGE_SWEEP_INTERVAL_MS = HOUR_MS
 

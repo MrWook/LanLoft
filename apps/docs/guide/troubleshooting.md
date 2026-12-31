@@ -105,7 +105,7 @@ unless it had warned before the restart.
 Once an upload, a restore or a backup would eat into the reserve, LanLoft refuses it with "There is not enough free
 storage space for this", before anything is written. An upload that arrives in chunks without a stated length can't be
 checked up front, only by the limits of the upload itself. Apart from a picture pasted into a text that no text shows
-any more, which LanLoft removes a day later, nothing is deleted on its own.
+any more, which LanLoft removes three days later, nothing is deleted on its own.
 
 To free space:
 
