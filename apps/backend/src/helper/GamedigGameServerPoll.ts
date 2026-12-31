@@ -3,6 +3,7 @@ import { GameDig, QueryOptions } from 'gamedig'
 import { GameServersTable } from '../db/schema/gameServers'
 import { GameServersInfoTable } from '../db/schema/gameServersInfo'
 import GameServersRepository from '../db/repository/GameServers'
+import type GameServerStatusEventsRepository from '../db/repository/GameServerStatusEvents'
 
 // A server that was just started shows up within this time. A query of an unreachable server gives up after
 // GameDig's attempt timeout of 10 s, and a poll that still runs skips the next one
@@ -19,8 +20,28 @@ const isSameInfo = (
   info.players === previous.players &&
   info.bots === previous.bots
 
+// A single lost reply must not wake the orga, so an outage is told only after this many down polls in a row
+const DOWN_POLLS_TO_NOTIFY = 2
+
+export interface GamedigGameServerPollOptions {
+  log: Pick<FastifyBaseLogger, 'info' | 'debug' | 'error'>
+  // called once the info of every server is stored, when the info of one of them changed
+  onPolled?: () => void
+  // the log of the status changes; without it the poll keeps no history
+  statusEvents?: Pick<GameServerStatusEventsRepository, 'findLast' | 'insert'>
+  // called once per outage, when the server did not answer two polls in a row
+  onDown?: (server: { id: number; name: string }) => Promise<void>
+}
+
 export default class GamedigGameServerPoll {
   private isPolling = false
+
+  // The stored state comes from the last event, so a restart does not log an unchanged state again. These two are
+  // memory only and serve the notification: the down polls in a row, and the outages this process logged that still
+  // wait to be told. An outage that began before a restart is therefore never told a second time.
+  private downStreak = new Map<number, number>()
+
+  private pendingNotification = new Set<number>()
 
   private intervalId: NodeJS.Timeout | null = null
 
@@ -28,12 +49,48 @@ export default class GamedigGameServerPoll {
 
   constructor(
     private gameServersRepository: GameServersRepository,
-    private options: {
-      log: Pick<FastifyBaseLogger, 'info' | 'debug' | 'error'>
-      // called once the info of every server is stored, when the info of one of them changed
-      onPolled?: () => void
-    },
+    private options: GamedigGameServerPollOptions,
   ) {}
+
+  // A failing log must not stop the info of the servers from being stored, so a failure is only logged.
+  private async recordStatus(
+    gameServer: { id: number; name: string },
+    online: boolean,
+  ) {
+    const { statusEvents, onDown } = this.options
+    if (!statusEvents) {
+      return
+    }
+    try {
+      const last = await statusEvents.findLast(gameServer.id)
+      // no event yet reads as a change too, as undefined never equals a state
+      if (last?.online !== online) {
+        await statusEvents.insert(gameServer.id, online, new Date())
+        if (!online) {
+          this.pendingNotification.add(gameServer.id)
+        }
+      }
+
+      if (online) {
+        this.downStreak.delete(gameServer.id)
+        this.pendingNotification.delete(gameServer.id)
+        return
+      }
+      const streak = (this.downStreak.get(gameServer.id) ?? 0) + 1
+      this.downStreak.set(gameServer.id, streak)
+      if (
+        streak >= DOWN_POLLS_TO_NOTIFY &&
+        this.pendingNotification.delete(gameServer.id)
+      ) {
+        await onDown?.(gameServer)
+      }
+    } catch (error) {
+      this.options.log.error(
+        { err: error, serverId: gameServer.id },
+        'Logging the status of the game server failed',
+      )
+    }
+  }
 
   private fetchServersToPoll() {
     return this.gameServersRepository.findAllWithInfo()
@@ -102,6 +159,16 @@ export default class GamedigGameServerPoll {
               gameServer.gameServers.id,
               info,
             )
+            // a custom server is not queried, so it has no status
+            if (!gameServer.gameServers.customServer) {
+              await this.recordStatus(
+                {
+                  id: gameServer.gameServers.id,
+                  name: `${gameServer.games.name} (${gameServer.gameServers.ip}:${gameServer.gameServers.port})`,
+                },
+                Boolean(info.name),
+              )
+            }
             return !isSameInfo(info, gameServer.gameServerInfo)
           }),
         )

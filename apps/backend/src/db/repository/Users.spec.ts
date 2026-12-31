@@ -44,6 +44,22 @@ describe('UsersRepository', () => {
     expect(foundEntries).toHaveLength(2)
   })
 
+  it('should find the active users of a group by its name', async () => {
+    const group = await permissionGroupsRepository.seedEntry()
+    const active = await usersRepository.seedEntry({
+      permissionGroupId: group.id,
+    })
+    await usersRepository.seedEntry({
+      permissionGroupId: group.id,
+      status: UserStatus.BLOCKED,
+    })
+    await usersRepository.seedEntry({ permissionGroupId: permissionGroup.id })
+
+    expect(await usersRepository.findActiveIdsByGroupName(group.name)).toEqual([
+      active.id,
+    ])
+  })
+
   it('should find by username', async () => {
     const seeded = await usersRepository.seedEntry({
       permissionGroupId: permissionGroup.id,

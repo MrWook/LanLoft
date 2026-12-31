@@ -1,6 +1,7 @@
 import useApiCall from '~/composables/utils/useApiCall'
 import usePermissions from '~/composables/usePermissions'
 import { type ListGameServerPayloadSchema } from '@repo/shared/src/api/gaming/gameServer/listGameServer.schema'
+import { type GameServerHistoryPayloadSchema } from '@repo/shared/src/api/gaming/gameServer/gameServerHistory.schema'
 import {
   type CreateGameServerBodySchema,
   type CreateGameServerPayloadSchema,
@@ -19,6 +20,16 @@ export default function useGameServers() {
       return []
     }
     return response
+  }
+
+  const apiHistory = async (
+    id: number,
+    hours: number,
+  ): Promise<GameServerHistoryPayloadSchema | null> => {
+    return await useApiCall<GameServerHistoryPayloadSchema>(
+      `${apiBasePath}/${id}/history`,
+      { query: { hours } },
+    )
   }
 
   const apiCreate = async (
@@ -105,6 +116,7 @@ export default function useGameServers() {
   return {
     // API methods
     apiList,
+    apiHistory,
     apiCreate,
     apiEdit,
     apiDelete,

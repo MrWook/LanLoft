@@ -3,6 +3,7 @@ import type { MySql2Database } from 'drizzle-orm/mysql2'
 import type { QueryOptions, QueryResult } from 'gamedig'
 import GameServersRepository from '../db/repository/GameServers'
 import GamedigGameServerPoll, {
+  type GamedigGameServerPollOptions,
   GAME_SERVER_POLL_INTERVAL_MS,
 } from './GamedigGameServerPoll'
 
@@ -67,10 +68,14 @@ const queriedInfo = (serverId: number) => ({
 
 const log = { info: vi.fn(), debug: vi.fn(), error: vi.fn() }
 
-const createPoll = (onPolled?: () => void) =>
+const createPoll = (
+  onPolled?: () => void,
+  statusOptions: Partial<GamedigGameServerPollOptions> = {},
+) =>
   new GamedigGameServerPoll(new GameServersRepository({} as MySql2Database), {
     log,
     onPolled,
+    ...statusOptions,
   })
 
 describe('GamedigGameServerPoll', () => {
@@ -336,6 +341,220 @@ describe('GamedigGameServerPoll', () => {
         { err: error },
         'Polling the game servers failed',
       )
+    })
+  })
+
+  describe('status history', () => {
+    // the events a fake log holds, as the repository would return them
+    const createLog = (
+      initial: { online: boolean; at: Date } | null = null,
+    ) => {
+      const events: { online: boolean; at: Date }[] = initial ? [initial] : []
+      return {
+        events,
+        statusEvents: {
+          findLast: vi.fn(() =>
+            Promise.resolve(events.length ? events[events.length - 1] : null),
+          ),
+          insert: vi.fn((_id: number, online: boolean, at: Date) => {
+            events.push({ online, at })
+            return Promise.resolve()
+          }),
+        },
+      }
+    }
+
+    const setup = (initial: { online: boolean; at: Date } | null = null) => {
+      vi.spyOn(
+        GameServersRepository.prototype,
+        'findAllWithInfo',
+      ).mockResolvedValue([createServerRow(1), createServerRow(3, true)])
+      vi.spyOn(
+        GameServersRepository.prototype,
+        'updateGameServerInfos',
+      ).mockResolvedValue(undefined)
+      const fake = createLog(initial)
+      const onDown = vi.fn(() => Promise.resolve())
+      return { ...fake, onDown }
+    }
+
+    const answer = (online: boolean) => {
+      queryMock.mockResolvedValue({
+        ...queryResult,
+        name: online ? 'LAN Server' : '',
+      })
+    }
+
+    const pollOnce = async (
+      fake: ReturnType<typeof setup>,
+      poll = createPoll(undefined, {
+        statusEvents: fake.statusEvents,
+        onDown: fake.onDown,
+      }),
+    ) => {
+      await poll.handlePolling()
+      return poll
+    }
+
+    it('should store the first state of a server that has no events yet', async () => {
+      const fake = setup()
+      answer(true)
+
+      await pollOnce(fake)
+
+      expect(fake.statusEvents.insert).toHaveBeenCalledExactlyOnceWith(
+        1,
+        true,
+        expect.any(Date),
+      )
+    })
+
+    it('should store only changes', async () => {
+      const fake = setup()
+      const poll = createPoll(undefined, {
+        statusEvents: fake.statusEvents,
+        onDown: fake.onDown,
+      })
+      answer(true)
+      await pollOnce(fake, poll)
+      await pollOnce(fake, poll)
+      answer(false)
+      await pollOnce(fake, poll)
+      await pollOnce(fake, poll)
+      answer(true)
+      await pollOnce(fake, poll)
+
+      expect(fake.events.map((event) => event.online)).toEqual([
+        true,
+        false,
+        true,
+      ])
+    })
+
+    it('should not store anything for a custom server, which is not polled', async () => {
+      const fake = setup()
+      answer(true)
+
+      await pollOnce(fake)
+
+      expect(fake.statusEvents.insert).not.toHaveBeenCalledWith(
+        3,
+        expect.anything(),
+        expect.anything(),
+      )
+    })
+
+    it('should log every change of a server that flaps', async () => {
+      const fake = setup()
+      const poll = createPoll(undefined, {
+        statusEvents: fake.statusEvents,
+        onDown: fake.onDown,
+      })
+      answer(true)
+      await pollOnce(fake, poll)
+      answer(false)
+      await pollOnce(fake, poll)
+      answer(true)
+      await pollOnce(fake, poll)
+      answer(false)
+      await pollOnce(fake, poll)
+
+      expect(fake.events.map((event) => event.online)).toEqual([
+        true,
+        false,
+        true,
+        false,
+      ])
+    })
+
+    it('should need two down polls in a row to notify, though the first stores the event', async () => {
+      const fake = setup({ online: true, at: new Date() })
+      const poll = createPoll(undefined, {
+        statusEvents: fake.statusEvents,
+        onDown: fake.onDown,
+      })
+      answer(false)
+
+      await pollOnce(fake, poll)
+      expect(fake.events.map((event) => event.online)).toEqual([true, false])
+      expect(fake.onDown).not.toHaveBeenCalled()
+
+      await pollOnce(fake, poll)
+      expect(fake.onDown).toHaveBeenCalledTimes(1)
+    })
+
+    it('should not count a down poll that an up poll separates from the next one', async () => {
+      const fake = setup({ online: true, at: new Date() })
+      const poll = createPoll(undefined, {
+        statusEvents: fake.statusEvents,
+        onDown: fake.onDown,
+      })
+      answer(false)
+      await pollOnce(fake, poll)
+      answer(true)
+      await pollOnce(fake, poll)
+      answer(false)
+      await pollOnce(fake, poll)
+
+      expect(fake.onDown).not.toHaveBeenCalled()
+    })
+
+    it('should notify once per outage and again after the server was up', async () => {
+      const fake = setup({ online: true, at: new Date() })
+      const poll = createPoll(undefined, {
+        statusEvents: fake.statusEvents,
+        onDown: fake.onDown,
+      })
+      answer(false)
+      for (let round = 0; round < 4; round += 1) {
+        await pollOnce(fake, poll)
+      }
+      expect(fake.onDown).toHaveBeenCalledTimes(1)
+
+      answer(true)
+      await pollOnce(fake, poll)
+      answer(false)
+      await pollOnce(fake, poll)
+      await pollOnce(fake, poll)
+
+      expect(fake.onDown).toHaveBeenCalledTimes(2)
+    })
+
+    it('should read the previous state from the last event and not notify again after a restart', async () => {
+      const fake = setup({ online: false, at: new Date() })
+      answer(false)
+
+      // a new instance has no memory of the outage
+      await pollOnce(fake)
+      await pollOnce(fake)
+      await pollOnce(fake)
+
+      expect(fake.statusEvents.insert).not.toHaveBeenCalled()
+      expect(fake.onDown).not.toHaveBeenCalled()
+    })
+
+    it('should store the recovery after a restart during an outage', async () => {
+      const fake = setup({ online: false, at: new Date() })
+      answer(true)
+
+      await pollOnce(fake)
+
+      expect(fake.events.map((event) => event.online)).toEqual([false, true])
+    })
+
+    it('should still store the info when the log fails', async () => {
+      const fake = setup()
+      const updateMock = vi.mocked(
+        // the spy of setup, which is the one the poll calls
+        vi.spyOn(GameServersRepository.prototype, 'updateGameServerInfos'),
+      )
+      fake.statusEvents.findLast.mockRejectedValue(new Error('database down'))
+      answer(true)
+
+      await pollOnce(fake)
+
+      expect(updateMock).toHaveBeenCalledWith(1, queriedInfo(1))
+      expect(log.error).toHaveBeenCalled()
     })
   })
 })

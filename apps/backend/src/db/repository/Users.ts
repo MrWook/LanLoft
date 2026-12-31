@@ -4,6 +4,7 @@ import { UserStatus } from '@repo/shared/src/api/typeList.schema'
 import type { ProfileFields } from '@repo/shared/src/api/profile/profile.schema'
 import type { UsersTable, UsersTableNew } from '../schema/users'
 import usersTable from '../schema/users'
+import permissionGroupsTable from '../schema/permissionGroups'
 
 // A blank value is no value
 const toNullable = (value: string | null): string | null => {
@@ -148,6 +149,25 @@ class UsersRepository {
       .from(usersTable)
       .where(eq(usersTable.status, status))
       .execute()
+  }
+
+  // The active users of a group, found by its name as only the name of a seeded group is known
+  async findActiveIdsByGroupName(groupName: string): Promise<number[]> {
+    const rows = await this.db
+      .select({ id: usersTable.id })
+      .from(usersTable)
+      .innerJoin(
+        permissionGroupsTable,
+        eq(usersTable.permissionGroupId, permissionGroupsTable.id),
+      )
+      .where(
+        and(
+          eq(permissionGroupsTable.name, groupName),
+          eq(usersTable.status, UserStatus.ACTIVE),
+        ),
+      )
+      .execute()
+    return rows.map((row) => row.id)
   }
 
   async countByStatus(status: UserStatus): Promise<number> {

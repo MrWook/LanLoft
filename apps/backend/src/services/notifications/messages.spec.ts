@@ -54,6 +54,7 @@ describe('notificationText', () => {
         seat: 'A1',
         title: 'Cable',
         displayName: 'Alice',
+        name: 'Quake (10.0.0.1:27960)',
       }
 
       for (const key of Object.values(NotificationKey)) {

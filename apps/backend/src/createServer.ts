@@ -10,6 +10,7 @@ import PlayingRepository from './db/repository/Playing'
 import GameServersRepository from './db/repository/GameServers'
 import GameSearchRepository from './db/repository/GameSearch'
 import GamedigGameServerPoll from './helper/GamedigGameServerPoll'
+import gameServerStatusOptions from './helper/gameServerStatusOptions'
 import GameSearchCloser from './helper/GameSearchCloser'
 import trustProxy from './helper/trustProxy'
 import { NotificationKey } from './services/notifications/messages'
@@ -88,6 +89,7 @@ const createServer = async ({
       new GameServersRepository(fastify.db),
       {
         log: fastify.log,
+        ...gameServerStatusOptions(fastify),
         onPolled: () => {
           fastify.liveUpdates.publish([LiveUpdateTopic.GAME_SERVERS])
         },

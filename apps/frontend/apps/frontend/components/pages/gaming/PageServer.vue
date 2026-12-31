@@ -95,6 +95,36 @@
                   </div>
                 </template>
               </div>
+              <div
+                v-if="!server.customServer && stripOf(server.id).length"
+                class="server-history mt-3"
+                data-testid="server-history"
+              >
+                <div class="text-caption text-medium-emphasis mb-1">
+                  {{ $t('pages.gaming.server.history.header') }}
+                </div>
+                <div
+                  :aria-label="$t('pages.gaming.server.history.label')"
+                  :title="$t('pages.gaming.server.history.label')"
+                  role="img"
+                  class="server-history__strip"
+                >
+                  <span
+                    v-for="(segment, index) in stripOf(server.id)"
+                    :key="index"
+                    :class="segment.color"
+                    :style="{ width: `${segment.percent}%` }"
+                    class="server-history__segment"
+                    data-testid="server-history-segment"
+                  />
+                </div>
+                <div
+                  class="d-flex justify-space-between text-caption text-medium-emphasis"
+                >
+                  <span>{{ $t('pages.gaming.server.history.start') }}</span>
+                  <span>{{ $t('pages.gaming.server.history.now') }}</span>
+                </div>
+              </div>
             </template>
           </LayoutWidget>
         </LayoutWidgetGrid>
@@ -164,6 +194,7 @@ import useEditAddDialog from '~/composables/utils/useEditAddDialog'
 import ButtonDelete from '~/components/common/buttons/ButtonDelete.vue'
 import ButtonEdit from '~/components/common/buttons/ButtonEdit.vue'
 import { type ListGameServerEntry } from '@repo/shared/src/api/gaming/gameServer/listGameServer.schema'
+import { type GameServerHistoryPayloadSchema } from '@repo/shared/src/api/gaming/gameServer/gameServerHistory.schema'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import useLiveUpdates from '~/composables/utils/useLiveUpdates'
 
@@ -206,6 +237,72 @@ const isOffline = (server: ListGameServerEntry) => {
   return !server.customServer && !isOnline(server)
 }
 
+// The strip shows the last day; the route answers the state at its left edge, so it is drawn from there.
+const HISTORY_HOURS = 24
+const HISTORY_MS = HISTORY_HOURS * 60 * 60 * 1000
+
+interface StripHistory {
+  history: GameServerHistoryPayloadSchema
+  // the right edge of the strip, the time the history was loaded
+  loadedAt: number
+}
+const histories = ref<Record<number, StripHistory>>({})
+const loadHistories = async () => {
+  const loaded: Record<number, StripHistory> = {}
+  for (const server of servers.value ?? []) {
+    if (server.customServer) {
+      continue
+    }
+    const history = await $gameServers.apiHistory(server.id, HISTORY_HOURS)
+    if (history) {
+      loaded[server.id] = { history, loadedAt: Date.now() }
+    }
+  }
+  histories.value = loaded
+}
+// The strip follows the list, so a live update of the servers reloads it too
+watch(servers, loadHistories, { immediate: true })
+
+const stripColors = {
+  online: 'bg-success',
+  offline: 'bg-error',
+  // before the first logged state nothing is known
+  unknown: 'bg-grey-lighten-1',
+} as const
+
+const stripOf = (serverId: number) => {
+  const entry = histories.value[serverId]
+  if (!entry) {
+    return []
+  }
+  const end = entry.loadedAt
+  const start = end - HISTORY_MS
+  const stateColor = (online: boolean | null) =>
+    online === null
+      ? stripColors.unknown
+      : online
+        ? stripColors.online
+        : stripColors.offline
+
+  const segments: { color: string; percent: number }[] = []
+  let cursor = start
+  let state = entry.history.onlineBefore
+  const push = (until: number) => {
+    const percent = ((until - cursor) / HISTORY_MS) * 100
+    if (percent > 0) {
+      segments.push({ color: stateColor(state), percent })
+    }
+    cursor = Math.max(cursor, until)
+  }
+  for (const event of entry.history.events) {
+    const at = Math.min(Math.max(new Date(event.at).getTime(), start), end)
+    push(at)
+    state = event.online
+  }
+  push(end)
+  return segments
+}
+
 const serversFiltered = computed(() => {
   if (servers.value && props.maxEntries) {
     return servers.value?.slice(0, props.maxEntries)
@@ -237,6 +334,18 @@ const onConfirmRemove = async (server: ListGameServerEntry) => {
   font-family: monospace;
   font-size: 1.25rem;
   font-weight: 500;
+}
+
+.server-history__strip {
+  display: flex;
+  height: 8px;
+  overflow: hidden;
+  border-radius: 4px;
+}
+
+.server-history__segment {
+  display: block;
+  height: 100%;
 }
 
 // Offline servers step back, so that the running ones are found at a glance,

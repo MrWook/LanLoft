@@ -23,6 +23,16 @@ describe('useGameServers', () => {
     expect(useApiCall).toHaveBeenCalledWith('/gaming/game-server', {})
   })
 
+  it('should load the history of a server for some hours', async () => {
+    const history = { events: [], onlineBefore: true }
+    vi.mocked(useApiCall).mockResolvedValue(history)
+
+    expect(await useGameServers().apiHistory(4, 24)).toEqual(history)
+    expect(useApiCall).toHaveBeenCalledWith('/gaming/game-server/4/history', {
+      query: { hours: 24 },
+    })
+  })
+
   it('should list no game servers when the request failed', async () => {
     vi.mocked(useApiCall).mockResolvedValue(null)
 

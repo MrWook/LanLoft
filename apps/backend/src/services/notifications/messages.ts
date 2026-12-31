@@ -9,6 +9,7 @@ export enum NotificationKey {
   GAME_SEARCH_CLOSED = 'gameSearchClosed',
   SEAT_ASSIGNED = 'seatAssigned',
   BOARD_BORROW_REQUEST = 'boardBorrowRequest',
+  SERVER_DOWN = 'serverDown',
 }
 
 type Language = 'de' | 'en'
@@ -29,6 +30,8 @@ const texts: Record<Language, Record<NotificationKey, string>> = {
     [NotificationKey.SEAT_ASSIGNED]: 'Dir wurde der Platz {seat} zugewiesen.',
     [NotificationKey.BOARD_BORROW_REQUEST]:
       '{displayName} möchte "{title}" von dir ausleihen.',
+    [NotificationKey.SERVER_DOWN]:
+      'Der Gameserver {name} antwortet nicht mehr.',
   },
   en: {
     [NotificationKey.ORDER_READY]: 'Your order #{order} is ready for pickup.',
@@ -43,6 +46,7 @@ const texts: Record<Language, Record<NotificationKey, string>> = {
     [NotificationKey.SEAT_ASSIGNED]: 'You have been assigned seat {seat}.',
     [NotificationKey.BOARD_BORROW_REQUEST]:
       '{displayName} would like to borrow "{title}" from you.',
+    [NotificationKey.SERVER_DOWN]: 'The game server {name} no longer answers.',
   },
 }
 

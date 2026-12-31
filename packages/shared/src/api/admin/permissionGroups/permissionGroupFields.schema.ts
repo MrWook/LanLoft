@@ -7,6 +7,10 @@ export const PERMISSION_GROUP_NAME_MAX_LENGTH = 191
 // removed; what it may do can still be changed
 export const ATTENDEE_PERMISSION_GROUP_NAME = 'user'
 
+// The group the seed creates for the orga, which gets the notifications that concern the whole LAN, e.g. a game server
+// that went down
+export const ADMIN_PERMISSION_GROUP_NAME = 'admin'
+
 // Permissions that amount to every permission, which the admin page points out: the database export holds the password
 // hash of every user. Handing out the others is limited to what the requester's own group holds
 export const FULL_ADMIN_PERMISSIONS = ['settingsExportDatabase']

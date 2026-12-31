@@ -106,6 +106,7 @@ interface Permissions {
 const mockGameServers = (permissions: Permissions = {}) => {
   const $gameServers = {
     apiList: vi.fn().mockResolvedValue(servers),
+    apiHistory: vi.fn().mockResolvedValue({ events: [], onlineBefore: null }),
     apiCreate: vi.fn(),
     apiEdit: vi.fn(),
     apiDelete: vi.fn().mockResolvedValue({}),
@@ -465,5 +466,67 @@ describe('PageServer', () => {
 
     expect($gameServers.apiDelete).toHaveBeenCalledExactlyOnceWith(2)
     expect($gameServers.apiList).toHaveBeenCalledTimes(1)
+  })
+
+  describe('status strip', () => {
+    const hoursAgo = (hours: number) =>
+      new Date(Date.now() - hours * 60 * 60 * 1000).toISOString()
+
+    const segmentsOf = (gameName: string) =>
+      within(getServerWidget(gameName))
+        .getAllByTestId('server-history-segment')
+        .map((segment) => segment.className)
+
+    it('should draw the strip with a red part for the outage', async () => {
+      const $gameServers = mockGameServers()
+      $gameServers.apiHistory.mockResolvedValue({
+        events: [
+          { online: false, at: hoursAgo(6) },
+          { online: true, at: hoursAgo(3) },
+        ],
+        onlineBefore: true,
+      })
+
+      await renderPage()
+      await flushPromises()
+
+      const classes = segmentsOf('Counter-Strike 2')
+      expect(classes).toHaveLength(3)
+      expect(classes[0]).toContain('bg-success')
+      expect(classes[1]).toContain('bg-error')
+      expect(classes[2]).toContain('bg-success')
+      expect($gameServers.apiHistory).toHaveBeenCalledWith(1, 24)
+    })
+
+    it('should start the strip at the first event when the state before is unknown', async () => {
+      const $gameServers = mockGameServers()
+      $gameServers.apiHistory.mockResolvedValue({
+        events: [{ online: true, at: hoursAgo(2) }],
+        onlineBefore: null,
+      })
+
+      await renderPage()
+      await flushPromises()
+
+      const classes = segmentsOf('Counter-Strike 2')
+      expect(classes[0]).toContain('bg-grey')
+      expect(classes[1]).toContain('bg-success')
+    })
+
+    it('should describe the strip for a screen reader and skip custom servers', async () => {
+      mockGameServers()
+
+      await renderPage()
+      await flushPromises()
+
+      expect(
+        within(getServerWidget('Counter-Strike 2')).getByRole('img', {
+          name: 'pages.gaming.server.history.label',
+        }),
+      ).toBeInTheDocument()
+      expect(
+        within(getServerWidget('Terraria')).queryByTestId('server-history'),
+      ).not.toBeInTheDocument()
+    })
   })
 })

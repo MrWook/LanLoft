@@ -627,6 +627,12 @@
           "map": "Map",
           "offlineHint": "The server is not responding right now",
           "noFurtherInformation": "No further server information available"
+        },
+        "history": {
+          "header": "Last 24 hours",
+          "label": "Availability of the server in the last 24 hours, red where it did not answer",
+          "start": "24 h ago",
+          "now": "Now"
         }
       },
       "games": {
