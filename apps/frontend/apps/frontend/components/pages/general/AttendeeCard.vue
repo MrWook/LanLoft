@@ -51,16 +51,9 @@
             {{ $t(`pages.attendees.platforms.${handle.platform}`) }}
           </span>
           <span class="attendee-handle-value">{{ handle.value }}</span>
-          <VBtn
-            :icon="mdiContentCopy"
-            :aria-label="
-              $t('pages.attendees.copy', {
-                platform: $t(`pages.attendees.platforms.${handle.platform}`),
-              })
-            "
-            size="x-small"
-            variant="text"
-            @click="copy(handle.value)"
+          <CopyToClipboard
+            :model-value="handle.value"
+            :copied-message="$t('pages.attendees.copied')"
           />
         </div>
       </div>
@@ -97,15 +90,11 @@
 </template>
 
 <script lang="ts" setup>
-import { mdiContentCopy, mdiSeat } from '@mdi/js'
-import { useI18n } from 'vue-i18n'
-import useToast from '~/composables/utils/useToast'
+import { mdiSeat } from '@mdi/js'
+import CopyToClipboard from '~/components/common/CopyToClipboard.vue'
 import type { AttendeeEntry } from '@repo/shared/src/api/general/attendees/listAttendees.schema'
 
 const props = defineProps<{ attendee: AttendeeEntry }>()
-
-const $i18n = useI18n()
-const $toast = useToast()
 
 const platforms = ['steam', 'discord', 'battleNet', 'epic'] as const
 const handles = computed(() =>
@@ -130,11 +119,6 @@ const avatarColors = ['primary', 'secondary', 'success', 'info', 'warning']
 const avatarColor = computed(
   () => avatarColors[props.attendee.id % avatarColors.length],
 )
-
-const copy = async (value: string) => {
-  await navigator.clipboard.writeText(value)
-  $toast.success($i18n.t('pages.attendees.copied'))
-}
 </script>
 
 <style lang="scss" scoped>

@@ -62,7 +62,10 @@ const { load, isLoaded, search, filtered } = useAttendees()
 
 // the list sits behind the login, so the browser loads it and the server renders no list
 onMounted(load)
-// the games come from the ETI reports, the rest from profiles, seats and tournaments
+// the games come from the ETI reports, the seats from the seating plan, the tournaments from their sign-ups and the
+// rest from profiles and users
 useLiveUpdates(LiveUpdateTopic.ATTENDEES, load)
 useLiveUpdates(LiveUpdateTopic.PLAYING, load)
+useLiveUpdates(LiveUpdateTopic.SEATING, load)
+useLiveUpdates(LiveUpdateTopic.TOURNAMENTS, load)
 </script>

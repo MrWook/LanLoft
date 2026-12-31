@@ -102,17 +102,19 @@ describe('attendees page', () => {
     expect(screen.getByText('bernd')).toBeInTheDocument()
   })
 
-  it.each([LiveUpdateTopic.ATTENDEES, LiveUpdateTopic.PLAYING])(
-    'should reload on a change of %s',
-    async (topic) => {
-      const $attendees = mockAttendees([entry(1, 'anna')])
-      await renderAsyncComponent(Attendees)
-      $attendees.load.mockClear()
+  it.each([
+    LiveUpdateTopic.ATTENDEES,
+    LiveUpdateTopic.PLAYING,
+    LiveUpdateTopic.SEATING,
+    LiveUpdateTopic.TOURNAMENTS,
+  ])('should reload on a change of %s', async (topic) => {
+    const $attendees = mockAttendees([entry(1, 'anna')])
+    await renderAsyncComponent(Attendees)
+    $attendees.load.mockClear()
 
-      publishLiveUpdate(topic)
-      await flushPromises()
+    publishLiveUpdate(topic)
+    await flushPromises()
 
-      expect($attendees.load).toHaveBeenCalledOnce()
-    },
-  )
+    expect($attendees.load).toHaveBeenCalledOnce()
+  })
 })

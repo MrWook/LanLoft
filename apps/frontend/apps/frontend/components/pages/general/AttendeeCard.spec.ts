@@ -1,10 +1,19 @@
 // @vitest-environment jsdom
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { ref } from 'vue'
+import { useClipboard } from '@vueuse/core'
 import { screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import renderComponent from '~~/tests/utils/renderComponent'
 import type { AttendeeEntry } from '@repo/shared/src/api/general/attendees/listAttendees.schema'
+import useToast, { ToastType } from '~/composables/utils/useToast'
 import AttendeeCard from './AttendeeCard.vue'
+
+// jsdom has no clipboard api
+vi.mock('@vueuse/core', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@vueuse/core')>()),
+  useClipboard: vi.fn(),
+}))
 
 const attendee: AttendeeEntry = {
   id: 1,
@@ -20,7 +29,23 @@ const attendee: AttendeeEntry = {
   tournaments: [{ id: 5, name: 'Winter Cup' }],
 }
 
+const mockClipboard = () => {
+  const copy = vi.fn()
+  vi.mocked(useClipboard).mockReturnValue({
+    copy,
+    copied: ref(false),
+    isSupported: ref(true),
+  } as unknown as ReturnType<typeof useClipboard>)
+  return copy
+}
+
 describe('AttendeeCard', () => {
+  beforeEach(() => {
+    vi.mocked(useClipboard).mockReset()
+    mockClipboard()
+    useToast().dismiss()
+  })
+
   it('should show the clan tag and nickname with the username below', () => {
     renderComponent(AttendeeCard, { props: { attendee } })
 
@@ -76,19 +101,19 @@ describe('AttendeeCard', () => {
     expect(screen.getByText('Winter Cup')).toBeInTheDocument()
   })
 
-  it('should copy a handle', async () => {
-    const writeText = vi.fn().mockResolvedValue(undefined)
-    Object.defineProperty(navigator, 'clipboard', {
-      value: { writeText },
-      configurable: true,
-    })
+  it('should copy a handle with the legacy fallback for plain http', async () => {
+    const copy = mockClipboard()
     renderComponent(AttendeeCard, { props: { attendee } })
 
-    await userEvent.click(
-      screen.getByRole('button', { name: /pages\.attendees\.copy/ }),
-    )
+    await userEvent.click(screen.getByTestId('copy-to-clipboard'))
 
-    expect(writeText).toHaveBeenCalledExactlyOnceWith('Name#1234')
+    // navigator.clipboard is missing on http://<lan-ip>, so only useClipboard with legacy copies there
+    expect(useClipboard).toHaveBeenCalledWith(
+      expect.objectContaining({ legacy: true }),
+    )
+    expect(copy).toHaveBeenCalledExactlyOnceWith('Name#1234')
+    expect(useToast().type.value).toBe(ToastType.SUCCESS)
+    expect(useToast().message.value).toBe('pages.attendees.copied')
   })
 
   it('should only list the handles that are set', () => {
