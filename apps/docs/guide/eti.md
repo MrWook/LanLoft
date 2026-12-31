@@ -60,8 +60,8 @@ HTTP: `.lan` is no public name and gets no certificate.
    With `127.0.0.1` the port is reachable from the server itself only, so nobody gets past nginx. The address the setup
    script prints doesn't apply then: open the party's site under its domain.
 
-2. Add the two sites to nginx, e.g. in `/etc/nginx/conf.d/lanloft.conf`. The lan-server listens on port 8081 here;
-   take the port yours uses.
+2. Add the two sites to nginx, e.g. in `/etc/nginx/conf.d/lanloft.conf`. This is for the lan-server of the setup
+   (`COMPOSE_PROFILES=lan-server`, see below), which LanLoft's proxy serves as `launcher.lan`.
 
    ```nginx
    # The live updates are a websocket, which needs the upgrade headers.
@@ -100,25 +100,51 @@ HTTP: `.lan` is no public name and gets no certificate.
      return 301 https://$host$request_uri;
    }
 
-   # The launchers, over plain HTTP.
+   # The launchers, over plain HTTP. LanLoft's proxy tells launcher.lan apart itself, so with the lan-server of the
+   # setup this is one location.
    server {
      listen 80;
      server_name launcher.lan;
 
-     proxy_http_version 1.1;
-     proxy_set_header Host $host;
-     proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+     location / {
+       proxy_pass http://127.0.0.1:8080;
+       proxy_http_version 1.1;
+       proxy_set_header Host $host;
+       proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+       proxy_set_header Upgrade $http_upgrade;
+       proxy_set_header Connection $connection_upgrade;
+     }
+   }
+   ```
+
+   With a lan-server that runs outside the setup, e.g. on port 8081 of this machine, nginx has to split `launcher.lan`
+   itself. Replace the last `server` with this one, which repeats the headers in every location, as a `location` with
+   its own `proxy_set_header` drops the ones of the `server`:
+
+   ```nginx
+   server {
+     listen 80;
+     server_name launcher.lan;
 
      # The launcher.ini and the reports of the old ETI client go to LanLoft.
      location = /launcher.ini {
        proxy_pass http://127.0.0.1:8080;
+       proxy_http_version 1.1;
+       proxy_set_header Host $host;
+       proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
      }
      location = /api/gaming/playing/eti {
        proxy_pass http://127.0.0.1:8080;
+       proxy_http_version 1.1;
+       proxy_set_header Host $host;
+       proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
      }
      # Everything else goes to the lan-server.
      location / {
        proxy_pass http://127.0.0.1:8081;
+       proxy_http_version 1.1;
+       proxy_set_header Host $host;
+       proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
        proxy_set_header Upgrade $http_upgrade;
        proxy_set_header Connection $connection_upgrade;
      }
@@ -169,6 +195,11 @@ LanLoft, which then reads its players and sessions:
 go to LanLoft. So on **System → Launcher**, set `lan_url` to the address of LanLoft, e.g. `http://<IP of the machine>`.
 The lan-server's chat uses port 13339 of the machine. Its data sits in a volume of its own, which the
 [backup](./backup) doesn't include.
+
+The lan-server's own settings, `config.yaml`, sit in that volume too, so changes you make in its UI at `launcher.lan`
+stay when the container is recreated. It starts with the login `admin` / `lan`, which every attendee can reach: change
+the password right after the first start. To update the lan-server, pull the new image (`docker compose pull` and
+`docker compose up -d --wait`); its update button in the UI is undone by the next container.
 
 A lan-server that runs elsewhere on the same machine works too: in `docker-compose.yml`, replace the volume
 `lan_server_data` under `volumes` of the backend with the lan-server's data folder, and set `LAN_SERVER_DB_PATH` without

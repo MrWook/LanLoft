@@ -17,7 +17,10 @@ COPY --chmod=755 vendor/linux-${TARGETARCH}/ ./
 
 # data_dir in config.yaml is ./data, i.e. /app/data. The server runs as uid 1000, the node user of the backend image,
 # which opens players.db in this volume and has to write its -shm file; a new volume takes over the folder's owner.
-RUN mkdir -p /app/data && chown -R 1000:1000 /app
+# The shipped config.yaml becomes the default that the entrypoint copies into the volume on the first start, so the
+# organizer's changes to it survive a new container.
+COPY --chmod=755 entrypoint.sh /usr/local/bin/entrypoint.sh
+RUN mkdir -p /app/data && mv /app/config.yaml /app/config.default.yaml && chown -R 1000:1000 /app
 USER 1000:1000
 VOLUME ["/app/data"]
 
@@ -25,4 +28,5 @@ VOLUME ["/app/data"]
 EXPOSE 80 13339
 
 # The server needs a terminal (it stops its http server without one), so script gives it a pseudo terminal
+ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]
 CMD ["script", "--quiet", "--flush", "--return", "--command", "./lan-server", "/dev/null"]

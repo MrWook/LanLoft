@@ -71,4 +71,9 @@ The server takes a few seconds before it answers on <http://localhost:8081>.
 - Its data (`data_dir` of `config.yaml`) is the volume `/app/data`.
 - Port 80 is its web address, which the compose setup's proxy serves as `launcher.lan`, and 13339 its chat.
 - It runs through `script`, as the server stops its http server without a terminal.
-- `config.yaml` comes unchanged from the zip, including its admin login `admin` / `lan`.
+- `config.yaml` comes from the zip, including its admin login `admin` / `lan`. It lives in the volume: the entrypoint
+  (`entrypoint.sh`) copies the shipped file to `/app/data/config.yaml` on the first start only and links
+  `/app/config.yaml` to it, so a changed admin password or setting survives a new container. A new image never
+  overwrites it; to take over the settings of a newer release, delete the file from the volume.
+- The server's own update from its UI is undone by the next container, as the binary sits in the image: update by
+  pulling the new image.

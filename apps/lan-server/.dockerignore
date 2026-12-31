@@ -1,5 +1,6 @@
 # Only the unpacked release zips, see the Dockerfile
 *
+!entrypoint.sh
 !vendor/linux-amd64
 !vendor/linux-arm64
 **/.DS_Store
