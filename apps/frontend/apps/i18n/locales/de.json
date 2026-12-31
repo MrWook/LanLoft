@@ -2064,6 +2064,7 @@
       "permissionGroupProtected": "Eine vordefinierte Berechtigungsgruppe behält ihren Namen, die Gruppen der Teilnehmer und der Admins können nicht gelöscht werden.",
       "announcementRecipientNotFound": "Einer der Empfänger existiert nicht mehr.",
       "seatingSeatTaken": "Der Platz ist schon besetzt.",
+      "seatingOccupantChanged": "Auf dem Platz sitzt inzwischen jemand anderes. Sieh dir den Plan noch einmal an.",
       "seatingSeatNotActive": "Der Platz gehört nicht zum aktuellen Sitzplan.",
       "seatingLayoutInvalid": "Der Sitzplan ist ungültig.",
       "seatingOccupiedSeatRemoved": "Auf einem entfernten Platz sitzt inzwischen jemand.",

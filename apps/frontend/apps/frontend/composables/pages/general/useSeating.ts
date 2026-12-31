@@ -20,12 +20,21 @@ export default function useSeating() {
     )
   }
 
-  // the desk: sits the user on the seat, or clears it (null)
-  const apiAssign = async (seatId: number, userId: number | null) => {
+  // the desk: sits the user on the seat
+  const apiAssign = async (seatId: number, userId: number) => {
     return await useApiCall<null>(
       `${apiBasePath}/seats/${seatId}/occupant`,
       { method: 'put', body: { userId } },
-      `${messagePath}.${userId === null ? 'clear' : 'assign'}`,
+      `${messagePath}.assign`,
+    )
+  }
+
+  // the desk: clears the seat of the occupant it shows, which the server refuses once someone else sits there
+  const apiClear = async (seatId: number, occupantUserId: number) => {
+    return await useApiCall<null>(
+      `${apiBasePath}/seats/${seatId}/occupant`,
+      { method: 'put', body: { userId: null, occupantUserId } },
+      `${messagePath}.clear`,
     )
   }
 
@@ -41,6 +50,7 @@ export default function useSeating() {
     apiList,
     apiCheckIn,
     apiAssign,
+    apiClear,
     isAllowedToCheckIn,
     isAllowedToAssign,
   }

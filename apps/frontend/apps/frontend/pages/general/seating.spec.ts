@@ -103,7 +103,7 @@ const SeatingSeatPopover = defineComponent({
           'button',
           {
             onClick: () => {
-              emit('clear', props.seat.id)
+              emit('clear', props.seat.id, props.seat.occupant?.id)
             },
           },
           'clear',
@@ -133,6 +133,7 @@ const mockSeating = (payload: ListSeatingPayloadSchema | null) => {
     apiList: vi.fn().mockResolvedValue(payload),
     apiCheckIn: vi.fn().mockResolvedValue(true),
     apiAssign: vi.fn().mockResolvedValue(true),
+    apiClear: vi.fn().mockResolvedValue(true),
     isAllowedToCheckIn: computed(() => true),
     isAllowedToAssign: computed(() => false),
   }
@@ -272,7 +273,8 @@ describe('seating page', () => {
     await userEvent.click(screen.getByRole('button', { name: 'clear' }))
     await flushPromises()
 
-    expect($seating.apiAssign).toHaveBeenCalledExactlyOnceWith(10, null)
+    expect($seating.apiClear).toHaveBeenCalledExactlyOnceWith(10, 4)
+    expect($seating.apiAssign).not.toHaveBeenCalled()
     expect(screen.getByText('popover 1')).toBeInTheDocument()
   })
 })

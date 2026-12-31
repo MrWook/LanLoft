@@ -12,7 +12,7 @@ import rethrowSeatingError from '../../../services/seating/rethrowSeatingError'
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   const schema = {
     description:
-      'The check-in desk: sit a user on a free seat of the active seating plan, moving them from their seat, or clear the seat (userId null)',
+      'The check-in desk: sit a user on a free seat of the active seating plan, moving them from their seat, or clear the seat (userId null) of the occupant the desk saw (occupantUserId)',
     tags: ['seating'],
     params: assignSeatParamsSchema,
     body: assignSeatBodySchema,
@@ -20,6 +20,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       200: emptyResponseTypebox,
       400: { $ref: 'HttpError' },
       404: { $ref: 'HttpError' },
+      409: { $ref: 'HttpError' },
     },
   }
   fastify.put(
@@ -34,15 +35,29 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     },
     async (request) => {
       const seatingRepository = new SeatingRepository(fastify.db)
+      const { userId, occupantUserId } = request.body
+
+      if (userId === null) {
+        // Without the occupant the desk saw, a clear would unseat whoever sits there by now
+        if (occupantUserId === undefined) {
+          throw fastify.customErrors.paramsInvalid({ origin: 'seatingAssign' })
+        }
+        try {
+          await seatingRepository.unseat(request.params.seatId, occupantUserId)
+        } catch (error) {
+          rethrowSeatingError(fastify, error, 'seatingAssign')
+        }
+        return
+      }
 
       try {
         const seat = await seatingRepository.assignSeat(
           request.params.seatId,
-          request.body.userId,
+          userId,
         )
         if (seat !== null) {
           await fastify.notifier.notify(
-            [request.body.userId],
+            [userId],
             NotificationKey.SEAT_ASSIGNED,
             { seat },
             request.user?.userId,

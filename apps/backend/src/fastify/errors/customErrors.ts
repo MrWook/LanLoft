@@ -55,6 +55,7 @@ export enum ErrorCodes {
   permissionGroupProtected = 'permissionGroupProtected',
   announcementRecipientNotFound = 'announcementRecipientNotFound',
   seatingSeatTaken = 'seatingSeatTaken',
+  seatingOccupantChanged = 'seatingOccupantChanged',
   seatingSeatNotActive = 'seatingSeatNotActive',
   seatingLayoutInvalid = 'seatingLayoutInvalid',
   seatingOccupiedSeatRemoved = 'seatingOccupiedSeatRemoved',
@@ -314,6 +315,10 @@ export const errors: Record<ErrorCodes, ErrorDefinition> = {
   },
   [ErrorCodes.seatingSeatTaken]: {
     message: 'The seat is already taken',
+  },
+  [ErrorCodes.seatingOccupantChanged]: {
+    message: 'Someone else sits on the seat by now',
+    httpCode: 409,
   },
   [ErrorCodes.seatingSeatNotActive]: {
     message: 'The seat is not on the active seating plan',

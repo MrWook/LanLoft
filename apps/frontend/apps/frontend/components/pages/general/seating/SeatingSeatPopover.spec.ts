@@ -114,7 +114,7 @@ describe('SeatingSeatPopover', () => {
       screen.getByRole('button', { name: 'pages.seating.clear' }),
     )
 
-    expect(view.emitted('clear')).toEqual([[11]])
+    expect(view.emitted('clear')).toEqual([[11, 4]])
   })
 
   it('should only tell the label and the occupant without a permission', () => {

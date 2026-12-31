@@ -62,15 +62,38 @@ describe('PUT /general/seating/seats/:seatId/occupant', () => {
     expect(assignMock).toHaveBeenCalledExactlyOnceWith(5, 3)
   })
 
-  it('should clear the seat', async () => {
-    const assignMock = vi
-      .spyOn(SeatingRepository.prototype, 'assignSeat')
-      .mockResolvedValue(null)
+  it('should clear the seat of the occupant the desk saw', async () => {
+    const unseatMock = vi
+      .spyOn(SeatingRepository.prototype, 'unseat')
+      .mockResolvedValue()
+    const assignMock = vi.spyOn(SeatingRepository.prototype, 'assignSeat')
+
+    const response = await putOccupant(5, { userId: null, occupantUserId: 3 })
+
+    expect(response.statusCode).toBe(200)
+    expect(unseatMock).toHaveBeenCalledExactlyOnceWith(5, 3)
+    expect(assignMock).not.toHaveBeenCalled()
+  })
+
+  it('should refuse a clear that names no occupant', async () => {
+    const unseatMock = vi.spyOn(SeatingRepository.prototype, 'unseat')
 
     const response = await putOccupant(5, { userId: null })
 
-    expect(response.statusCode).toBe(200)
-    expect(assignMock).toHaveBeenCalledExactlyOnceWith(5, null)
+    expect(response.statusCode).toBe(400)
+    expect(response.json().code).toBe(ErrorCodes.paramsInvalid)
+    expect(unseatMock).not.toHaveBeenCalled()
+  })
+
+  it('should answer 409 when someone else sits on the seat by now', async () => {
+    vi.spyOn(SeatingRepository.prototype, 'unseat').mockRejectedValue(
+      new SeatingError(ErrorCodes.seatingOccupantChanged),
+    )
+
+    const response = await putOccupant(5, { userId: null, occupantUserId: 3 })
+
+    expect(response.statusCode).toBe(409)
+    expect(response.json().code).toBe(ErrorCodes.seatingOccupantChanged)
   })
 
   it.each([
@@ -118,14 +141,12 @@ describe('PUT /general/seating/seats/:seatId/occupant', () => {
     })
 
     it('should tell nobody when the seat is cleared', async () => {
-      vi.spyOn(SeatingRepository.prototype, 'assignSeat').mockResolvedValue(
-        null,
-      )
+      vi.spyOn(SeatingRepository.prototype, 'unseat').mockResolvedValue()
       const notifyMock = vi
         .spyOn(Notifier.prototype, 'notify')
         .mockResolvedValue(true)
 
-      await putOccupant(5, { userId: null })
+      await putOccupant(5, { userId: null, occupantUserId: 3 })
 
       expect(notifyMock).not.toHaveBeenCalled()
     })

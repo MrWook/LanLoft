@@ -761,11 +761,10 @@ describe('SeatingRepository', () => {
           expect(await occupants()).toEqual({ [s1]: u.id })
         })
 
-        it('should resolve the label of the seat the user got, null for a cleared one', async () => {
+        it('should resolve the label of the seat the user got', async () => {
           const u = await seedUser()
 
           expect(await repository.assignSeat(s2, u.id)).toBe('2')
-          expect(await repository.assignSeat(s2, null)).toBeNull()
         })
 
         it('should resolve null and keep the seat when the user already sits there', async () => {
@@ -787,15 +786,6 @@ describe('SeatingRepository', () => {
           )
 
           expect(await occupants()).toEqual({ [s1]: u.id })
-        })
-
-        it('should clear the seat', async () => {
-          const u = await seedUser()
-          await repository.assignSeat(s1, u.id)
-
-          await repository.assignSeat(s1, null)
-
-          expect(await occupants()).toEqual({})
         })
 
         it('should refuse an unknown user', async () => {
@@ -824,6 +814,52 @@ describe('SeatingRepository', () => {
 
           await expectSeatingError(
             repository.assignSeat(seatOfInactivePlan, u.id),
+            ErrorCodes.seatingSeatNotActive,
+          )
+        })
+      })
+
+      describe('unseat', () => {
+        it('should clear the seat of the occupant the desk saw', async () => {
+          const u = await seedUser()
+          const v = await seedUser()
+          await repository.assignSeat(s1, u.id)
+          await repository.assignSeat(s2, v.id)
+
+          await repository.unseat(s1, u.id)
+
+          expect(await occupants()).toEqual({ [s2]: v.id })
+        })
+
+        it('should keep someone else who sits there by now', async () => {
+          const u = await seedUser()
+          const v = await seedUser()
+          await repository.checkIn(u.id, s1)
+          // the desk still shows u on s1 while u moves on and v sits down
+          await repository.checkIn(u.id, s2)
+          await repository.checkIn(v.id, s1)
+
+          await expectSeatingError(
+            repository.unseat(s1, u.id),
+            ErrorCodes.seatingOccupantChanged,
+          )
+
+          expect(await occupants()).toEqual({ [s1]: v.id, [s2]: u.id })
+        })
+
+        it('should leave a seat empty that its occupant left meanwhile', async () => {
+          const u = await seedUser()
+          await repository.checkIn(u.id, s1)
+          await repository.checkIn(u.id, null)
+
+          await repository.unseat(s1, u.id)
+
+          expect(await occupants()).toEqual({})
+        })
+
+        it('should refuse a seat of an inactive plan', async () => {
+          await expectSeatingError(
+            repository.unseat(seatOfInactivePlan, 1),
             ErrorCodes.seatingSeatNotActive,
           )
         })

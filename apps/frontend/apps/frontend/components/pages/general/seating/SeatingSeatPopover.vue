@@ -46,11 +46,7 @@
       >
         {{ $t('pages.seating.assign') }}
       </VBtn>
-      <VBtn
-        v-if="actions.includes('clear')"
-        color="error"
-        @click="$emit('clear', seatId)"
-      >
+      <VBtn v-if="actions.includes('clear')" color="error" @click="onClear">
         {{ $t('pages.seating.clear') }}
       </VBtn>
     </VCardActions>
@@ -74,7 +70,7 @@ const $emit = defineEmits<{
   checkIn: [seatId: number]
   leave: []
   assign: [seatId: number, userId: number]
-  clear: [seatId: number]
+  clear: [seatId: number, occupantUserId: number]
 }>()
 
 // the public page shows stored seats only, which all have an id
@@ -104,6 +100,13 @@ watch(
     userId.value = null
   },
 )
+
+// names the occupant shown, so the server clears only them and not someone who sat down since
+const onClear = () => {
+  if (props.seat.occupant) {
+    $emit('clear', seatId.value, props.seat.occupant.id)
+  }
+}
 
 const onAssign = () => {
   if (userId.value !== null) {

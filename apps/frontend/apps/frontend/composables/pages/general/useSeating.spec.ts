@@ -40,10 +40,10 @@ describe('useSeating', () => {
       'pages.seating.messages.assign',
     ],
     [
-      'clear a seat',
-      (seating: Seating) => seating.apiAssign(5, null),
+      'clear a seat of the occupant the desk saw',
+      (seating: Seating) => seating.apiClear(5, 3),
       '/general/seating/seats/5/occupant',
-      { method: 'put', body: { userId: null } },
+      { method: 'put', body: { userId: null, occupantUserId: 3 } },
       'pages.seating.messages.clear',
     ],
   ])('should %s', async (_, request, url, options, messagePath) => {

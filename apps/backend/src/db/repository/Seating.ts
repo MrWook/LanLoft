@@ -369,24 +369,12 @@ class SeatingRepository {
     })
   }
 
-  // The desk: sits the user on a free seat of the active plan, moving them from their seat, or clears the seat
-  // (`userId` null). Refuses a seat someone else holds rather than replacing them, since the desk's view may be stale.
-  // Resolves the label of the seat the user got, null when the seat was cleared or the user already sat there, so a
-  // repeated assignment tells nobody about a seat they had.
-  async assignSeat(
-    seatId: number,
-    userId: number | null,
-  ): Promise<string | null> {
+  // The desk: sits the user on a free seat of the active plan, moving them from their seat. Refuses a seat someone
+  // else holds rather than replacing them, since the desk's view may be stale. Resolves the label of the seat the user
+  // got, null when the user already sat there, so a repeated assignment tells nobody about a seat they had.
+  async assignSeat(seatId: number, userId: number): Promise<string | null> {
     return await this.withLockedActivePlan(async (transaction, planId) => {
       const label = await this.requireSeatOnPlan(transaction, planId, seatId)
-      if (userId === null) {
-        await transaction
-          .delete(seatingOccupantsTable)
-          .where(eq(seatingOccupantsTable.seatId, seatId))
-          .execute()
-        return null
-      }
-
       await this.requireActiveUser(transaction, userId)
       const current = await transaction
         .select({ userId: seatingOccupantsTable.userId })
@@ -398,6 +386,35 @@ class SeatingRepository {
       }
       await this.seat(transaction, seatId, userId)
       return label
+    })
+  }
+
+  // The desk: clears the seat of the occupant it saw. The desk's view may be stale, so someone else who sits there by
+  // now keeps the seat and the desk is told; an empty seat stays as it is, the occupant left on their own.
+  async unseat(seatId: number, occupantUserId: number): Promise<void> {
+    await this.withLockedActivePlan(async (transaction, planId) => {
+      await this.requireSeatOnPlan(transaction, planId, seatId)
+      const result = await transaction
+        .delete(seatingOccupantsTable)
+        .where(
+          and(
+            eq(seatingOccupantsTable.seatId, seatId),
+            eq(seatingOccupantsTable.userId, occupantUserId),
+          ),
+        )
+        .execute()
+      if (result[0].affectedRows > 0) {
+        return
+      }
+
+      const current = await transaction
+        .select({ userId: seatingOccupantsTable.userId })
+        .from(seatingOccupantsTable)
+        .where(eq(seatingOccupantsTable.seatId, seatId))
+        .execute()
+      if (current.length) {
+        throw new SeatingError(ErrorCodes.seatingOccupantChanged)
+      }
     })
   }
 

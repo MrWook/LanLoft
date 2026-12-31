@@ -216,8 +216,8 @@ const onAssign = async (seatId: number, userId: number) => {
 }
 
 // stays open on the cleared seat, so the desk can seat someone else there
-const onClear = async (seatId: number) => {
-  const response = await $seating.apiAssign(seatId, null)
+const onClear = async (seatId: number, occupantUserId: number) => {
+  const response = await $seating.apiClear(seatId, occupantUserId)
   await refresh()
   if (!response) {
     closePopover()
