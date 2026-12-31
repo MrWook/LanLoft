@@ -43,12 +43,12 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       }
 
       // The conditional update decides a race with a take or an edit, so the row read above only gives the old state.
-      const isOffered = await repository.offer(shift.id, userId, new Date())
-      if (!isOffered) {
+      const result = await repository.offer(shift.id, userId, new Date())
+      if (result === 'notHeld') {
         throw fastify.customErrors.dutyShiftNotHeld({ origin: 'dutyOffer' })
       }
-      // A repeated offer is no news
-      if (shift.offeredAt !== null) {
+      // The database tells a fresh offer from a repeated one, which is no news.
+      if (result === 'alreadyOffered') {
         return
       }
 

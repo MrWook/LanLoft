@@ -23,8 +23,8 @@ const offeredShift = (offeredAt: Date | null = null) => ({
   offeredAt,
 })
 
-const send = (url = '/tournaments/3/offer') =>
-  injectAs(offerDutyRoute, { method: 'POST', url })
+const send = (url = '/general/duty/3/offer') =>
+  injectAs(offerDutyRoute, { method: 'POST', url }, undefined, '/general/duty')
 
 describe('POST /general/duty/:id/offer', () => {
   let offerMock: ReturnType<typeof vi.spyOn>
@@ -36,7 +36,7 @@ describe('POST /general/duty/:id/offer', () => {
     )
     offerMock = vi
       .spyOn(DutyShiftsRepository.prototype, 'offer')
-      .mockResolvedValue(true)
+      .mockResolvedValue('offered')
     vi.spyOn(SettingsRepository.prototype, 'findValue').mockResolvedValue('UTC')
     vi.spyOn(UsersRepository.prototype, 'findByStatus').mockResolvedValue([
       storedUser({ id: 5 }),
@@ -73,7 +73,7 @@ describe('POST /general/duty/:id/offer', () => {
   })
 
   it('should answer 409 and stay quiet when the user does not hold the shift', async () => {
-    offerMock.mockResolvedValue(false)
+    offerMock.mockResolvedValue('notHeld')
 
     const response = await send()
 
@@ -83,9 +83,7 @@ describe('POST /general/duty/:id/offer', () => {
   })
 
   it('should not tell anybody again about a shift that was offered already', async () => {
-    vi.spyOn(DutyShiftsRepository.prototype, 'findById').mockResolvedValue(
-      offeredShift(new Date('2026-11-20T10:00:00.000Z')),
-    )
+    offerMock.mockResolvedValue('alreadyOffered')
 
     const response = await send()
 
@@ -96,7 +94,7 @@ describe('POST /general/duty/:id/offer', () => {
   it('should answer 404 for an unknown shift', async () => {
     vi.spyOn(DutyShiftsRepository.prototype, 'findById').mockResolvedValue(null)
 
-    const response = await send('/tournaments/99/offer')
+    const response = await send('/general/duty/99/offer')
 
     expect(response.statusCode).toBe(404)
     expect(offerMock).not.toHaveBeenCalled()

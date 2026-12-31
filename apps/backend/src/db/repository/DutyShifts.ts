@@ -47,6 +47,8 @@ const rowColumns = {
   offeredAt: dutyShiftsTable.offeredAt,
 }
 
+export type OfferResult = 'offered' | 'alreadyOffered' | 'notHeld'
+
 class DutyShiftsRepository {
   constructor(protected db: MySql2Database) {
     this.db = db
@@ -125,16 +127,31 @@ class DutyShiftsRepository {
     })
   }
 
-  // False when the user does not hold the shift or it has started. The first offer time stays on a repeated offer.
-  async offer(id: number, userId: number, now: Date): Promise<boolean> {
-    const result = await this.db
+  // The database decides whether the offer is news: only the update that finds no offer yet counts as a fresh one, so
+  // of two offers at once exactly one reports it. The first offer time stays on a repeated offer, which still succeeds.
+  // Not held when the user does not hold the shift or it has started.
+  async offer(id: number, userId: number, now: Date): Promise<OfferResult> {
+    const fresh = await this.db
       .update(dutyShiftsTable)
-      .set({
-        offeredAt: sql`COALESCE(${dutyShiftsTable.offeredAt}, ${sql.param(now, dutyShiftsTable.offeredAt)})`,
-      })
+      .set({ offeredAt: now })
+      .where(
+        and(
+          this.heldNotStarted(id, userId, now),
+          isNull(dutyShiftsTable.offeredAt),
+        ),
+      )
+      .execute()
+    if (fresh[0].affectedRows > 0) {
+      return 'offered'
+    }
+
+    // The connection counts matched rows, so this finds a held shift that is offered already.
+    const repeated = await this.db
+      .update(dutyShiftsTable)
+      .set({ offeredAt: sql`${dutyShiftsTable.offeredAt}` })
       .where(this.heldNotStarted(id, userId, now))
       .execute()
-    return result[0].affectedRows > 0
+    return repeated[0].affectedRows > 0 ? 'alreadyOffered' : 'notHeld'
   }
 
   async withdraw(id: number, userId: number, now: Date): Promise<boolean> {

@@ -193,21 +193,49 @@ describe('DutyShiftsRepository', () => {
     it('lets only the holder offer a shift that has not started', async () => {
       const shift = await seed({ userId })
 
-      expect(await repository.offer(shift.id, otherId, before)).toBe(false)
-      expect(await repository.offer(shift.id, userId, shift.start)).toBe(false)
+      expect(await repository.offer(shift.id, otherId, before)).toBe('notHeld')
+      expect(await repository.offer(shift.id, userId, shift.start)).toBe(
+        'notHeld',
+      )
       expect((await rowOf(shift.id))?.offeredAt).toBeNull()
 
-      expect(await repository.offer(shift.id, userId, before)).toBe(true)
+      expect(await repository.offer(shift.id, userId, before)).toBe('offered')
       expect((await rowOf(shift.id))?.offeredAt).toEqual(before)
     })
 
     it('keeps the first offer time when a shift is offered twice', async () => {
       const shift = await seed({ userId })
 
-      await repository.offer(shift.id, userId, before)
-      await repository.offer(shift.id, userId, at('09:00'))
+      expect(await repository.offer(shift.id, userId, before)).toBe('offered')
+      expect(await repository.offer(shift.id, userId, at('09:00'))).toBe(
+        'alreadyOffered',
+      )
 
       expect((await rowOf(shift.id))?.offeredAt).toEqual(before)
+    })
+
+    it('reports a fresh offer to exactly one of two offers at once', async () => {
+      const shift = await seed({ userId })
+
+      const results = await Promise.all([
+        repository.offer(shift.id, userId, before),
+        repository.offer(shift.id, userId, before),
+      ])
+
+      expect(results.filter((result) => result === 'offered')).toHaveLength(1)
+      expect(
+        results.filter((result) => result === 'alreadyOffered'),
+      ).toHaveLength(1)
+    })
+
+    it('reports a fresh offer again after a withdraw', async () => {
+      const shift = await seed({ userId })
+      await repository.offer(shift.id, userId, before)
+      await repository.withdraw(shift.id, userId, before)
+
+      expect(await repository.offer(shift.id, userId, at('09:00'))).toBe(
+        'offered',
+      )
     })
 
     it('withdraws an offer and then refuses a take', async () => {
@@ -286,6 +314,23 @@ describe('DutyShiftsRepository', () => {
 
       await repository.update(shift.id, { ...fields, userId: otherId })
       expect((await rowOf(shift.id))?.offeredAt).toBeNull()
+    })
+
+    it('drops the offer when an edit unassigns the shift', async () => {
+      const shift = await seed({ userId, offeredAt: before })
+
+      await repository.update(shift.id, {
+        title: shift.title,
+        userId: null,
+        start: shift.start,
+        end: shift.end,
+        note: null,
+      })
+
+      expect(await rowOf(shift.id)).toMatchObject({
+        userId: null,
+        offeredAt: null,
+      })
     })
   })
 })
