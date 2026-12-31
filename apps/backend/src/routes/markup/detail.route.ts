@@ -16,7 +16,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     },
   }
   fastify.get(
-    '/detail',
+    '',
     { schema, config: { isPermissionNeeded: false, name: 'markupDetails' } },
     async (request) => {
       const markupContentRepository = new MarkupContentRepository(fastify.db)

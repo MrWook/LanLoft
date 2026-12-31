@@ -57,7 +57,7 @@ import useEditAddDialog from '~/composables/utils/useEditAddDialog'
 
 const $i18n = useI18n()
 useHead({
-  title: $i18n.t('menu.admin.rules'),
+  title: $i18n.t('menu.general.rules'),
 })
 const $rules = useRules()
 const { data, refresh } = await useAsyncData('rules-list', async () => {
