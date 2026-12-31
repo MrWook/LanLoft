@@ -2837,7 +2837,8 @@
         "total": "Your share",
         "save": "Save my order",
         "removeDishNamed": "Remove {name}",
-        "leaveConfirm": "Your dishes aren't saved yet. Leave the page anyway?"
+        "leaveConfirm": "Your dishes aren't saved yet. Leave the page anyway?",
+        "sharePaid": "Your share is marked as paid, so its dishes and payment stay as they are. You can still change the notes. To change anything else or leave the run, ask the host to clear the mark."
       },
       "summary": {
         "itemTotals": "To order",
@@ -3300,6 +3301,7 @@
       "foodRunChanged": "The participants kept changing, please try again.",
       "foodRunPaidByBalance": "The share was paid from the balance.",
       "foodRunShareChanged": "The payment or the share changed meanwhile, please check it again.",
+      "foodRunSharePaid": "Your share is marked as paid. Ask the host to clear the mark before you change your dishes or payment, or leave the run.",
       "restaurantChanged": "The restaurant changed meanwhile, please check it again.",
       "restaurantNameTaken": "Another restaurant already has this name.",
       "restaurantMenuEmpty": "A restaurant needs at least one dish on its menu.",

@@ -432,6 +432,48 @@ describe('food run page', () => {
     })
   })
 
+  // The server refuses any change but a note while the share is marked paid, so the page offers only the notes.
+  it('locks the dishes and the payment of a share marked paid but keeps its notes', async () => {
+    get.mockResolvedValue(
+      createRun({
+        people: [bob, { ...own, paidAt: '2099-11-24T18:00:00.000Z' }],
+      }),
+    )
+    await renderPage()
+
+    expect(screen.getByTestId('food-run-join-share-paid')).toHaveTextContent(
+      'pages.foodRuns.join.sharePaid',
+    )
+    screen.getAllByTestId('food-run-quantity-less').forEach((button) => {
+      expect(button).toBeDisabled()
+    })
+    screen.getAllByTestId('food-run-quantity-more').forEach((button) => {
+      expect(button).toBeDisabled()
+    })
+    expect(
+      screen.getByLabelText('pages.foodRuns.join.payment.balance'),
+    ).toBeDisabled()
+
+    const note = screen.getByLabelText('pages.foodRuns.join.note')
+    await userEvent.clear(note)
+    await userEvent.type(note, 'no basil')
+    await userEvent.click(screen.getByTestId('food-run-join-save'))
+
+    expect(setLines).toHaveBeenCalledWith(5, {
+      payment: FoodRunPayment.CASH,
+      lines: [{ menuItemId: 11, quantity: 1, note: 'no basil' }],
+    })
+  })
+
+  it('shows no paid hint for a share without a paid mark', async () => {
+    await renderPage()
+
+    expect(screen.queryByTestId('food-run-join-share-paid')).toBeNull()
+    expect(
+      screen.getAllByTestId('food-run-quantity-more').at(0),
+    ).not.toBeDisabled()
+  })
+
   it('shows host controls only with canManage', async () => {
     const view = await renderPage()
     for (const id of [

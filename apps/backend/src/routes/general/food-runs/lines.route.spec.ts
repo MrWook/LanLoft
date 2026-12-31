@@ -72,6 +72,17 @@ describe('PUT /general/food-runs/:id/lines', () => {
     expect(response.json<ErrorBody>().code).toBe('foodRunNotOpen')
   })
 
+  it('lines maps foodRunSharePaid to 409', async () => {
+    vi.spyOn(FoodRunRepository.prototype, 'setOwnLines').mockRejectedValue(
+      new FoodRunError(ErrorCodes.foodRunSharePaid),
+    )
+
+    const response = await put()
+
+    expect(response.statusCode).toBe(409)
+    expect(response.json<ErrorBody>().code).toBe('foodRunSharePaid')
+  })
+
   it('should answer 404 for an unknown run', async () => {
     vi.spyOn(FoodRunRepository.prototype, 'setOwnLines').mockRejectedValue(
       new FoodRunError(ErrorCodes.notFound),

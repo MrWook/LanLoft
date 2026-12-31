@@ -2837,7 +2837,8 @@
         "total": "Dein Anteil",
         "save": "Meine Bestellung speichern",
         "removeDishNamed": "{name} entfernen",
-        "leaveConfirm": "Deine Gerichte sind noch nicht gespeichert. Willst du die Seite trotzdem verlassen?"
+        "leaveConfirm": "Deine Gerichte sind noch nicht gespeichert. Willst du die Seite trotzdem verlassen?",
+        "sharePaid": "Dein Anteil ist als bezahlt markiert, deshalb bleiben Gerichte und Zahlart, wie sie sind. Die Notizen kannst du weiter ändern. Um etwas anderes zu ändern oder die Sammelbestellung zu verlassen, bitte den Host, die Markierung zu entfernen."
       },
       "summary": {
         "itemTotals": "Zu bestellen",
@@ -3300,6 +3301,7 @@
       "foodRunChanged": "Die Teilnehmenden haben sich laufend geändert, bitte versuche es noch einmal.",
       "foodRunPaidByBalance": "Der Anteil wurde mit Guthaben bezahlt.",
       "foodRunShareChanged": "Zahlart oder Anteil haben sich inzwischen geändert, bitte prüfe sie erneut.",
+      "foodRunSharePaid": "Dein Anteil ist als bezahlt markiert. Bitte den Host, die Markierung zu entfernen, bevor du Gerichte oder Zahlart änderst oder die Sammelbestellung verlässt.",
       "restaurantChanged": "Das Restaurant hat sich inzwischen geändert, bitte prüfe es erneut.",
       "restaurantNameTaken": "Ein anderes Restaurant heißt schon so.",
       "restaurantMenuEmpty": "Ein Restaurant braucht mindestens ein Gericht auf der Speisekarte.",

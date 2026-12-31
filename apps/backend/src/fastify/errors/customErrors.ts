@@ -173,6 +173,7 @@ export enum ErrorCodes {
   foodRunChanged = 'foodRunChanged',
   foodRunPaidByBalance = 'foodRunPaidByBalance',
   foodRunShareChanged = 'foodRunShareChanged',
+  foodRunSharePaid = 'foodRunSharePaid',
   restaurantNameTaken = 'restaurantNameTaken',
   restaurantChanged = 'restaurantChanged',
   restaurantMenuEmpty = 'restaurantMenuEmpty',
@@ -802,6 +803,10 @@ export const errors: Record<ErrorCodes, ErrorDefinition> = {
   },
   [ErrorCodes.foodRunShareChanged]: {
     message: 'The payment or the share changed since it was loaded',
+    httpCode: 409,
+  },
+  [ErrorCodes.foodRunSharePaid]: {
+    message: 'The share is marked paid, so its dishes and payment stay',
     httpCode: 409,
   },
   [ErrorCodes.restaurantNameTaken]: {

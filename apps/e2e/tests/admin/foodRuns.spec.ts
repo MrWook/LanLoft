@@ -369,7 +369,7 @@ test('canceling a sent run refunds the attendee', async ({
   )
 })
 
-test('a paid cash share counts as unpaid again once the attendee orders more', async ({
+test('a paid cash share keeps its dishes and payment until the host clears the mark', async ({
   browser,
   request,
 }) => {
@@ -398,29 +398,65 @@ test('a paid cash share counts as unpaid again once the attendee orders more', a
   ).toContainText(note)
   await expect(payment).toHaveText(labels.summary.payment.cashPaid)
 
-  // one more pizza makes a share the cash paid does not cover. The attendee's form starts over whenever the own lines
-  // reach the page, so it waits for the note saved above: a click before that live update would be reset and leave
-  // the save button disabled.
+  // The attendee's page says why the dishes and the payment are locked, and the server refuses a change of either
+  // and leaving, since the mark is the only record of the cash the host took.
   const pizzaRow = attendee
     .getByTestId('food-run-join-row')
     .filter({ hasText: pizza.name })
+  await expect(attendee.getByTestId('food-run-join-share-paid')).toHaveText(
+    labels.join.sharePaid,
+  )
+  await expect(pizzaRow.getByTestId('food-run-quantity-more')).toBeDisabled()
+  await expect(pizzaRow.getByTestId('food-run-quantity-less')).toBeDisabled()
   await expect(
-    pizzaRow.getByLabel(labels.join.note, { exact: true }),
-  ).toHaveValue(note)
-  await expect(
-    attendee.getByLabel(labels.join.payment.cash, { exact: true }),
-  ).toBeChecked()
-  await pizzaRow.getByTestId('food-run-quantity-more').click()
-  await expect(pizzaRow.getByTestId('food-run-quantity')).toHaveText('2')
+    attendee.getByLabel(labels.join.payment.balance, { exact: true }),
+  ).toBeDisabled()
+  for (const body of [
+    {
+      payment: FoodRunPayment.CASH,
+      lines: menu.map((item) => ({
+        menuItemId: item.id,
+        quantity: 2,
+        note: '',
+      })),
+    },
+    {
+      payment: FoodRunPayment.BALANCE,
+      lines: menu.map((item) => ({
+        menuItemId: item.id,
+        quantity: 1,
+        note: '',
+      })),
+    },
+    { payment: FoodRunPayment.CASH, lines: [] },
+  ]) {
+    const response = await attendee.request.put(
+      apiUrl(`${runPath(runId)}/lines`),
+      { data: body },
+    )
+    expect(response.status()).toBe(409)
+    expect(((await response.json()) as { code: string }).code).toBe(
+      'foodRunSharePaid',
+    )
+  }
+  await expect(person.getByTestId('food-run-person-share')).toHaveText(
+    euros(share),
+  )
+  await expect(payment).toHaveText(labels.summary.payment.cashPaid)
+
+  // Once the host cleared the mark, the attendee leaves the run on the page.
+  await person.getByTestId('food-run-mark-paid').click()
+  await expect(payment).toHaveText(labels.summary.payment.cashOpen)
+  await expect(attendee.getByTestId('food-run-join-share-paid')).toBeHidden()
+  for (const row of await attendee.getByTestId('food-run-join-row').all()) {
+    await row.getByTestId('food-run-quantity-less').click()
+    await expect(row.getByTestId('food-run-quantity')).toHaveText('0')
+  }
   await attendee.getByTestId('food-run-join-save').click()
   await expect(attendee.getByTestId('toast')).toContainText(
     labels.messages.lines.success,
   )
-
-  await expect(person.getByTestId('food-run-person-share')).toHaveText(
-    euros(share + pizza.price),
-  )
-  await expect(payment).toHaveText(labels.summary.payment.cashOpen)
+  await expect(person).toHaveCount(0)
 })
 
 test('a new price clears the paid mark and tells whoever ordered the dish', async ({

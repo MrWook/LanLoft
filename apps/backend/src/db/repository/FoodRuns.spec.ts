@@ -511,13 +511,15 @@ describe('FoodRunRepository', () => {
     ])
   })
 
-  it('keeps a cash paid mark only while the payment and the dishes stay the same', async () => {
+  it('keeps a cash paid mark on a changed note and refuses any other change of the paid share', async () => {
     const host = await seedUser()
     const user = await seedUser()
     const { id, items } = await seedRun(host.id)
     const [pizza, cola] = items
-    const paidAt = async () =>
-      (await repository.findParticipants(id))[0]?.paidAt ?? null
+    const own = async () =>
+      (await repository.get(id))?.people.find(
+        (person) => person.userId === user.id,
+      )
     const cash = (entries: [number, number][]) => ({
       payment: FoodRunPayment.CASH,
       lines: lines(...entries),
@@ -535,31 +537,51 @@ describe('FoodRunRepository', () => {
       },
       NOW,
     )
-    expect(await paidAt()).toEqual(LATER)
+    expect((await own())?.paidAt).toEqual(LATER.toISOString())
 
-    await repository.setOwnLines(
-      id,
-      user.id,
-      cash([
-        [pizza.id, 1],
-        [cola.id, 1],
-      ]),
-      NOW,
+    // More dishes, a switch to the balance (which send would charge on top of the cash) and leaving the run would each
+    // drop the only record of the cash the host holds
+    await expectFoodRunError(
+      repository.setOwnLines(
+        id,
+        user.id,
+        cash([
+          [pizza.id, 1],
+          [cola.id, 1],
+        ]),
+        NOW,
+      ),
+      ErrorCodes.foodRunSharePaid,
     )
-    expect(await paidAt()).toBeNull()
+    await expectFoodRunError(
+      repository.setOwnLines(
+        id,
+        user.id,
+        { payment: FoodRunPayment.BALANCE, lines: lines([pizza.id, 1]) },
+        NOW,
+      ),
+      ErrorCodes.foodRunSharePaid,
+    )
+    await expectFoodRunError(
+      repository.setOwnLines(id, user.id, cash([]), NOW),
+      ErrorCodes.foodRunSharePaid,
+    )
+    expect(await own()).toMatchObject({
+      payment: FoodRunPayment.CASH,
+      paidAt: LATER.toISOString(),
+      lines: [
+        expect.objectContaining({
+          menuItemId: pizza.id,
+          quantity: 1,
+          note: 'extra cheese',
+        }) as unknown,
+      ],
+    })
 
-    // A switch to the balance must not leave a cash payment that send would charge again
-    await markPaid(id, user.id, true)
-    await repository.setOwnLines(
-      id,
-      user.id,
-      {
-        payment: FoodRunPayment.BALANCE,
-        lines: lines([pizza.id, 1], [cola.id, 1]),
-      },
-      NOW,
-    )
-    expect(await paidAt()).toBeNull()
+    // Once the mark is cleared, the share changes again
+    await markPaid(id, user.id, false)
+    await repository.setOwnLines(id, user.id, cash([]), NOW)
+    expect(await own()).toBeUndefined()
   })
 
   it('edit clears the paid mark of whoever ordered a dish whose price changed', async () => {

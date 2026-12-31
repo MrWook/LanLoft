@@ -641,6 +641,42 @@ class FoodRunRepository {
             eq(foodRunParticipantsTable.foodRunId, id),
             eq(foodRunParticipantsTable.userId, userId),
           )
+          const previous = await transaction
+            .select({
+              payment: foodRunParticipantsTable.payment,
+              paidAt: foodRunParticipantsTable.paidAt,
+            })
+            .from(foodRunParticipantsTable)
+            .where(participant)
+            .execute()
+          // A cash share marked paid holds the cash the host took by hand, which nothing books: leaving the run or
+          // changing the payment or a quantity would drop the mark and with it the only record of that cash, so a later
+          // cancel would not tell the host to hand it back. Only a note may change until whoever manages the run clears
+          // the mark.
+          const paidShare = previous.at(0)
+          if (paidShare?.paidAt) {
+            const previousLines = await transaction
+              .select({
+                menuItemId: foodRunLinesTable.menuItemId,
+                quantity: foodRunLinesTable.quantity,
+              })
+              .from(foodRunLinesTable)
+              .where(
+                and(
+                  eq(foodRunLinesTable.foodRunId, id),
+                  eq(foodRunLinesTable.userId, userId),
+                ),
+              )
+              .execute()
+            const isShareKept =
+              body.lines.length > 0 &&
+              paidShare.payment === body.payment &&
+              sameQuantities(previousLines, body.lines)
+            if (!isShareKept) {
+              throw new FoodRunError(ErrorCodes.foodRunSharePaid)
+            }
+          }
+
           if (!body.lines.length) {
             await transaction
               .delete(foodRunParticipantsTable)
@@ -649,39 +685,10 @@ class FoodRunRepository {
             return
           }
 
-          // A cash share marked paid stays paid only while the payment and what the share counts stay the same: a switch
-          // to the balance would otherwise be charged at send on top of the cash, and more dishes would count as paid
-          const previous = await transaction
-            .select({ payment: foodRunParticipantsTable.payment })
-            .from(foodRunParticipantsTable)
-            .where(participant)
-            .execute()
-          const previousLines = await transaction
-            .select({
-              menuItemId: foodRunLinesTable.menuItemId,
-              quantity: foodRunLinesTable.quantity,
-            })
-            .from(foodRunLinesTable)
-            .where(
-              and(
-                eq(foodRunLinesTable.foodRunId, id),
-                eq(foodRunLinesTable.userId, userId),
-              ),
-            )
-            .execute()
-          const isShareKept =
-            previous.length > 0 &&
-            previous[0].payment === body.payment &&
-            sameQuantities(previousLines, body.lines)
-
           await transaction
             .insert(foodRunParticipantsTable)
             .values({ foodRunId: id, userId, payment: body.payment })
-            .onDuplicateKeyUpdate({
-              set: isShareKept
-                ? { payment: body.payment }
-                : { payment: body.payment, paidAt: null },
-            })
+            .onDuplicateKeyUpdate({ set: { payment: body.payment } })
             .execute()
           await transaction
             .delete(foodRunLinesTable)

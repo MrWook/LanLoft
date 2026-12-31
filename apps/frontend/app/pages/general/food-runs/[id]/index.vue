@@ -170,6 +170,16 @@
             >
               {{ $t('pages.foodRuns.join.closed') }}
             </VAlert>
+            <VAlert
+              v-else-if="isSharePaid"
+              type="info"
+              variant="tonal"
+              density="compact"
+              class="mb-4"
+              data-testid="food-run-join-share-paid"
+            >
+              {{ $t('pages.foodRuns.join.sharePaid') }}
+            </VAlert>
 
             <p
               v-if="run.menu.length === 0"
@@ -227,7 +237,7 @@
                     :aria-label="
                       $t('pages.foodRuns.join.less', { name: item.name })
                     "
-                    :disabled="quantityOf(item.id) === 0"
+                    :disabled="isSharePaid || quantityOf(item.id) === 0"
                     data-testid="food-run-quantity-less"
                     @click="changeQuantity(item.id, -1)"
                   />
@@ -242,7 +252,7 @@
                     :aria-label="
                       $t('pages.foodRuns.join.more', { name: item.name })
                     "
-                    :disabled="!canAddOne(item.id)"
+                    :disabled="isSharePaid || !canAddOne(item.id)"
                     data-testid="food-run-quantity-more"
                     @click="changeQuantity(item.id, 1)"
                   />
@@ -275,7 +285,7 @@
               v-if="!isHost"
               v-model="form.payment"
               :label="$t('pages.foodRuns.join.paymentLabel')"
-              :disabled="!isAccepting"
+              :disabled="!isAccepting || isSharePaid"
               hide-details
               class="mt-4"
             >
@@ -586,6 +596,10 @@ const ownPerson = computed(
     run.value?.people.find((person) => person.userId === user.value.userId) ??
     null,
 )
+
+// The server keeps a share marked paid as it is, since the mark is the only record of the cash the host took, so
+// only its notes stay open until whoever manages the run clears the mark.
+const isSharePaid = computed(() => !!ownPerson.value?.paidAt)
 
 // The form shows one row per menu item, so lines of the same item merge, within the limits the server takes.
 const createJoinForm = (): JoinForm => {
