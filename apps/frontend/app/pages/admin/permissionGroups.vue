@@ -78,6 +78,8 @@ import useEditAddDialog from '~/composables/utils/useEditAddDialog'
 import useConfirmationDialog from '~/composables/utils/useConfirmationDialog'
 import useLastLoaded from '~/composables/utils/useLastLoaded'
 import type { ListPermissionGroupsEntry } from '@repo/shared/src/api/admin/permissionGroups/listPermissionGroups.schema'
+import useLiveUpdates from '~/composables/utils/useLiveUpdates'
+import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import fitsOnFirstPage, { itemsPerPage } from '~/utils/fitsOnFirstPage'
 
 const $permissionGroups = usePermissionGroups()
@@ -93,6 +95,13 @@ const data = useLastLoaded(loaded, {
   permissionGroups: [],
   grantablePermissions: [],
 })
+
+// The user counts change with the users' groups, so the users' topic is followed too. The dialog works on its own copy
+// of a group and sends the version it loaded, so a reload under it loses nothing.
+useLiveUpdates(
+  [LiveUpdateTopic.PERMISSION_GROUPS, LiveUpdateTopic.USERS],
+  refresh,
+)
 
 const $i18n = useI18n()
 useHead({

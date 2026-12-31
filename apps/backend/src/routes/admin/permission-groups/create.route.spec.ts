@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { type RouteOptions } from 'fastify'
 import pluginRoutes from '@fastify/routes'
+import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import PermissionGroupsRepository from '../../../db/repository/PermissionGroups'
 import PermissionsRepository from '../../../db/repository/Permissions'
 import setupFastify from '../../../../tests/setup/setupFastify'
@@ -70,7 +71,11 @@ describe('POST /admin/permission-groups', () => {
     expect(routes).toEqual([
       {
         method: 'POST',
-        config: { name: 'permissionGroupsCreate', isPermissionNeeded: true },
+        config: {
+          name: 'permissionGroupsCreate',
+          isPermissionNeeded: true,
+          liveUpdateTopics: [LiveUpdateTopic.PERMISSION_GROUPS],
+        },
       },
     ])
   })

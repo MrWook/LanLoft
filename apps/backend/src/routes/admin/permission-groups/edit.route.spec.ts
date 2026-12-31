@@ -76,7 +76,10 @@ describe('PUT /admin/permission-groups/:id', () => {
         config: {
           name: 'permissionGroupsEdit',
           isPermissionNeeded: true,
-          liveUpdateTopics: [LiveUpdateTopic.PERMISSIONS],
+          liveUpdateTopics: [
+            LiveUpdateTopic.PERMISSIONS,
+            LiveUpdateTopic.PERMISSION_GROUPS,
+          ],
         },
       },
     ])

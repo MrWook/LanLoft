@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { type RouteOptions } from 'fastify'
+import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import PermissionGroupsRepository from '../../../db/repository/PermissionGroups'
 import setupFastify from '../../../../tests/setup/setupFastify'
 import removePermissionGroupRoute from './remove.route'
@@ -23,7 +24,11 @@ describe('DELETE /admin/permission-groups/:id', () => {
     expect(routes).toEqual([
       {
         method: 'DELETE',
-        config: { name: 'permissionGroupsDelete', isPermissionNeeded: true },
+        config: {
+          name: 'permissionGroupsDelete',
+          isPermissionNeeded: true,
+          liveUpdateTopics: [LiveUpdateTopic.PERMISSION_GROUPS],
+        },
       },
     ])
   })

@@ -26,6 +26,8 @@ export enum LiveUpdateTopic {
   LAUNCHER_SETTINGS = 'launcherSettings',
   // the routes a user holds, which the frontend loads again for its menu and buttons
   PERMISSIONS = 'permissions',
+  // the permission group list of the admin page, with its users and permissions
+  PERMISSION_GROUPS = 'permissionGroups',
   // the server restarts after a restore, so the open pages reload once it is back
   SERVER_RESTART = 'serverRestart',
 }

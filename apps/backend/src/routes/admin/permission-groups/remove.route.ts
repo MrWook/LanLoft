@@ -1,3 +1,4 @@
+import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox'
 import {
   removePermissionGroupParamsSchema,
@@ -23,7 +24,11 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     '/:id',
     {
       schema,
-      config: { isPermissionNeeded: true, name: 'permissionGroupsDelete' },
+      config: {
+        isPermissionNeeded: true,
+        name: 'permissionGroupsDelete',
+        liveUpdateTopics: [LiveUpdateTopic.PERMISSION_GROUPS],
+      },
     },
     async (request) => {
       const permissionGroupsRepository = new PermissionGroupsRepository(

@@ -2,6 +2,8 @@
 import { describe, expect, it, vi } from 'vitest'
 import { computed, defineComponent, h } from 'vue'
 import { screen, within } from '@testing-library/vue'
+import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
+import { publishLiveUpdate } from '~~/tests/utils/liveUpdates'
 import userEvent from '@testing-library/user-event'
 import { renderAsyncComponent } from '~~/tests/utils/renderComponent'
 import usePermissionGroups from '~/composables/pages/admin/usePermissionGroups'
@@ -335,6 +337,25 @@ describe('permission groups page', () => {
       name: 'Helpers',
     })
   })
+
+  it.each([LiveUpdateTopic.PERMISSION_GROUPS, LiveUpdateTopic.USERS])(
+    'should load the groups again when %s changes',
+    async (topic) => {
+      mockPermissionGroups()
+      await renderPage()
+      apiList.mockResolvedValue({
+        permissionGroups: [
+          ...permissionGroups,
+          { id: 7, name: 'Newcomers', routeNames: [], userCount: 0 },
+        ],
+        grantablePermissions,
+      })
+
+      publishLiveUpdate(topic)
+
+      expect(await table().findByText('Newcomers')).toBeInTheDocument()
+    },
+  )
 
   it('should delete a group after confirming and reload the groups', async () => {
     mockPermissionGroups({ isAllowedToDelete: true })

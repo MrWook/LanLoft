@@ -37,7 +37,10 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       config: {
         isPermissionNeeded: true,
         name: 'permissionGroupsEdit',
-        liveUpdateTopics: [LiveUpdateTopic.PERMISSIONS],
+        liveUpdateTopics: [
+          LiveUpdateTopic.PERMISSIONS,
+          LiveUpdateTopic.PERMISSION_GROUPS,
+        ],
       },
     },
     async (request) => {
