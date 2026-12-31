@@ -686,7 +686,8 @@
         "playing": "Who plays what",
         "livestream": "Livestream",
         "duty": "Duty rota",
-        "poll": "Poll"
+        "poll": "Poll",
+        "seating": "Seating plan"
       },
       "menuSelection": "Menu selection",
       "menuSelectionHint": "Only the selected pages appear in the menu and on the home page.",
@@ -1462,7 +1463,8 @@
       "more": "+{n} more",
       "poll": "Poll",
       "pollResult": "Poll result",
-      "pollWinner": "Winner"
+      "pollWinner": "Winner",
+      "seating": "Seating plan"
     },
     "board": {
       "header": "Notice board",

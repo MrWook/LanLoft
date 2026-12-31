@@ -18,7 +18,7 @@ const freeSeat: DraftSeat = {
 
 const takenSeat: DraftSeat = {
   ...freeSeat,
-  occupant: { id: 4, username: 'anna' },
+  occupant: { id: 4, username: 'anna', clanTag: null },
 }
 
 const users = [

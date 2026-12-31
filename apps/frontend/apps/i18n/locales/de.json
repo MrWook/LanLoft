@@ -633,7 +633,8 @@
         "playing": "Wer spielt was",
         "livestream": "Livestream",
         "duty": "Dienstplan",
-        "poll": "Abstimmung"
+        "poll": "Abstimmung",
+        "seating": "Sitzplan"
       },
       "menuSelection": "Menüauswahl",
       "menuSelectionHint": "Nur ausgewählte Seiten erscheinen im Menü und auf der Startseite.",
@@ -1462,7 +1463,8 @@
       "more": "+{n} weitere",
       "poll": "Abstimmung",
       "pollResult": "Ergebnis der Abstimmung",
-      "pollWinner": "Gewinner"
+      "pollWinner": "Gewinner",
+      "seating": "Sitzplan"
     },
     "board": {
       "header": "Schwarzes Brett",

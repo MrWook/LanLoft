@@ -23,7 +23,7 @@ const seat = (id: number, side: SeatingSide, position: number) => ({
   side,
   position,
   label: String(id),
-  occupant: id === 2 ? { id: 7, username: 'anna' } : null,
+  occupant: id === 2 ? { id: 7, username: 'anna', clanTag: null } : null,
 })
 
 const plan = toDraft({

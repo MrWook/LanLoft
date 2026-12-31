@@ -8,6 +8,11 @@ import {
   type ListPollsPayloadSchema,
   type PollEntry,
 } from '@repo/shared/src/api/general/poll/listPolls.schema'
+import { type ListSeatingPayloadSchema } from '@repo/shared/src/api/general/seating/seatingPlan.schema'
+import {
+  SeatingElementKind,
+  SeatingSide,
+} from '@repo/shared/src/api/general/seating/seatingTypes'
 import { type NowDutyPayloadSchema } from '@repo/shared/src/api/general/duty/nowDuty.schema'
 import { type CurrentTournamentsPayloadSchema } from '@repo/shared/src/api/gaming/tournaments/currentTournaments.schema'
 import { type GamesListPayloadSchema } from '@repo/shared/src/api/gaming/playing/gamesList.schema'
@@ -99,6 +104,7 @@ interface Data {
   playing: GamesListPayloadSchema
   duty: NowDutyPayloadSchema
   polls: PollEntry[]
+  seating: ListSeatingPayloadSchema
 }
 
 const emptyData = (): Data => ({
@@ -108,6 +114,7 @@ const emptyData = (): Data => ({
   playing: [],
   duty: { running: [], next: null, openTickets: 0 },
   polls: [],
+  seating: { plan: null },
 })
 
 let data: Data
@@ -129,6 +136,7 @@ const mockApi = () => {
         serverTime: now.toISOString(),
         polls: data.polls,
       } satisfies ListPollsPayloadSchema,
+      '/general/seating': data.seating,
       '/admin/settings': settingsResponse,
     }
     return responses[url] ?? null
@@ -144,6 +152,7 @@ const configure = (
     | 'livestream'
     | 'duty'
     | 'poll'
+    | 'seating'
   )[],
   livestreamUrl = '',
 ) => {
@@ -459,6 +468,60 @@ describe('screen page', () => {
       )
     })
     expect(screen.getAllByTestId('screen-poll-winner')).toHaveLength(1)
+  })
+
+  const seatingPlan = (): ListSeatingPayloadSchema => ({
+    plan: {
+      id: 1,
+      name: 'Halle',
+      widthCm: 1200,
+      depthCm: 1960,
+      isActive: true,
+      elements: [
+        {
+          id: 2,
+          kind: SeatingElementKind.TABLE,
+          label: '',
+          x: 130,
+          y: 160,
+          widthCm: 80,
+          depthCm: 180,
+          seats: [
+            {
+              id: 3,
+              side: SeatingSide.LEFT,
+              position: 0,
+              label: '1',
+              occupant: { id: 4, username: 'anna', clanTag: 'LAN' },
+            },
+          ],
+        },
+      ],
+    },
+  })
+
+  it('should skip the seating panel without an active plan', async () => {
+    configure(['seating'])
+
+    await renderPage()
+
+    expect(screen.queryByTestId('screen-seating-seat')).not.toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1 })).toBeInTheDocument()
+  })
+
+  it('should show the seating plan and follow its topic', async () => {
+    configure(['seating'])
+    await renderPage()
+    expect(screen.queryByTestId('screen-seating-seat')).not.toBeInTheDocument()
+
+    data.seating = seatingPlan()
+    publishLiveUpdate(LiveUpdateTopic.SEATING)
+
+    await waitFor(() => {
+      expect(screen.getByTestId('screen-seating-name')).toHaveTextContent(
+        '[LAN] anna',
+      )
+    })
   })
 
   it('should count the livestream as empty without a url and show it with one', async () => {

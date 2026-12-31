@@ -8,5 +8,6 @@ export const SCREEN_ROUTES = [
   '/gaming/playing/games',
   '/general/duty/now',
   '/general/poll',
+  '/general/seating',
   '/admin/settings',
 ] as const

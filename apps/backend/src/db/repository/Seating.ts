@@ -531,6 +531,7 @@ class SeatingRepository {
         label: seatingSeatsTable.label,
         occupantId: usersTable.id,
         occupantName: usersTable.username,
+        occupantClanTag: usersTable.clanTag,
       })
       .from(seatingSeatsTable)
       .innerJoin(
@@ -549,12 +550,22 @@ class SeatingRepository {
     const elements = new Map<number, SeatingElementEntry>(
       elementRows.map((element) => [element.id, { ...element, seats: [] }]),
     )
-    for (const { elementId, occupantId, occupantName, ...seat } of seatRows) {
+    for (const {
+      elementId,
+      occupantId,
+      occupantName,
+      occupantClanTag,
+      ...seat
+    } of seatRows) {
       elements.get(elementId)?.seats.push({
         ...seat,
         occupant:
           occupantId !== null && occupantName !== null
-            ? { id: occupantId, username: occupantName }
+            ? {
+                id: occupantId,
+                username: occupantName,
+                clanTag: occupantClanTag,
+              }
             : null,
       })
     }
