@@ -27,3 +27,12 @@ export const waitForLiveUpdates = async (page: Page) => {
         ?.isConnected.value === true,
   )
 }
+
+// The live updates are down, e.g. after the test cut the socket
+export const waitForLiveUpdatesDown = async (page: Page) => {
+  await page.waitForFunction(
+    () =>
+      (globalThis as unknown as NuxtWindow).useNuxtApp?.().$liveUpdates
+        ?.isConnected.value === false,
+  )
+}

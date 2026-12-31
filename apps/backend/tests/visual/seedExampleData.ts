@@ -53,6 +53,12 @@ import foodRunsTable from '../../src/db/schema/foodRuns/foodRuns'
 import foodRunMenuItemsTable from '../../src/db/schema/foodRuns/foodRunMenuItems'
 import foodRunParticipantsTable from '../../src/db/schema/foodRuns/foodRunParticipants'
 import foodRunLinesTable from '../../src/db/schema/foodRuns/foodRunLines'
+import chatConversationsTable from '../../src/db/schema/chat/chatConversations'
+import chatMembersTable from '../../src/db/schema/chat/chatMembers'
+import chatMessagesTable from '../../src/db/schema/chat/chatMessages'
+import chatReactionsTable from '../../src/db/schema/chat/chatReactions'
+import chatBlocksTable from '../../src/db/schema/chat/chatBlocks'
+import { ChatConversationKind } from '@repo/shared/src/api/general/chat/chat.schema'
 import {
   FoodRunPayment,
   FoodRunStatus,
@@ -600,6 +606,7 @@ export default async function seedExampleData(
   await seedDuty(db, userId)
   await seedHelpDesk(db, userId)
   await seedFoodRuns(db, userId)
+  await seedChat(db, userId)
   await seedGameServerHistory(db)
   await seedParties(db)
   await seedAuditLog(db, userId)
@@ -1891,6 +1898,133 @@ const seedFoodRuns = async (
         note: 'one without basil',
       },
     ])
+    .execute()
+}
+
+// The chat of the screenshots, seen as the admin: the room of the seed with three chat messages, one of them by orga,
+// whom the admin blocked, so it shows collapsed; and a chat group with a reply and reactions. Everything lies before
+// the fixed clock and is read by the admin, so no unread badge draws on the page.
+const seedChat = async (
+  db: MySql2Database,
+  userId: (username: string) => number,
+) => {
+  const rooms = await db
+    .select({ id: chatConversationsTable.id })
+    .from(chatConversationsTable)
+    .where(eq(chatConversationsTable.kind, ChatConversationKind.ROOM))
+    .limit(1)
+    .execute()
+  const room = rooms.at(0)
+  if (!room) {
+    throw new Error('The seed has no chat room.')
+  }
+  const groupId = 9001
+  await db
+    .insert(chatConversationsTable)
+    .values({
+      id: groupId,
+      kind: ChatConversationKind.GROUP,
+      name: 'Rocket League night',
+      ownerId: userId('anna'),
+      createdAt: new Date('2019-11-22T12:00:00Z'),
+    })
+    .execute()
+  await db
+    .insert(chatMessagesTable)
+    .values([
+      {
+        id: 9001,
+        conversationId: room.id,
+        authorId: userId('anna'),
+        body: 'Welcome to the party! Who is up for a round of **Mario Kart** later?',
+        createdAt: new Date('2019-11-22T12:00:00Z'),
+      },
+      {
+        id: 9002,
+        conversationId: room.id,
+        authorId: userId('orga'),
+        body: 'Dinner is at 7 pm, the pizza is on its way.',
+        createdAt: new Date('2019-11-22T12:02:00Z'),
+      },
+      {
+        id: 9003,
+        conversationId: room.id,
+        authorId: userId('admin'),
+        body: 'Sounds great, count me in.',
+        createdAt: new Date('2019-11-22T12:05:00Z'),
+      },
+      {
+        id: 9011,
+        conversationId: groupId,
+        authorId: userId('anna'),
+        body: 'Rocket League tonight at 9?',
+        createdAt: new Date('2019-11-22T12:10:00Z'),
+      },
+      {
+        id: 9012,
+        conversationId: groupId,
+        authorId: userId('admin'),
+        body: "Yes, I'll bring the second controller.",
+        createdAt: new Date('2019-11-22T12:12:00Z'),
+        replyToMessageId: 9011,
+      },
+      {
+        id: 9013,
+        conversationId: groupId,
+        authorId: userId('anna'),
+        body: 'Great, see you there.',
+        createdAt: new Date('2019-11-22T12:15:00Z'),
+      },
+    ])
+    .execute()
+  await db
+    .update(chatConversationsTable)
+    .set({ lastMessageId: 9003 })
+    .where(eq(chatConversationsTable.id, room.id))
+    .execute()
+  await db
+    .update(chatConversationsTable)
+    .set({ lastMessageId: 9013 })
+    .where(eq(chatConversationsTable.id, groupId))
+    .execute()
+  await db
+    .insert(chatMembersTable)
+    .values([
+      {
+        conversationId: room.id,
+        userId: userId('admin'),
+        lastReadMessageId: 9003,
+        joinedAt: new Date('2019-11-22T12:00:00Z'),
+      },
+      {
+        conversationId: groupId,
+        userId: userId('admin'),
+        lastReadMessageId: 9013,
+        joinedAt: new Date('2019-11-22T12:00:00Z'),
+      },
+      {
+        conversationId: groupId,
+        userId: userId('anna'),
+        lastReadMessageId: 9013,
+        joinedAt: new Date('2019-11-22T12:00:00Z'),
+      },
+    ])
+    .execute()
+  await db
+    .insert(chatReactionsTable)
+    .values([
+      { messageId: 9011, userId: userId('admin'), emoji: '👍' },
+      { messageId: 9011, userId: userId('anna'), emoji: '👍' },
+      { messageId: 9012, userId: userId('anna'), emoji: '🎉' },
+    ])
+    .execute()
+  await db
+    .insert(chatBlocksTable)
+    .values({
+      blockerId: userId('admin'),
+      blockedId: userId('orga'),
+      createdAt: new Date('2019-11-22T12:01:00Z'),
+    })
     .execute()
 }
 
