@@ -13,9 +13,9 @@ import Sidebar from './Sidebar.vue'
 const menu: MenuRoutes[] = [
   {
     id: 1,
-    key: 'food',
-    title: 'Food',
-    props: { to: '/food', prependIcon: 'mdi-food' },
+    key: 'timetable',
+    title: 'Timetable',
+    props: { to: '/timetable', prependIcon: 'mdi-clock' },
   },
   {
     id: 2,
@@ -65,7 +65,15 @@ describe('Sidebar', () => {
       [...screen.getByRole('list').children].map((item) =>
         item.textContent?.trim(),
       ),
-    ).toEqual(['home', 'Food', 'General', 'Rules', 'FAQ', 'Gaming', 'Server'])
+    ).toEqual([
+      'home',
+      'Timetable',
+      'General',
+      'Rules',
+      'FAQ',
+      'Gaming',
+      'Server',
+    ])
     expect(screen.getByText('Rules')).toBeVisible()
     expect(screen.getByText('Server')).toBeVisible()
   })

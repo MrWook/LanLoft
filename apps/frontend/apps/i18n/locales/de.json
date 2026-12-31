@@ -1238,8 +1238,6 @@
     },
     "orderSystem": "Wampenpflege",
     "logout": "Abmelden",
-    "food": "Essen",
-    "technic": "Technik",
     "game": "{currentGame} Informationen"
   },
   "fetch": {

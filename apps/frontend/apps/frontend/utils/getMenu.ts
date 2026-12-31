@@ -12,7 +12,6 @@ import {
   mdiComment,
   mdiDownload,
   mdiFloorPlan,
-  mdiFood,
   mdiFrequentlyAskedQuestions,
   mdiGamepad,
   mdiGavel,
@@ -22,7 +21,6 @@ import {
   mdiSeat,
   mdiServer,
   mdiShieldAccount,
-  mdiTools,
   mdiTournament,
   mdiTwitch,
 } from '@mdi/js'
@@ -115,16 +113,6 @@ export default () => {
           props: { to: '/gaming/tournaments', prependIcon: mdiTournament },
         },
       ],
-    },
-    {
-      id: 16,
-      key: 'food',
-      props: { prependIcon: mdiFood, to: '/food' },
-    },
-    {
-      id: 17,
-      key: 'technic',
-      props: { prependIcon: mdiTools, to: '/technic' },
     },
     {
       id: 18,

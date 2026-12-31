@@ -1238,8 +1238,6 @@
     },
     "orderSystem": "Order",
     "logout": "Log out",
-    "food": "Food",
-    "technic": "Tech",
     "game": "{currentGame} information"
   },
   "fetch": {

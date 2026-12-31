@@ -14,7 +14,7 @@ const settingsResponse = {
     livestreamUrl: 'http://stream.lan/live/lanloft.flv',
     timeZone: 'America/New_York',
   },
-  menu: ['general', 'rules', 'food', 'admin', 'settings'],
+  menu: ['general', 'rules', 'downloads', 'admin', 'settings'],
 }
 
 const findEntry = (menu: MenuRoutes[], key: string): MenuRoutes | undefined => {
@@ -73,7 +73,7 @@ describe('useSettings', () => {
       expect(findEntry(menu, 'general')?.isActive).toBe(true)
       expect(findEntry(menu, 'rules')?.isActive).toBe(true)
       expect(findEntry(menu, 'faq')?.isActive).toBe(false)
-      expect(findEntry(menu, 'food')?.isActive).toBe(true)
+      expect(findEntry(menu, 'downloads')?.isActive).toBe(true)
       expect(findEntry(menu, 'gaming')?.isActive).toBe(false)
       expect(findEntry(menu, 'playing')?.isActive).toBe(false)
     })
@@ -81,7 +81,7 @@ describe('useSettings', () => {
     it.each([
       ['general', 'menu.general.title'],
       ['rules', 'menu.general.rules'],
-      ['food', 'menu.food'],
+      ['downloads', 'menu.general.downloads'],
       ['settings', 'menu.admin.settings'],
     ])('should translate the title of %s from %s', async (key, title) => {
       vi.mocked(useApiCall).mockResolvedValue(settingsResponse)
@@ -138,12 +138,12 @@ describe('useSettings', () => {
           { id: 5, key: 'server', isActive: true, props: { to: '/server' } },
         ],
       },
-      { id: 6, key: 'food', isActive: true, props: { to: '/food' } },
+      { id: 6, key: 'timetable', isActive: true, props: { to: '/timetable' } },
     ]
 
     it.each([
       ['/rules', true],
-      ['/food', true],
+      ['/timetable', true],
       ['/faq', false],
       // a page is hidden with its parent
       ['/server', false],

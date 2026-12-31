@@ -6,16 +6,6 @@ export default async function seedMarkupContent(db: MySql2Database) {
     .insert(markupContentTable)
     .values([
       {
-        name: 'food',
-        language: 'de',
-        content: '#Food',
-      },
-      {
-        name: 'technic',
-        language: 'de',
-        content: '#Technik',
-      },
-      {
         name: 'faq',
         language: 'de',
         content:

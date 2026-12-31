@@ -20,8 +20,6 @@ export default async function seedMenu(db: MySql2Database) {
       { id: 13, titleKey: 'timetable', isActive: true },
       { id: 14, titleKey: 'livestream', isActive: false },
       { id: 15, titleKey: 'tournaments', isActive: true },
-      { id: 16, titleKey: 'food', isActive: false },
-      { id: 17, titleKey: 'technic', isActive: false },
       { id: 18, titleKey: 'admin', isActive: true },
       { id: 19, titleKey: 'users', isActive: true },
       { id: 20, titleKey: 'feedback', isActive: true },
