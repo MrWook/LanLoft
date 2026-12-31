@@ -15,8 +15,8 @@ rNoLJUqW566H
 
 build
 ```
-docker build -t lanloft-frontend -f ./apps/frontend/Dockerfile .
-docker build -t lanloft-backend -f ./apps/backend/Dockerfile .
+docker build --platform linux/amd64 -t lanloft-frontend -f ./apps/frontend/Dockerfile .
+docker build --platform linux/amd64 -t lanloft-backend -f ./apps/backend/Dockerfile .
 ```
 
 run

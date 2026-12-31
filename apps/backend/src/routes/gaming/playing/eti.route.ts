@@ -18,10 +18,12 @@ const generateHash = (parameter: Static<typeof etiQuerystringSchema>) => {
     'cpu',
     'windows_edition',
   ]
-  const hashValues = Object.values(
-    Object.keys(parameter).filter((key) => hashKeys.includes(key)),
-  )
+  const hashValues = Object.keys(parameter)
+    .filter((key) => hashKeys.includes(key))
+    // @ts-expect-error
+    .map((key) => parameter[key])
   const hashValuesString = hashValues.join('-')
+
   return crypto.createHash('sha1').update(hashValuesString).digest('hex')
 }
 

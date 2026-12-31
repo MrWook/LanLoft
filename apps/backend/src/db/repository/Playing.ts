@@ -25,6 +25,9 @@ class PlayingRepository {
     const result = await this.db
       .insert(playingTable)
       .values(data)
+      .onDuplicateKeyUpdate({
+        set: data,
+      })
       .$returningId()
     return {
       ...result[0],
