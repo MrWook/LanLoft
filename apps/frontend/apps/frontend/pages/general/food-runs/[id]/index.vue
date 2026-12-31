@@ -596,17 +596,16 @@ const openMenuItemDialog = (item: MenuItem | null) => {
   isMenuItemOpen.value = true
 }
 
-// The dialog stays open when the server refuses, so the person sees the toast and may correct the dish.
+// The dialog stays open when the server refuses, so the person sees the toast and may correct the dish. A refusal
+// (menu full, dish gone, run closed) means the page shows an outdated run, so it reloads either way and the buttons
+// follow the run as it is.
 const addMenuItem = async (body: MenuItemFoodRunBody) => {
   if (!run.value) {
     return false
   }
   const id = await $foodRuns.addMenuItem(run.value.id, body)
-  if (id === null) {
-    return false
-  }
   await refresh()
-  return true
+  return id !== null
 }
 
 const editMenuItem = async (body: MenuItemFoodRunBody) => {
@@ -618,9 +617,7 @@ const editMenuItem = async (body: MenuItemFoodRunBody) => {
     editedItem.value.id,
     body,
   )
-  if (isChanged) {
-    await refresh()
-  }
+  await refresh()
   return isChanged
 }
 
@@ -635,10 +632,8 @@ const removeMenuItem = async (itemId: number) => {
   if (!run.value) {
     return
   }
-  const isRemoved = await $foodRuns.removeMenuItem(run.value.id, itemId)
-  if (isRemoved) {
-    await refresh()
-  }
+  await $foodRuns.removeMenuItem(run.value.id, itemId)
+  await refresh()
 }
 
 const isEditOpen = ref(false)

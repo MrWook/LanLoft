@@ -34,17 +34,14 @@
 
 <script lang="ts" setup>
 import DialogEditAdd from '~/components/dialogs/DialogEditAdd.vue'
-import useFormRules from '~/composables/utils/useFormRules'
+import useFoodRunMenuRules from '~/composables/pages/general/useFoodRunMenuRules'
 import useModelWrapper from '~/composables/utils/useModelWrapper'
-import { formatPriceInput, parsePriceInput } from '~/utils/orderPrice'
+import { formatPriceInput, parseTypedPrice } from '~/utils/orderPrice'
 import type { GetFoodRunResponse } from '@repo/shared/src/api/general/foodRuns/getFoodRun.schema'
 import type { MenuItemFoodRunBody } from '@repo/shared/src/api/general/foodRuns/menuItemFoodRun.schema'
-import {
-  ORDER_NAME_MAX_LENGTH,
-  ORDER_PRICE_MAX,
-} from '@repo/shared/src/api/general/orders/orderTypes'
+import { ORDER_NAME_MAX_LENGTH } from '@repo/shared/src/api/general/orders/orderTypes'
 
-const { ruleRequire } = useFormRules()
+const { ruleRequireText, rulePrice } = useFoodRunMenuRules()
 
 interface Props {
   modelValue: boolean
@@ -58,7 +55,6 @@ interface Props {
 const props = defineProps<Props>()
 defineEmits(['update:modelValue'])
 const isDialogOpen = useModelWrapper<boolean>(props)
-const $i18n = useI18n()
 
 const isEdit = computed(() => props.data !== null)
 
@@ -83,22 +79,11 @@ watch(isDialogOpen, (isOpen) => {
   }
 })
 
-// A German keyboard types a comma, the catalog's parser takes a dot only.
-const toCents = (price: string) => {
-  const cents = parsePriceInput(price.replace(',', '.'))
-  return cents !== null && cents <= ORDER_PRICE_MAX ? cents : null
-}
-
-// The server refuses names of only spaces as well.
-const ruleRequireText = (value: string) => ruleRequire(value.trim())
-const rulePrice = (value: string) =>
-  toCents(value) !== null || $i18n.t('pages.foodRuns.dialog.priceInvalid')
-
 const save = async () => {
   const body: MenuItemFoodRunBody = {
     name: model.value.name.trim(),
     // The form validated the price before it saved.
-    price: toCents(model.value.price) ?? 0,
+    price: parseTypedPrice(model.value.price) ?? 0,
   }
   const isSaved = await (isEdit.value
     ? props.onEdit?.(body)

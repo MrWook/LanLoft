@@ -120,7 +120,14 @@ describe('useFoodRuns', () => {
       lines: [{ menuItemId: 4, quantity: 2, note: '' }],
     }
 
-    const editBody = { ...body, removedMenuItemIds: [5] }
+    const editBody = {
+      title: body.title,
+      description: body.description,
+      deadline: body.deadline,
+      addedMenuItems: body.menu,
+      changedMenuItems: [{ id: 4, price: 900 }],
+      removedMenuItemIds: [5],
+    }
 
     expect(await $foodRuns.edit(3, editBody)).toBe(true)
     expect(useApiCall).toHaveBeenCalledWith(

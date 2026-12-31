@@ -83,7 +83,7 @@
           <VBtn
             :prepend-icon="mdiPlus"
             variant="text"
-            :disabled="model.menu.length >= FOOD_RUN_MENU_MAX_ITEMS"
+            :disabled="isMenuFull"
             data-testid="food-run-menu-add"
             @click="addItem"
           >
@@ -100,9 +100,10 @@ import { mdiDelete, mdiPlus } from '@mdi/js'
 import { addHours, format, startOfHour } from 'date-fns'
 import DialogEditAdd from '~/components/dialogs/DialogEditAdd.vue'
 import useFormRules from '~/composables/utils/useFormRules'
-import { formatPriceInput, parsePriceInput } from '~/utils/orderPrice'
+import { formatPriceInput, parseTypedPrice } from '~/utils/orderPrice'
 import useModelWrapper from '~/composables/utils/useModelWrapper'
 import useFoodRuns from '~/composables/pages/general/useFoodRuns'
+import useFoodRunMenuRules from '~/composables/pages/general/useFoodRunMenuRules'
 import type { GetFoodRunResponse } from '@repo/shared/src/api/general/foodRuns/getFoodRun.schema'
 import type { EditFoodRunBody } from '@repo/shared/src/api/general/foodRuns/editFoodRun.schema'
 import {
@@ -112,10 +113,10 @@ import {
 import {
   ORDER_DESCRIPTION_MAX_LENGTH,
   ORDER_NAME_MAX_LENGTH,
-  ORDER_PRICE_MAX,
 } from '@repo/shared/src/api/general/orders/orderTypes'
 
 const { ruleRequire } = useFormRules()
+const { ruleRequireText, rulePrice } = useFoodRunMenuRules()
 
 interface Props {
   modelValue: boolean
@@ -127,7 +128,7 @@ interface MenuRow {
   key: number
   // The id of a saved item, which the edit keeps along with the lines ordered on it.
   id?: number
-  // The saved item as the dialog opened on it, so the edit sends only the rows the host changed.
+  // The saved item as the dialog opened on it, so the edit sends only the fields the host changed.
   saved?: { name: string; price: number }
   name: string
   // The euros as typed, e.g. "9,50".
@@ -199,16 +200,6 @@ watch(isDialogOpen, (isOpen) => {
   }
 })
 
-// A German keyboard types a comma, the catalog's parser takes a dot only.
-const toCents = (price: string) => {
-  const cents = parsePriceInput(price.replace(',', '.'))
-  return cents !== null && cents <= ORDER_PRICE_MAX ? cents : null
-}
-
-// The server refuses names of only spaces as well.
-const ruleRequireText = (value: string) => ruleRequire(value.trim())
-const rulePrice = (value: string) =>
-  toCents(value) !== null || $i18n.t('pages.foodRuns.dialog.priceInvalid')
 // The server refuses a new run whose deadline passed. An edit may keep a deadline that passed, the host extends it or
 // the run stops taking orders.
 const isDeadlineValid = (value: string) =>
@@ -218,8 +209,23 @@ const ruleFutureDeadline = (value: string) =>
   isDeadlineValid(value) ||
   $i18n.t('pages.foodRuns.dialog.deadlineFuture')
 
+// The dishes the menu holds once the host saves: on an edit, the run's menu as the page has it now, since participants
+// add and remove dishes while the dialog is open, without the dishes the host removed, plus the host's new rows.
+const menuCount = computed(() => {
+  const newRows = model.value.menu.filter((row) => row.id === undefined)
+  if (!props.data) {
+    return newRows.length
+  }
+  const { removedMenuItemIds } = model.value
+  const kept = props.data.menu.filter(
+    (item) => !removedMenuItemIds.includes(item.id),
+  )
+  return kept.length + newRows.length
+})
+const isMenuFull = computed(() => menuCount.value >= FOOD_RUN_MENU_MAX_ITEMS)
+
 const addItem = () => {
-  if (model.value.menu.length < FOOD_RUN_MENU_MAX_ITEMS) {
+  if (!isMenuFull.value) {
     model.value.menu.push(createRow())
   }
 }
@@ -234,12 +240,17 @@ const removeItem = (index: number) => {
 const toItem = ({ name, price }: MenuRow) => ({
   name: name.trim(),
   // The form validated every price before it emitted.
-  price: toCents(price) ?? 0,
+  price: parseTypedPrice(price) ?? 0,
 })
 
-const isChanged = (row: MenuRow) => {
-  const item = toItem(row)
-  return item.name !== row.saved?.name || item.price !== row.saved?.price
+// Only the fields the host changed, so a participant's change to the other field of the dish stays.
+const toChange = (row: MenuRow & { id: number }) => {
+  const { name, price } = toItem(row)
+  return {
+    id: row.id,
+    ...(name === row.saved?.name ? {} : { name }),
+    ...(price === row.saved?.price ? {} : { price }),
+  }
 }
 
 const toRun = () => ({
@@ -252,12 +263,14 @@ const toRun = () => ({
 // it leaves out stays as it is on the server, instead of going back to what the dialog saw when it opened.
 const toEditBody = (): EditFoodRunBody => ({
   ...toRun(),
-  menu: model.value.menu
-    .filter((row) => row.id === undefined || isChanged(row))
-    .map((row) => ({
-      ...(row.id === undefined ? {} : { id: row.id }),
-      ...toItem(row),
-    })),
+  addedMenuItems: model.value.menu
+    .filter((row) => row.id === undefined)
+    .map(toItem),
+  changedMenuItems: model.value.menu
+    .flatMap((row) =>
+      row.id === undefined ? [] : [toChange({ ...row, id: row.id })],
+    )
+    .filter((change) => Object.keys(change).length > 1),
   removedMenuItemIds: model.value.removedMenuItemIds,
 })
 

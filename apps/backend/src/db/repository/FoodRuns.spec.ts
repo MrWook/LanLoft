@@ -377,7 +377,8 @@ describe('FoodRunRepository', () => {
         title: 'Pizza night',
         description: '',
         deadline: DEADLINE,
-        menu: [{ id: other.items[0].id, ...PIZZA }],
+        addedMenuItems: [],
+        changedMenuItems: [{ id: other.items[0].id, ...PIZZA }],
         removedMenuItemIds: [],
       }),
       ErrorCodes.foodRunMenuItemUnknown,
@@ -402,7 +403,8 @@ describe('FoodRunRepository', () => {
         title: 'Pizza night',
         description: '',
         deadline: DEADLINE,
-        menu: [],
+        addedMenuItems: [],
+        changedMenuItems: [],
         removedMenuItemIds: [pizza.id],
       }),
       ErrorCodes.foodRunMenuItemInUse,
@@ -414,10 +416,8 @@ describe('FoodRunRepository', () => {
       title: 'Pizza night',
       description: '',
       deadline: DEADLINE,
-      menu: [
-        { id: pizza.id, name: 'Pizza XL', price: 1200 },
-        { name: 'Water', price: 100 },
-      ],
+      addedMenuItems: [{ name: 'Water', price: 100 }],
+      changedMenuItems: [{ id: pizza.id, name: 'Pizza XL', price: 1200 }],
       removedMenuItemIds: [cola.id, salad.id],
     })
     expect(
@@ -488,7 +488,7 @@ describe('FoodRunRepository', () => {
     const pizzaEater = await seedUser()
     const colaDrinker = await seedUser()
     const { id, items } = await seedRun(host.id)
-    const [pizza, cola, salad] = items
+    const [pizza, cola] = items
     await repository.setOwnLines(
       id,
       pizzaEater.id,
@@ -508,10 +508,10 @@ describe('FoodRunRepository', () => {
       title: 'Pizza night',
       description: '',
       deadline: DEADLINE,
-      menu: [
-        { id: pizza.id, name: pizza.name, price: pizza.price + 100 },
-        { id: cola.id, name: 'Cola zero', price: cola.price },
-        salad,
+      addedMenuItems: [],
+      changedMenuItems: [
+        { id: pizza.id, price: pizza.price + 100 },
+        { id: cola.id, name: 'Cola zero' },
       ],
       removedMenuItemIds: [],
     })
@@ -535,7 +535,8 @@ describe('FoodRunRepository', () => {
       title: 'Closed early',
       description: 'Now',
       deadline: '2026-11-24T17:00:00.000Z',
-      menu: [],
+      addedMenuItems: [],
+      changedMenuItems: [],
       removedMenuItemIds: [],
     })
     expect(await repository.findMenu(id)).toEqual(items)
@@ -1319,14 +1320,15 @@ describe('FoodRunRepository', () => {
     it('should keep addedByUserId when the host edits the menu', async () => {
       const host = await seedUser()
       const attendee = await seedUser()
-      const { id, items } = await seedRun(host.id)
+      const { id } = await seedRun(host.id)
       const itemId = await repository.addMenuItem(id, attendee.id, CALZONE, NOW)
 
       await repository.edit(id, {
         title: 'Pizza night',
         description: '',
         deadline: DEADLINE,
-        menu: [...items, { id: itemId, ...CALZONE }],
+        addedMenuItems: [],
+        changedMenuItems: [{ id: itemId, name: 'Calzone XL' }],
         removedMenuItemIds: [],
       })
 
@@ -1348,7 +1350,8 @@ describe('FoodRunRepository', () => {
         title: 'Pizza night',
         description: '',
         deadline: LATER.toISOString(),
-        menu: [{ id: pizza.id, name: 'Pizza XL', price: 1200 }],
+        addedMenuItems: [],
+        changedMenuItems: [{ id: pizza.id, name: 'Pizza XL', price: 1200 }],
         removedMenuItemIds: [],
       })
 
@@ -1375,7 +1378,8 @@ describe('FoodRunRepository', () => {
         title: 'Pizza night',
         description: '',
         deadline: DEADLINE,
-        menu: [],
+        addedMenuItems: [],
+        changedMenuItems: [],
         removedMenuItemIds: [cola.id, itemId],
       })
 
@@ -1401,7 +1405,8 @@ describe('FoodRunRepository', () => {
         title: 'Pizza night',
         description: '',
         deadline: DEADLINE,
-        menu: [],
+        addedMenuItems: [],
+        changedMenuItems: [],
         removedMenuItemIds: [otherItemId, other.items[0].id],
       })
 
@@ -1409,6 +1414,75 @@ describe('FoodRunRepository', () => {
       expect(
         (await repository.findMenu(other.id)).map((item) => item.id),
       ).toEqual([...other.items.map((item) => item.id), otherItemId])
+    })
+
+    it("should keep a participant's change to the field the host did not change", async () => {
+      const host = await seedUser()
+      const attendee = await seedUser()
+      const { id } = await seedRun(host.id)
+      const itemId = await repository.addMenuItem(id, attendee.id, CALZONE, NOW)
+      // The attendee repriced the dish while the host's dialog was open, and the host renamed it there
+      await repository.changeMenuItem(
+        id,
+        itemId,
+        PLAYER(attendee.id),
+        { name: CALZONE.name, price: 1500 },
+        NOW,
+      )
+
+      await repository.edit(id, {
+        title: 'Pizza night',
+        description: '',
+        deadline: DEADLINE,
+        addedMenuItems: [],
+        changedMenuItems: [{ id: itemId, name: 'Calzone XL' }],
+        removedMenuItemIds: [],
+      })
+
+      expect(
+        (await repository.findMenu(id)).find((item) => item.id === itemId),
+      ).toMatchObject({ name: 'Calzone XL', price: 1500 })
+    })
+
+    it('should skip a changed dish its adder removed meanwhile and save the rest', async () => {
+      const host = await seedUser()
+      const attendee = await seedUser()
+      const { id } = await seedRun(host.id)
+      const itemId = await repository.addMenuItem(id, attendee.id, CALZONE, NOW)
+      await repository.removeMenuItem(id, itemId, PLAYER(attendee.id), NOW)
+
+      await repository.edit(id, {
+        title: 'Pizza and more',
+        description: '',
+        deadline: LATER.toISOString(),
+        addedMenuItems: [],
+        changedMenuItems: [{ id: itemId, name: 'Calzone XL' }],
+        removedMenuItemIds: [],
+      })
+
+      const run = await repository.get(id)
+      expect(run).toMatchObject({
+        title: 'Pizza and more',
+        deadline: LATER.toISOString(),
+      })
+      expect(run?.menu.map((item) => item.id)).not.toContain(itemId)
+    })
+
+    it('should refuse a dish the edit both changes and removes', async () => {
+      const host = await seedUser()
+      const { id, items } = await seedRun(host.id)
+
+      await expectFoodRunError(
+        repository.edit(id, {
+          title: 'Pizza night',
+          description: '',
+          deadline: DEADLINE,
+          addedMenuItems: [],
+          changedMenuItems: [{ id: items[0].id, price: 100 }],
+          removedMenuItemIds: [items[0].id],
+        }),
+        ErrorCodes.foodRunMenuItemUnknown,
+      )
     })
 
     it('should refuse an edit that leaves more than 50 dishes on the menu', async () => {
@@ -1426,7 +1500,8 @@ describe('FoodRunRepository', () => {
           title: 'Pizza night',
           description: '',
           deadline: DEADLINE,
-          menu: Array.from({ length: added }, () => COLA),
+          addedMenuItems: Array.from({ length: added }, () => COLA),
+          changedMenuItems: [],
           removedMenuItemIds,
         })
 

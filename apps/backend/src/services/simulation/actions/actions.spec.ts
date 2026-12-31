@@ -246,8 +246,12 @@ describe('simulation actions', () => {
         SIM_TIMETABLE_TITLES.includes(entry.title) &&
         entry.end > new Date(),
     )
-    // Entries of 30 to 90 minutes: two long ones already reach the horizon of two hours, so no third one follows
-    expect(simulated.length).toBeGreaterThanOrEqual(2)
+    // The action keeps three entries ahead, or fewer once their chain reaches the horizon of two hours, which two long
+    // ones of the 30 to 90 minutes already do
+    const chainEnd = Math.max(...simulated.map((entry) => entry.end.getTime()))
+    expect(
+      simulated.length >= 3 || chainEnd >= Date.now() + 2 * 3_600_000 - 60_000,
+    ).toBe(true)
     expect(simulated.length).toBeLessThanOrEqual(4)
     expect(
       simulated.every(

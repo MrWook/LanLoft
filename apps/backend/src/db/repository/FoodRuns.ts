@@ -157,6 +157,22 @@ class FoodRunRepository {
     }))
   }
 
+  // The host and the title of the run, all a change of one dish needs to know before its transaction; null when there
+  // is no such run
+  async findHostAndTitle(
+    id: number,
+  ): Promise<{ hostUserId: number | null; title: string } | null> {
+    const runs = await this.db
+      .select({
+        hostUserId: foodRunsTable.hostUserId,
+        title: foodRunsTable.title,
+      })
+      .from(foodRunsTable)
+      .where(eq(foodRunsTable.id, id))
+      .execute()
+    return runs[0] ?? null
+  }
+
   // The run with its menu and its people sorted by display name; null when there is no such run. The share is what the
   // lines come to at the current prices, which no longer change once the run is sent, and chargedAmount what was booked.
   async get(id: number): Promise<FoodRun | null> {
@@ -314,11 +330,12 @@ class FoodRunRepository {
     }
   }
 
-  // Changes an open run. A deadline in the past is allowed and closes the run early. A menu entry with an id changes
-  // that item, one without is new, and the items of removedMenuItemIds go, unless someone ordered one. An item the body
-  // does not mention stays as it is: participants add and change dishes while the host's dialog is open, and the dialog
-  // must not delete or revert those. A new price changes the share of whoever ordered that dish, so their paid mark
-  // goes; resolves those users, for the route to tell them.
+  // Changes an open run. A deadline in the past is allowed and closes the run early. The body names the new dishes,
+  // the fields of the dishes the host changed and the removed dishes, which go unless someone ordered one. A dish or a
+  // field the body does not mention stays as it is: participants add and change dishes while the host's dialog is open,
+  // and the dialog must not delete or revert those. A changed dish its adder removed meanwhile is skipped, so the rest
+  // of the edit still lands. A new price changes the share of whoever ordered that dish, so their paid mark goes;
+  // resolves those users, for the route to tell them.
   async edit(id: number, body: EditFoodRunBody): Promise<number[]> {
     return await this.db.transaction(
       async (transaction) => {
@@ -341,21 +358,37 @@ class FoodRunRepository {
         const removedIds = existingIds.filter((itemId) =>
           body.removedMenuItemIds.includes(itemId),
         )
-        const changedIds = body.menu.flatMap((item) =>
-          item.id === undefined ? [] : [item.id],
-        )
         if (
-          changedIds.some(
-            (itemId) =>
-              !existingIds.includes(itemId) || removedIds.includes(itemId),
+          body.changedMenuItems.some((item) =>
+            body.removedMenuItemIds.includes(item.id),
           )
         ) {
           throw new FoodRunError(ErrorCodes.foodRunMenuItemUnknown)
         }
-        const added = body.menu.filter((item) => item.id === undefined)
+        // The body's items aren't closed, so one whose other key is unknown passes `minProperties` without a field to set
+        const changed = body.changedMenuItems.filter(
+          (item) =>
+            existingIds.includes(item.id) &&
+            (item.name !== undefined || item.price !== undefined),
+        )
+        const missingIds = body.changedMenuItems
+          .filter((item) => !existingIds.includes(item.id))
+          .map((item) => item.id)
+        // A changed id that is gone was removed by its adder while the dialog was open and is skipped, but one that
+        // still exists belongs to another run, which no body of this run may name
+        if (missingIds.length) {
+          const foreign = await transaction
+            .select({ id: foodRunMenuItemsTable.id })
+            .from(foodRunMenuItemsTable)
+            .where(inArray(foodRunMenuItemsTable.id, missingIds))
+            .execute()
+          if (foreign.length) {
+            throw new FoodRunError(ErrorCodes.foodRunMenuItemUnknown)
+          }
+        }
         // Counted under the run's lock, like an added dish, since the menu may have grown since the dialog opened
         if (
-          existing.length - removedIds.length + added.length >
+          existing.length - removedIds.length + body.addedMenuItems.length >
           FOOD_RUN_MENU_MAX_ITEMS
         ) {
           throw new FoodRunError(ErrorCodes.foodRunMenuFull)
@@ -389,22 +422,24 @@ class FoodRunRepository {
             throw error
           }
         }
-        for (const item of body.menu) {
-          if (item.id !== undefined) {
-            await transaction
-              .update(foodRunMenuItemsTable)
-              .set({ name: item.name, price: item.price })
-              .where(
-                and(
-                  eq(foodRunMenuItemsTable.id, item.id),
-                  eq(foodRunMenuItemsTable.foodRunId, id),
-                ),
-              )
-              .execute()
-          }
+        for (const { id: itemId, name, price } of changed) {
+          // Only the fields the host changed, so a participant's change to the other one stays
+          await transaction
+            .update(foodRunMenuItemsTable)
+            .set({
+              ...(name === undefined ? {} : { name }),
+              ...(price === undefined ? {} : { price }),
+            })
+            .where(
+              and(
+                eq(foodRunMenuItemsTable.id, itemId),
+                eq(foodRunMenuItemsTable.foodRunId, id),
+              ),
+            )
+            .execute()
         }
-        const repricedIds = body.menu.flatMap((item) =>
-          item.id !== undefined &&
+        const repricedIds = changed.flatMap((item) =>
+          item.price !== undefined &&
           existing.some((old) => old.id === item.id && old.price !== item.price)
             ? [item.id]
             : [],
@@ -414,11 +449,11 @@ class FoodRunRepository {
           id,
           repricedIds,
         )
-        if (added.length) {
+        if (body.addedMenuItems.length) {
           await transaction
             .insert(foodRunMenuItemsTable)
             .values(
-              added.map((item) => ({
+              body.addedMenuItems.map((item) => ({
                 foodRunId: id,
                 name: item.name,
                 price: item.price,

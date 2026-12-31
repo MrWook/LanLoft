@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { formatPriceInput, parsePriceInput } from './orderPrice'
+import { ORDER_PRICE_MAX } from '@repo/shared/src/api/general/orders/orderTypes'
+import {
+  formatPriceInput,
+  parsePriceInput,
+  parseTypedPrice,
+} from './orderPrice'
 
 describe('parsePriceInput', () => {
   it.each([
@@ -36,5 +41,24 @@ describe('formatPriceInput', () => {
 
   it('should show what parsePriceInput takes back', () => {
     expect(parsePriceInput(formatPriceInput(1999))).toBe(1999)
+  })
+})
+
+describe('parseTypedPrice', () => {
+  it.each([
+    ['9,50', 950],
+    ['9.5', 950],
+    [' 12 ', 1200],
+  ])('should turn %s euros into %i cents', (text, cents) => {
+    expect(parseTypedPrice(text)).toBe(cents)
+  })
+
+  it('should not take a price above the highest of an order item', () => {
+    expect(parseTypedPrice(String(ORDER_PRICE_MAX / 100))).toBe(ORDER_PRICE_MAX)
+    expect(parseTypedPrice(String(ORDER_PRICE_MAX / 100 + 1))).toBeNull()
+  })
+
+  it.each(['', 'abc', '1,005'])('should not take "%s" for a price', (text) => {
+    expect(parseTypedPrice(text)).toBeNull()
   })
 })

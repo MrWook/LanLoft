@@ -217,13 +217,14 @@ describe('DialogFoodRun', () => {
       title: 'Pizza',
       description: 'Luigi',
       deadline: '2026-11-24T11:00:00.000Z',
-      menu: [{ name: 'Funghi', price: 1000 }],
+      addedMenuItems: [{ name: 'Funghi', price: 1000 }],
+      changedMenuItems: [],
       removedMenuItemIds: [],
     })
     expect(view.emitted('edit')).toHaveLength(1)
   })
 
-  it('sends only the changed and the new dishes and the ids of the removed ones', async () => {
+  it('sends only the changed fields, the new dishes and the ids of the removed ones', async () => {
     renderComponent(DialogFoodRun, {
       props: {
         modelValue: true,
@@ -253,13 +254,57 @@ describe('DialogFoodRun', () => {
     await waitFor(() => {
       expect(edit).toHaveBeenCalledTimes(1)
     })
+    // The price of the Salami stays out, so a participant's new price for it meanwhile survives the save.
     expect(edit.mock.calls[0][1]).toMatchObject({
-      menu: [
-        { id: 12, name: 'Salami Piccante', price: 1100 },
-        { name: 'Calzone', price: 1100 },
-      ],
+      addedMenuItems: [{ name: 'Calzone', price: 1100 }],
+      changedMenuItems: [{ id: 12, name: 'Salami Piccante' }],
       removedMenuItemIds: [13],
     })
+  })
+
+  it('sends only the price of a dish the host repriced', async () => {
+    renderComponent(DialogFoodRun, {
+      props: { modelValue: true, data: run },
+    })
+    const price = screen.getAllByLabelText(`${labels}.itemPrice`)[0]
+
+    await userEvent.clear(price)
+    await userEvent.type(price, '10')
+    await submit('form.edit')
+
+    await waitFor(() => {
+      expect(edit).toHaveBeenCalledTimes(1)
+    })
+    expect(edit.mock.calls[0][1]).toMatchObject({
+      addedMenuItems: [],
+      changedMenuItems: [{ id: 11, price: 1000 }],
+    })
+  })
+
+  it('counts the dishes participants added while the dialog is open against the limit', async () => {
+    const view = renderComponent(DialogFoodRun, {
+      props: { modelValue: true, data: run },
+    })
+    const add = () => screen.getByTestId('food-run-menu-add')
+    expect(add()).not.toBeDisabled()
+
+    // A live update brings a menu the participants filled up to the limit.
+    const added = Array.from(
+      { length: FOOD_RUN_MENU_MAX_ITEMS - run.menu.length },
+      (_, index) => ({
+        id: 100 + index,
+        name: `Dish ${String(index)}`,
+        price: 500,
+        addedByUserId: 3,
+      }),
+    )
+    const menu = [...run.menu, ...added]
+    await view.rerender({ modelValue: true, data: { ...run, menu } })
+    expect(add()).toBeDisabled()
+
+    // Removing one of the rows the dialog shows frees a place, as the save deletes that dish.
+    await userEvent.click(screen.getAllByTestId('food-run-menu-remove')[0])
+    expect(add()).not.toBeDisabled()
   })
 
   it('sends no dish when the host only moves the deadline', async () => {
@@ -278,7 +323,8 @@ describe('DialogFoodRun', () => {
     })
     expect(edit.mock.calls[0][1]).toMatchObject({
       deadline: new Date('2026-11-25T20:00').toISOString(),
-      menu: [],
+      addedMenuItems: [],
+      changedMenuItems: [],
       removedMenuItemIds: [],
     })
   })
@@ -297,7 +343,8 @@ describe('DialogFoodRun', () => {
       expect(edit).toHaveBeenCalledTimes(1)
     })
     expect(edit.mock.calls[0][1]).toMatchObject({
-      menu: [],
+      addedMenuItems: [],
+      changedMenuItems: [],
       removedMenuItemIds: [],
     })
   })

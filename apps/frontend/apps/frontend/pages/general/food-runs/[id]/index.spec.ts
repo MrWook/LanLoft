@@ -585,6 +585,51 @@ describe('food run page', () => {
       })
     })
 
+    it('reloads the run when the menu filled up before the add, so the add button goes', async () => {
+      await renderPage()
+      addMenuItem.mockResolvedValue(null)
+      const full = Array.from({ length: FOOD_RUN_MENU_MAX_ITEMS }, (_, id) => ({
+        id: id + 1,
+        name: `Dish ${id}`,
+        price: 100,
+        addedByUserId: null,
+      }))
+      get.mockResolvedValue(createRun({ menu: full }))
+
+      await userEvent.click(screen.getByTestId('food-run-menu-add-own'))
+      await userEvent.type(
+        screen.getByLabelText('pages.foodRuns.dialog.itemName'),
+        'Funghi',
+      )
+      await userEvent.type(
+        screen.getByLabelText('pages.foodRuns.dialog.itemPrice'),
+        '10',
+      )
+      await userEvent.click(screen.getByRole('button', { name: 'form.submit' }))
+
+      await waitFor(() => {
+        expect(get).toHaveBeenCalledTimes(2)
+      })
+      expect(screen.queryByTestId('food-run-menu-add-own')).toBeNull()
+      // The refused dish stays in the dialog, so the person sees what was not saved.
+      expect(
+        screen.getByLabelText('pages.foodRuns.dialog.itemName'),
+      ).toHaveValue('Funghi')
+    })
+
+    it('reloads the run when a change of a dish is refused', async () => {
+      get.mockResolvedValue(createRun({ menu }))
+      await renderPage()
+      editMenuItem.mockResolvedValue(false)
+
+      await userEvent.click(screen.getByTestId('food-run-menu-item-edit'))
+      await userEvent.click(screen.getByRole('button', { name: 'form.edit' }))
+
+      await waitFor(() => {
+        expect(get).toHaveBeenCalledTimes(2)
+      })
+    })
+
     it('changes an own dish through the dialog', async () => {
       get.mockResolvedValue(createRun({ menu }))
       await renderPage()

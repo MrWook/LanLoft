@@ -25,6 +25,17 @@ const setupApp = async () => {
     { config: { name: 'protectedRoute', isPermissionNeeded: true } },
     async (request) => ({ ok: true, user: request.user }),
   )
+  app.get(
+    '/shared',
+    {
+      config: {
+        name: 'sharedRoute',
+        isPermissionNeeded: true,
+        alsoGrantedBy: ['otherRoute'],
+      },
+    },
+    async () => ({ ok: true }),
+  )
   app.post(
     '/super',
     {
@@ -184,6 +195,45 @@ describe('authentication plugin', () => {
     })
 
     expect(response.statusCode).toBe(200)
+  })
+
+  describe('a route another permission also grants', () => {
+    const holding = (routeName: string) =>
+      vi
+        .spyOn(PermissionsRepository.prototype, 'findRoutePermission')
+        .mockImplementation(async (permissionGroupId, name) =>
+          name === routeName ? { id: 1, routeName, permissionGroupId } : null,
+        )
+
+    it('should allow it to a group that holds only the other permission', async () => {
+      const findRoutePermissionMock = holding('otherRoute')
+      mockStoredUser()
+      const app = await setupApp()
+
+      const response = await app.inject({
+        method: 'GET',
+        url: '/shared',
+        cookies: { authorization: signToken(app) },
+      })
+
+      expect(response.statusCode).toBe(200)
+      expect(findRoutePermissionMock).toHaveBeenCalledWith(2, 'sharedRoute')
+      expect(findRoutePermissionMock).toHaveBeenCalledWith(2, 'otherRoute')
+    })
+
+    it('should deny it to a group that holds neither', async () => {
+      holding('unrelatedRoute')
+      mockStoredUser()
+      const app = await setupApp()
+
+      const response = await app.inject({
+        method: 'GET',
+        url: '/shared',
+        cookies: { authorization: signToken(app) },
+      })
+
+      expect(response.statusCode).toBe(403)
+    })
   })
 
   describe('a route only a super user may call', () => {

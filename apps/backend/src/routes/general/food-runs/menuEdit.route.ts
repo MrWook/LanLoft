@@ -36,6 +36,9 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       config: {
         isPermissionNeeded: true,
         name: 'foodRunsJoin',
+        // The host and the managers change every dish, and they hold foodRunsHost like for the other routes of a run
+        // they manage, whether their group holds foodRunsJoin or not
+        alsoGrantedBy: ['foodRunsHost'],
         checkedPermissions: [FOOD_RUNS_MANAGE_PERMISSION],
         liveUpdateTopics: [LiveUpdateTopic.FOOD_RUNS],
       },
@@ -46,15 +49,11 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       const { name, price } = request.body
 
       const repository = new FoodRunRepository(fastify.db)
-      const run = await repository.get(id)
+      const run = await repository.findHostAndTitle(id)
       if (!run) {
         throw fastify.customErrors.notFound({ origin: 'foodRunsJoin' })
       }
-      const isManager = await canManageFoodRun(
-        fastify.db,
-        user,
-        run.host?.id ?? null,
-      )
+      const isManager = await canManageFoodRun(fastify.db, user, run.hostUserId)
 
       let result: Awaited<ReturnType<FoodRunRepository['changeMenuItem']>>
       try {
@@ -70,7 +69,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       }
 
       // A manager changing someone else's dish is staff acting on a run that belongs to the attendees
-      if (!result.isOwn && user.userId !== run.host?.id) {
+      if (!result.isOwn && user.userId !== run.hostUserId) {
         auditRequest(request, { targetId: id, scope: 'staff' })
       }
 

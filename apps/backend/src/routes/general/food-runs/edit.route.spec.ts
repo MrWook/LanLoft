@@ -19,10 +19,8 @@ const body = {
   title: 'Pizza',
   description: '',
   deadline: '2026-11-24T19:00:00.000Z',
-  menu: [
-    { id: 1, name: 'Margherita', price: 850 },
-    { name: 'Salami', price: 950 },
-  ],
+  addedMenuItems: [{ name: 'Salami', price: 950 }],
+  changedMenuItems: [{ id: 1, price: 850 }],
   removedMenuItemIds: [3],
 }
 

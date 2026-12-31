@@ -11,8 +11,11 @@ import {
   injectAs,
   routeConfigsOf,
 } from '../../../../tests/tournament/routeHarness'
-import { OTHER_ATTENDEE, foodRun } from '../../../../tests/foodRuns/fixtures'
+import { OTHER_ATTENDEE } from '../../../../tests/foodRuns/fixtures'
 import route from './menuRemove.route'
+
+// The host and title the route loads, those of the fixture run.
+const run = { hostUserId: ATTENDEE.userId, title: 'Pizza' }
 
 const call = (
   user = ATTENDEE as typeof ATTENDEE | null,
@@ -37,7 +40,7 @@ const mockPermission = (held: boolean) =>
 
 // The shared route harness mounts every route under the /tournaments prefix, so the URLs below start with it.
 describe('DELETE /general/food-runs/:id/menu/:itemId', () => {
-  it('should need the foodRunsJoin permission, check foodRunsManage and publish the food runs topic', async () => {
+  it('should need foodRunsJoin or foodRunsHost, check foodRunsManage and publish the food runs topic', async () => {
     expect(await routeConfigsOf(route)).toEqual([
       {
         method: 'DELETE',
@@ -45,6 +48,7 @@ describe('DELETE /general/food-runs/:id/menu/:itemId', () => {
           name: 'foodRunsJoin',
           isPermissionNeeded: true,
           checkedPermissions: ['foodRunsManage'],
+          alsoGrantedBy: ['foodRunsHost'],
           liveUpdateTopics: [LiveUpdateTopic.FOOD_RUNS],
         },
       },
@@ -52,7 +56,9 @@ describe('DELETE /general/food-runs/:id/menu/:itemId', () => {
   })
 
   it('should pass the actor and, for the host, no manager audit', async () => {
-    vi.spyOn(FoodRunRepository.prototype, 'get').mockResolvedValue(foodRun())
+    vi.spyOn(FoodRunRepository.prototype, 'findHostAndTitle').mockResolvedValue(
+      run,
+    )
     const mock = vi
       .spyOn(FoodRunRepository.prototype, 'removeMenuItem')
       .mockResolvedValue({ isOwn: true })
@@ -71,7 +77,9 @@ describe('DELETE /general/food-runs/:id/menu/:itemId', () => {
   })
 
   it("should not audit the host who acts on someone else's dish as staff", async () => {
-    vi.spyOn(FoodRunRepository.prototype, 'get').mockResolvedValue(foodRun())
+    vi.spyOn(FoodRunRepository.prototype, 'findHostAndTitle').mockResolvedValue(
+      run,
+    )
     vi.spyOn(FoodRunRepository.prototype, 'removeMenuItem').mockResolvedValue({
       isOwn: false,
     })
@@ -84,7 +92,9 @@ describe('DELETE /general/food-runs/:id/menu/:itemId', () => {
   })
 
   it('should pass a manager who is not the host as such and audit it as staff', async () => {
-    vi.spyOn(FoodRunRepository.prototype, 'get').mockResolvedValue(foodRun())
+    vi.spyOn(FoodRunRepository.prototype, 'findHostAndTitle').mockResolvedValue(
+      run,
+    )
     mockPermission(true)
     const mock = vi
       .spyOn(FoodRunRepository.prototype, 'removeMenuItem')
@@ -103,7 +113,9 @@ describe('DELETE /general/food-runs/:id/menu/:itemId', () => {
   })
 
   it('should not audit a participant who changes their own dish', async () => {
-    vi.spyOn(FoodRunRepository.prototype, 'get').mockResolvedValue(foodRun())
+    vi.spyOn(FoodRunRepository.prototype, 'findHostAndTitle').mockResolvedValue(
+      run,
+    )
     mockPermission(false)
     vi.spyOn(FoodRunRepository.prototype, 'removeMenuItem').mockResolvedValue({
       isOwn: true,
@@ -122,7 +134,9 @@ describe('DELETE /general/food-runs/:id/menu/:itemId', () => {
     [ErrorCodes.foodRunMenuItemUnknown, 400],
     [ErrorCodes.foodRunMenuItemInUse, 400],
   ])('should turn %s into %i', async (code, status) => {
-    vi.spyOn(FoodRunRepository.prototype, 'get').mockResolvedValue(foodRun())
+    vi.spyOn(FoodRunRepository.prototype, 'findHostAndTitle').mockResolvedValue(
+      run,
+    )
     mockPermission(false)
     vi.spyOn(FoodRunRepository.prototype, 'removeMenuItem').mockRejectedValue(
       new FoodRunError(code),
@@ -135,7 +149,9 @@ describe('DELETE /general/food-runs/:id/menu/:itemId', () => {
   })
 
   it('should answer 404 for an unknown run', async () => {
-    vi.spyOn(FoodRunRepository.prototype, 'get').mockResolvedValue(null)
+    vi.spyOn(FoodRunRepository.prototype, 'findHostAndTitle').mockResolvedValue(
+      null,
+    )
     const mock = vi.spyOn(FoodRunRepository.prototype, 'removeMenuItem')
 
     const response = await call()
@@ -145,11 +161,11 @@ describe('DELETE /general/food-runs/:id/menu/:itemId', () => {
   })
 
   it('should answer 401 without a user', async () => {
-    const getMock = vi.spyOn(FoodRunRepository.prototype, 'get')
+    const findMock = vi.spyOn(FoodRunRepository.prototype, 'findHostAndTitle')
 
     const response = await call(null)
 
     expect(response.statusCode).toBe(401)
-    expect(getMock).not.toHaveBeenCalled()
+    expect(findMock).not.toHaveBeenCalled()
   })
 })

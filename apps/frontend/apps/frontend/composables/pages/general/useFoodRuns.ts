@@ -37,42 +37,46 @@ export default function useFoodRuns() {
     return await useApiCall<GetFoodRunResponse>(`${apiBasePath}/${id}`, {})
   }
 
-  // The changes do not reload on their own: the pages reload on the dialog's events and on the live updates.
-  const create = async (body: CreateFoodRunBody) => {
-    const payload = await useApiCall<{ id: number }>(
-      apiBasePath,
-      { method: 'post', body },
-      `${messages}.create`,
+  // The changes do not reload on their own: the pages reload on the dialog's events and on the live updates. A DELETE
+  // goes without a body.
+  const request = async <Response>(
+    method: 'post' | 'put' | 'delete',
+    path: string,
+    body: object | undefined,
+    message: string,
+  ) =>
+    await useApiCall<Response>(
+      `${apiBasePath}${path}`,
+      body === undefined ? { method } : { method, body },
+      `${messages}.${message}`,
     )
+
+  const create = async (body: CreateFoodRunBody) => {
+    const payload = await request<{ id: number }>('post', '', body, 'create')
     return payload ? payload.id : null
   }
 
-  const put = async (path: string, body: object, message: string) => {
-    const payload = await useApiCall(
-      `${apiBasePath}/${path}`,
-      { method: 'put', body },
-      `${messages}.${message}`,
-    )
-    return Boolean(payload)
-  }
+  const put = async (path: string, body: object, message: string) =>
+    Boolean(await request('put', path, body, message))
 
   const edit = async (id: number, body: EditFoodRunBody) =>
-    await put(`${id}`, body, 'edit')
+    await put(`/${id}`, body, 'edit')
 
   const setStatus = async (id: number, status: FoodRunStatus) =>
-    await put(`${id}/status`, { status }, 'status')
+    await put(`/${id}/status`, { status }, 'status')
 
   const setLines = async (id: number, body: LinesFoodRunBody) =>
-    await put(`${id}/lines`, body, 'lines')
+    await put(`/${id}/lines`, body, 'lines')
 
   const setPaid = async (id: number, userId: number, paid: boolean) =>
-    await put(`${id}/participants/${userId}/paid`, { paid }, 'paid')
+    await put(`/${id}/participants/${userId}/paid`, { paid }, 'paid')
 
   const addMenuItem = async (id: number, body: MenuItemFoodRunBody) => {
-    const payload = await useApiCall<{ id: number }>(
-      `${apiBasePath}/${id}/menu`,
-      { method: 'post', body },
-      `${messages}.menuAdd`,
+    const payload = await request<{ id: number }>(
+      'post',
+      `/${id}/menu`,
+      body,
+      'menuAdd',
     )
     return payload ? payload.id : null
   }
@@ -81,16 +85,12 @@ export default function useFoodRuns() {
     id: number,
     itemId: number,
     body: MenuItemFoodRunBody,
-  ) => await put(`${id}/menu/${itemId}`, body, 'menuEdit')
+  ) => await put(`/${id}/menu/${itemId}`, body, 'menuEdit')
 
-  const removeMenuItem = async (id: number, itemId: number) => {
-    const payload = await useApiCall(
-      `${apiBasePath}/${id}/menu/${itemId}`,
-      { method: 'delete' },
-      `${messages}.menuRemove`,
+  const removeMenuItem = async (id: number, itemId: number) =>
+    Boolean(
+      await request('delete', `/${id}/menu/${itemId}`, undefined, 'menuRemove'),
     )
-    return Boolean(payload)
-  }
 
   const canHost = computed(() =>
     $permissions.checkPermissionByRouteName('foodRunsHost'),

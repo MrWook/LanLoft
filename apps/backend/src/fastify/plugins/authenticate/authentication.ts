@@ -40,19 +40,27 @@ const authenticationPlugin: FastifyPluginAsync = async (fastify) => {
         return
       }
 
-      // the group's own permissions and those of the user group
-      const permissionsRepository = new PermissionsRepository(fastify.db)
-
-      const foundPermission = await permissionsRepository.findRoutePermission(
-        user.permissionGroupId,
-        request.routeOptions.config.name,
-      )
-
-      if (!user.isSuper && !foundPermission) {
-        throw fastify.customErrors.accessDenied({
-          origin: 'Authentication middleware',
-        })
+      if (user.isSuper) {
+        return
       }
+
+      // the group's own permissions and those of the user group, for the route's own permission or any of those that
+      // also grant it
+      const permissionsRepository = new PermissionsRepository(fastify.db)
+      const { name, alsoGrantedBy = [] } = request.routeOptions.config
+      for (const permissionName of [name, ...alsoGrantedBy]) {
+        const foundPermission = await permissionsRepository.findRoutePermission(
+          user.permissionGroupId,
+          permissionName,
+        )
+        if (foundPermission) {
+          return
+        }
+      }
+
+      throw fastify.customErrors.accessDenied({
+        origin: 'Authentication middleware',
+      })
     }
   })
 }

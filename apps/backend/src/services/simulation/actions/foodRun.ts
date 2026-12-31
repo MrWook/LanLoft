@@ -85,7 +85,7 @@ const openRun = async (
   })
 }
 
-const joinRun = async (
+export const joinRun = async (
   context: ActionContext,
   run: GetFoodRunResponse,
   joiner: LiveUser,
@@ -93,10 +93,12 @@ const joinRun = async (
   const menuItemIds = shuffle(context.random, run.menu)
     .slice(0, randomInt(context.random, 1, 2))
     .map((dish) => dish.id)
-  // Only a joiner who adds a dish draws one, so the others use up no random number for nothing
+  // Only a joiner who adds a dish draws one, so the others use up no random number for nothing. A run started without
+  // a menu gets its first dish from a joiner, who has nothing to order otherwise
   const extraDish =
-    run.menu.length < FOOD_RUN_MENU_MAX_ITEMS &&
-    context.random() < EXTRA_DISH_CHANCE
+    run.menu.length === 0 ||
+    (run.menu.length < FOOD_RUN_MENU_MAX_ITEMS &&
+      context.random() < EXTRA_DISH_CHANCE)
       ? pick(context.random, EXTRA_DISHES)
       : undefined
   if (extraDish) {
@@ -109,6 +111,10 @@ const joinRun = async (
     if (isSuccess(added.statusCode)) {
       menuItemIds.push((added.json as { id: number }).id)
     }
+  }
+  // Lines without a dish change nothing, so a joiner whose first dish was refused leaves it be
+  if (!menuItemIds.length) {
+    return 'skipped'
   }
   return await send(context, joiner, {
     method: 'PUT',
