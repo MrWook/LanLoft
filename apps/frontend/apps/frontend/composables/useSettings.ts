@@ -1,5 +1,6 @@
 import { addDays } from 'date-fns'
 import useApiCall from '~/composables/utils/useApiCall'
+import getMenu from '~/utils/getMenu'
 import { Language } from '~/types'
 
 export interface Config {
@@ -39,39 +40,55 @@ interface SettingsResponse {
   menu: string[]
 }
 
-const state = reactive<Settings>({
-  config: {
-    lanPartyStart: new Date(),
-    lanPartyEnd: addDays(new Date(), 3),
-    language: Language.DE,
-    name: 'LanPage',
-  },
-  menu: [],
-})
-
-const normalizeMenuEntry = (
-  menu: MenuRoutes[],
-  menuSettings: string[],
-  $i18n: any,
-): MenuRoutes[] => {
-  return menu.map((entry) => {
-    return {
-      ...entry,
-      isActive: menuSettings.includes(entry.key),
-      title: $i18n.t(`menu.${entry.key}`),
-      ...(entry.needPermission && {
-        needPermission: Boolean(entry.needPermission),
-      }),
-      ...(entry.children && {
-        children: normalizeMenuEntry(entry.children, menuSettings, $i18n),
-      }),
-    }
-  })
-}
-
 export default () => {
   const { $i18n } = useNuxtApp()
-  const $config = useRuntimeConfig()
+
+  const settings = useState<Settings>('settings', () => {
+    return {
+      config: {
+        lanPartyStart: new Date(),
+        lanPartyEnd: addDays(new Date(), 3),
+        language: Language.DE,
+        name: 'LanPage',
+      },
+      menu: [],
+    }
+  })
+
+  const normalizeMenuEntry = (
+    menu: MenuRoutes[],
+    menuSettings: string[],
+    parentKey = '',
+  ): MenuRoutes[] => {
+    return menu.map((entry) => {
+      let title = `menu`
+      if (parentKey) {
+        title += `.${parentKey}`
+      }
+      if (entry.children) {
+        title += `.${entry.key}.title`
+      }
+      if (!entry.children) {
+        title += `.${entry.key}`
+      }
+      return {
+        ...entry,
+        isActive: menuSettings.includes(entry.key),
+        title: $i18n.t(title),
+        ...(entry.needPermission && {
+          needPermission: Boolean(entry.needPermission),
+        }),
+        ...(entry.children && {
+          children: normalizeMenuEntry(
+            entry.children,
+            menuSettings,
+            parentKey ? `${parentKey}.${entry.key}` : entry.key,
+          ),
+        }),
+      }
+    })
+  }
+
   const getSettings = async () => {
     const apiConfig = {
       route: '/admin/settings',
@@ -82,13 +99,16 @@ export default () => {
       method: apiConfig.method,
     })
     if (response) {
-      state.config.lanPartyStart = new Date(response.settings.lanPartyStart)
-      state.config.lanPartyEnd = new Date(response.settings.lanPartyEnd)
-      state.config.language = response.settings.language
-      state.config.name = response.settings.name
+      settings.value.config.lanPartyStart = new Date(
+        response.settings.lanPartyStart,
+      )
+      settings.value.config.lanPartyEnd = new Date(
+        response.settings.lanPartyEnd,
+      )
+      settings.value.config.language = response.settings.language
+      settings.value.config.name = response.settings.name
 
-      // @ts-expect-error
-      state.menu = normalizeMenuEntry($config.public.menu, response.menu, $i18n)
+      settings.value.menu = normalizeMenuEntry(getMenu(), response.menu)
     }
   }
 
@@ -107,7 +127,7 @@ export default () => {
   }
 
   return {
-    ...toRefs(state),
+    settings,
     getSettings,
     isPageActive,
   }

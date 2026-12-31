@@ -162,7 +162,8 @@
       "users": "user",
       "logs": "Logs",
       "settings": "settings",
-      "feedback": "Feedback"
+      "feedback": "Feedback",
+      "ordersAdmin": "Orders"
     },
     "orderSystem": "Order",
     "logout": "Logout",

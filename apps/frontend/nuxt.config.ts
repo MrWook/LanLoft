@@ -1,6 +1,5 @@
 import { ENVS } from './config/env/common'
 import config from './config/env/application'
-import getMenu from './config/getMenu'
 
 const env = (process.env.APP_ENV ?? 'local') as ENVS
 const envConfig = config[env]
@@ -31,6 +30,12 @@ export default defineNuxtConfig({
       '@nuxtjs/i18n',
       {
         restructureDir: 'apps/i18n',
+        // this is needed for the server side for some reason
+        locales: [
+          { code: 'de', iso: 'de-DE', file: './de.json' },
+          { code: 'en', iso: 'en-US', file: './en.json' },
+        ],
+        defaultLocale: 'de',
       },
     ],
     '~/modules/vuetify.ts',
@@ -45,7 +50,6 @@ export default defineNuxtConfig({
       i18n: {
         baseUrl: envConfig.baseUrl,
       },
-      menu: getMenu(),
     },
   },
 })

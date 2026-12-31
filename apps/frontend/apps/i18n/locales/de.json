@@ -234,7 +234,8 @@
       "logs": "Logs",
       "settings": "Einstellungen",
       "feedback": "Feedback",
-      "orders": "Bestellungen"
+      "orders": "Bestellungen",
+      "ordersAdmin": "Bestellungen"
     },
     "orderSystem": "Wampen pflege",
     "logout": "Abmelden",

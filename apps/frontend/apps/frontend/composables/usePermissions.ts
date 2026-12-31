@@ -12,7 +12,7 @@ const state = reactive<PermissionState>({
 
 export default () => {
   const $user = useUser()
-  const $settings = useSettings()
+  const { settings } = useSettings()
 
   const getMenuEntry = (
     menu: MenuRoutes[],
@@ -80,9 +80,9 @@ export default () => {
   }
 
   watch(
-    [$settings.menu, $user.isLoggedIn],
+    [settings.value.menu, $user.isLoggedIn],
     () => {
-      state.userMenu = parseMenuWithPermissions($settings.menu.value)
+      state.userMenu = parseMenuWithPermissions(settings.value.menu)
     },
     { immediate: true, deep: true },
   )
@@ -93,7 +93,7 @@ export default () => {
     if (pathTo === '/') {
       return true
     }
-    const menuEntry = getMenuEntry($settings.menu.value, pathTo)
+    const menuEntry = getMenuEntry(settings.value.menu, pathTo)
     // if route doesn't exist it won't navigate there
     if (!menuEntry) {
       return true

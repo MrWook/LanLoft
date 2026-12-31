@@ -2,7 +2,7 @@
   <VApp dark>
     <LayoutSidebar v-model="isDrawerOpen" :menu="userMenu" />
     <LayoutHeader
-      :title="config.name"
+      :title="settings.config.name"
       :show-logout-button="showLogoutBtn"
       @drawer="changeDrawerState"
       @logout="logout"
@@ -29,7 +29,7 @@ const isDrawerOpen = ref()
 const changeDrawerState = () => {
   isDrawerOpen.value = !isDrawerOpen.value
 }
-const { config } = useSettings()
+const { settings } = useSettings()
 const { userMenu } = usePermissions()
 
 const $user = useUser()
