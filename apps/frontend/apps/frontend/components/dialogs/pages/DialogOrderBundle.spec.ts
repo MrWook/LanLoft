@@ -206,7 +206,8 @@ describe('DialogOrderBundle', () => {
       )
     })
 
-    it('should hold up to 20 rows', async () => {
+    // 19 clicks that each render a row take about a second alone, more while the whole suite runs
+    it('should hold up to 20 rows', { timeout: 15_000 }, async () => {
       renderDialog()
       await screen.findByText(`${labels}.header`)
 

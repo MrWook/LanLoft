@@ -20,6 +20,7 @@
     "@repo/eslint-config": "*",
     "@repo/shared": "*",
     "@repo/typescript-config": "*",
-    "@types/node": "24.19.2"
+    "@types/node": "24.19.2",
+    "vuetify": "4.2.5"
   }
 }
