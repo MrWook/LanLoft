@@ -502,11 +502,7 @@ const dialogs: Dialog[] = [
   {
     name: 'seating-clear',
     path: '/admin/seating',
-    open: (page) =>
-      openDialog(
-        page,
-        page.getByRole('button', { name: en.pages.seatingAdmin.clearAll }),
-      ),
+    open: (page) => openDialog(page, page.getByTestId('seating-clear-all')),
   },
   {
     // a free seat, with the desk's picker
@@ -593,7 +589,13 @@ const dialogs: Dialog[] = [
     // the open food run of seedExampleData.ts, which the admin manages as a super user
     name: 'food-run-edit',
     path: '/general/food-runs/9001',
-    open: (page) => openDialog(page, page.getByTestId('food-run-edit')),
+    open: async (page, isMobile) => {
+      // a phone lists the host's actions in one menu
+      if (isMobile) {
+        await page.getByTestId('food-run-actions').click()
+      }
+      return openDialog(page, page.getByTestId('food-run-edit'))
+    },
   },
   {
     // the open money of seedExampleData.ts's orders and its two loans of the board, once both requests answered

@@ -388,19 +388,20 @@ export default async function seedExampleData(
         sourceKey: `visual-${etiGameId}-${index}`,
         name,
         ip: `192.168.3.${100 + index}`,
-        firstSeenAt: new Date(),
-        lastSeenAt: new Date(),
+        firstSeenAt: new Date('2019-11-22T11:00:00Z'),
+        lastSeenAt: new Date('2019-11-22T12:55:00Z'),
       })),
     )
     .execute()
-  // The ids of one multi-row insert follow each other.
+  // The ids of one multi-row insert follow each other. A player's chip shows since when it plays, so the sessions start
+  // at a fixed time of the screenshots' day rather than the real clock of the backend.
   await db
     .insert(etiGameSessionsTable)
     .values(
       playerNames.map(({ etiGameId }, position) => ({
         playerId: firstPlayerId + position,
         etiGameId,
-        startedAt: new Date(),
+        startedAt: new Date('2019-11-22T11:00:00Z'),
       })),
     )
     .execute()
