@@ -38,5 +38,9 @@ describe('OverlayStandings', () => {
 
     expect(screen.getByTestId('overlay-standings')).toBeInTheDocument()
     expect(screen.getAllByText('Alpha').length).toBeGreaterThan(0)
+    // the compact table is the one without the title of the tab
+    expect(
+      screen.queryByText('pages.tournaments.tabs.standings'),
+    ).not.toBeInTheDocument()
   })
 })

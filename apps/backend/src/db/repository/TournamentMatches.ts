@@ -301,6 +301,17 @@ class TournamentMatchesRepository {
     matchId: number | null,
   ): Promise<boolean> {
     return await this.db.transaction(async (transaction) => {
+      // The tournament row first, as a reset or a correction locks it, so the two can't wait for each other
+      const tournaments = await transaction
+        .select({ id: tournamentsTable.id })
+        .from(tournamentsTable)
+        .where(eq(tournamentsTable.id, tournamentId))
+        .for('update')
+        .execute()
+      if (!tournaments.length) {
+        return false
+      }
+
       if (matchId !== null) {
         const matches = await transaction
           .select({ id: tournamentMatchesTable.id })
@@ -318,13 +329,12 @@ class TournamentMatchesRepository {
         }
       }
 
-      const result = await transaction
+      await transaction
         .update(tournamentsTable)
         .set({ streamMatchId: matchId })
         .where(eq(tournamentsTable.id, tournamentId))
         .execute()
-      // MariaDB counts the rows found, so marking the same match again still finds the tournament
-      return result[0].affectedRows > 0
+      return true
     })
   }
 

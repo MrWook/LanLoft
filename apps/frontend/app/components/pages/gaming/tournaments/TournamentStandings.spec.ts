@@ -145,6 +145,26 @@ describe('TournamentStandings', () => {
     expect(screen.getByText(hint)).toBeInTheDocument()
   })
 
+  it('should show no hint in the compact form while there are no places', () => {
+    renderComponent(TournamentStandings, {
+      props: {
+        compact: true,
+        details: createDetails({
+          tournament: {
+            mode: SINGLE_ELIMINATION,
+            status: TournamentStatus.RUNNING,
+            settings: resolveTournamentSettings(SINGLE_ELIMINATION, {}),
+          },
+          teams,
+          standings: [],
+        }),
+      },
+    })
+
+    expect(screen.queryByText(hint)).not.toBeInTheDocument()
+    expect(screen.queryByRole('table')).not.toBeInTheDocument()
+  })
+
   describe('round robin', () => {
     it('should show the league table once a team has a place', () => {
       renderStandings(ROUND_ROBIN, {

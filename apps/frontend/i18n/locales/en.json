@@ -2015,11 +2015,7 @@
       "sponsors": "Sponsors"
     },
     "overlay": {
-      "waitingForMatch": "Waiting for the first match",
-      "onStream": "On stream",
-      "now": "Now",
-      "next": "Next",
-      "announcements": "Announcements"
+      "waitingForMatch": "Waiting for the first match"
     },
     "board": {
       "header": "Notice board",

@@ -1,10 +1,5 @@
 <template>
-  <section
-    v-if="match"
-    class="overlay-match"
-    :class="{ 'overlay-match--own-stage': isMarked }"
-    data-testid="overlay-match"
-  >
+  <section v-if="match" class="overlay-match" data-testid="overlay-match">
     <header class="overlay-match__header">
       <span class="overlay-match__tournament">
         {{ details.tournament.name }}
@@ -51,9 +46,6 @@ const props = defineProps<Props>()
 const { t } = useI18n()
 
 const match = computed(() => pickStreamMatch(props.details))
-const isMarked = computed(
-  () => match.value !== null && match.value.id === props.details.streamMatchId,
-)
 const label = computed(() =>
   match.value
     ? matchLabel(match.value, props.details.matches)

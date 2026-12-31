@@ -66,9 +66,13 @@ const seconds = computed(() =>
 </script>
 
 <style lang="scss" scoped>
+// along the bottom of the scene, whatever the size of the page
 .overlay-ticker {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  left: 0;
   overflow: hidden;
-  width: 100%;
   background: rgb(var(--v-theme-surface));
   border-top: 3px solid rgb(var(--v-theme-primary));
 }

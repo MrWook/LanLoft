@@ -2015,11 +2015,7 @@
       "sponsors": "Sponsoren"
     },
     "overlay": {
-      "waitingForMatch": "Warten auf das erste Match",
-      "onStream": "Im Stream",
-      "now": "Jetzt",
-      "next": "Als Nächstes",
-      "announcements": "Ankündigungen"
+      "waitingForMatch": "Warten auf das erste Match"
     },
     "board": {
       "header": "Schwarzes Brett",

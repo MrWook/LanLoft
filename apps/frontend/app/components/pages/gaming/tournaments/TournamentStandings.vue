@@ -4,21 +4,21 @@
       {{ $t('pages.tournaments.tabs.standings') }}
     </h2>
     <p
-      v-if="!hasPlaces"
+      v-if="!hasPlaces && !compact"
       class="text-body-2 text-medium-emphasis"
       data-testid="tournament-standings-hint"
     >
       {{ $t('pages.tournaments.standings.hint') }}
     </p>
     <TournamentLeagueTable
-      v-else-if="mode === TournamentMode.ROUND_ROBIN"
+      v-else-if="hasPlaces && mode === TournamentMode.ROUND_ROBIN"
       :rows="details.standings"
       :teams="details.teams"
       :own-team-id="details.ownTeamId"
       :compact="compact"
     />
     <TournamentLeaderboard
-      v-else-if="isFfa"
+      v-else-if="hasPlaces && isFfa"
       :rows="details.standings"
       :teams="details.teams"
       :rounds="details.tournament.settings.rounds"
@@ -27,7 +27,7 @@
     />
     <!-- teams with the same place stay next to each other with that place, e.g. 5, 5, 7 -->
     <TournamentTable
-      v-else
+      v-else-if="hasPlaces"
       :rows="details.standings"
       :teams="details.teams"
       :own-team-id="details.ownTeamId"
@@ -59,7 +59,7 @@ const isFfa = computed(
 )
 
 // Until the first places are known (a finished match in a league, the end of an elimination tournament) the standings
-// have nothing to tell
+// have nothing to tell, and the overlay of a stream shows nothing instead of the hint
 const hasPlaces = computed(() =>
   props.details.standings.some(({ place }) => place !== null),
 )

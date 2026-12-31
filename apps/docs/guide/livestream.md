@@ -40,7 +40,8 @@ background, and they need no login. Each one is a **Browser** source in OBS:
 | Ticker | `/overlay/announcements` | The public announcements of the last 6 hours, newest first, scrolling in a loop. |
 
 The `<id>` is the number at the end of the tournament's address. The overlays follow changes by themselves, so you
-never reload them. A tournament that is not open yet, or that doesn't exist, shows nothing. The ticker shows nothing
+never reload them. A tournament that is still a draft, or that doesn't exist, shows nothing; one in registration or check-in shows
+the waiting line of the match view, and nothing in the bracket and standings views. The ticker shows nothing
 without an announcement, and leaves out those that go to chosen attendees only.
 
 Add these to the address to change the look:
