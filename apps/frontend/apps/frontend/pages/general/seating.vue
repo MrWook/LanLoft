@@ -1,0 +1,224 @@
+<template>
+  <VRow>
+    <VCol cols="12">
+      <LayoutWidgetPageHeader name="seating" />
+    </VCol>
+
+    <VCol v-if="!draft" cols="12">
+      <LayoutWidget :enable-header="false">
+        <template #widget-content>
+          <div class="text-center" data-testid="seating-no-plan">
+            <VIcon
+              :icon="mdiSeat"
+              size="64"
+              color="grey-lighten-1"
+              class="mb-4"
+            />
+            <div class="text-h6 text-grey-lighten-1">
+              {{ $t('pages.seating.noPlan') }}
+            </div>
+          </div>
+        </template>
+      </LayoutWidget>
+    </VCol>
+
+    <template v-else>
+      <VCol cols="12">
+        <SeatingSearch :seats="seats" @select="onSearch" />
+      </VCol>
+      <VCol cols="12">
+        <VCard class="seating-page__plan" variant="flat">
+          <SeatingViewport
+            ref="viewport"
+            :bounds="planBounds(draft)"
+            @zoom="scale = $event"
+          >
+            <template #default="{ viewBox }">
+              <SeatingPlanDrawing
+                :plan="draft"
+                :view-box="viewBox"
+                :highlighted-seat-key="highlightedSeatKey"
+                :own-user-id="user.userId"
+                :show-names="scale >= NAME_MIN_SCALE"
+                @seat-click="openPopover"
+              />
+            </template>
+          </SeatingViewport>
+        </VCard>
+      </VCol>
+    </template>
+
+    <VMenu
+      v-model="isPopoverOpen"
+      :target="popoverTarget ?? undefined"
+      :close-on-content-click="false"
+      location="bottom center"
+    >
+      <SeatingSeatPopover
+        v-if="popoverSeat"
+        :seat="popoverSeat"
+        :own-user-id="user.userId"
+        :is-allowed-to-check-in="$seating.isAllowedToCheckIn.value"
+        :is-allowed-to-assign="$seating.isAllowedToAssign.value"
+        :users="attendees"
+        @check-in="onCheckIn"
+        @leave="onLeave"
+        @assign="onAssign"
+        @clear="onClear"
+      />
+    </VMenu>
+  </VRow>
+</template>
+
+<script lang="ts" setup>
+import { mdiSeat } from '@mdi/js'
+import SeatingPlanDrawing from '~/components/pages/general/seating/SeatingPlanDrawing.vue'
+import SeatingSearch from '~/components/pages/general/seating/SeatingSearch.vue'
+import SeatingSeatPopover from '~/components/pages/general/seating/SeatingSeatPopover.vue'
+import SeatingViewport from '~/components/pages/general/seating/SeatingViewport.vue'
+import useSeating from '~/composables/pages/general/useSeating'
+import useUsers from '~/composables/pages/admin/useUsers'
+import useLiveUpdates from '~/composables/utils/useLiveUpdates'
+import useUser from '~/composables/useUser'
+import { toDraft } from '~/utils/seating/draft'
+import {
+  planBounds,
+  seatCenter,
+  seatCountsBySide,
+} from '~/utils/seating/geometry'
+import { type SeatingPlanEntry } from '@repo/shared/src/api/general/seating/seatingPlan.schema'
+import { type ListUserPayloadSchema } from '@repo/shared/src/api/admin/users/listUser.schema'
+import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
+import { UserStatus } from '@repo/shared/src/api/typeList.schema'
+
+// pixels per cm below which the names would be too small to read
+const NAME_MIN_SCALE = 0.4
+
+const $i18n = useI18n()
+useHead({
+  title: $i18n.t('menu.general.seating'),
+})
+
+const $seating = useSeating()
+const { user } = useUser()
+
+const { data, refresh } = await useAsyncData('seating', async () => {
+  return await $seating.apiList()
+})
+useLiveUpdates(LiveUpdateTopic.SEATING, refresh)
+
+// keeps the shown plan when a reload fails
+const plan = ref<SeatingPlanEntry | null>(null)
+watch(
+  data,
+  (response) => {
+    if (response) {
+      plan.value = response.plan
+    }
+  },
+  { immediate: true },
+)
+const draft = computed(() => (plan.value ? toDraft(plan.value) : null))
+const seats = computed(() =>
+  (draft.value?.elements ?? []).flatMap((element) => element.seats),
+)
+
+const scale = ref(1)
+// what SeatingViewport exposes
+const viewport = ref<{
+  focus: (point: { x: number; y: number }) => void
+} | null>(null)
+const highlightedSeatKey = ref<string | null>(null)
+// highlights the person's seat and brings it into view
+const onSearch = (seatKey: string) => {
+  highlightedSeatKey.value = seatKey
+  const element = draft.value?.elements.find((entry) =>
+    entry.seats.some((seat) => seat.key === seatKey),
+  )
+  const seat = element?.seats.find((entry) => entry.key === seatKey)
+  if (element && seat) {
+    viewport.value?.focus(
+      seatCenter(
+        element,
+        seat.side,
+        seat.position,
+        seatCountsBySide(element.seats)[seat.side],
+      ),
+    )
+  }
+}
+
+const isPopoverOpen = ref(false)
+const popoverTarget = ref<SVGElement | null>(null)
+const popoverSeatKey = ref<string | null>(null)
+// the seat as the latest list has it, gone when the plan changed under the popover
+const popoverSeat = computed(() =>
+  seats.value.find((seat) => seat.key === popoverSeatKey.value),
+)
+watch(popoverSeat, (seat) => {
+  if (!seat) {
+    isPopoverOpen.value = false
+  }
+})
+
+const closePopover = () => {
+  isPopoverOpen.value = false
+}
+
+// The desk picks from the attendees who can log in, loaded on every opening so someone added meanwhile is there
+const $users = useUsers()
+const users = ref<ListUserPayloadSchema>([])
+const attendees = computed(() =>
+  users.value
+    .filter(({ status }) => status === UserStatus.ACTIVE)
+    .map(({ id, username }) => ({ id, username }))
+    .sort((first, second) => first.username.localeCompare(second.username)),
+)
+const loadUsers = async () => {
+  if ($seating.isAllowedToAssign.value && $users.isAllowedToList.value) {
+    users.value = await $users.apiList()
+  }
+}
+
+const openPopover = (seatKey: string, anchor: SVGElement) => {
+  popoverSeatKey.value = seatKey
+  popoverTarget.value = anchor
+  isPopoverOpen.value = true
+  void loadUsers()
+}
+
+// The plan refreshes after every change, also a refused one: the seat may have been taken meanwhile
+const onCheckIn = async (seatId: number) => {
+  await $seating.apiCheckIn(seatId)
+  await refresh()
+  closePopover()
+}
+
+const onLeave = async () => {
+  await $seating.apiCheckIn(null)
+  await refresh()
+  closePopover()
+}
+
+const onAssign = async (seatId: number, userId: number) => {
+  await $seating.apiAssign(seatId, userId)
+  await refresh()
+  closePopover()
+}
+
+// stays open on the cleared seat, so the desk can seat someone else there
+const onClear = async (seatId: number) => {
+  const response = await $seating.apiAssign(seatId, null)
+  await refresh()
+  if (!response) {
+    closePopover()
+  }
+}
+</script>
+
+<style lang="scss" scoped>
+.seating-page__plan {
+  height: max(420px, calc(100dvh - 260px));
+  overflow: hidden;
+}
+</style>

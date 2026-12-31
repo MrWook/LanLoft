@@ -11,6 +11,8 @@ import {
 import { afterEach, beforeEach, vi } from 'vitest'
 import {
   useDocumentVisibility,
+  useElementSize,
+  useEventListener,
   useIntervalFn,
   useNow,
   useTimeoutPoll,
@@ -32,6 +34,8 @@ Object.assign(globalThis, {
   watch,
   // auto-imported by @vueuse/nuxt
   useDocumentVisibility,
+  useElementSize,
+  useEventListener,
   useIntervalFn,
   useNow,
   useTimeoutPoll,

@@ -131,6 +131,24 @@ describe('SeatingPlanDrawing', () => {
     expect(screen.getByTestId('element-e2')).toHaveTextContent('')
   })
 
+  it('should show the whole hall with the chairs around it', () => {
+    renderDrawing()
+
+    expect(screen.getByRole('img')).toHaveAttribute(
+      'viewBox',
+      '-55 -55 1310 2070',
+    )
+  })
+
+  it('should show the part of the plan it is given', () => {
+    renderDrawing({ viewBox: '100 200 300 400' })
+
+    expect(screen.getByRole('img')).toHaveAttribute(
+      'viewBox',
+      '100 200 300 400',
+    )
+  })
+
   it('should mark the selected elements', () => {
     renderDrawing({ selectedKeys: ['e3'] })
 

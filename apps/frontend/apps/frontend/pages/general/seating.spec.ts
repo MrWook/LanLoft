@@ -1,0 +1,247 @@
+// @vitest-environment jsdom
+/* eslint-disable vue/one-component-per-file -- test stubs */
+import { describe, expect, it, vi } from 'vitest'
+import { computed, defineComponent, h, type PropType } from 'vue'
+import { screen } from '@testing-library/vue'
+import userEvent from '@testing-library/user-event'
+import { flushPromises } from '@vue/test-utils'
+import {
+  SeatingElementKind,
+  SeatingSide,
+} from '@repo/shared/src/api/general/seating/seatingTypes'
+import type {
+  ListSeatingPayloadSchema,
+  SeatingPlanEntry,
+} from '@repo/shared/src/api/general/seating/seatingPlan.schema'
+import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
+import { renderAsyncComponent } from '~~/tests/utils/renderComponent'
+import { publishLiveUpdate } from '~~/tests/utils/liveUpdates'
+import useSeating from '~/composables/pages/general/useSeating'
+import type { DraftSeat } from '~/utils/seating/draft'
+import Seating from './seating.vue'
+
+vi.mock('~/composables/pages/general/useSeating', () => ({
+  default: vi.fn(),
+}))
+vi.mock('~/composables/pages/admin/useUsers', () => ({
+  default: () => ({
+    apiList: vi.fn().mockResolvedValue([]),
+    isAllowedToList: computed(() => false),
+  }),
+}))
+
+const plan: SeatingPlanEntry = {
+  id: 1,
+  name: 'Halle',
+  widthCm: 1200,
+  depthCm: 1960,
+  isActive: true,
+  elements: [
+    {
+      id: 3,
+      kind: SeatingElementKind.TABLE,
+      label: '',
+      x: 130,
+      y: 160,
+      widthCm: 80,
+      depthCm: 180,
+      seats: [
+        {
+          id: 10,
+          side: SeatingSide.LEFT,
+          position: 0,
+          label: '1',
+          occupant: { id: 4, username: 'anna' },
+        },
+        {
+          id: 11,
+          side: SeatingSide.LEFT,
+          position: 1,
+          label: '2',
+          occupant: null,
+        },
+      ],
+    },
+  ],
+}
+
+const withoutSeat11: SeatingPlanEntry = {
+  ...plan,
+  elements: [{ ...plan.elements[0], seats: [plan.elements[0].seats[0]] }],
+}
+
+// The menu shows its content while open, without Vuetify's overlay
+const VMenu = defineComponent({
+  props: { modelValue: { type: Boolean, default: false } },
+  setup:
+    (props, { slots }) =>
+    () =>
+      props.modelValue
+        ? h('div', { 'data-testid': 'seat-popover' }, slots.default?.())
+        : null,
+})
+
+// Shows the seat the page hands to the popover and lets a test emit its events
+const SeatingSeatPopover = defineComponent({
+  props: { seat: { type: Object as PropType<DraftSeat>, required: true } },
+  emits: ['checkIn', 'leave', 'assign', 'clear'],
+  setup:
+    (props, { emit }) =>
+    () =>
+      h('div', [
+        h('span', `popover ${props.seat.label}`),
+        h(
+          'button',
+          {
+            onClick: () => {
+              emit('checkIn', props.seat.id)
+            },
+          },
+          'check in',
+        ),
+        h(
+          'button',
+          {
+            onClick: () => {
+              emit('clear', props.seat.id)
+            },
+          },
+          'clear',
+        ),
+      ]),
+})
+
+// Lets a test pick a person as if from the search, whose autocomplete would need Vuetify's own menu
+const SeatingSearch = defineComponent({
+  emits: ['select'],
+  setup:
+    (_, { emit }) =>
+    () =>
+      h(
+        'button',
+        {
+          onClick: () => {
+            emit('select', 's10')
+          },
+        },
+        'find anna',
+      ),
+})
+
+const mockSeating = (payload: ListSeatingPayloadSchema | null) => {
+  const $seating = {
+    apiList: vi.fn().mockResolvedValue(payload),
+    apiCheckIn: vi.fn().mockResolvedValue(true),
+    apiAssign: vi.fn().mockResolvedValue(true),
+    isAllowedToCheckIn: computed(() => true),
+    isAllowedToAssign: computed(() => false),
+  }
+  vi.mocked(useSeating).mockReturnValue($seating)
+  return $seating
+}
+
+const renderPage = () =>
+  renderAsyncComponent(Seating, {
+    global: { stubs: { VMenu, SeatingSeatPopover, SeatingSearch } },
+  })
+
+describe('seating page', () => {
+  it('should set the page title', async () => {
+    mockSeating({ plan })
+
+    await renderPage()
+
+    expect(useHead).toHaveBeenCalledWith({ title: 'menu.general.seating' })
+  })
+
+  it('should tell that there is no plan yet', async () => {
+    mockSeating({ plan: null })
+
+    await renderPage()
+
+    expect(screen.getByText('pages.seating.noPlan')).toBeInTheDocument()
+    expect(screen.queryByTestId('seat-1')).not.toBeInTheDocument()
+  })
+
+  it('should draw the active plan', async () => {
+    mockSeating({ plan })
+
+    await renderPage()
+
+    expect(screen.getByTestId('seat-1')).toBeInTheDocument()
+    expect(screen.getByTestId('seat-2')).toBeInTheDocument()
+  })
+
+  it('should highlight the seat of the person picked in the search', async () => {
+    mockSeating({ plan })
+    await renderPage()
+
+    await userEvent.click(screen.getByRole('button', { name: 'find anna' }))
+
+    expect(screen.getByTestId('seat-1')).toHaveClass('seat--highlighted')
+  })
+
+  it('should reload the plan when it changed', async () => {
+    const $seating = mockSeating({ plan })
+    await renderPage()
+
+    publishLiveUpdate(LiveUpdateTopic.SEATING)
+    await flushPromises()
+
+    expect($seating.apiList).toHaveBeenCalledTimes(2)
+  })
+
+  it('should reload the plan and close the popover when sitting down failed', async () => {
+    const $seating = mockSeating({ plan })
+    $seating.apiCheckIn.mockResolvedValue(null)
+    await renderPage()
+
+    await userEvent.click(screen.getByTestId('seat-2'))
+    expect(screen.getByText('popover 2')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'check in' }))
+    await flushPromises()
+
+    expect($seating.apiCheckIn).toHaveBeenCalledExactlyOnceWith(11)
+    expect($seating.apiList).toHaveBeenCalledTimes(2)
+    expect(screen.queryByTestId('seat-popover')).not.toBeInTheDocument()
+  })
+
+  it('should close the popover when its seat is gone after a reload', async () => {
+    const $seating = mockSeating({ plan })
+    await renderPage()
+    await userEvent.click(screen.getByTestId('seat-2'))
+    expect(screen.getByTestId('seat-popover')).toBeInTheDocument()
+
+    $seating.apiList.mockResolvedValue({ plan: withoutSeat11 })
+    publishLiveUpdate(LiveUpdateTopic.SEATING)
+    await flushPromises()
+
+    expect(screen.queryByTestId('seat-popover')).not.toBeInTheDocument()
+  })
+
+  it('should keep the popover open on the seat the desk cleared', async () => {
+    const $seating = mockSeating({ plan })
+    await renderPage()
+    await userEvent.click(screen.getByTestId('seat-1'))
+
+    $seating.apiList.mockResolvedValue({
+      plan: {
+        ...plan,
+        elements: [
+          {
+            ...plan.elements[0],
+            seats: plan.elements[0].seats.map((seat) => ({
+              ...seat,
+              occupant: null,
+            })),
+          },
+        ],
+      },
+    })
+    await userEvent.click(screen.getByRole('button', { name: 'clear' }))
+    await flushPromises()
+
+    expect($seating.apiAssign).toHaveBeenCalledExactlyOnceWith(10, null)
+    expect(screen.getByText('popover 1')).toBeInTheDocument()
+  })
+})

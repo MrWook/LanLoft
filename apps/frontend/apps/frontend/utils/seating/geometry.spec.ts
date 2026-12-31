@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { SeatingSide } from '@repo/shared/src/api/general/seating/seatingTypes'
-import { seatCenter, seatCountsBySide } from './geometry'
+import { planBounds, seatCenter, seatCountsBySide } from './geometry'
 
 const table = { x: 100, y: 200, widthCm: 80, depthCm: 180 }
 
@@ -51,6 +51,17 @@ describe('seatCountsBySide', () => {
       [SeatingSide.RIGHT]: 0,
       [SeatingSide.BOTTOM]: 1,
       [SeatingSide.LEFT]: 2,
+    })
+  })
+})
+
+describe('planBounds', () => {
+  it('should cover the hall and the chairs sticking out of it', () => {
+    expect(planBounds({ widthCm: 1200, depthCm: 1960 })).toEqual({
+      x: -55,
+      y: -55,
+      width: 1310,
+      height: 2070,
     })
   })
 })

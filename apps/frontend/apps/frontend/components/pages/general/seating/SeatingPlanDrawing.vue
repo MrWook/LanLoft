@@ -1,7 +1,7 @@
 <template>
   <svg
     class="seating-plan"
-    :viewBox="viewBox"
+    :viewBox="shownViewBox"
     xmlns="http://www.w3.org/2000/svg"
     role="img"
     :aria-label="plan.name"
@@ -106,8 +106,8 @@ import {
 } from '@repo/shared/src/api/general/seating/seatingTypes'
 import type { DraftPlan, DraftSeat } from '~/utils/seating/draft'
 import {
-  CHAIR_GAP_CM,
   CHAIR_SIZE_CM,
+  planBounds,
   seatCenter,
   seatCountsBySide,
 } from '~/utils/seating/geometry'
@@ -119,6 +119,8 @@ interface Props {
   // keys of elements (in the editor) or seats
   selectedKeys?: string[]
   showNames?: boolean
+  // the part of the plan to show, e.g. while zoomed in; the whole plan without
+  viewBox?: string | null
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -126,21 +128,23 @@ const props = withDefaults(defineProps<Props>(), {
   ownUserId: null,
   selectedKeys: () => [],
   showNames: true,
+  viewBox: null,
 })
 defineEmits<{
   seatClick: [seatKey: string, anchor: SVGElement]
   elementPointerdown: [elementKey: string, event: PointerEvent]
 }>()
 
-// The chairs stick out of the hall by their size and gap
-const MARGIN_CM = CHAIR_SIZE_CM + CHAIR_GAP_CM
 const NAME_GAP_CM = 6
 const NAME_MAX_LENGTH = 14
 
-const viewBox = computed(
-  () =>
-    `${-MARGIN_CM} ${-MARGIN_CM} ${props.plan.widthCm + 2 * MARGIN_CM} ${props.plan.depthCm + 2 * MARGIN_CM}`,
-)
+const shownViewBox = computed(() => {
+  if (props.viewBox) {
+    return props.viewBox
+  }
+  const { x, y, width, height } = planBounds(props.plan)
+  return `${x} ${y} ${width} ${height}`
+})
 
 // The name sits next to the chair, away from its table
 const namePlacementOf = (

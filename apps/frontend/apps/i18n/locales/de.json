@@ -850,7 +850,35 @@
     },
     "seating": {
       "seatFree": "Platz {label}, frei",
-      "seatTaken": "Platz {label}, {name}"
+      "seatTaken": "Platz {label}, {name}",
+      "header": "Sitzplan",
+      "noPlan": "Es gibt noch keinen Sitzplan.",
+      "search": "Person suchen",
+      "searchEmpty": "Hier sitzt noch niemand.",
+      "free": "Platz {label} ist frei",
+      "seat": "Platz {label}",
+      "sitHere": "Hier sitzen",
+      "leave": "Platz verlassen",
+      "attendee": "Teilnehmer",
+      "assign": "Zuweisen",
+      "clear": "Freigeben",
+      "zoomIn": "Vergrößern",
+      "zoomOut": "Verkleinern",
+      "fit": "Ganzen Plan zeigen",
+      "messages": {
+        "checkIn": {
+          "success": "Du sitzt jetzt hier."
+        },
+        "leave": {
+          "success": "Du hast deinen Platz verlassen."
+        },
+        "assign": {
+          "success": "Platz vergeben."
+        },
+        "clear": {
+          "success": "Platz freigegeben."
+        }
+      }
     }
   },
   "feedback": {

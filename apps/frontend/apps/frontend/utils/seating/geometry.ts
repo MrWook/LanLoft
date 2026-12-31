@@ -1,5 +1,5 @@
 import { SeatingSide } from '@repo/shared/src/api/general/seating/seatingTypes'
-import type { DraftElement, DraftSeat } from './draft'
+import type { DraftElement, DraftPlan, DraftSeat } from './draft'
 
 // A chair is drawn as a square just outside its table's edge
 export const CHAIR_SIZE_CM = 50
@@ -54,4 +54,24 @@ export function seatCountsBySide(
     counts[seat.side] += 1
   }
   return counts
+}
+
+export interface Bounds {
+  x: number
+  y: number
+  width: number
+  height: number
+}
+
+// What a drawing of the plan covers: the hall and the chairs sticking out of it by their size and gap
+export function planBounds(
+  plan: Pick<DraftPlan, 'widthCm' | 'depthCm'>,
+): Bounds {
+  const margin = CHAIR_SIZE_CM + CHAIR_GAP_CM
+  return {
+    x: -margin,
+    y: -margin,
+    width: plan.widthCm + 2 * margin,
+    height: plan.depthCm + 2 * margin,
+  }
 }

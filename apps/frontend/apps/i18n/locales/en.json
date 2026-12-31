@@ -783,7 +783,35 @@
     },
     "seating": {
       "seatFree": "Seat {label}, free",
-      "seatTaken": "Seat {label}, {name}"
+      "seatTaken": "Seat {label}, {name}",
+      "header": "Seating plan",
+      "noPlan": "There is no seating plan yet.",
+      "search": "Find a person",
+      "searchEmpty": "Nobody sits here yet.",
+      "free": "Seat {label} is free",
+      "seat": "Seat {label}",
+      "sitHere": "Sit here",
+      "leave": "Leave seat",
+      "attendee": "Attendee",
+      "assign": "Assign",
+      "clear": "Clear",
+      "zoomIn": "Zoom in",
+      "zoomOut": "Zoom out",
+      "fit": "Show the whole plan",
+      "messages": {
+        "checkIn": {
+          "success": "You're sitting here now."
+        },
+        "leave": {
+          "success": "You left your seat."
+        },
+        "assign": {
+          "success": "Seat assigned."
+        },
+        "clear": {
+          "success": "Seat cleared."
+        }
+      }
     }
   },
   "feedback": {
