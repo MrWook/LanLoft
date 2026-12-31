@@ -53,7 +53,10 @@ export default class Notifier {
       publish([LiveUpdateTopic.ANNOUNCEMENTS])
 
       // Not awaited: a slow push service must not hold up the response of the route.
-      void push?.send(recipients, text).catch((error: unknown) => {
+      // Wrapped in a promise, so a sender that throws right away fails as a push, not as the announcement.
+      void new Promise<void>((resolve) => {
+        resolve(push?.send(recipients, text))
+      }).catch((error: unknown) => {
         log.warn({ err: error }, 'Sending the push notification failed')
       })
     } catch (error) {

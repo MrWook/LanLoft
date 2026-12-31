@@ -85,6 +85,19 @@ describe('Notifier', () => {
     expect(log.error).not.toHaveBeenCalled()
   })
 
+  it('logs a push that throws right away as a warning', async () => {
+    const send = vi.fn().mockImplementation(() => {
+      throw new Error('bad subscription')
+    })
+    const { notifier, publish, log } = setup({ send })
+
+    await notifier.notify([3], NotificationKey.ORDER_READY)
+
+    expect(publish).toHaveBeenCalledWith([LiveUpdateTopic.ANNOUNCEMENTS])
+    expect(log.warn).toHaveBeenCalledTimes(1)
+    expect(log.error).not.toHaveBeenCalled()
+  })
+
   it('publishes and pushes nothing when create returns null', async () => {
     const send = vi.fn().mockResolvedValue(undefined)
     const { notifier, create, publish } = setup({ send })
