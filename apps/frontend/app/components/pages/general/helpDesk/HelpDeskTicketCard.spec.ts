@@ -64,13 +64,10 @@ describe('HelpDeskTicketCard', () => {
     )
   })
 
-  it('falls back to the stored seat for the link', () => {
+  it('shows no link without a current seat', () => {
     render(openTicket)
 
-    expect(screen.getByTestId('help-desk-seat-link')).toHaveAttribute(
-      'href',
-      '/general/seating?seat=B4',
-    )
+    expect(screen.queryByTestId('help-desk-seat-link')).not.toBeInTheDocument()
   })
 
   it('shows the stored and the current seat when they differ', () => {
@@ -87,12 +84,6 @@ describe('HelpDeskTicketCard', () => {
     expect(screen.getByTestId('help-desk-seat')).toHaveTextContent(
       'pages.helpDesk.seat {"seat":"B4"}',
     )
-  })
-
-  it('shows no link without any seat', () => {
-    render({ ...openTicket, seat: null })
-
-    expect(screen.queryByTestId('help-desk-seat-link')).not.toBeInTheDocument()
   })
 
   it('shows the thumbnail and opens it', async () => {

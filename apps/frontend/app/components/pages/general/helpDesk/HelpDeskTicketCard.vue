@@ -189,14 +189,12 @@ const seatText = computed(() => {
     : { key: 'seat' as const, params: { seat: label } }
 })
 
-// The plan finds a seat by its id, and by its label for an asker who has no current seat.
-const seatLink = computed(() => {
-  const { seat, currentSeat } = props.ticket
-  const query = currentSeat?.id ?? seat
-  return query === null
+// An asker without a current seat is in the queue only, so there is nothing to show on the plan.
+const seatLink = computed(() =>
+  props.ticket.currentSeat === null
     ? null
-    : `/general/seating?seat=${encodeURIComponent(query)}`
-})
+    : `/general/seating?seat=${props.ticket.currentSeat.id}`,
+)
 
 const STATUS_COLORS: Record<HelpDeskStatus, string> = {
   [HelpDeskStatus.OPEN]: 'warning',

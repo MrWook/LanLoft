@@ -232,12 +232,8 @@ const onSearch = (seatKey: string) => {
 const $route = useRoute()
 const highlightQuerySeat = () => {
   const queryValue = $route.query.seat
-  const queryText = Array.isArray(queryValue) ? queryValue[0] : queryValue
-  const seatId = Number(queryText)
-  // the queue links an asker without a current seat by the label of the seat they filed from
-  const seat =
-    seats.value.find((entry) => entry.id === seatId) ??
-    seats.value.find((entry) => entry.label === queryText)
+  const seatId = Number(Array.isArray(queryValue) ? queryValue[0] : queryValue)
+  const seat = seats.value.find((entry) => entry.id === seatId)
   if (seat) {
     onSearch(seat.key)
   }
