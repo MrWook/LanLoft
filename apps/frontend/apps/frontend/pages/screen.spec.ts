@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { screen, waitFor } from '@testing-library/vue'
 import { type TimetableEntry } from '@repo/shared/src/api/gaming/timetable/listTimetable.schema'
 import { type AnnouncementEntry } from '@repo/shared/src/api/general/announcements/listAnnouncements.schema'
+import { type NowDutyPayloadSchema } from '@repo/shared/src/api/general/duty/nowDuty.schema'
 import { type CurrentTournamentsPayloadSchema } from '@repo/shared/src/api/gaming/tournaments/currentTournaments.schema'
 import { type GamesListPayloadSchema } from '@repo/shared/src/api/gaming/playing/gamesList.schema'
 import {
@@ -24,6 +25,7 @@ const PUBLIC_ROUTES = [
   '/general/announcements',
   '/gaming/tournaments/current',
   '/gaming/playing/games',
+  '/general/duty/now',
 ]
 
 const now = new Date('2019-11-22T13:00:00.000Z')
@@ -59,6 +61,7 @@ interface Data {
   announcements: AnnouncementEntry[]
   tournaments: CurrentTournamentsPayloadSchema
   playing: GamesListPayloadSchema
+  duty: NowDutyPayloadSchema
 }
 
 const emptyData = (): Data => ({
@@ -66,6 +69,7 @@ const emptyData = (): Data => ({
   announcements: [],
   tournaments: { ownMatches: [], liveMatches: [] },
   playing: [],
+  duty: { running: [], next: null },
 })
 
 let data: Data
@@ -81,6 +85,7 @@ const mockApi = () => {
       },
       '/gaming/tournaments/current': data.tournaments,
       '/gaming/playing/games': data.playing,
+      '/general/duty/now': data.duty,
       '/admin/settings': settingsResponse,
     }
     return responses[url] ?? null
@@ -89,7 +94,12 @@ const mockApi = () => {
 
 const configure = (
   panels: (
-    'nowNext' | 'announcement' | 'tournaments' | 'playing' | 'livestream'
+    | 'nowNext'
+    | 'announcement'
+    | 'tournaments'
+    | 'playing'
+    | 'livestream'
+    | 'duty'
   )[],
   livestreamUrl = '',
 ) => {
@@ -306,8 +316,31 @@ describe('screen page', () => {
     expect(screen.getByTestId('screen-livestream')).toBeInTheDocument()
   })
 
+  it('should show the running duty shifts and follow the duty live updates', async () => {
+    configure(['duty'])
+    await renderPage()
+    expect(screen.queryByTestId('screen-duty-running')).not.toBeInTheDocument()
+
+    data.duty = {
+      running: [
+        {
+          title: 'Bar',
+          displayName: 'Gordon',
+          start: '2019-11-22T12:00:00.000Z',
+          end: '2019-11-22T14:00:00.000Z',
+        },
+      ],
+      next: null,
+    }
+    publishLiveUpdate(LiveUpdateTopic.DUTY)
+
+    await waitFor(() => {
+      expect(screen.getByTestId('screen-duty-running')).toHaveTextContent('Bar')
+    })
+  })
+
   it('should call only routes that need no permission', async () => {
-    configure(['nowNext', 'announcement', 'tournaments', 'playing'])
+    configure(['nowNext', 'announcement', 'tournaments', 'playing', 'duty'])
 
     await renderPage()
 

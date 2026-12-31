@@ -1,5 +1,5 @@
 export type ScreenPanel =
-  'nowNext' | 'announcement' | 'tournaments' | 'playing' | 'livestream'
+  'nowNext' | 'announcement' | 'tournaments' | 'playing' | 'livestream' | 'duty'
 
 export const SCREEN_PANELS: ScreenPanel[] = [
   'nowNext',
@@ -7,6 +7,7 @@ export const SCREEN_PANELS: ScreenPanel[] = [
   'tournaments',
   'playing',
   'livestream',
+  'duty',
 ]
 
 // the same list the seed and the migration of the screenPanels setting start with

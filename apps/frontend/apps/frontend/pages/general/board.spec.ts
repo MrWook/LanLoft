@@ -1,0 +1,229 @@
+// @vitest-environment jsdom
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { screen, waitFor, within } from '@testing-library/vue'
+import userEvent from '@testing-library/user-event'
+import { BoardPostKind } from '@repo/shared/src/api/general/board/boardFields.schema'
+import type { BoardPostEntry } from '@repo/shared/src/api/general/board/listBoard.schema'
+import { renderAsyncComponent } from '~~/tests/utils/renderComponent'
+import translateWithParams from '~~/tests/utils/translateWithParams'
+import grantPermissions from '~~/tests/utils/grantPermissions'
+import useApiCall from '~/composables/utils/useApiCall'
+import useUser from '~/composables/useUser'
+import BoardPage from './board.vue'
+
+vi.mock('~/composables/utils/useApiCall')
+
+const gordon = { id: 1, displayName: 'Gordon' }
+const alyx = { id: 2, displayName: 'Alyx' }
+
+const post = (overrides: Partial<BoardPostEntry>): BoardPostEntry => ({
+  id: 1,
+  kind: BoardPostKind.LOST,
+  title: 'Headset',
+  body: null,
+  resolvedAt: null,
+  createdAt: '2019-11-22T10:00:00.000Z',
+  author: alyx,
+  borrower: null,
+  lentAt: null,
+  ...overrides,
+})
+
+const mockList = (posts: BoardPostEntry[]) => {
+  vi.mocked(useApiCall).mockImplementation(async (url, options) => {
+    if (options?.method && options.method !== 'get') {
+      return { ok: true }
+    }
+    return url === '/general/attendees' ? { attendees: [] } : { posts }
+  })
+}
+
+const render = async () =>
+  await renderAsyncComponent(BoardPage, {
+    global: { mocks: { $t: translateWithParams } },
+  })
+
+describe('board page', () => {
+  beforeEach(() => {
+    vi.mocked(useApiCall).mockReset()
+    grantPermissions('boardList')
+    useUser().user.value.userId = 1
+  })
+
+  it('filters by kind', async () => {
+    mockList([
+      post({ id: 1, kind: BoardPostKind.LOST, title: 'Headset' }),
+      post({ id: 2, kind: BoardPostKind.FOUND, title: 'Keys' }),
+    ])
+    await render()
+    await screen.findByText('Headset')
+    expect(screen.getByText('Keys')).toBeTruthy()
+
+    await userEvent.click(screen.getByTestId('board-filter-found'))
+
+    await waitFor(() => {
+      expect(screen.queryByText('Headset')).toBeNull()
+    })
+    expect(screen.getByText('Keys')).toBeTruthy()
+  })
+
+  it('shows edit and delete on own posts only (and on all with boardModerate)', async () => {
+    grantPermissions('boardList', 'boardEdit', 'boardDelete')
+    mockList([
+      post({ id: 1, title: 'Mine', author: gordon }),
+      post({ id: 2, title: 'Theirs', author: alyx }),
+    ])
+    await render()
+    await screen.findByText('Mine')
+
+    const cards = screen.getAllByTestId('board-post')
+    expect(within(cards[0]).queryByTestId('button-edit')).toBeTruthy()
+    expect(within(cards[0]).queryByTestId('button-delete')).toBeTruthy()
+    expect(within(cards[1]).queryByTestId('button-edit')).toBeNull()
+    expect(within(cards[1]).queryByTestId('button-delete')).toBeNull()
+  })
+
+  it('shows edit and delete on all posts with boardModerate', async () => {
+    grantPermissions('boardList', 'boardEdit', 'boardDelete', 'boardModerate')
+    mockList([post({ id: 2, title: 'Theirs', author: alyx })])
+    await render()
+    await screen.findByText('Theirs')
+
+    expect(screen.queryByTestId('button-edit')).toBeTruthy()
+    expect(screen.queryByTestId('button-delete')).toBeTruthy()
+  })
+
+  it('a resolved post is greyed out with a resolved chip', async () => {
+    mockList([
+      post({ id: 1, title: 'Done', resolvedAt: '2019-11-22T12:00:00.000Z' }),
+      post({ id: 2, title: 'Open' }),
+    ])
+    await render()
+    await screen.findByText('Done')
+
+    const [done, open] = screen.getAllByTestId('board-post')
+    expect(within(done).queryByTestId('board-resolved-chip')).toBeTruthy()
+    expect(done.classList.contains('board-post--resolved')).toBe(true)
+    expect(within(open).queryByTestId('board-resolved-chip')).toBeNull()
+    expect(open.classList.contains('board-post--resolved')).toBe(false)
+  })
+
+  it("a lend post with a borrower shows 'lent to X since …'", async () => {
+    mockList([
+      post({
+        kind: BoardPostKind.LEND,
+        title: 'Cable',
+        author: gordon,
+        borrower: alyx,
+        lentAt: '2019-11-22T11:00:00.000Z',
+      }),
+    ])
+    await render()
+
+    const lent = await screen.findByTestId('board-lent')
+    expect(lent.textContent).toContain('pages.board.lentTo')
+    expect(lent.textContent).toContain('Alyx')
+  })
+
+  it('my loans lists what I lent and what I borrowed', async () => {
+    mockList([
+      post({
+        id: 1,
+        kind: BoardPostKind.LEND,
+        title: 'Cable',
+        author: gordon,
+        borrower: alyx,
+        lentAt: '2019-11-22T11:00:00.000Z',
+      }),
+      post({
+        id: 2,
+        kind: BoardPostKind.LEND,
+        title: 'Mouse',
+        author: alyx,
+        borrower: gordon,
+        lentAt: '2019-11-22T11:00:00.000Z',
+      }),
+    ])
+    await render()
+
+    const lent = await screen.findByTestId('board-loans-lent')
+    const borrowed = screen.getByTestId('board-loans-borrowed')
+    expect(lent.textContent).toContain('Cable')
+    expect(borrowed.textContent).toContain('Mouse')
+  })
+
+  it('the owner picks the borrower from the attendees and marks it returned', async () => {
+    grantPermissions('boardList', 'boardLend')
+    mockList([
+      post({ id: 1, kind: BoardPostKind.LEND, title: 'Cable', author: gordon }),
+      post({
+        id: 2,
+        kind: BoardPostKind.LEND,
+        title: 'Mouse',
+        author: gordon,
+        borrower: alyx,
+        lentAt: '2019-11-22T11:00:00.000Z',
+      }),
+    ])
+    await render()
+    await screen.findByText('Cable')
+
+    const [free, lent] = screen.getAllByTestId('board-post')
+    expect(within(free).queryByTestId('board-lend')).toBeTruthy()
+    expect(within(free).queryByTestId('board-return')).toBeNull()
+    expect(within(lent).queryByTestId('board-lend')).toBeNull()
+
+    await userEvent.click(within(lent).getByTestId('board-return'))
+
+    await waitFor(() => {
+      expect(useApiCall).toHaveBeenCalledWith(
+        '/general/board/2/lend',
+        { method: 'put', body: { borrowerUserId: null } },
+        'pages.board.messages.returned',
+      )
+    })
+  })
+
+  it('opens the borrower picker from the lend button', async () => {
+    grantPermissions('boardList', 'boardLend')
+    mockList([
+      post({ id: 1, kind: BoardPostKind.LEND, title: 'Cable', author: gordon }),
+    ])
+    await render()
+
+    await userEvent.click(await screen.findByTestId('board-lend'))
+
+    expect(await screen.findByTestId('board-lend-borrower')).toBeTruthy()
+  })
+
+  it('ask to borrow shows only on an available lend post of someone else, and only with boardBorrowRequest', async () => {
+    const posts = [
+      post({ id: 1, kind: BoardPostKind.LEND, title: 'Free', author: alyx }),
+      post({ id: 2, kind: BoardPostKind.LEND, title: 'Own', author: gordon }),
+      post({
+        id: 3,
+        kind: BoardPostKind.LEND,
+        title: 'Lent',
+        author: alyx,
+        borrower: gordon,
+        lentAt: '2019-11-22T11:00:00.000Z',
+      }),
+      post({ id: 4, kind: BoardPostKind.OFFER, title: 'Offer', author: alyx }),
+    ]
+    mockList(posts)
+    const view = await render()
+    await screen.findByText('Free')
+    expect(screen.queryByTestId('board-borrow-request')).toBeNull()
+    view.unmount()
+
+    grantPermissions('boardList', 'boardBorrowRequest')
+    await render()
+    await screen.findByText('Free')
+
+    const cards = screen.getAllByTestId('board-post')
+    expect(within(cards[0]).queryByTestId('board-borrow-request')).toBeTruthy()
+    expect(within(cards[1]).queryByTestId('board-borrow-request')).toBeNull()
+    expect(within(cards[2]).queryByTestId('board-borrow-request')).toBeNull()
+    expect(within(cards[3]).queryByTestId('board-borrow-request')).toBeNull()
+  })
+})

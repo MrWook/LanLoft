@@ -667,7 +667,8 @@
         "announcement": "Announcement",
         "tournaments": "Tournaments",
         "playing": "Who plays what",
-        "livestream": "Livestream"
+        "livestream": "Livestream",
+        "duty": "Duty rota"
       },
       "menuSelection": "Menu selection",
       "menuSelectionHint": "Only the selected pages appear in the menu and on the home page.",
@@ -1308,7 +1309,76 @@
       "tournaments": "Tournaments",
       "playing": "Who plays what",
       "players": "{n} player | {n} players",
-      "server": "Server: {address}"
+      "server": "Server: {address}",
+      "dutyNow": "On duty",
+      "dutyNext": "Next on duty",
+      "dutyOpen": "Still open"
+    },
+    "board": {
+      "header": "Board",
+      "filter": "Filter by kind",
+      "allKinds": "All",
+      "noPosts": "There are no posts yet.",
+      "kinds": {
+        "lost": "Lost",
+        "found": "Found",
+        "offer": "Offer",
+        "wanted": "Wanted",
+        "lend": "Lend"
+      },
+      "resolved": "Resolved",
+      "lentTo": "Lent to {name} since {since}",
+      "postedBy": "{name}, {date}",
+      "myLoans": "My loans",
+      "loansLent": "I lent",
+      "loansBorrowed": "I borrowed",
+      "loanLent": "{title} to {name}",
+      "loanBorrowed": "{title} from {name}",
+      "lend": "Lend",
+      "returned": "Returned",
+      "askToBorrow": "Ask to borrow",
+      "messages": {
+        "lend": {
+          "success": "The borrower is saved."
+        },
+        "returned": {
+          "success": "Marked as returned."
+        },
+        "borrowRequest": {
+          "success": "The owner got your request."
+        }
+      },
+      "dialog": {
+        "header": "New post",
+        "editHeader": "Edit post",
+        "kind": "Kind",
+        "title": "Title",
+        "body": "Description",
+        "resolved": "Resolved",
+        "resolvedLocked": "Mark it as returned first, then the post can be resolved."
+      },
+      "lendDialog": {
+        "header": "Lend",
+        "text": "Who borrows it?",
+        "borrower": "Borrower"
+      }
+    },
+    "duty": {
+      "header": "Duty rota",
+      "noShifts": "No shifts are planned yet.",
+      "open": "Still open",
+      "running": "Running now",
+      "dialog": {
+        "header": "New shift",
+        "editHeader": "Edit shift",
+        "title": "Title",
+        "user": "Assigned to",
+        "unassigned": "Still open",
+        "start": "Start",
+        "end": "End",
+        "note": "Note",
+        "endAfterStart": "The end must be after the start."
+      }
     }
   },
   "feedback": {

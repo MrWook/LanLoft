@@ -616,7 +616,8 @@
         "announcement": "Ankündigung",
         "tournaments": "Turniere",
         "playing": "Wer spielt was",
-        "livestream": "Livestream"
+        "livestream": "Livestream",
+        "duty": "Dienstplan"
       },
       "menuSelection": "Menüauswahl",
       "menuSelectionHint": "Nur ausgewählte Seiten erscheinen im Menü und auf der Startseite.",
@@ -1308,7 +1309,76 @@
       "tournaments": "Turniere",
       "playing": "Wer spielt was",
       "players": "{n} Spieler",
-      "server": "Server: {address}"
+      "server": "Server: {address}",
+      "dutyNow": "Dienst",
+      "dutyNext": "Als Nächstes im Dienst",
+      "dutyOpen": "Noch offen"
+    },
+    "board": {
+      "header": "Schwarzes Brett",
+      "filter": "Art filtern",
+      "allKinds": "Alle",
+      "noPosts": "Es gibt noch keine Beiträge.",
+      "kinds": {
+        "lost": "Verloren",
+        "found": "Gefunden",
+        "offer": "Biete",
+        "wanted": "Suche",
+        "lend": "Verleihe"
+      },
+      "resolved": "Erledigt",
+      "lentTo": "Verliehen an {name} seit {since}",
+      "postedBy": "{name}, {date}",
+      "myLoans": "Meine Leihgaben",
+      "loansLent": "Ich habe verliehen",
+      "loansBorrowed": "Ich habe geliehen",
+      "loanLent": "{title} an {name}",
+      "loanBorrowed": "{title} von {name}",
+      "lend": "Verleihen",
+      "returned": "Zurückgegeben",
+      "askToBorrow": "Ausleihen anfragen",
+      "messages": {
+        "lend": {
+          "success": "Der Ausleiher ist eingetragen."
+        },
+        "returned": {
+          "success": "Als zurückgegeben markiert."
+        },
+        "borrowRequest": {
+          "success": "Die Anfrage wurde an den Besitzer geschickt."
+        }
+      },
+      "dialog": {
+        "header": "Neuer Beitrag",
+        "editHeader": "Beitrag bearbeiten",
+        "kind": "Art",
+        "title": "Titel",
+        "body": "Beschreibung",
+        "resolved": "Erledigt",
+        "resolvedLocked": "Erst als zurückgegeben markieren, dann lässt sich der Beitrag erledigen."
+      },
+      "lendDialog": {
+        "header": "Verleihen",
+        "text": "Wer leiht sich das aus?",
+        "borrower": "Ausleiher"
+      }
+    },
+    "duty": {
+      "header": "Dienstplan",
+      "noShifts": "Es sind noch keine Dienste geplant.",
+      "open": "Noch offen",
+      "running": "Läuft gerade",
+      "dialog": {
+        "header": "Neuer Dienst",
+        "editHeader": "Dienst bearbeiten",
+        "title": "Titel",
+        "user": "Zuständig",
+        "unassigned": "Noch offen",
+        "start": "Beginn",
+        "end": "Ende",
+        "note": "Notiz",
+        "endAfterStart": "Das Ende muss nach dem Beginn liegen."
+      }
     }
   },
   "feedback": {

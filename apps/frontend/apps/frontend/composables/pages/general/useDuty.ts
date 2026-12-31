@@ -1,0 +1,108 @@
+import { format } from 'date-fns'
+import useApiCall from '~/composables/utils/useApiCall'
+import usePermissions from '~/composables/usePermissions'
+import useTimeZone from '~/composables/useTimeZone'
+import type { CreateDutyShiftBodySchema } from '@repo/shared/src/api/general/duty/createDutyShift.schema'
+import type { NowDutyPayloadSchema } from '@repo/shared/src/api/general/duty/nowDuty.schema'
+import type { EditDutyShiftBodySchema } from '@repo/shared/src/api/general/duty/editDutyShift.schema'
+import type {
+  DutyShiftEntry,
+  ListDutyPayloadSchema,
+} from '@repo/shared/src/api/general/duty/listDuty.schema'
+
+export default function useDuty() {
+  const apiBasePath = '/general/duty'
+  const $permissions = usePermissions()
+  const { inTimeZone } = useTimeZone()
+
+  const apiList = async () => {
+    return await useApiCall<ListDutyPayloadSchema>(apiBasePath, {})
+  }
+
+  // the route of the big screen, it is public and shows no note
+  const apiNow = async () => {
+    return await useApiCall<NowDutyPayloadSchema>(`${apiBasePath}/now`, {})
+  }
+
+  const shifts = ref<DutyShiftEntry[]>([])
+  // tells the empty list of the first load from a rota nobody planned
+  const isLoaded = ref(false)
+
+  const load = async () => {
+    const payload = await apiList()
+    // a failed reload keeps the list that is shown
+    if (payload) {
+      shifts.value = payload.shifts
+      isLoaded.value = true
+    }
+  }
+
+  // A shift over midnight stays with the day it starts, and the day is the one of the party, not of the device. The
+  // backend sorts by the start, so the days and the shifts of a day come in order.
+  const shiftsByDay = computed(() => {
+    const days: { day: string; shifts: DutyShiftEntry[] }[] = []
+    for (const shift of shifts.value) {
+      const day = format(new Date(shift.start), 'yyyy-MM-dd', {
+        in: inTimeZone.value,
+      })
+      const last = days.at(-1)
+      if (last?.day === day) {
+        last.shifts.push(shift)
+      } else {
+        days.push({ day, shifts: [shift] })
+      }
+    }
+    return days
+  })
+
+  const changeAndReload = async (request: Promise<unknown>) => {
+    if (!(await request)) {
+      return false
+    }
+    await load()
+    return true
+  }
+
+  const create = async (body: CreateDutyShiftBodySchema) => {
+    return await changeAndReload(
+      useApiCall(apiBasePath, { method: 'post', body }),
+    )
+  }
+
+  const update = async (id: number, body: EditDutyShiftBodySchema) => {
+    return await changeAndReload(
+      useApiCall(`${apiBasePath}/${id}`, { method: 'put', body }),
+    )
+  }
+
+  const remove = async (id: number) => {
+    return await changeAndReload(
+      useApiCall(`${apiBasePath}/${id}`, { method: 'delete' }),
+    )
+  }
+
+  const isAllowedToAdd = computed(() =>
+    $permissions.checkPermissionByRouteName('dutyCreate'),
+  )
+  const isAllowedToUpdate = computed(() =>
+    $permissions.checkPermissionByRouteName('dutyEdit'),
+  )
+  const isAllowedToDelete = computed(() =>
+    $permissions.checkPermissionByRouteName('dutyDelete'),
+  )
+
+  return {
+    apiList,
+    apiNow,
+    load,
+    isLoaded,
+    shifts,
+    shiftsByDay,
+    create,
+    update,
+    remove,
+    isAllowedToAdd,
+    isAllowedToUpdate,
+    isAllowedToDelete,
+  }
+}

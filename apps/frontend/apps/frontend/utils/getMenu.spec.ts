@@ -124,6 +124,23 @@ describe('getMenu', () => {
     })
   })
 
+  it('the menu has board 33 and duty 34', () => {
+    // the ids are the ones of the menu rows, the entries live in the frontend only
+    const general = getMenu().find((entry) => entry.id === 1)
+    expect(general?.children?.find((entry) => entry.id === 33)).toMatchObject({
+      key: 'board',
+      props: { to: '/general/board' },
+      needPermission: true,
+      permissionRouteName: 'boardList',
+    })
+    expect(general?.children?.find((entry) => entry.id === 34)).toMatchObject({
+      key: 'duty',
+      props: { to: '/general/duty' },
+      needPermission: true,
+      permissionRouteName: 'dutyList',
+    })
+  })
+
   it('should only name a permission route for protected entries', () => {
     // usePermissions ignores the route name of entries without needPermission
     const ignoredRouteNames = entries.filter(

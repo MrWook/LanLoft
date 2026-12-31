@@ -1,0 +1,63 @@
+// @vitest-environment jsdom
+import { describe, expect, it } from 'vitest'
+import { screen, within } from '@testing-library/vue'
+import { type DutyNowEntry } from '@repo/shared/src/api/general/duty/nowDuty.schema'
+import renderComponent from '~~/tests/utils/renderComponent'
+import ScreenDuty from './ScreenDuty.vue'
+
+const entry = (
+  title: string,
+  displayName: string | null,
+  start: string,
+  end: string,
+): DutyNowEntry => ({ title, displayName, start, end })
+
+describe('screen duty', () => {
+  it('shows the running shifts and the next one', () => {
+    renderComponent(ScreenDuty, {
+      props: {
+        running: [
+          entry(
+            'Bar',
+            'Gordon',
+            '2019-11-22T10:00:00.000Z',
+            '2019-11-22T12:00:00.000Z',
+          ),
+          entry(
+            'Entrance',
+            null,
+            '2019-11-22T10:00:00.000Z',
+            '2019-11-22T11:00:00.000Z',
+          ),
+        ],
+        next: entry(
+          'Cleanup',
+          'Alyx',
+          '2019-11-22T14:00:00.000Z',
+          '2019-11-22T15:30:00.000Z',
+        ),
+      },
+    })
+
+    const running = screen.getAllByTestId('screen-duty-running')
+    expect(running).toHaveLength(2)
+    expect(running[0]).toHaveTextContent('Bar')
+    expect(running[0]).toHaveTextContent('Gordon')
+    // the party zone of the specs is Europe/Berlin, the times are not UTC
+    expect(running[0]).toHaveTextContent('11:00 – 13:00')
+    expect(running[1]).toHaveTextContent('Entrance')
+    expect(running[1]).toHaveTextContent('pages.screen.dutyOpen')
+
+    const next = screen.getByTestId('screen-duty-next')
+    expect(within(next).getByText('Cleanup')).toBeInTheDocument()
+    expect(next).toHaveTextContent('Alyx')
+    expect(next).toHaveTextContent('15:00 – 16:30')
+  })
+
+  it('shows nothing for a missing next shift', () => {
+    renderComponent(ScreenDuty, { props: { running: [], next: null } })
+
+    expect(screen.queryByTestId('screen-duty-next')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('screen-duty-running')).not.toBeInTheDocument()
+  })
+})

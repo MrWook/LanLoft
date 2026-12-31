@@ -1,0 +1,325 @@
+<template>
+  <VRow>
+    <VCol cols="12">
+      <LayoutWidgetPageHeader
+        name="board"
+        :allowed="$board.isAllowedToAdd.value"
+        @add="openAdd"
+      />
+    </VCol>
+
+    <VCol cols="12">
+      <div
+        class="board-filter"
+        role="group"
+        :aria-label="$t('pages.board.filter')"
+      >
+        <VChip
+          :variant="$board.kindFilter.value === null ? 'flat' : 'outlined'"
+          color="primary"
+          data-testid="board-filter-all"
+          @click="$board.kindFilter.value = null"
+        >
+          {{ $t('pages.board.allKinds') }}
+        </VChip>
+        <VChip
+          v-for="kind in BOARD_KIND_LIST"
+          :key="kind"
+          :variant="$board.kindFilter.value === kind ? 'flat' : 'outlined'"
+          :color="BOARD_KINDS[kind].color"
+          :prepend-icon="BOARD_KINDS[kind].icon"
+          :data-testid="`board-filter-${kind}`"
+          @click="$board.kindFilter.value = kind"
+        >
+          {{ $t(`pages.board.kinds.${kind}`) }}
+        </VChip>
+      </div>
+    </VCol>
+
+    <VCol v-if="hasLoans" cols="12">
+      <LayoutWidget
+        :title="$t('pages.board.myLoans')"
+        wrap-title
+        data-testid="board-loans"
+      >
+        <template #widget-content>
+          <section v-if="$board.myLoans.value.lent.length">
+            <h3 class="text-subtitle-2">{{ $t('pages.board.loansLent') }}</h3>
+            <ul class="board-loans" data-testid="board-loans-lent">
+              <li v-for="post in $board.myLoans.value.lent" :key="post.id">
+                {{
+                  $t('pages.board.loanLent', {
+                    title: post.title,
+                    name: post.borrower?.displayName ?? '',
+                  })
+                }}
+              </li>
+            </ul>
+          </section>
+          <section v-if="$board.myLoans.value.borrowed.length">
+            <h3 class="text-subtitle-2">
+              {{ $t('pages.board.loansBorrowed') }}
+            </h3>
+            <ul class="board-loans" data-testid="board-loans-borrowed">
+              <li v-for="post in $board.myLoans.value.borrowed" :key="post.id">
+                {{
+                  $t('pages.board.loanBorrowed', {
+                    title: post.title,
+                    name: post.author.displayName,
+                  })
+                }}
+              </li>
+            </ul>
+          </section>
+        </template>
+      </LayoutWidget>
+    </VCol>
+
+    <VCol v-if="$board.posts.value.length" cols="12">
+      <LayoutWidgetGrid>
+        <LayoutWidget
+          v-for="post in $board.posts.value"
+          :key="post.id"
+          :title="post.title"
+          :enable-content-actions="hasActions(post)"
+          wrap-title
+          :class="{ 'board-post--resolved': post.resolvedAt !== null }"
+          class="board-post"
+          data-testid="board-post"
+        >
+          <template #widget-title-prepend>
+            <VIcon
+              :icon="BOARD_KINDS[post.kind].icon"
+              :color="BOARD_KINDS[post.kind].color"
+              size="small"
+            />
+          </template>
+          <template #widget-header-action>
+            <ButtonEdit
+              v-if="$board.canEdit(post)"
+              @click.stop="openEdit(post)"
+            />
+            <ButtonDelete
+              v-if="$board.canDelete(post)"
+              @click.stop="onDelete(post)"
+            />
+          </template>
+          <template #widget-content>
+            <div class="board-post__chips">
+              <VChip
+                :color="BOARD_KINDS[post.kind].color"
+                size="small"
+                data-testid="board-kind-chip"
+              >
+                {{ $t(`pages.board.kinds.${post.kind}`) }}
+              </VChip>
+              <VChip
+                v-if="post.resolvedAt !== null"
+                :prepend-icon="mdiCheck"
+                size="small"
+                data-testid="board-resolved-chip"
+              >
+                {{ $t('pages.board.resolved') }}
+              </VChip>
+            </div>
+            <p
+              v-if="post.body"
+              class="board-post__body"
+              data-testid="board-post-body"
+            >
+              {{ post.body }}
+            </p>
+            <p
+              v-if="post.borrower && post.lentAt"
+              class="board-post__lent text-body-2"
+              data-testid="board-lent"
+            >
+              {{
+                $t('pages.board.lentTo', {
+                  name: post.borrower.displayName,
+                  since: $d(new Date(post.lentAt), 'dateDayTime'),
+                })
+              }}
+            </p>
+            <p class="text-caption text-medium-emphasis mt-3 mb-0">
+              {{
+                $t('pages.board.postedBy', {
+                  name: post.author.displayName,
+                  date: $d(new Date(post.createdAt), 'dateDayTime'),
+                })
+              }}
+            </p>
+          </template>
+          <template #widget-content-action>
+            <VBtn
+              v-if="canLendOut(post)"
+              :prepend-icon="mdiSwapHorizontal"
+              variant="text"
+              data-testid="board-lend"
+              @click="openLend(post)"
+            >
+              {{ $t('pages.board.lend') }}
+            </VBtn>
+            <VBtn
+              v-if="canTakeBack(post)"
+              :prepend-icon="mdiKeyboardReturn"
+              variant="text"
+              data-testid="board-return"
+              @click="onReturn(post)"
+            >
+              {{ $t('pages.board.returned') }}
+            </VBtn>
+            <VBtn
+              v-if="$board.canRequestBorrow(post)"
+              :prepend-icon="mdiHandExtended"
+              variant="text"
+              data-testid="board-borrow-request"
+              @click="$board.requestBorrow(post.id)"
+            >
+              {{ $t('pages.board.askToBorrow') }}
+            </VBtn>
+          </template>
+        </LayoutWidget>
+      </LayoutWidgetGrid>
+    </VCol>
+
+    <VCol v-else-if="$board.isLoaded.value" cols="12">
+      <LayoutWidget :enable-header="false">
+        <template #widget-content>
+          <div class="text-center" data-testid="board-empty">
+            <VIcon
+              :icon="mdiBulletinBoard"
+              size="64"
+              color="grey-lighten-1"
+              class="mb-4"
+            />
+            <div class="text-h6 text-grey-lighten-1">
+              {{ $t('pages.board.noPosts') }}
+            </div>
+          </div>
+        </template>
+      </LayoutWidget>
+    </VCol>
+
+    <DialogBoardPost
+      v-model="isDialogEditAddOpen"
+      :data="editData"
+      @save="$board.load"
+      @edit="$board.load"
+    />
+    <DialogBoardLend
+      v-model="isLendDialogOpen"
+      :data="lendData"
+      @lend="$board.load"
+    />
+    <DialogConfirm
+      v-model="isConfirmDialogOpen"
+      :data="confirmDialogData"
+      :item-name="confirmDialogData?.title"
+      @confirm="onConfirmRemove"
+    />
+  </VRow>
+</template>
+
+<script lang="ts" setup>
+import {
+  mdiBulletinBoard,
+  mdiCheck,
+  mdiHandExtended,
+  mdiKeyboardReturn,
+  mdiSwapHorizontal,
+} from '@mdi/js'
+import ButtonDelete from '~/components/common/buttons/ButtonDelete.vue'
+import ButtonEdit from '~/components/common/buttons/ButtonEdit.vue'
+import DialogBoardLend from '~/components/dialogs/pages/DialogBoardLend.vue'
+import DialogBoardPost from '~/components/dialogs/pages/DialogBoardPost.vue'
+import DialogConfirm from '~/components/dialogs/DialogConfirm.vue'
+import LayoutWidgetGrid from '~/components/layout/Widget/LayoutWidgetGrid.vue'
+import useBoard from '~/composables/pages/general/useBoard'
+import useConfirmationDialog from '~/composables/utils/useConfirmationDialog'
+import useEditAddDialog from '~/composables/utils/useEditAddDialog'
+import useLiveUpdates from '~/composables/utils/useLiveUpdates'
+import { BOARD_KIND_LIST, BOARD_KINDS } from '~/utils/boardKinds'
+import { type BoardPostEntry } from '@repo/shared/src/api/general/board/listBoard.schema'
+import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
+
+const $i18n = useI18n()
+useHead({
+  title: $i18n.t('menu.general.board'),
+})
+
+const $board = useBoard()
+
+// the list sits behind the login, so the browser loads it and the server renders no list
+onMounted($board.load)
+useLiveUpdates(LiveUpdateTopic.BOARD, $board.load)
+
+const { openAdd, openEdit, isDialogEditAddOpen, editData } =
+  useEditAddDialog<BoardPostEntry>()
+const { isConfirmDialogOpen, confirmDialogData, onDelete } =
+  useConfirmationDialog<BoardPostEntry>()
+
+const isLendDialogOpen = ref(false)
+const lendData = ref<BoardPostEntry>()
+const openLend = (post: BoardPostEntry) => {
+  lendData.value = post
+  isLendDialogOpen.value = true
+}
+
+const hasLoans = computed(
+  () =>
+    $board.myLoans.value.lent.length > 0 ||
+    $board.myLoans.value.borrowed.length > 0,
+)
+
+// a lent post offers the way back, a free one offers to lend it
+const canLendOut = (post: BoardPostEntry) =>
+  $board.canLend(post) && post.borrower === null
+const canTakeBack = (post: BoardPostEntry) =>
+  $board.canLend(post) && post.borrower !== null
+const hasActions = (post: BoardPostEntry) =>
+  canLendOut(post) || canTakeBack(post) || $board.canRequestBorrow(post)
+
+const onReturn = async (post: BoardPostEntry) => {
+  await $board.lend(post.id, null)
+}
+
+const onConfirmRemove = async (post: BoardPostEntry) => {
+  await $board.remove(post.id)
+}
+</script>
+
+<style lang="scss" scoped>
+.board-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.board-post--resolved {
+  // greyed out, the post stays readable as a record of what happened
+  opacity: 0.6;
+}
+
+.board-post__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.board-post__body {
+  margin: 12px 0 0;
+  // keeps the line breaks of the text and breaks long words instead of widening the card
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.board-post__lent {
+  margin: 12px 0 0;
+}
+
+.board-loans {
+  padding-left: 20px;
+  margin-bottom: 8px;
+}
+</style>

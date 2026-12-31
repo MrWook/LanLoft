@@ -20,6 +20,11 @@
           :matches="liveMatches"
         />
         <ScreenPlaying v-else-if="current === 'playing'" :games="playing" />
+        <ScreenDuty
+          v-else-if="current === 'duty'"
+          :running="dutyRunning"
+          :next="dutyNext"
+        />
         <ScreenLivestream
           v-else-if="current === 'livestream'"
           :url="settings.config.livestreamUrl"
@@ -38,11 +43,13 @@
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import ScreenAnnouncement from '~/components/pages/screen/ScreenAnnouncement.vue'
 import ScreenClock from '~/components/pages/screen/ScreenClock.vue'
+import ScreenDuty from '~/components/pages/screen/ScreenDuty.vue'
 import ScreenLivestream from '~/components/pages/screen/ScreenLivestream.vue'
 import ScreenNowNext from '~/components/pages/screen/ScreenNowNext.vue'
 import ScreenPlaying from '~/components/pages/screen/ScreenPlaying.vue'
 import ScreenTournaments from '~/components/pages/screen/ScreenTournaments.vue'
 import useAnnouncements from '~/composables/pages/general/useAnnouncements'
+import useDuty from '~/composables/pages/general/useDuty'
 import {
   useScreenRotation,
   type ScreenPanel,
@@ -66,7 +73,7 @@ useHead({
   ),
 })
 
-// all four requests start before the first is awaited, so they run side by side
+// all five requests start before the first is awaited, so they run side by side
 const timetableLoading = useAsyncData('screen-timetable', () =>
   useTimetable().apiList(),
 )
@@ -79,20 +86,24 @@ const tournamentsLoading = useAsyncData('screen-tournaments', () =>
 const playingLoading = useAsyncData('screen-playing', () =>
   usePlaying().apiList(),
 )
+const dutyLoading = useAsyncData('screen-duty', () => useDuty().apiNow())
 const timetable = await timetableLoading
 const announcements = await announcementsLoading
 const tournaments = await tournamentsLoading
 const playingGames = await playingLoading
+const dutyNow = await dutyLoading
 
 const entries = useLastLoaded(timetable.data, [])
 const announcementList = useLastLoaded(announcements.data, null)
 const currentTournaments = useLastLoaded(tournaments.data, null)
 const playing = useLastLoaded(playingGames.data, [])
+const duty = useLastLoaded(dutyNow.data, null)
 
 useLiveUpdates(LiveUpdateTopic.TIMETABLE, timetable.refresh)
 useLiveUpdates(LiveUpdateTopic.ANNOUNCEMENTS, announcements.refresh)
 useLiveUpdates(LiveUpdateTopic.TOURNAMENTS, tournaments.refresh)
 useLiveUpdates(LiveUpdateTopic.PLAYING, playingGames.refresh)
+useLiveUpdates(LiveUpdateTopic.DUTY, dutyNow.refresh)
 // the panels, their interval and the livestream url are settings an admin changes while the screen runs
 useLiveUpdates(LiveUpdateTopic.SETTINGS, getSettings)
 
@@ -125,6 +136,8 @@ const announcement = computed(
     announcementList.value?.announcements.find((entry) => !entry.personal) ??
     null,
 )
+const dutyRunning = computed(() => duty.value?.running ?? [])
+const dutyNext = computed(() => duty.value?.next ?? null)
 const liveMatches = computed(() => currentTournaments.value?.liveMatches ?? [])
 
 const isEmpty = (panel: ScreenPanel) => {
@@ -137,6 +150,8 @@ const isEmpty = (panel: ScreenPanel) => {
       return liveMatches.value.length === 0
     case 'playing':
       return playing.value.length === 0
+    case 'duty':
+      return dutyRunning.value.length === 0 && dutyNext.value === null
     case 'livestream':
       return !settings.value.config.livestreamUrl
   }
