@@ -50,5 +50,5 @@ The guides for each area live in `.claude/rules/` and load on their own once Cla
 - `shared-api.md`: the TypeBox contracts in `packages/shared` and how AJV coerces them
 - `live-updates.md`: the websocket topics, `useLiveUpdates`, pages that follow a clock
 - `e2e.md`, `visual.md`: the Playwright suites
-- `eti.md`, `tournaments.md`, `game-search.md`, `orders.md`: the domains
+- `eti.md`, `tournaments.md`, `game-search.md`, `orders.md`, `food-runs.md`: the domains
 - `deployment.md`: compose setup, images and release

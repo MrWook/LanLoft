@@ -1,0 +1,14 @@
+---
+paths:
+  - "**/*{f,F}ood{r,R}un*"
+  - "**/*food-runs/**"
+  - "**/*foodRuns/**"
+  - "apps/backend/tests/visual/seedExampleData.ts"
+---
+
+# Food runs
+
+- An attendee with `foodRunsHost` starts a run with a menu and a deadline; attendees with `foodRunsJoin` add their lines and pay from the balance or in cash (`pages/general/food-runs/`, menu 39, `useFoodRuns`). Whoever may manage a run is its host, a super user or a holder of `foodRunsManage` (`routes/general/food-runs/helper/canManageFoodRun.ts`). The routes publish `LiveUpdateTopic.FOOD_RUNS`, and the status route `ORDERS` as well, since send and cancel change balances.
+- The money lives in `repository/FoodRuns.ts` and `services/foodRuns/foodRunMoney.ts`. Send books a `FOOD_RUN_PAYMENT` from each balance payer and one `FOOD_RUN_CREDIT` of their sum to the host. The host's own lines are never booked, and a balance payer the balance does not cover, every payer of a run without host, and every cash payer pay cash; whoever manages the run marks those paid. So the host is offered no payment choice for their own lines and gets no "pay cash" push. Cancel books a `FOOD_RUN_REFUND` against every net change the run made, the participants first and then the host's credit taken back, without a balance check. The host's balance can therefore go below 0 after a cancel, which the balance totals count apart as `debt` and the archive refuses as open money like an outstanding balance.
+- Lock order: every booking transaction first locks the users it books for and the actor, in ascending id, through `BalanceRepository.lockUsers`, and only then the run (`lockRun`, `for update`). The users are read without a lock, so the work checks under the run's lock that nobody it books for was left out, and otherwise rolls back and starts over (`UnlockedUsers`, up to `MAX_ATTEMPTS`). `setOwnLines` locks the user and then the run in the same order. A new booking path keeps that order, or it can deadlock against send and cancel.
+- The four tables `foodRuns`, `foodRunMenuItems`, `foodRunParticipants` and `foodRunLines` belong to one party and are wiped with it (`wipeParty.ts`).
