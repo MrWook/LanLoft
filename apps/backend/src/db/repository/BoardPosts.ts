@@ -163,10 +163,14 @@ class BoardPostsRepository {
     return result[0].affectedRows > 0
   }
 
+  // Removes only a post that isn't lent out, checked in the same statement like the edit, so a loan never drops out
+  // of sight. false means no row matched.
   async remove(id: number): Promise<boolean> {
     const result = await this.db
       .delete(boardPostsTable)
-      .where(eq(boardPostsTable.id, id))
+      .where(
+        and(eq(boardPostsTable.id, id), isNull(boardPostsTable.borrowerUserId)),
+      )
       .execute()
     return result[0].affectedRows > 0
   }
@@ -189,13 +193,19 @@ class BoardPostsRepository {
     return result[0].affectedRows > 0
   }
 
-  // The thing is back, which clears the date of the loan as well
-  async markReturned(id: number): Promise<void> {
-    await this.db
+  // The thing is back, which clears the date of the loan as well. false means the post is gone or wasn't lent out.
+  async markReturned(id: number): Promise<boolean> {
+    const result = await this.db
       .update(boardPostsTable)
       .set({ borrowerUserId: null, lentAt: null })
-      .where(eq(boardPostsTable.id, id))
+      .where(
+        and(
+          eq(boardPostsTable.id, id),
+          isNotNull(boardPostsTable.borrowerUserId),
+        ),
+      )
       .execute()
+    return result[0].affectedRows > 0
   }
 }
 

@@ -210,6 +210,13 @@ describe('useBoard', () => {
       expect($board.canDelete({ ...found, canManage: true })).toBe(true)
     })
 
+    it('should not offer to delete a post whose thing is lent out', () => {
+      grantPermissions('boardDelete')
+      const $board = useBoard()
+
+      expect($board.canDelete(lentByMe)).toBe(false)
+    })
+
     it('should need the route permission as well', () => {
       grantPermissions('boardList')
       const $board = useBoard()

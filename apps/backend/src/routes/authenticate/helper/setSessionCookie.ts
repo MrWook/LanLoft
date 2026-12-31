@@ -23,8 +23,8 @@ const setSessionCookie = async (
       passwordChangedAt: toTokenTime(user.passwordChangedAt),
     },
     {
+      // no aud: the secret signs nothing but these sessions, and a claim nobody verifies only suggests a check
       sub: user.username,
-      aud: fastify.config.APP_FRONTEND,
       expiresIn: `${expiresIn.toString()}d`,
     },
   )

@@ -114,15 +114,16 @@ describe('POST /authenticate/login', () => {
     expect(cookie).toMatchObject({ path: '/', httpOnly: true, sameSite: 'Lax' })
     // the frontend is served via plain http
     expect(cookie?.secure).toBeUndefined()
-    expect(app.jwt.verify(cookie!.value)).toMatchObject({
+    const token = app.jwt.verify<Record<string, unknown>>(cookie!.value)
+    expect(token).toMatchObject({
       userId: 5,
       username: 'user1',
       permissionGroupId: 2,
       isSuper: false,
       passwordChangedAt: null,
       sub: 'user1',
-      aud: 'http://localhost:2999',
     })
+    expect(token).not.toHaveProperty('aud')
   })
 
   // the authentication compares it with the stored one, a later change ends the session

@@ -223,11 +223,13 @@ describe('BoardPostsRepository', () => {
       lentAt: now,
     })
 
-    await repository.markReturned(post.id)
+    expect(await repository.markReturned(post.id)).toBe(true)
     expect(await repository.findById(post.id)).toMatchObject({
       borrowerUserId: null,
       lentAt: null,
     })
+    // a second return finds nothing lent out
+    expect(await repository.markReturned(post.id)).toBe(false)
   })
 
   it('should not lend a post that is lent out, resolved or of another kind', async () => {
@@ -257,6 +259,17 @@ describe('BoardPostsRepository', () => {
     expect(await repository.remove(post.id)).toBe(true)
     expect(await repository.remove(post.id)).toBe(false)
     expect(await repository.findById(post.id)).toBeNull()
+  })
+
+  it('should not remove a post whose thing is lent out', async () => {
+    const post = await seed({
+      kind: BoardPostKind.LEND,
+      borrowerUserId: otherId,
+      lentAt: hoursAgo(1),
+    })
+
+    expect(await repository.remove(post.id)).toBe(false)
+    expect(await repository.findById(post.id)).not.toBeNull()
   })
 
   it('should make a post available again when its borrower is deleted', async () => {

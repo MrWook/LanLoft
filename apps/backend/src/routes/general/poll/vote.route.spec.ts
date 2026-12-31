@@ -118,6 +118,16 @@ describe('POST /general/poll/:id/vote', () => {
     expect(response.json().code).toBe('pollExpired')
   })
 
+  it('should refuse a vote for an item that was removed meanwhile', async () => {
+    vi.spyOn(PollRepository.prototype, 'findDetails').mockResolvedValue(poll)
+    vi.spyOn(PollRepository.prototype, 'vote').mockResolvedValue('itemsInvalid')
+
+    const response = await vote([8])
+
+    expect(response.statusCode).toBe(400)
+    expect(response.json().code).toBe('paramsInvalid')
+  })
+
   it('should answer 404 when the poll was removed meanwhile', async () => {
     vi.spyOn(PollRepository.prototype, 'findDetails').mockResolvedValue(poll)
     vi.spyOn(PollRepository.prototype, 'vote').mockResolvedValue('notFound')

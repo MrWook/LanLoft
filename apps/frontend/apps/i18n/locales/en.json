@@ -1830,6 +1830,7 @@
       "downloadSourceInvalid": "A download needs either a file or a valid link. Size and checksum are typed only for a link and must be valid, a file gets both computed.",
       "boardLendInvalid": "Only an open lend post has a borrower, and the borrower cannot be the owner.",
       "boardLoanActive": "It is lent out. Mark it as returned first.",
+      "boardNotLent": "It is not lent out, so there is nothing to return.",
       "dutyShiftInvalid": "A duty shift must end after it starts.",
       "timetableEntryInvalid": "A timetable entry must end after it starts.",
       "helpDeskTooManyOpen": "You already have too many open help requests. Wait until one is closed.",

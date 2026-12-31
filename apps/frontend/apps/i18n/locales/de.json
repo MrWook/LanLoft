@@ -1830,6 +1830,7 @@
       "downloadSourceInvalid": "Ein Download braucht entweder eine Datei oder einen gültigen Link. Größe und Prüfsumme gibt man nur bei einem Link an und sie müssen gültig sein, bei einer Datei werden beide berechnet.",
       "boardLendInvalid": "Nur ein offener Leih-Post hat einen Ausleiher, und der Ausleiher darf nicht der Besitzer sein.",
       "boardLoanActive": "Das Ding ist verliehen. Trage erst die Rückgabe ein.",
+      "boardNotLent": "Das Ding ist nicht verliehen, es gibt nichts zurückzugeben.",
       "dutyShiftInvalid": "Eine Schicht muss nach ihrem Beginn enden.",
       "timetableEntryInvalid": "Ein Termin muss nach seinem Beginn enden.",
       "helpDeskTooManyOpen": "Du hast schon zu viele offene Hilfeanfragen. Warte, bis eine geschlossen wurde.",

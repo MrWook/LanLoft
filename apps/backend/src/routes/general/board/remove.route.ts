@@ -14,6 +14,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     params: boardPostParamsSchema,
     response: {
       200: emptyResponseTypebox,
+      400: { $ref: 'HttpError' },
       403: { $ref: 'HttpError' },
       404: { $ref: 'HttpError' },
     },
@@ -31,8 +32,22 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     },
     async (request) => {
       const { id } = request.params
-      await loadPostOf(fastify, request, id, 'boardDelete')
-      await new BoardPostsRepository(fastify.db).remove(id)
+      const post = await loadPostOf(fastify, request, id, 'boardDelete')
+      // like the edit, a lent thing keeps its post until it is marked as returned
+      if (post.borrowerUserId !== null) {
+        throw fastify.customErrors.boardLoanActive({ origin: 'boardDelete' })
+      }
+
+      const repo = new BoardPostsRepository(fastify.db)
+      const isRemoved = await repo.remove(id)
+      if (!isRemoved) {
+        // a lend or a delete landed after the read above
+        const current = await repo.findById(id)
+        if (!current) {
+          throw fastify.customErrors.notFound({ origin: 'boardDelete' })
+        }
+        throw fastify.customErrors.boardLoanActive({ origin: 'boardDelete' })
+      }
     },
   )
 }

@@ -409,6 +409,45 @@ describe('PollRepository', () => {
       expect(await repository.findVotes(poll.id)).toEqual([])
     })
 
+    it('should store no vote for an item that was removed meanwhile', async () => {
+      const poll = await repository.seedEntry({}, ['keep', 'remove'])
+      const [kept, removed] = poll.items
+      const user = await seedUser()
+      await repository.update(poll.id, { title: 'edited' }, [
+        { id: kept.id, name: 'keep' },
+      ])
+
+      const result = await repository.vote(
+        poll.id,
+        user,
+        [removed.id],
+        BEFORE_EXPIRY,
+      )
+
+      expect(result).toBe('itemsInvalid')
+      expect(await repository.findVotes(poll.id)).toEqual([])
+    })
+
+    it('should store no vote for several items once the poll became single choice', async () => {
+      const poll = await repository.seedEntry({ multiSelect: true })
+      const user = await seedUser()
+      await repository.update(
+        poll.id,
+        { multiSelect: false },
+        poll.items.map(({ id, name }) => ({ id, name })),
+      )
+
+      const result = await repository.vote(
+        poll.id,
+        user,
+        poll.items.map((item) => item.id),
+        BEFORE_EXPIRY,
+      )
+
+      expect(result).toBe('itemsInvalid')
+      expect(await repository.findVotes(poll.id)).toEqual([])
+    })
+
     it('should answer notFound for an unknown poll', async () => {
       const user = await seedUser()
 

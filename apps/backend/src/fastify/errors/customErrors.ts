@@ -86,6 +86,7 @@ export enum ErrorCodes {
   permissionNotHeld = 'permissionNotHeld',
   boardLendInvalid = 'boardLendInvalid',
   boardLoanActive = 'boardLoanActive',
+  boardNotLent = 'boardNotLent',
   dutyShiftInvalid = 'dutyShiftInvalid',
   timetableEntryInvalid = 'timetableEntryInvalid',
   helpDeskTooManyOpen = 'helpDeskTooManyOpen',
@@ -375,7 +376,10 @@ export const errors: Record<ErrorCodes, ErrorDefinition> = {
   },
   [ErrorCodes.boardLoanActive]: {
     message:
-      'The thing is lent out, it has to be marked as returned before the post is resolved, changes its kind or is lent again',
+      'The thing is lent out, it has to be marked as returned before the post is resolved, changes its kind, is lent again or is removed',
+  },
+  [ErrorCodes.boardNotLent]: {
+    message: 'The thing is not lent out, so it cannot be marked as returned',
   },
   [ErrorCodes.dutyShiftInvalid]: {
     message: 'A duty shift must end after it starts',

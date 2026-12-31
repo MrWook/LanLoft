@@ -125,8 +125,11 @@ export default function useBoard() {
   // the server flags the posts the caller owns or moderates, boardModerate names no route the page could check
   const canEdit = (post: BoardPostEntry) =>
     $permissions.checkPermissionByRouteName('boardEdit') && post.canManage
+  // the backend keeps a lent thing's post until it is marked as returned
   const canDelete = (post: BoardPostEntry) =>
-    $permissions.checkPermissionByRouteName('boardDelete') && post.canManage
+    $permissions.checkPermissionByRouteName('boardDelete') &&
+    post.canManage &&
+    post.borrower === null
   // the backend refuses a resolved post, a post of another kind, a borrower that owns the post and a second borrower
   // before the return
   const canLend = (post: BoardPostEntry) =>

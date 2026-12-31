@@ -63,6 +63,9 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       if (result === 'alreadyVoted') {
         throw fastify.customErrors.pollAlreadyVoted({ origin: 'pollVote' })
       }
+      if (result === 'itemsInvalid') {
+        throw fastify.customErrors.paramsInvalid({ origin: 'pollVote' })
+      }
     },
   )
 }

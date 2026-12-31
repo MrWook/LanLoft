@@ -7,6 +7,7 @@ import {
   desc,
   eq,
   gt,
+  inArray,
   notInArray,
 } from 'drizzle-orm'
 import pollTable, { PollTable, PollTableNew } from '../schema/poll/poll'
@@ -28,7 +29,8 @@ export interface PollDetails extends PollTable {
 
 export type PollUpdateResult = 'updated' | 'notFound' | 'multiSelectLocked'
 
-export type PollVoteResult = 'voted' | 'notFound' | 'expired' | 'alreadyVoted'
+export type PollVoteResult =
+  'voted' | 'notFound' | 'expired' | 'alreadyVoted' | 'itemsInvalid'
 
 export interface PollItemChange {
   id?: number
@@ -255,7 +257,10 @@ class PollRepository {
         // The route checks the expiry before, but a close that ran in between set it to its now; close updates the
         // row, so this lock waits for it and reads the expiry it wrote
         const [poll] = await transaction
-          .select({ expires: pollTable.expires })
+          .select({
+            expires: pollTable.expires,
+            multiSelect: pollTable.multiSelect,
+          })
           .from(pollTable)
           .where(eq(pollTable.id, pollId))
           .for('update')
@@ -265,6 +270,26 @@ class PollRepository {
         }
         if (poll.expires <= now) {
           return 'expired'
+        }
+
+        // The route checks the items as well, but an edit that ran in between may have removed one or changed
+        // multiSelect; the edit locks the poll too, so this reads what it left. A removed item would otherwise make the
+        // foreign key of the votes refuse the insert.
+        const items = await transaction
+          .select({ id: pollItemsTable.id })
+          .from(pollItemsTable)
+          .where(
+            and(
+              eq(pollItemsTable.pollId, pollId),
+              inArray(pollItemsTable.id, itemIds),
+            ),
+          )
+          .execute()
+        if (
+          items.length !== itemIds.length ||
+          (!poll.multiSelect && itemIds.length !== 1)
+        ) {
+          return 'itemsInvalid'
         }
 
         // No locking read: without a vote it would lock the gap of the index, which the votes of the user on other

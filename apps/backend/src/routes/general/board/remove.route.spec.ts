@@ -126,6 +126,44 @@ describe('DELETE /general/board/:id', () => {
     expect(removeMock).toHaveBeenCalledWith(3)
   })
 
+  it('should refuse a post whose thing is lent out', async () => {
+    vi.spyOn(BoardPostsRepository.prototype, 'findById').mockResolvedValue(
+      boardPost({ borrowerUserId: 9, lentAt: new Date() }),
+    )
+    const removeMock = vi.spyOn(BoardPostsRepository.prototype, 'remove')
+
+    const response = await del()
+
+    expect(response.statusCode).toBe(400)
+    expect(response.json().code).toBe(ErrorCodes.boardLoanActive)
+    expect(removeMock).not.toHaveBeenCalled()
+  })
+
+  it('should refuse a post that was lent out after the read', async () => {
+    vi.spyOn(BoardPostsRepository.prototype, 'findById')
+      .mockResolvedValueOnce(boardPost())
+      .mockResolvedValueOnce(
+        boardPost({ borrowerUserId: 9, lentAt: new Date() }),
+      )
+    vi.spyOn(BoardPostsRepository.prototype, 'remove').mockResolvedValue(false)
+
+    const response = await del()
+
+    expect(response.statusCode).toBe(400)
+    expect(response.json().code).toBe(ErrorCodes.boardLoanActive)
+  })
+
+  it('should answer 404 for a post removed after the read', async () => {
+    vi.spyOn(BoardPostsRepository.prototype, 'findById')
+      .mockResolvedValueOnce(boardPost())
+      .mockResolvedValueOnce(null)
+    vi.spyOn(BoardPostsRepository.prototype, 'remove').mockResolvedValue(false)
+
+    const response = await del()
+
+    expect(response.statusCode).toBe(404)
+  })
+
   it('should answer 404 for an unknown post', async () => {
     vi.spyOn(BoardPostsRepository.prototype, 'findById').mockResolvedValue(null)
 

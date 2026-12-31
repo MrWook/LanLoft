@@ -44,7 +44,15 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
 
       const repo = new BoardPostsRepository(fastify.db)
       if (borrowerUserId === null) {
-        await repo.markReturned(id)
+        const isReturned = await repo.markReturned(id)
+        if (!isReturned) {
+          // nothing was lent, or a return or a delete landed after the read above
+          const current = await repo.findById(id)
+          if (!current) {
+            throw fastify.customErrors.notFound({ origin: 'boardLend' })
+          }
+          throw fastify.customErrors.boardNotLent({ origin: 'boardLend' })
+        }
         return
       }
 

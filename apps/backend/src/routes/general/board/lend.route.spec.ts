@@ -110,12 +110,41 @@ describe('PUT /general/board/:id/lend', () => {
     )
     const returnMock = vi
       .spyOn(BoardPostsRepository.prototype, 'markReturned')
-      .mockResolvedValue()
+      .mockResolvedValue(true)
 
     const response = await lend(null)
 
     expect(response.statusCode).toBe(200)
     expect(returnMock).toHaveBeenCalledWith(3)
+  })
+
+  it('should refuse a return when nothing is lent out', async () => {
+    vi.spyOn(BoardPostsRepository.prototype, 'findById').mockResolvedValue(
+      boardPost(),
+    )
+    vi.spyOn(BoardPostsRepository.prototype, 'markReturned').mockResolvedValue(
+      false,
+    )
+
+    const response = await lend(null)
+
+    expect(response.statusCode).toBe(400)
+    expect(response.json().code).toBe(ErrorCodes.boardNotLent)
+  })
+
+  it('should answer 404 for a return of a post removed after the read', async () => {
+    vi.spyOn(BoardPostsRepository.prototype, 'findById')
+      .mockResolvedValueOnce(
+        boardPost({ borrowerUserId: 9, lentAt: new Date() }),
+      )
+      .mockResolvedValueOnce(null)
+    vi.spyOn(BoardPostsRepository.prototype, 'markReturned').mockResolvedValue(
+      false,
+    )
+
+    const response = await lend(null)
+
+    expect(response.statusCode).toBe(404)
   })
 
   it('should reject a borrower on a non-lend post', async () => {
