@@ -12,6 +12,9 @@ import GameSearchRepository from './db/repository/GameSearch'
 import GamedigGameServerPoll from './helper/GamedigGameServerPoll'
 import gameServerStatusOptions from './helper/gameServerStatusOptions'
 import GameSearchCloser from './helper/GameSearchCloser'
+import TimetableReminder from './helper/TimetableReminder'
+import TimetableRemindersRepository from './db/repository/TimetableReminders'
+import SettingsRepository from './db/repository/Settings'
 import trustProxy from './helper/trustProxy'
 import { NotificationKey } from './services/notifications/messages'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
@@ -23,11 +26,14 @@ interface CreateServerOptions {
   // Only the running app closes the stale game searches, the tests and the visual regression
   // tests keep the searches they seeded
   closeStaleGameSearches?: boolean
+  // Only the running app sends the timetable reminders, the tests don't notify anybody on their own
+  remindTimetable?: boolean
 }
 
 const createServer = async ({
   pollGameServers = false,
   closeStaleGameSearches = false,
+  remindTimetable = false,
 }: CreateServerOptions = {}) => {
   const formatters = {
     level(label: string) {
@@ -144,6 +150,29 @@ const createServer = async ({
     // running close still needs, as the onClose hooks run in reverse order of registration
     fastify.addHook('onClose', async () => {
       await gameSearchCloser.stop()
+    })
+  }
+
+  if (remindTimetable) {
+    const timetableReminder = new TimetableReminder({
+      repository: new TimetableRemindersRepository(fastify.db),
+      notifier: {
+        notify: (...args) => fastify.notifier.notify(...args),
+      },
+      timeZone: async () =>
+        (await new SettingsRepository(fastify.db).findValue('timeZone')) ??
+        'Europe/Berlin',
+      log: fastify.log,
+    })
+    fastify.addHook('onListen', async () => {
+      // the state is in the database, so a restart sends nothing twice; not awaited as nothing waits for it
+      void timetableReminder.runNow()
+      timetableReminder.start()
+    })
+    // runs before the onClose hook of the drizzle plugin, which closes the database connection a
+    // running poll still needs, as the onClose hooks run in reverse order of registration
+    fastify.addHook('onClose', async () => {
+      await timetableReminder.stop()
     })
   }
 

@@ -829,6 +829,8 @@
         "deletePlayingMachine": "Remove a machine from the list",
         "timetableCreate": "Add events",
         "timetableEdit": "Edit events",
+        "timetableRemind": "Turn reminders for events on and off",
+        "timetableReminders": "View your event reminders",
         "timetableDelete": "Delete events",
         "tournamentCreate": "Add tournaments",
         "tournamentEdit": "Edit tournaments and see their drafts",

@@ -11,6 +11,7 @@ export enum NotificationKey {
   BOARD_BORROW_REQUEST = 'boardBorrowRequest',
   SERVER_DOWN = 'serverDown',
   SIGN_UP_APPROVED = 'signUpApproved',
+  TIMETABLE_REMINDER = 'timetableReminder',
 }
 
 type Language = 'de' | 'en'
@@ -34,6 +35,7 @@ const texts: Record<Language, Record<NotificationKey, string>> = {
     [NotificationKey.SERVER_DOWN]:
       'Der Gameserver {name} antwortet nicht mehr.',
     [NotificationKey.SIGN_UP_APPROVED]: 'Deine Anmeldung wurde freigegeben.',
+    [NotificationKey.TIMETABLE_REMINDER]: '"{title}" beginnt um {time} Uhr.',
   },
   en: {
     [NotificationKey.ORDER_READY]: 'Your order #{order} is ready for pickup.',
@@ -50,6 +52,7 @@ const texts: Record<Language, Record<NotificationKey, string>> = {
       '{displayName} would like to borrow "{title}" from you.',
     [NotificationKey.SERVER_DOWN]: 'The game server {name} no longer answers.',
     [NotificationKey.SIGN_UP_APPROVED]: 'Your sign-up has been approved.',
+    [NotificationKey.TIMETABLE_REMINDER]: '"{title}" starts at {time}.',
   },
 }
 

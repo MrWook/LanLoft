@@ -53,6 +53,7 @@ describe('notificationText', () => {
         game: 'Quake',
         seat: 'A1',
         title: 'Cable',
+        time: '20:00',
         displayName: 'Alice',
         name: 'Quake (10.0.0.1:27960)',
       }

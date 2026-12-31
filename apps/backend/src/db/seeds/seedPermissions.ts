@@ -28,6 +28,8 @@ export default async function seedPermissions(db: MySql2Database) {
       { id: 22, routeName: 'profileDetail', permissionGroupId: 2 },
       { id: 23, routeName: 'profileEdit', permissionGroupId: 2 },
       { id: 24, routeName: 'attendeesList', permissionGroupId: 2 },
+      { id: 25, routeName: 'timetableRemind', permissionGroupId: 2 },
+      { id: 26, routeName: 'timetableReminders', permissionGroupId: 2 },
       { id: 27, routeName: 'boardList', permissionGroupId: 2 },
       { id: 28, routeName: 'boardCreate', permissionGroupId: 2 },
       { id: 29, routeName: 'boardEdit', permissionGroupId: 2 },

@@ -772,6 +772,8 @@
         "deletePlayingMachine": "Einen Rechner aus der Liste entfernen",
         "timetableCreate": "Events hinzufügen",
         "timetableEdit": "Events bearbeiten",
+        "timetableRemind": "Erinnerungen an Events ein- und ausschalten",
+        "timetableReminders": "Die eigenen Event-Erinnerungen ansehen",
         "timetableDelete": "Events löschen",
         "tournamentCreate": "Turniere hinzufügen",
         "tournamentEdit": "Turniere bearbeiten und ihre Entwürfe sehen",
