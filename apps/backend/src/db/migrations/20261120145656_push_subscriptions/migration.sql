@@ -6,7 +6,8 @@ CREATE TABLE `pushSubscriptions` (
 	`auth` varchar(191) NOT NULL,
 	`createdAt` datetime NOT NULL,
 	CONSTRAINT `pushSubscriptions_endpoint_unique` UNIQUE INDEX(`endpoint`),
-	CONSTRAINT `pushSubscriptions_userId_users_id_fkey` FOREIGN KEY (`userId`) REFERENCES `users`(`id`)
+	-- drizzle-kit generates inline foreign keys without their actions, which the snapshot holds
+	CONSTRAINT `pushSubscriptions_userId_users_id_fkey` FOREIGN KEY (`userId`) REFERENCES `users`(`id`) ON DELETE CASCADE ON UPDATE RESTRICT
 );
 --> statement-breakpoint
 CREATE INDEX `pushSubscriptions_userId_idx` ON `pushSubscriptions` (`userId`);

@@ -101,6 +101,9 @@ services:
       APP_ENV: "stage"
       APP_UPLOAD_DIR: "/data/uploads"
       APP_ADMIN_INITIAL_PASSWORD: ${ADMIN_INITIAL_PASSWORD:-}
+      APP_VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
+      APP_VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
+      APP_VAPID_SUBJECT: ${VAPID_SUBJECT:-}
     # the backend listens only after it migrated and seeded the database, and the route asks the database
     healthcheck:
       test: ['CMD', 'node', '-e', "fetch('http://127.0.0.1:3000/.well-known/server-health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]

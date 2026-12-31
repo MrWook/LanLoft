@@ -31,6 +31,7 @@ describe('WebPushSender', () => {
   beforeEach(() => {
     vi.resetAllMocks()
     findValue.mockResolvedValue('Winter LAN')
+    removeByEndpoint.mockResolvedValue(undefined)
     findByUserIds.mockResolvedValue([subscription(1, 7), subscription(2, 8)])
     vi.mocked(sendNotification).mockResolvedValue({
       statusCode: 201,
@@ -61,6 +62,40 @@ describe('WebPushSender', () => {
 
     expect(removeByEndpoint).toHaveBeenCalledTimes(1)
     expect(removeByEndpoint).toHaveBeenCalledWith('https://push/1')
+  })
+
+  it('should delete a subscription answered with 404', async () => {
+    vi.mocked(sendNotification).mockRejectedValueOnce(
+      new WebPushError('missing', 404, {}, '', 'https://push/2'),
+    )
+
+    await sender.send([7, 8], 'Hello')
+
+    expect(removeByEndpoint).toHaveBeenCalledWith('https://push/1')
+  })
+
+  it('should fall back to LanLoft as title without a name setting', async () => {
+    findValue.mockResolvedValue(null)
+
+    await sender.send([7], 'Hello')
+
+    expect(sendNotification).toHaveBeenCalledWith(
+      expect.anything(),
+      JSON.stringify({ title: 'LanLoft', body: 'Hello', url: '/' }),
+      expect.anything(),
+    )
+  })
+
+  it('should not reject when deleting a gone subscription fails', async () => {
+    vi.mocked(sendNotification).mockRejectedValueOnce(
+      new WebPushError('gone', 410, {}, '', 'https://push/1'),
+    )
+    removeByEndpoint.mockRejectedValue(new Error('db down'))
+
+    await expect(sender.send([7, 8], 'Hello')).resolves.toBeUndefined()
+
+    expect(sendNotification).toHaveBeenCalledTimes(2)
+    expect(log.warn).toHaveBeenCalledTimes(1)
   })
 
   it('should keep a subscription answered with 500 and log', async () => {

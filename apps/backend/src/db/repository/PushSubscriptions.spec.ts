@@ -7,6 +7,8 @@ import getDrizzleClient, { DrizzleSetup } from '~/tests/setup/getDrizzleClient'
 describe('PushSubscriptionsRepository', () => {
   let drizzleSetup: DrizzleSetup
   let repository: PushSubscriptionsTestRepository
+  let usersRepository: UsersTestRepository
+  let permissionGroupId: number
   let firstUserId: number
   let secondUserId: number
   const now = new Date('2026-11-20T10:00:00.000Z')
@@ -15,10 +17,10 @@ describe('PushSubscriptionsRepository', () => {
   beforeAll(async () => {
     drizzleSetup = await getDrizzleClient()
     repository = new PushSubscriptionsTestRepository(drizzleSetup.db)
-    const usersRepository = new UsersTestRepository(drizzleSetup.db)
-    const { id: permissionGroupId } = await new PermissionGroupsTestRepository(
-      drizzleSetup.db,
-    ).seedEntry()
+    usersRepository = new UsersTestRepository(drizzleSetup.db)
+    permissionGroupId = (
+      await new PermissionGroupsTestRepository(drizzleSetup.db).seedEntry()
+    ).id
     firstUserId = (await usersRepository.seedEntry({ permissionGroupId })).id
     secondUserId = (await usersRepository.seedEntry({ permissionGroupId })).id
   })
@@ -68,5 +70,18 @@ describe('PushSubscriptionsRepository', () => {
     await repository.removeByEndpoint('https://push/a')
 
     expect(await repository.findAll()).toHaveLength(0)
+  })
+
+  it('should delete the subscriptions of a deleted user', async () => {
+    const { id: userId } = await usersRepository.seedEntry({
+      permissionGroupId,
+    })
+    await repository.upsert(userId, sub('https://push/a'), now)
+    await repository.upsert(firstUserId, sub('https://push/b'), now)
+
+    await usersRepository.deleteEntry(userId)
+
+    expect(await repository.findByUserIds([userId])).toEqual([])
+    expect(await repository.findByUserIds([firstUserId])).toHaveLength(1)
   })
 })

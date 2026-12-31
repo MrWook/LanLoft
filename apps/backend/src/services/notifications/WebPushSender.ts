@@ -50,7 +50,15 @@ export default class WebPushSender implements PushSender {
             error instanceof WebPushError &&
             GONE_STATUS_CODES.includes(error.statusCode)
           ) {
-            await subscriptions.removeByEndpoint(row.endpoint)
+            // A failing delete must not make the whole send reject, the row is found gone again on the next push.
+            await subscriptions
+              .removeByEndpoint(row.endpoint)
+              .catch((removeError: unknown) => {
+                log.warn(
+                  { err: removeError },
+                  'Removing a gone push subscription failed',
+                )
+              })
             return
           }
           log.warn({ err: error }, 'Sending a web push failed')
