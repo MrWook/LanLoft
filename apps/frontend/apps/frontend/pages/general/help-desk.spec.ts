@@ -46,6 +46,10 @@ describe('help desk page', () => {
       if (options?.method === 'post') {
         return { ok: true }
       }
+      // The request form loads the FAQ for its suggestions.
+      if (url.includes('name=faq')) {
+        return { content: '' }
+      }
       return { tickets: url.endsWith('/mine') ? mineTickets : queueTickets }
     })
     grantPermissions('helpDeskCreate', 'helpDeskMine', 'helpDeskClose')
