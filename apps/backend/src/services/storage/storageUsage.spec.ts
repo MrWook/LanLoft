@@ -88,10 +88,11 @@ describe('storageUsage', () => {
     expect(walk.largest.at(-1)).toEqual({ path: '/files/file-3.bin', size: 30 })
   })
 
-  it('should leave out the folders of a running upload and a restore', async () => {
+  it('should leave out the folders of a running upload, a restore and a backup', async () => {
     writeFile('files/kept.bin', 10)
     writeFile('.incoming/partial.bin', 500)
     writeFile('.restore-abc/uploads/big.bin', 700)
+    writeFile('.backup-abc/files/kept.bin', 10)
 
     const walk = await walkUploads(uploadDir)
 

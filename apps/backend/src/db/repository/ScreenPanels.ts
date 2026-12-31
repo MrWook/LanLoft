@@ -111,6 +111,16 @@ class ScreenPanelsRepository {
     return rows.length > 0
   }
 
+  // The panel's text, to look for the images an edit or the removal drops; null when the panel doesn't exist
+  async findMarkup(id: number): Promise<{ markup: string | null } | null> {
+    const rows = await this.db
+      .select({ markup: screenPanelsTable.markup })
+      .from(screenPanelsTable)
+      .where(eq(screenPanelsTable.id, id))
+      .execute()
+    return rows.at(0) ?? null
+  }
+
   // null when the panel doesn't exist
   async findImage(id: number): Promise<ScreenPanelImageHolder | null> {
     return await this.readImage(this.db, id, false)

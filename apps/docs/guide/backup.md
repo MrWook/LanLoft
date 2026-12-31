@@ -17,7 +17,9 @@ only (SQL)** holds both as well. Don't put either on a shared drive.
 
 ::: tip Disk space
 A backup is written on the server first and then sent, so the server needs free space of about the size of the backup
-while it makes one. A restore needs free space of about twice the size of the backup: once for the uploaded file and
+while it makes one. Before packing the uploads it notes them as they are by hard links, which take no space of their
+own, so a file changed meanwhile does not break the backup; only a disk without hard links gets a full copy of the
+uploads for that time. A restore needs free space of about twice the size of the backup: once for the uploaded file and
 once for its unpacked content, as the current uploads stay until the backup's take their place. The uploads take most of it, the game downloads above all.
 LanLoft also keeps a reserve free (the larger of 1 GiB and 5 % of the disk) and refuses a backup, a restore or an upload that would eat into it, with the message "There is not enough free storage space for this", before it stores anything. An upload or a restore file that arrives without a length is only stopped once the disk runs out of space, and what it wrote so far is removed.
 :::

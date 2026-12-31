@@ -4,6 +4,10 @@ import { emptyResponseTypebox } from '@repo/shared/src/api/emptyResponse.schema'
 import { screenPanelParamsSchema } from '@repo/shared/src/api/admin/screen/editScreenPanel.schema'
 import ScreenPanelsRepository from '../../../../db/repository/ScreenPanels'
 import removeScreenPanelImage from './helper/removeScreenPanelImage'
+import {
+  findMarkupImagePaths,
+  removeUnusedMarkupImages,
+} from '../../../../services/markup/markupImages'
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   const schema = {
@@ -32,9 +36,9 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       },
     },
     async (request) => {
-      const removed = await new ScreenPanelsRepository(fastify.db).remove(
-        request.params.id,
-      )
+      const panels = new ScreenPanelsRepository(fastify.db)
+      const before = await panels.findMarkup(request.params.id)
+      const removed = await panels.remove(request.params.id)
       if (!removed) {
         throw fastify.customErrors.screenPanelNotFound({
           origin: 'settingsEdit',
@@ -42,6 +46,11 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       }
       // the row went first, since it references the file
       await removeScreenPanelImage(fastify, removed.image)
+      // the images pasted into its text, unless another text names them too
+      await removeUnusedMarkupImages(
+        fastify,
+        findMarkupImagePaths(before?.markup),
+      )
       return {}
     },
   )

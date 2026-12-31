@@ -7,6 +7,10 @@ import {
 } from '@repo/shared/src/api/admin/screen/editScreenPanel.schema'
 import ScreenPanelsRepository from '../../../../db/repository/ScreenPanels'
 import isPanelWindowValid from './helper/isPanelWindowValid'
+import {
+  findDroppedImagePaths,
+  removeUnusedMarkupImages,
+} from '../../../../services/markup/markupImages'
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   const schema = {
@@ -37,15 +41,19 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
           origin: 'settingsEdit',
         })
       }
-      const isUpdated = await new ScreenPanelsRepository(fastify.db).update(
-        request.params.id,
-        request.body,
-      )
+      const panels = new ScreenPanelsRepository(fastify.db)
+      // The text before the save names the images it may drop; the check after the save decides
+      const before = await panels.findMarkup(request.params.id)
+      const isUpdated = await panels.update(request.params.id, request.body)
       if (!isUpdated) {
         throw fastify.customErrors.screenPanelNotFound({
           origin: 'settingsEdit',
         })
       }
+      await removeUnusedMarkupImages(
+        fastify,
+        findDroppedImagePaths(before?.markup, request.body.markup),
+      )
       return {}
     },
   )

@@ -93,6 +93,13 @@ class LiveUpdatesService {
   // One timer per user, which announces the end of their do not disturb
   private doNotDisturbTimers = new Map<number, NodeJS.Timeout>()
 
+  // The changes made while loadDoNotDisturb waits for its query: the server takes requests during that load, so a
+  // user who ends or sets do not disturb meanwhile must not get the row read before their change written back.
+  private doNotDisturbChangedDuringLoad: {
+    userIds: Set<number>
+    isCleared: boolean
+  } | null = null
+
   private pendingTopics = new Set<LiveUpdateTopic>()
 
   private timeout: NodeJS.Timeout | null = null
@@ -250,6 +257,7 @@ class LiveUpdatesService {
   // Sets or, with null, ends the do not disturb of a user, and announces it. The notifications read the column; this is
   // the copy for the presence, so the route calls it after it stored the time.
   public setDoNotDisturb(userId: number, until: Date | null): void {
+    this.doNotDisturbChangedDuringLoad?.userIds.add(userId)
     if (until === null) {
       this.doNotDisturbUntil.delete(userId)
     } else {
@@ -262,6 +270,9 @@ class LiveUpdatesService {
   // Ends the do not disturb of everyone, for the party wipe, which cleared the column of every user. The route calls it
   // once the transaction committed.
   public clearDoNotDisturb(): void {
+    if (this.doNotDisturbChangedDuringLoad) {
+      this.doNotDisturbChangedDuringLoad.isCleared = true
+    }
     const userIds = [...this.doNotDisturbUntil.keys()]
     this.doNotDisturbUntil.clear()
     this.doNotDisturbTimers.forEach((timer) => {
@@ -274,15 +285,25 @@ class LiveUpdatesService {
   }
 
   // Reads the do not disturb that is still on from before the start, once; every change after it comes through
-  // setDoNotDisturb. A failed load leaves the users as they were.
+  // setDoNotDisturb. A failed load leaves the users as they were, and a user changed while it ran keeps that change.
   public async loadDoNotDisturb(): Promise<void> {
+    const changed = { userIds: new Set<number>(), isCleared: false }
+    this.doNotDisturbChangedDuringLoad = changed
     let loaded: readonly { userId: number; until: Date }[]
     try {
       loaded = await this.loadDoNotDisturbUntils()
     } catch {
       return
+    } finally {
+      this.doNotDisturbChangedDuringLoad = null
+    }
+    if (changed.isCleared) {
+      return
     }
     loaded.forEach(({ userId, until }) => {
+      if (changed.userIds.has(userId)) {
+        return
+      }
       this.doNotDisturbUntil.set(userId, until)
       this.armDoNotDisturbEnd(userId)
       this.refreshPresence(userId)

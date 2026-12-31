@@ -9,6 +9,7 @@ import slugify from 'slugify'
 import FilesRepository from '../../db/repository/Files'
 import isDuplicateEntry from '../../db/isDuplicateEntry'
 import hashFile from '../../services/files/hashFile'
+import { BACKUP_SNAPSHOT_PREFIX } from '../../services/backup/transientUploadEntries'
 
 export interface StoredFile {
   id: number
@@ -85,6 +86,17 @@ const createFilePlugin: FastifyPluginAsync = async (fastify) => {
     force: true,
   })
   await fs.promises.mkdir(uploadPaths.incomingPath, { recursive: true })
+  // A backup's snapshot of the uploads outlives only a process that died while writing it, and its hard links would
+  // keep the space of files removed since.
+  const leftSnapshots = (
+    await fs.promises.readdir(uploadPaths.uploadPath)
+  ).filter((name) => name.startsWith(BACKUP_SNAPSHOT_PREFIX))
+  for (const name of leftSnapshots) {
+    await fs.promises.rm(path.join(uploadPaths.uploadPath, name), {
+      recursive: true,
+      force: true,
+    })
+  }
 
   const resolvePublicFile: ResolvePublicFile = (storedPath) =>
     path.join(uploadPaths.uploadPath, storedPath)

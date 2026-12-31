@@ -581,6 +581,20 @@ describe('createFile plugin', () => {
     expect(incomingFiles()).toEqual([])
   })
 
+  it('should remove the snapshot of a backup that died while it was written', async () => {
+    fs.mkdirSync(path.join(uploadPath, '.backup-x', 'files'), {
+      recursive: true,
+    })
+    fs.writeFileSync(
+      path.join(uploadPath, '.backup-x', 'files', 'a.zip'),
+      'zip',
+    )
+
+    await setupApp()
+
+    expect(fs.existsSync(path.join(uploadPath, '.backup-x'))).toBe(false)
+  })
+
   it('should resolve and remove a stored file path inside the upload folder', async () => {
     const app = await setupApp()
     const storedFile = path.join(uploadPath, 'files', 'old.zip')

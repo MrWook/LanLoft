@@ -14,6 +14,7 @@ import itemsTable from '../../db/schema/orders/items'
 import itemGroupsTable from '../../db/schema/orders/itemGroups'
 import helpDeskTicketsTable from '../../db/schema/helpDeskTickets'
 import escapeLike from '../../helper/escapeLike'
+import { isTransientUploadEntry } from '../backup/transientUploadEntries'
 
 const GIB = 1024 ** 3
 const LARGEST_COUNT = 10
@@ -82,8 +83,9 @@ export const readDiskSpace = async (
 const toStoredPath = (uploadDir: string, filePath: string): string =>
   `/${path.relative(uploadDir, filePath).split(path.sep).join('/')}`
 
+// A backup's snapshot holds hard links to the uploads, which would count every file twice
 const isTemporaryEntry = (isRoot: boolean, name: string): boolean =>
-  isRoot && (name === '.incoming' || name.startsWith('.restore-'))
+  isRoot && isTransientUploadEntry(name)
 
 // A missing folder (or one that vanishes while it is walked, like .incoming) counts 0 instead of failing
 export const walkUploads: WalkUploads = async (uploadDir) => {

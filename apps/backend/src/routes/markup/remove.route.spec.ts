@@ -1,9 +1,27 @@
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import MarkupContentRepository from '../../db/repository/MarkupContent'
 import setupFastify from '../../../tests/setup/setupFastify'
+import { removeUnusedMarkupImages } from '../../services/markup/markupImages'
 import removeMarkupRoute from './remove.route'
 
+vi.mock('../../services/markup/markupImages', async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import('../../services/markup/markupImages')
+  >()),
+  removeUnusedMarkupImages: vi.fn(),
+}))
+
 describe('DELETE /markup/:id', () => {
+  beforeEach(() => {
+    vi.spyOn(MarkupContentRepository.prototype, 'findById').mockResolvedValue({
+      id: 4,
+      name: 'home',
+      language: 'de',
+      content: '![](/public/images/a.png)',
+      version: 0,
+    })
+  })
+
   it('should remove the markup content with the given id', async () => {
     const removeMock = vi
       .spyOn(MarkupContentRepository.prototype, 'remove')
@@ -19,6 +37,11 @@ describe('DELETE /markup/:id', () => {
     expect(response.statusCode).toBe(200)
     expect(response.body).toBe('')
     expect(removeMock).toHaveBeenCalledWith(4)
+    // its images go once the row did, unless another text names them
+    expect(removeUnusedMarkupImages).toHaveBeenCalledExactlyOnceWith(
+      expect.anything(),
+      new Set(['/images/a.png']),
+    )
   })
 
   it('should reject a non-numeric id', async () => {
@@ -48,5 +71,6 @@ describe('DELETE /markup/:id', () => {
     })
 
     expect(response.statusCode).toBe(404)
+    expect(removeUnusedMarkupImages).not.toHaveBeenCalled()
   })
 })

@@ -486,6 +486,51 @@ describe('LiveUpdatesService', () => {
           presenceEvent(1, 'online'),
         ])
       })
+
+      it('should keep a change made while the load runs', async () => {
+        const until = new Date(Date.now() + HOUR_MS)
+        const load = Promise.withResolvers<{ userId: number; until: Date }[]>()
+        const service = new LiveUpdatesService(
+          delay,
+          NO_HEARTBEAT_MS,
+          holdsChatList,
+          presenceGrace,
+          async () => [],
+          () => load.promise,
+        )
+        await addUserClient(service, attendee)
+
+        const loading = service.loadDoNotDisturb()
+        service.setDoNotDisturb(1, null)
+        load.resolve([
+          { userId: 1, until },
+          { userId: 2, until },
+        ])
+        await loading
+
+        expect(service.isDoNotDisturb(1)).toBe(false)
+        expect(service.isDoNotDisturb(2)).toBe(true)
+      })
+
+      it('should load nothing when the wipe cleared every do not disturb while it ran', async () => {
+        const until = new Date(Date.now() + HOUR_MS)
+        const load = Promise.withResolvers<{ userId: number; until: Date }[]>()
+        const service = new LiveUpdatesService(
+          delay,
+          NO_HEARTBEAT_MS,
+          holdsChatList,
+          presenceGrace,
+          async () => [],
+          () => load.promise,
+        )
+
+        const loading = service.loadDoNotDisturb()
+        service.clearDoNotDisturb()
+        load.resolve([{ userId: 1, until }])
+        await loading
+
+        expect(service.isDoNotDisturb(1)).toBe(false)
+      })
     })
 
     it('should announce a user online with their first socket and keep them while a tab is left', async () => {

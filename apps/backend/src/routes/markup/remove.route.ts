@@ -5,6 +5,10 @@ import {
   removeMarkupPayloadSchema,
 } from '@repo/shared/src/api/markup/removeMarkup.schema'
 import MarkupContentRepository from '../../db/repository/MarkupContent'
+import {
+  findMarkupImagePaths,
+  removeUnusedMarkupImages,
+} from '../../services/markup/markupImages'
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   const schema = {
@@ -29,10 +33,16 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     async (request) => {
       const markupContentRepository = new MarkupContentRepository(fastify.db)
 
+      const removed = await markupContentRepository.findById(request.params.id)
       const isRemoved = await markupContentRepository.remove(request.params.id)
       if (!isRemoved) {
         throw fastify.customErrors.notFound({ origin: 'markupDelete' })
       }
+      // The other language of the page may still name an image, which the check after the delete keeps
+      await removeUnusedMarkupImages(
+        fastify,
+        findMarkupImagePaths(removed?.content),
+      )
     },
   )
 }

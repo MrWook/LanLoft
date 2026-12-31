@@ -1,10 +1,35 @@
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import GameInformationRepository from '../../../db/repository/GameInformation'
 import setupFastify from '../../../../tests/setup/setupFastify'
 import { readAudit } from '../../../services/auditLog/auditContext'
+import { removeUnusedMarkupImages } from '../../../services/markup/markupImages'
 import removeGameInformationRoute from './remove.route'
 
+vi.mock('../../../services/markup/markupImages', async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import('../../../services/markup/markupImages')
+  >()),
+  removeUnusedMarkupImages: vi.fn(),
+}))
+
+const SAVED = {
+  id: 5,
+  name: 'Age of Empires II',
+  slug: 'Age-of-Empires-II',
+  content: '![](/public/images/a.png) ![](/public/images/b.png)',
+  language: 'en',
+  etiId: null,
+  version: 2,
+}
+
 describe('DELETE /gaming/game-information/:slug', () => {
+  beforeEach(() => {
+    vi.spyOn(
+      GameInformationRepository.prototype,
+      'findBySlugAndLanguage',
+    ).mockResolvedValue(SAVED)
+  })
+
   it('should remove the game for the slug and language', async () => {
     const removeMock = vi
       .spyOn(GameInformationRepository.prototype, 'remove')
@@ -21,6 +46,11 @@ describe('DELETE /gaming/game-information/:slug', () => {
     expect(response.body).toBe('')
     expect(removeMock).toHaveBeenCalledOnce()
     expect(removeMock).toHaveBeenCalledWith('Age-of-Empires-II', 'en')
+    // its images go once the row did, unless another text names them
+    expect(removeUnusedMarkupImages).toHaveBeenCalledExactlyOnceWith(
+      expect.anything(),
+      new Set(['/images/a.png', '/images/b.png']),
+    )
   })
 
   it('should audit which game was removed, since a delete has no body and no id', async () => {
@@ -72,5 +102,6 @@ describe('DELETE /gaming/game-information/:slug', () => {
     })
 
     expect(response.statusCode).toBe(404)
+    expect(removeUnusedMarkupImages).not.toHaveBeenCalled()
   })
 })

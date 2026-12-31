@@ -486,18 +486,29 @@ class TournamentTeamsRepository {
     )
   }
 
-  // Checking in needs at least the minimum team size, checking out always works
+  // Checking in needs at least the minimum team size, checking out always works. With a member, the change is refused
+  // unless that user is still in the team: the route found the membership before the lock, and a captain may have
+  // kicked them or they may have left meanwhile.
   async setCheckedIn(
     tournamentId: number,
     teamId: number,
     checkedIn: boolean,
     allowedStatuses: TournamentStatus[],
+    memberUserId?: number,
   ): Promise<void> {
     await this.withLockedTournament(
       tournamentId,
       allowedStatuses,
       async (transaction, tournament) => {
         await this.requireTeam(transaction, tournamentId, teamId)
+        if (memberUserId !== undefined) {
+          await this.requireMember(
+            transaction,
+            tournamentId,
+            teamId,
+            memberUserId,
+          )
+        }
         if (checkedIn) {
           const memberCount = await this.countMembers(transaction, teamId)
           if (memberCount < tournament.minTeamSize) {
@@ -681,6 +692,28 @@ class TournamentTeamsRepository {
       .execute()
     if (!result.length) {
       throw new TournamentError(ErrorCodes.notFound)
+    }
+  }
+
+  private async requireMember(
+    transaction: Transaction,
+    tournamentId: number,
+    teamId: number,
+    userId: number,
+  ): Promise<void> {
+    const result = await transaction
+      .select({ id: tournamentTeamMembersTable.id })
+      .from(tournamentTeamMembersTable)
+      .where(
+        and(
+          eq(tournamentTeamMembersTable.tournamentId, tournamentId),
+          eq(tournamentTeamMembersTable.teamId, teamId),
+          eq(tournamentTeamMembersTable.userId, userId),
+        ),
+      )
+      .execute()
+    if (!result.length) {
+      throw new TournamentError(ErrorCodes.tournamentNotSignedUp)
     }
   }
 
