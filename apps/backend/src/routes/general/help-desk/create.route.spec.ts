@@ -1,4 +1,5 @@
 import fs from 'node:fs'
+import fsPromises from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import {
@@ -143,6 +144,9 @@ describe('POST /general/help-desk', () => {
           name: 'helpDeskCreate',
           isPermissionNeeded: true,
           liveUpdateTopics: [LiveUpdateTopic.HELP_DESK],
+          multipartOptions: {
+            limits: { fileSize: HELP_DESK_IMAGE_MAX_BYTES, files: 1 },
+          },
           rateLimit: expect.objectContaining({
             max: 5,
             timeWindow: '15 minutes',
@@ -206,7 +210,9 @@ describe('POST /general/help-desk', () => {
     expect(storedFiles()).toEqual([])
   })
 
-  it('refuses 9 MiB with 413', async () => {
+  it('stops a 9 MiB upload at the limit of the route', async () => {
+    // The stat check of the stored picture is the second line of defence, so it must not be what answers.
+    const statSpy = vi.spyOn(fsPromises, 'stat')
     const response = await send(
       form({
         image: {
@@ -223,6 +229,7 @@ describe('POST /general/help-desk', () => {
     expect(response.json<ErrorBody>().code).toBe(
       ErrorCodes.helpDeskImageTooLarge,
     )
+    expect(statSpy).not.toHaveBeenCalled()
     expect(createMock).not.toHaveBeenCalled()
     expect(storedFiles()).toEqual([])
   })

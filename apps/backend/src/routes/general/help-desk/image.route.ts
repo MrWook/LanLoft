@@ -75,7 +75,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       // The root is the private folder itself: the static plugin ignores dot folders below its root, and this one is
       // none of its public roots.
       return reply
-        .header('Cache-Control', 'private, max-age=3600')
+        .header('Cache-Control', 'private, no-cache')
         .header('X-Content-Type-Options', 'nosniff')
         .sendFile(
           path.basename(storedPath),

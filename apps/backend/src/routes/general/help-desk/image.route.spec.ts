@@ -181,7 +181,7 @@ describe('GET /general/help-desk/:id/image', () => {
   it('sets Cache-Control private', async () => {
     const response = await get(5)
 
-    expect(response.headers['cache-control']).toBe('private, max-age=3600')
+    expect(response.headers['cache-control']).toBe('private, no-cache')
   })
 
   it('is not reachable under /public', async () => {

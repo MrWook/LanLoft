@@ -1,6 +1,9 @@
 import { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
-import { HELP_DESK_MAX_OPEN_PER_USER } from '@repo/shared/src/api/general/helpDesk/helpDeskFields.schema'
+import {
+  HELP_DESK_IMAGE_MAX_BYTES,
+  HELP_DESK_MAX_OPEN_PER_USER,
+} from '@repo/shared/src/api/general/helpDesk/helpDeskFields.schema'
 import {
   createHelpDeskTicketFormSchema,
   createHelpDeskTicketPayloadSchema,
@@ -41,6 +44,11 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         isPermissionNeeded: true,
         name: 'helpDeskCreate',
         liveUpdateTopics: [LiveUpdateTopic.HELP_DESK],
+        // The plugin stops the stream of a picture at the limit, instead of at the global 8 GiB that an attendee must
+        // not be able to fill the disk with.
+        multipartOptions: {
+          limits: { fileSize: HELP_DESK_IMAGE_MAX_BYTES, files: 1 },
+        },
         // Every ticket pings the duty, and closing one frees a slot of the open limit, so open and close cycles would
         // flood their phones. The authentication hook runs before the one of the limit, so the user is known here.
         rateLimit: {
@@ -49,6 +57,18 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
           keyGenerator: (request) =>
             `help-desk-${request.user?.userId.toString() ?? request.ip}`,
         },
+      },
+      // The plugin's error for a picture over the limit becomes the one of the help desk, which the frontend words.
+      errorHandler: (error, request, reply) => {
+        if (error.code === 'FST_REQ_FILE_TOO_LARGE') {
+          reply.send(
+            fastify.customErrors.helpDeskImageTooLarge({
+              origin: 'helpDeskCreate',
+            }),
+          )
+          return
+        }
+        fastify.errorHandler(error, request, reply)
       },
     },
     async (request) => {

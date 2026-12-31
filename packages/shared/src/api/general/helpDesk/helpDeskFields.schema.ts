@@ -19,7 +19,7 @@ export const HELP_DESK_TEXT_MAX_LENGTH = 500
 // So one attendee can't flood the queue of the orga
 export const HELP_DESK_MAX_OPEN_PER_USER = 3
 
-// The largest picture on a ticket, as the browser's file input and the backend both check it
+// The largest picture on a ticket, as the help desk form and the backend both check it
 export const HELP_DESK_IMAGE_MAX_BYTES = 8 * 1024 * 1024
 
 export const helpDeskTicketParamsSchema = Type.Object({ id: Type.Number() })
