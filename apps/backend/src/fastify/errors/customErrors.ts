@@ -74,6 +74,8 @@ export enum ErrorCodes {
   orderItemInBundle = 'orderItemInBundle',
   orderPaymentMethodInUse = 'orderPaymentMethodInUse',
   orderImageType = 'orderImageType',
+  sponsorLogoType = 'sponsorLogoType',
+  sponsorOrderMismatch = 'sponsorOrderMismatch',
   orderBalanceInsufficient = 'orderBalanceInsufficient',
   orderCardInvalid = 'orderCardInvalid',
   orderCardTaken = 'orderCardTaken',
@@ -353,6 +355,12 @@ export const errors: Record<ErrorCodes, ErrorDefinition> = {
   },
   [ErrorCodes.orderImageType]: {
     message: 'The image must be a PNG, JPEG or WebP file',
+  },
+  [ErrorCodes.sponsorLogoType]: {
+    message: 'The logo must be a PNG, JPEG or WebP file',
+  },
+  [ErrorCodes.sponsorOrderMismatch]: {
+    message: 'The order must list every sponsor exactly once',
   },
   [ErrorCodes.orderBalanceInsufficient]: {
     message: "The balance isn't enough",

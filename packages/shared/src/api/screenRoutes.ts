@@ -9,5 +9,6 @@ export const SCREEN_ROUTES = [
   '/general/duty/now',
   '/general/poll',
   '/general/seating',
+  '/general/sponsors',
   '/admin/settings',
 ] as const
