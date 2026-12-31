@@ -4,6 +4,7 @@ import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.sc
 import PollRepository, { type PollDetails } from '../../../db/repository/Poll'
 import setupFastify from '../../../../tests/setup/setupFastify'
 import editPollRoute from './edit.route'
+import type { ErrorBody } from '~/tests/utils/errorBody'
 
 const poll: PollDetails = {
   id: 3,
@@ -96,7 +97,7 @@ describe('PUT /general/poll/:id', () => {
     const response = await inject(body)
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().code).toBe('pollMultiSelectLocked')
+    expect(response.json<ErrorBody>().code).toBe('pollMultiSelectLocked')
     expect(updateMock).not.toHaveBeenCalled()
   })
 
@@ -112,7 +113,7 @@ describe('PUT /general/poll/:id', () => {
       const response = await inject(body)
 
       expect(response.statusCode).toBe(statusCode)
-      expect(response.json().code).toBe(code)
+      expect(response.json<ErrorBody>().code).toBe(code)
     },
   )
 
@@ -144,7 +145,7 @@ describe('PUT /general/poll/:id', () => {
     const response = await inject({ ...body, items })
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().code).toBe('paramsInvalid')
+    expect(response.json<ErrorBody>().code).toBe('paramsInvalid')
     expect(updateMock).not.toHaveBeenCalled()
   })
 

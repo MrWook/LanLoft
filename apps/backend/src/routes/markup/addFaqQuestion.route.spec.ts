@@ -3,6 +3,7 @@ import MarkupContentRepository from '../../db/repository/MarkupContent'
 import setupFastify from '../../../tests/setup/setupFastify'
 import { splitsFaq } from '@repo/shared/src/api/markup/addFaqQuestion.schema'
 import addFaqQuestionRoute from './addFaqQuestion.route'
+import type { ErrorBody } from '~/tests/utils/errorBody'
 
 async function post(payload: object) {
   const app = await setupFastify()
@@ -43,7 +44,7 @@ describe('POST /markup/faq/questions', () => {
     })
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().message).toBe(
+    expect(response.json<ErrorBody>().message).toBe(
       'An FAQ answer may not contain a heading of level 1 or 2 or an unclosed code block',
     )
     expect(appendMock).not.toHaveBeenCalled()

@@ -28,6 +28,7 @@ import Notifier from '../../../services/notifications/Notifier'
 import { NotificationKey } from '../../../services/notifications/messages'
 import TournamentRepository from '../../../db/repository/Tournament'
 import reportRoute from './report.route'
+import type { ErrorBody } from '~/tests/utils/errorBody'
 
 const report = async (
   payload: object,
@@ -139,7 +140,7 @@ describe('POST /gaming/tournaments/:id/matches/:matchId/report', () => {
     const response = await report(reportOfUser5, USER_9)
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().code).toBe('tournamentNotParticipant')
+    expect(response.json<ErrorBody>().code).toBe('tournamentNotParticipant')
     expect(changes).toEqual([])
   })
 
@@ -149,7 +150,7 @@ describe('POST /gaming/tournaments/:id/matches/:matchId/report', () => {
     const response = await report(reportOfUser5, USER_6)
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().code).toBe('tournamentMatchNotReady')
+    expect(response.json<ErrorBody>().code).toBe('tournamentMatchNotReady')
   })
 
   it('should refuse a match that is not ready', async () => {
@@ -160,7 +161,7 @@ describe('POST /gaming/tournaments/:id/matches/:matchId/report', () => {
     const response = await report(reportOfUser5)
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().code).toBe('tournamentMatchNotReady')
+    expect(response.json<ErrorBody>().code).toBe('tournamentMatchNotReady')
   })
 
   it('should refuse a tournament that is not running', async () => {
@@ -169,7 +170,7 @@ describe('POST /gaming/tournaments/:id/matches/:matchId/report', () => {
     const response = await report(reportOfUser5)
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().code).toBe('tournamentNotRunning')
+    expect(response.json<ErrorBody>().code).toBe('tournamentNotRunning')
   })
 
   it('should refuse a result with a team that is not in the match', async () => {
@@ -183,7 +184,7 @@ describe('POST /gaming/tournaments/:id/matches/:matchId/report', () => {
     })
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().code).toBe('tournamentResultInvalid')
+    expect(response.json<ErrorBody>().code).toBe('tournamentResultInvalid')
   })
 
   it('should answer 404 for a match that is not in the tournament', async () => {
@@ -253,7 +254,7 @@ describe('POST /gaming/tournaments/:id/matches/:matchId/report', () => {
       })
 
       expect(response.statusCode).toBe(400)
-      expect(response.json().code).toBe('tournamentResultInvalid')
+      expect(response.json<ErrorBody>().code).toBe('tournamentResultInvalid')
     })
 
     it('should keep a score of 0', async () => {
@@ -331,7 +332,7 @@ describe('POST /gaming/tournaments/:id/matches/:matchId/report', () => {
 
       // It passes the validation and is refused by the engine, which knows the two teams of the match
       expect(response.statusCode).toBe(400)
-      expect(response.json().code).toBe('tournamentResultInvalid')
+      expect(response.json<ErrorBody>().code).toBe('tournamentResultInvalid')
     })
 
     it('should reject a non-numeric match id', async () => {

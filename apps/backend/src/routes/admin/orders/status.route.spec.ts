@@ -13,6 +13,7 @@ import {
   routeConfigsOf,
 } from '../../../../tests/tournament/routeHarness'
 import statusRoute from './status.route'
+import type { ErrorBody } from '~/tests/utils/errorBody'
 
 const setStatus = async (
   status: string = OrderStatus.READY,
@@ -93,7 +94,7 @@ describe('PUT /admin/orders/:id/status', () => {
     const response = await setStatus(OrderStatus.CANCELED)
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().code).toBe('orderStatusInvalid')
+    expect(response.json<ErrorBody>().code).toBe('orderStatusInvalid')
   })
 
   it('should reject an unknown status', async () => {

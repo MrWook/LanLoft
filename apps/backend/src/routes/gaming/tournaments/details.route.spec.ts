@@ -28,6 +28,7 @@ import {
 import type { TournamentsTable } from '../../../db/schema/tournament/tournaments'
 import type { EngineTournament } from '../../../services/tournament/types'
 import detailsRoute from './details.route'
+import type { TournamentDetails } from '@repo/shared/src/api/gaming/tournaments/tournamentDetails.schema'
 
 const setupApp = async () => {
   const app = await setupFastify()
@@ -159,7 +160,7 @@ describe('GET /gaming/tournaments/:id', () => {
     })
 
     expect(response.statusCode).toBe(200)
-    expect(response.json().tournament).toMatchObject({
+    expect(response.json<TournamentDetails>().tournament).toMatchObject({
       id: 3,
       status: TournamentStatus.DRAFT,
     })
@@ -199,7 +200,7 @@ describe('GET /gaming/tournaments/:id', () => {
     expect(findByIdMock).toHaveBeenCalledWith(3)
     expect(findTeamsMock).toHaveBeenCalledWith(3)
     expect(findMatchesMock).toHaveBeenCalledWith(3)
-    const details = response.json()
+    const details = response.json<TournamentDetails>()
     expect(details.tournament).toMatchObject({
       id: 3,
       name: 'LAN Cup',
@@ -239,7 +240,7 @@ describe('GET /gaming/tournaments/:id', () => {
     })
 
     expect(response.statusCode).toBe(200)
-    const { standings } = response.json()
+    const { standings } = response.json<TournamentDetails>()
     expect(standings).toHaveLength(4)
     expect(standings[0]).toMatchObject({
       place: 1,
@@ -259,7 +260,7 @@ describe('GET /gaming/tournaments/:id', () => {
     })
 
     expect(response.statusCode).toBe(200)
-    expect(response.json().ownTeamId).toBe(102)
+    expect(response.json<TournamentDetails>().ownTeamId).toBe(102)
   })
 
   it('should refuse an id that is not a number', async () => {

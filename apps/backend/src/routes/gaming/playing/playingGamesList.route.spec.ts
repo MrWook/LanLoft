@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import EtiGameSessionsRepository from '../../../db/repository/EtiGameSessions'
 import setupFastify from '../../../../tests/setup/setupFastify'
 import playingGamesListRoute from './playingGamesList.route'
+import type { GamesListPayloadSchema } from '@repo/shared/src/api/gaming/playing/gamesList.schema'
 
 describe('GET /gaming/playing/games', () => {
   it('should return currently played games successfully', async () => {
@@ -38,7 +39,7 @@ describe('GET /gaming/playing/games', () => {
     })
 
     expect(response.statusCode).toBe(200)
-    const payload = response.json()
+    const payload = response.json<GamesListPayloadSchema>()
     expect(payload).toHaveLength(1)
     expect(payload[0].gameName).toBe('Game 1')
     expect(payload[0].playerAmount).toBe(2)
@@ -136,7 +137,9 @@ describe('GET /gaming/playing/games', () => {
     const response = await app.inject({ method: 'GET', url: '/games' })
 
     expect(
-      response.json().map((game: { gameName: string }) => game.gameName),
+      response
+        .json<GamesListPayloadSchema>()
+        .map((game: { gameName: string }) => game.gameName),
     ).toEqual(['Minecraft', 'Age of Empires II', 'Warcraft III'])
   })
 

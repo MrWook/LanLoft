@@ -17,6 +17,7 @@ import Notifier from '../../../services/notifications/Notifier'
 import { NotificationKey } from '../../../services/notifications/messages'
 import TournamentRepository from '../../../db/repository/Tournament'
 import startRoute from './start.route'
+import type { ErrorBody } from '~/tests/utils/errorBody'
 
 // Four teams that signed up and wait for the start
 const openState = (
@@ -104,7 +105,7 @@ describe('POST /gaming/tournaments/:id/start', () => {
     const response = await inject()
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().code).toBe('tournamentNotOpen')
+    expect(response.json<ErrorBody>().code).toBe('tournamentNotOpen')
   })
 
   it('should answer a tournament without enough teams with its error code', async () => {
@@ -118,7 +119,7 @@ describe('POST /gaming/tournaments/:id/start', () => {
     const response = await inject()
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().code).toBe('tournamentNotEnoughTeams')
+    expect(response.json<ErrorBody>().code).toBe('tournamentNotEnoughTeams')
   })
 
   it('should answer groups that would not eliminate anyone with their own error code', async () => {
@@ -130,7 +131,9 @@ describe('POST /gaming/tournaments/:id/start', () => {
     const response = await inject()
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().code).toBe('tournamentNotEnoughTeamsForGroups')
+    expect(response.json<ErrorBody>().code).toBe(
+      'tournamentNotEnoughTeamsForGroups',
+    )
   })
 
   it('should answer 404 for an unknown tournament', async () => {

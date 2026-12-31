@@ -9,6 +9,7 @@ import {
   routeConfigsOf,
 } from '../../../../tests/tournament/routeHarness'
 import statusRoute from './status.route'
+import type { ErrorBody } from '~/tests/utils/errorBody'
 
 const setStatus = async (
   payload: object = { status: GameSearchStatus.RUNNING },
@@ -62,7 +63,7 @@ describe('PUT /gaming/game-search/:id/status', () => {
       const response = await setStatus()
 
       expect(response.statusCode).toBe(400)
-      expect(response.json().code).toBe(code)
+      expect(response.json<ErrorBody>().code).toBe(code)
     },
   )
 

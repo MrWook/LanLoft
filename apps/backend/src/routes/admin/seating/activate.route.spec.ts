@@ -4,6 +4,7 @@ import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.sc
 import SeatingRepository from '../../../db/repository/Seating'
 import setupFastify from '../../../../tests/setup/setupFastify'
 import activateSeatingPlanRoute from './activate.route'
+import type { ErrorBody } from '~/tests/utils/errorBody'
 
 const inject = async (url: string) => {
   const app = await setupFastify()
@@ -51,6 +52,6 @@ describe('POST /admin/seating/:id/activate', () => {
     const response = await inject('/seating/5/activate')
 
     expect(response.statusCode).toBe(404)
-    expect(response.json().code).toBe('notFound')
+    expect(response.json<ErrorBody>().code).toBe('notFound')
   })
 })

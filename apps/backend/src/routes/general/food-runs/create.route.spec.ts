@@ -10,6 +10,7 @@ import {
   routeConfigsOf,
 } from '../../../../tests/tournament/routeHarness'
 import createRoute from './create.route'
+import type { ErrorBody } from '~/tests/utils/errorBody'
 
 const body = {
   title: 'Pizza',
@@ -97,7 +98,7 @@ describe('POST /general/food-runs', () => {
     const response = await post({ ...body, restaurantId: 3 })
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().code).toBe('restaurantUnknown')
+    expect(response.json<ErrorBody>().code).toBe('restaurantUnknown')
   })
 
   it('should answer with the code of a deadline in the past', async () => {
@@ -108,7 +109,7 @@ describe('POST /general/food-runs', () => {
     const response = await post()
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().code).toBe('foodRunDeadlinePast')
+    expect(response.json<ErrorBody>().code).toBe('foodRunDeadlinePast')
   })
 
   it('should reject an empty title', async () => {

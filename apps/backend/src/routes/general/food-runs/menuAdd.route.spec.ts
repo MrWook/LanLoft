@@ -9,6 +9,7 @@ import {
   routeConfigsOf,
 } from '../../../../tests/tournament/routeHarness'
 import menuAddRoute from './menuAdd.route'
+import type { ErrorBody } from '~/tests/utils/errorBody'
 
 const body = { name: ' Salami ', price: 950 }
 
@@ -66,7 +67,7 @@ describe('POST /general/food-runs/:id/menu', () => {
     const response = await post()
 
     expect(response.statusCode).toBe(status)
-    expect(response.json().code).toBe(code)
+    expect(response.json<ErrorBody>().code).toBe(code)
   })
 
   it('should answer 400 for a name of only spaces', async () => {

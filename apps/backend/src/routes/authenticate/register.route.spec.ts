@@ -15,6 +15,7 @@ import createTestConfig from '../../../tests/setup/createTestConfig'
 import registerJwt from '../../../tests/setup/registerJwt'
 import registerRateLimit from '../../../tests/setup/registerRateLimit'
 import registerRoute from './register.route'
+import type { ErrorBody } from '~/tests/utils/errorBody'
 
 const setupApp = async () => {
   const app = await setupFastify()
@@ -112,7 +113,7 @@ describe('POST /authenticate/register', () => {
     expect(takenMock).toHaveBeenCalledWith('NICK')
     expect(nameLockMock).toHaveBeenCalledOnce()
     expect(response.statusCode).toBe(400)
-    expect(response.json().code).toBe('usernameTaken')
+    expect(response.json<ErrorBody>().code).toBe('usernameTaken')
     expect(createMock).not.toHaveBeenCalled()
   })
 
@@ -126,7 +127,7 @@ describe('POST /authenticate/register', () => {
       const response = await register(app)
 
       expect(response.statusCode).toBe(403)
-      expect(response.json().code).toBe('registrationClosed')
+      expect(response.json<ErrorBody>().code).toBe('registrationClosed')
       expect(createMock).not.toHaveBeenCalled()
     },
   )
@@ -213,7 +214,7 @@ describe('POST /authenticate/register', () => {
 
     const response = await register(app)
 
-    expect(response.json().code).toBe('usernameTaken')
+    expect(response.json<ErrorBody>().code).toBe('usernameTaken')
   })
 
   it.each([
@@ -241,6 +242,6 @@ describe('POST /authenticate/register', () => {
     const refused = await register(app)
 
     expect(refused.statusCode).toBe(429)
-    expect(refused.json().code).toBe('tooManyRequests')
+    expect(refused.json<ErrorBody>().code).toBe('tooManyRequests')
   })
 })

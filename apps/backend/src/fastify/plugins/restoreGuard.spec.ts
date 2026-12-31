@@ -6,6 +6,7 @@ import {
   releaseRestoreLock,
 } from '../../services/backup/restoreLock'
 import restoreGuard from './restoreGuard'
+import type { ErrorBody } from '~/tests/utils/errorBody'
 
 describe('restoreGuard plugin', () => {
   let app: FastifyInstance
@@ -42,7 +43,7 @@ describe('restoreGuard plugin', () => {
     const response = await app.inject({ method: 'POST', url: '/thing' })
 
     expect(response.statusCode).toBe(409)
-    expect(response.json().code).toBe('restoreRunning')
+    expect(response.json<ErrorBody>().code).toBe('restoreRunning')
   })
 
   it('should still answer a read while a restore runs', async () => {

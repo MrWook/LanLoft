@@ -13,6 +13,7 @@ import {
 } from '../../../../tests/tournament/routeHarness'
 import { ticketRow } from '../../../../tests/helpDesk/fixtures'
 import releaseRoute from './release.route'
+import type { ErrorBody } from '~/tests/utils/errorBody'
 
 const ORGA = { ...ATTENDEE, userId: 6, username: 'orga' }
 
@@ -84,7 +85,7 @@ describe('POST /general/help-desk/:id/release', () => {
     const response = await send()
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().code).toBe(ErrorCodes.helpDeskNotClaimed)
+    expect(response.json<ErrorBody>().code).toBe(ErrorCodes.helpDeskNotClaimed)
     expect(releaseMock).not.toHaveBeenCalled()
   })
 
@@ -96,7 +97,9 @@ describe('POST /general/help-desk/:id/release', () => {
     const response = await send()
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().code).toBe(ErrorCodes.helpDeskTicketClosed)
+    expect(response.json<ErrorBody>().code).toBe(
+      ErrorCodes.helpDeskTicketClosed,
+    )
     expect(releaseMock).not.toHaveBeenCalled()
   })
 
@@ -111,7 +114,9 @@ describe('POST /general/help-desk/:id/release', () => {
     const response = await send()
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().code).toBe(ErrorCodes.helpDeskTicketClosed)
+    expect(response.json<ErrorBody>().code).toBe(
+      ErrorCodes.helpDeskTicketClosed,
+    )
   })
 
   it('reports a claim lost in between as not claimed', async () => {
@@ -123,7 +128,7 @@ describe('POST /general/help-desk/:id/release', () => {
     const response = await send()
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().code).toBe(ErrorCodes.helpDeskNotClaimed)
+    expect(response.json<ErrorBody>().code).toBe(ErrorCodes.helpDeskNotClaimed)
   })
 
   it('404 for a missing ticket', async () => {

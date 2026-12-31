@@ -7,6 +7,7 @@ import OrderError from '../../../../services/orders/OrderError'
 import setupFastify from '../../../../../tests/setup/setupFastify'
 import { routeConfigsOf } from '../../../../../tests/tournament/routeHarness'
 import removeItemRoute from './removeItem.route'
+import type { ErrorBody } from '~/tests/utils/errorBody'
 
 const removeFile = vi.fn()
 
@@ -91,7 +92,7 @@ describe('DELETE /admin/orders/catalog/items/:id', () => {
     const response = await remove()
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().code).toBe('orderItemInBundle')
+    expect(response.json<ErrorBody>().code).toBe('orderItemInBundle')
     expect(removeFile).not.toHaveBeenCalled()
     expect(removeImageRowMock).not.toHaveBeenCalled()
   })

@@ -9,6 +9,7 @@ import {
   routeConfigsOf,
 } from '../../../../tests/tournament/routeHarness'
 import claimPlayerRoute from './claimPlayer.route'
+import type { ErrorBody } from '~/tests/utils/errorBody'
 
 const claim = async () => {
   const notifyChanged = vi.fn()
@@ -76,7 +77,7 @@ describe('POST /gaming/playing/player/:id/claim', () => {
     const { response, notifyChanged } = await claim()
 
     expect(response.statusCode).toBe(409)
-    expect(response.json().code).toBe(ErrorCodes.playerAlreadyLinked)
+    expect(response.json<ErrorBody>().code).toBe(ErrorCodes.playerAlreadyLinked)
     expect(notifyChanged).not.toHaveBeenCalled()
   })
 

@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import UsersRepository from '../../db/repository/Users'
 import setupFastify from '../../../tests/setup/setupFastify'
 import detailRoute from './detail.route'
+import type { ErrorBody } from '~/tests/utils/errorBody'
 
 // Stands in for the jwtVerify of the authentication hook, which sets request.user
 const setupApp = async ({ isLoggedIn = true } = {}) => {
@@ -62,7 +63,7 @@ describe('GET /profile', () => {
     const response = await app.inject({ method: 'GET', url: '/' })
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().code).toBe('userNotFound')
+    expect(response.json<ErrorBody>().code).toBe('userNotFound')
   })
 
   it('should answer 401 without a login', async () => {

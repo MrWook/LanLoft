@@ -14,6 +14,7 @@ import {
 } from '../../../../tests/tournament/routeHarness'
 import { OTHER_ATTENDEE } from '../../../../tests/foodRuns/fixtures'
 import route from './menuEdit.route'
+import type { ErrorBody } from '~/tests/utils/errorBody'
 
 const body = { name: ' Salami ', price: 950 }
 
@@ -152,7 +153,7 @@ describe('PUT /general/food-runs/:id/menu/:itemId', () => {
     const response = await call(OTHER_ATTENDEE)
 
     expect(response.statusCode).toBe(status)
-    expect(response.json().code).toBe(code)
+    expect(response.json<ErrorBody>().code).toBe(code)
   })
 
   it('should answer 404 for an unknown run', async () => {

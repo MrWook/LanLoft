@@ -12,6 +12,7 @@ import {
   storedUser,
 } from '../../../../tests/tournament/routeHarness'
 import offerDutyRoute from './offer.route'
+import type { ErrorBody } from '~/tests/utils/errorBody'
 
 const offeredShift = (offeredAt: Date | null = null) => ({
   id: 3,
@@ -78,7 +79,7 @@ describe('POST /general/duty/:id/offer', () => {
     const response = await send()
 
     expect(response.statusCode).toBe(409)
-    expect(response.json().code).toBe(ErrorCodes.dutyShiftNotHeld)
+    expect(response.json<ErrorBody>().code).toBe(ErrorCodes.dutyShiftNotHeld)
     expect(notifyMock).not.toHaveBeenCalled()
   })
 

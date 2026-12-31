@@ -9,6 +9,7 @@ import {
   routeConfigsOf,
 } from '../../../../../tests/tournament/routeHarness'
 import restockRoute from './restock.route'
+import type { ErrorBody } from '~/tests/utils/errorBody'
 
 const restock = async (
   quantity: number,
@@ -76,7 +77,7 @@ describe('POST /admin/orders/shopping-list/:id/restock', () => {
     const response = await restock(10)
 
     expect(response.statusCode).toBe(409)
-    expect(response.json().code).toBe(ErrorCodes.orderStockTooHigh)
+    expect(response.json<ErrorBody>().code).toBe(ErrorCodes.orderStockTooHigh)
   })
 
   it('should refuse a quantity of 0', async () => {

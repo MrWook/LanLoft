@@ -14,6 +14,7 @@ import getDrizzleClient, {
 import UsersTestRepository from '../../../../tests/db/repositories/UsersTest'
 import PermissionGroupsTestRepository from '../../../../tests/db/repositories/PermissionGroupsTest'
 import approveRoute from './approve.route'
+import type { ErrorBody } from '~/tests/utils/errorBody'
 
 // Stands in for the jwtVerify of the authentication hook, which sets request.user; the requester is in group 1
 const setRequester = (app: FastifyInstance, isSuper: boolean) => {
@@ -105,7 +106,7 @@ describe('POST /admin/users/approve', () => {
 
       expect(response.statusCode).toBe(statusCode)
       if (statusCode === 403) {
-        expect(response.json().code).toBe('permissionNotHeld')
+        expect(response.json<ErrorBody>().code).toBe('permissionNotHeld')
       }
     },
   )

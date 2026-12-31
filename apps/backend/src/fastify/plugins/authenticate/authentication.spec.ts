@@ -9,6 +9,8 @@ import { setSessionEpoch } from './sessionEpoch'
 import authenticationPlugin, {
   PASSWORD_CHANGE_ROUTE_NAME,
 } from './authentication'
+import type { FastifyJWT } from '@fastify/jwt'
+import type { ErrorBody } from '~/tests/utils/errorBody'
 
 const setupApp = async () => {
   const app = await setupFastify()
@@ -176,7 +178,7 @@ describe('authentication plugin', () => {
     })
 
     expect(response.statusCode).toBe(403)
-    expect(response.json().message).toBe(
+    expect(response.json<ErrorBody>().message).toBe(
       'Your are not allowed to use this route',
     )
   })
@@ -283,7 +285,7 @@ describe('authentication plugin', () => {
       })
 
       expect(response.statusCode).toBe(403)
-      expect(response.json().code).toBe('passwordChangeRequired')
+      expect(response.json<ErrorBody>().code).toBe('passwordChangeRequired')
     })
   })
 
@@ -306,7 +308,7 @@ describe('authentication plugin', () => {
         })
 
         expect(response.statusCode).toBe(401)
-        expect(response.json().code).toBe('authenticationNeeded')
+        expect(response.json<ErrorBody>().code).toBe('authenticationNeeded')
         expect(findRoutePermissionMock).not.toHaveBeenCalled()
       },
     )
@@ -343,7 +345,7 @@ describe('authentication plugin', () => {
 
       expect(response.statusCode).toBe(200)
       expect(findRoutePermissionMock).toHaveBeenCalledWith(7, 'protectedRoute')
-      expect(response.json().user).toMatchObject({
+      expect(response.json<{ user: FastifyJWT['user'] }>().user).toMatchObject({
         userId: 1,
         permissionGroupId: 7,
         isSuper: false,
@@ -368,7 +370,9 @@ describe('authentication plugin', () => {
         cookies: { authorization: signToken(app) },
       })
 
-      expect(response.json().user).toMatchObject({ username: 'renamed' })
+      expect(response.json<{ user: FastifyJWT['user'] }>().user).toMatchObject({
+        username: 'renamed',
+      })
     })
 
     it('should not take the super user from the token alone', async () => {
@@ -420,7 +424,7 @@ describe('authentication plugin', () => {
       )
 
       expect(response.statusCode).toBe(401)
-      expect(response.json().code).toBe('authenticationNeeded')
+      expect(response.json<ErrorBody>().code).toBe('authenticationNeeded')
     })
 
     it('should end the session of a token from before the first change', async () => {
@@ -475,7 +479,7 @@ describe('authentication plugin', () => {
       })
 
       expect(response.statusCode).toBe(403)
-      expect(response.json().code).toBe('passwordChangeRequired')
+      expect(response.json<ErrorBody>().code).toBe('passwordChangeRequired')
       expect(findRoutePermissionMock).not.toHaveBeenCalled()
     })
 
@@ -511,7 +515,7 @@ describe('authentication plugin', () => {
       })
 
       expect(response.statusCode).toBe(403)
-      expect(response.json().code).toBe('accessDenied')
+      expect(response.json<ErrorBody>().code).toBe('accessDenied')
     })
   })
 
@@ -544,7 +548,7 @@ describe('authentication plugin', () => {
       const response = await requestWithEpoch('before-restore')
 
       expect(response.statusCode).toBe(401)
-      expect(response.json().code).toBe('authenticationNeeded')
+      expect(response.json<ErrorBody>().code).toBe('authenticationNeeded')
       expect(findSessionMock).not.toHaveBeenCalled()
     })
 

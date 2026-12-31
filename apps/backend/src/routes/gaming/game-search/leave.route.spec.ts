@@ -8,6 +8,7 @@ import {
   routeConfigsOf,
 } from '../../../../tests/tournament/routeHarness'
 import leaveRoute from './leave.route'
+import type { ErrorBody } from '~/tests/utils/errorBody'
 
 const leave = async (url = '/tournaments/3/players/me') =>
   await injectAs(leaveRoute, { method: 'DELETE', url })
@@ -45,7 +46,7 @@ describe('DELETE /gaming/game-search/:id/players/me', () => {
     const response = await leave()
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().code).toBe('gameSearchCreatorCannotLeave')
+    expect(response.json<ErrorBody>().code).toBe('gameSearchCreatorCannotLeave')
   })
 
   it('should answer 404 for an unknown search', async () => {

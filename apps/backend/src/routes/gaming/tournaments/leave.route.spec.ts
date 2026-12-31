@@ -9,6 +9,7 @@ import {
   routeConfigsOf,
 } from '../../../../tests/tournament/routeHarness'
 import leaveRoute from './leave.route'
+import type { ErrorBody } from '~/tests/utils/errorBody'
 
 const leave = async (url = '/tournaments/3/leave') =>
   await injectAs(leaveRoute, { method: 'POST', url })
@@ -61,7 +62,7 @@ describe('POST /gaming/tournaments/:id/leave', () => {
     const response = await leave()
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().code).toBe('tournamentNotSignedUp')
+    expect(response.json<ErrorBody>().code).toBe('tournamentNotSignedUp')
     expect(removeMemberMock).not.toHaveBeenCalled()
   })
 
@@ -79,7 +80,7 @@ describe('POST /gaming/tournaments/:id/leave', () => {
 
       const response = await leave()
 
-      expect(response.json().code).toBe(code)
+      expect(response.json<ErrorBody>().code).toBe(code)
     },
   )
 

@@ -9,6 +9,7 @@ import {
   routeConfigsOf,
 } from '../../../../tests/tournament/routeHarness'
 import joinTeamRoute from './joinTeam.route'
+import type { ErrorBody } from '~/tests/utils/errorBody'
 
 const join = async (url = '/tournaments/3/teams/7/join') =>
   await injectAs(joinTeamRoute, { method: 'POST', url })
@@ -60,7 +61,7 @@ describe('POST /gaming/tournaments/:id/teams/:teamId/join', () => {
       const response = await join()
 
       expect(response.statusCode).toBe(statusCode)
-      expect(response.json().code).toBe(code)
+      expect(response.json<ErrorBody>().code).toBe(code)
     },
   )
 

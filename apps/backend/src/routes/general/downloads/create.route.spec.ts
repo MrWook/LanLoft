@@ -13,6 +13,8 @@ import FilesRepository from '../../../db/repository/Files'
 import setupFastify from '../../../../tests/setup/setupFastify'
 import registerMultipart from '../../../../tests/setup/registerMultipart'
 import createDownloadsRoute from './create.route'
+import type { ErrorBody } from '~/tests/utils/errorBody'
+import type { CreateDownloadsPayloadSchema } from '@repo/shared/src/api/general/downloads/createDownloads.schema'
 
 const CHECKSUM = 'a'.repeat(64)
 
@@ -181,7 +183,7 @@ describe('POST /general/downloads', () => {
     })
 
     expect(response.statusCode).toBe(200)
-    expect(response.json().filename).toBeNull()
+    expect(response.json<CreateDownloadsPayloadSchema>().filename).toBeNull()
     expect(createFile).toHaveBeenCalledOnce()
     expect(createMock).toHaveBeenCalledWith({
       fileId: null,
@@ -251,7 +253,7 @@ describe('POST /general/downloads', () => {
     })
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().code).toBe('downloadSourceInvalid')
+    expect(response.json<ErrorBody>().code).toBe('downloadSourceInvalid')
     expect(createFile).not.toHaveBeenCalled()
     expect(createMock).not.toHaveBeenCalled()
   })
@@ -285,7 +287,7 @@ describe('POST /general/downloads', () => {
     })
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().message).toBe(
+    expect(response.json<ErrorBody>().message).toBe(
       'body/url/value must NOT have more than 2048 characters',
     )
     expect(createFile).not.toHaveBeenCalled()
@@ -363,7 +365,7 @@ describe('POST /general/downloads', () => {
     })
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().message).toBe(
+    expect(response.json<ErrorBody>().message).toBe(
       "body must have required property 'image'",
     )
     expect(createFile).not.toHaveBeenCalled()
@@ -380,7 +382,7 @@ describe('POST /general/downloads', () => {
     })
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().message).toBe(
+    expect(response.json<ErrorBody>().message).toBe(
       "body must have required property 'name'",
     )
     expect(createFile).not.toHaveBeenCalled()
@@ -403,7 +405,9 @@ describe('POST /general/downloads', () => {
       })
 
       expect(response.statusCode).toBe(400)
-      expect(response.json().message).toBe(`body/name/value ${message}`)
+      expect(response.json<ErrorBody>().message).toBe(
+        `body/name/value ${message}`,
+      )
       expect(createFile).not.toHaveBeenCalled()
       expect(createMock).not.toHaveBeenCalled()
     },
@@ -444,7 +448,7 @@ describe('POST /general/downloads', () => {
     })
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().code).toBe('downloadNameTaken')
+    expect(response.json<ErrorBody>().code).toBe('downloadNameTaken')
     expect(createFile).not.toHaveBeenCalled()
     expect(createMock).not.toHaveBeenCalled()
   })
@@ -471,7 +475,7 @@ describe('POST /general/downloads', () => {
     })
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().code).toBe('fileAlreadyExists')
+    expect(response.json<ErrorBody>().code).toBe('fileAlreadyExists')
     expect(removeMock).toHaveBeenCalledExactlyOnceWith(11)
     expect(removeFile).toHaveBeenCalledExactlyOnceWith('/files/game.zip')
     expect(createMock).not.toHaveBeenCalled()
@@ -498,7 +502,7 @@ describe('POST /general/downloads', () => {
     })
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().code).toBe('downloadNameTaken')
+    expect(response.json<ErrorBody>().code).toBe('downloadNameTaken')
     expect(removeMock.mock.calls).toEqual([[11], [12]])
     expect(removeFile.mock.calls).toEqual([
       ['/files/game.zip'],

@@ -7,6 +7,7 @@ import PermissionsRepository from '../../../db/repository/Permissions'
 import setupFastify from '../../../../tests/setup/setupFastify'
 import PermissionGroupChangedError from '../../../services/permissionGroups/PermissionGroupChangedError'
 import editPermissionGroupRoute from './edit.route'
+import type { ErrorBody } from '~/tests/utils/errorBody'
 
 // Stands in for the jwtVerify of the authentication hook, which sets request.user
 const setupApp = async ({ isSuper = true } = {}) => {
@@ -158,7 +159,7 @@ describe('PUT /admin/permission-groups/:id', () => {
     const response = await inject({ name: 'Orga', routeNames: [] })
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().code).toBe('permissionGroupAlreadyExists')
+    expect(response.json<ErrorBody>().code).toBe('permissionGroupAlreadyExists')
   })
 
   it('should refuse a group that changed since the dialog was loaded', async () => {
@@ -177,7 +178,7 @@ describe('PUT /admin/permission-groups/:id', () => {
     const response = await inject({ name: 'Orga', routeNames: [] })
 
     expect(response.statusCode).toBe(409)
-    expect(response.json().code).toBe('permissionGroupChanged')
+    expect(response.json<ErrorBody>().code).toBe('permissionGroupChanged')
   })
 
   it('should refuse an edit without the loaded group', async () => {
@@ -205,7 +206,7 @@ describe('PUT /admin/permission-groups/:id', () => {
     const response = await inject({ name: 'Orga', routeNames: [] })
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().code).toBe('permissionGroupAlreadyExists')
+    expect(response.json<ErrorBody>().code).toBe('permissionGroupAlreadyExists')
     expect(updateMock).not.toHaveBeenCalled()
   })
 
@@ -252,7 +253,7 @@ describe('PUT /admin/permission-groups/:id', () => {
     const response = await inject({ name: 'Helpers', routeNames: [routeName] })
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().code).toBe('paramsInvalid')
+    expect(response.json<ErrorBody>().code).toBe('paramsInvalid')
     expect(updateMock).not.toHaveBeenCalled()
   })
 
@@ -307,7 +308,7 @@ describe('PUT /admin/permission-groups/:id', () => {
       )
 
       expect(response.statusCode).toBe(400)
-      expect(response.json().code).toBe('permissionGroupProtected')
+      expect(response.json<ErrorBody>().code).toBe('permissionGroupProtected')
       expect(updateMock).not.toHaveBeenCalled()
     },
   )
@@ -330,7 +331,7 @@ describe('PUT /admin/permission-groups/:id', () => {
     )
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().code).toBe('permissionGroupProtected')
+    expect(response.json<ErrorBody>().code).toBe('permissionGroupProtected')
     expect(updateMock).not.toHaveBeenCalled()
   })
 
@@ -408,7 +409,7 @@ describe('PUT /admin/permission-groups/:id', () => {
       ])
 
       expect(response.statusCode).toBe(403)
-      expect(response.json().code).toBe('permissionNotHeld')
+      expect(response.json<ErrorBody>().code).toBe('permissionNotHeld')
       expect(updateMock).not.toHaveBeenCalled()
     })
 

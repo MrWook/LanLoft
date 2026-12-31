@@ -25,6 +25,7 @@ import {
 import currentTournamentsRoute from './current.route'
 import detailsRoute from './details.route'
 import listTournamentsRoute from './list.route'
+import type { CurrentTournamentsPayloadSchema } from '@repo/shared/src/api/gaming/tournaments/currentTournaments.schema'
 
 const setupApp = async () => {
   const app = await setupFastify()
@@ -116,7 +117,8 @@ describe('GET /gaming/tournaments/current', () => {
     })
 
     expect(response.statusCode).toBe(200)
-    const { ownMatches, liveMatches } = response.json()
+    const { ownMatches, liveMatches } =
+      response.json<CurrentTournamentsPayloadSchema>()
     expect(ownMatches).toEqual([])
     expect(liveMatches).toHaveLength(2)
     expect(liveMatches[0]).toEqual({
@@ -162,7 +164,9 @@ describe('GET /gaming/tournaments/current', () => {
     })
 
     expect(response.statusCode).toBe(200)
-    expect(response.json().liveMatches).toEqual([
+    expect(
+      response.json<CurrentTournamentsPayloadSchema>().liveMatches,
+    ).toEqual([
       expect.objectContaining({
         stage: TournamentMatchStage.BRACKET,
         round: 1,
@@ -189,7 +193,8 @@ describe('GET /gaming/tournaments/current', () => {
     })
 
     expect(response.statusCode).toBe(200)
-    const { ownMatches, liveMatches } = response.json()
+    const { ownMatches, liveMatches } =
+      response.json<CurrentTournamentsPayloadSchema>()
     expect(ownMatches).toHaveLength(1)
     expect(ownMatches[0]).toMatchObject({ tournamentId: 1, matchId: 1 })
     expect(
@@ -259,7 +264,9 @@ describe('GET /gaming/tournaments/current', () => {
     })
 
     expect(response.statusCode).toBe(200)
-    expect(response.json().ownMatches).toEqual([])
+    expect(response.json<CurrentTournamentsPayloadSchema>().ownMatches).toEqual(
+      [],
+    )
   })
 
   it('should not be taken for the details of a tournament next to the other routes', async () => {

@@ -11,6 +11,7 @@ import {
 } from '../../../../tests/tournament/routeHarness'
 import { OTHER_ATTENDEE, boardPost } from '../../../../tests/board/fixtures'
 import editBoardPostRoute from './edit.route'
+import type { ErrorBody } from '~/tests/utils/errorBody'
 
 const body = {
   kind: 'lend',
@@ -83,7 +84,7 @@ describe('PUT /general/board/:id', () => {
     const response = await put()
 
     expect(response.statusCode).toBe(403)
-    expect(response.json().code).toBe(ErrorCodes.accessDenied)
+    expect(response.json<ErrorBody>().code).toBe(ErrorCodes.accessDenied)
     expect(updateMock).not.toHaveBeenCalled()
   })
 
@@ -221,7 +222,7 @@ describe('PUT /general/board/:id', () => {
     const response = await put({ ...body, resolved: true })
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().code).toBe(ErrorCodes.boardLoanActive)
+    expect(response.json<ErrorBody>().code).toBe(ErrorCodes.boardLoanActive)
     expect(updateMock).not.toHaveBeenCalled()
   })
 
@@ -259,7 +260,7 @@ describe('PUT /general/board/:id', () => {
     const response = await put({ ...body, kind: 'offer', resolved: false })
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().code).toBe(ErrorCodes.boardLoanActive)
+    expect(response.json<ErrorBody>().code).toBe(ErrorCodes.boardLoanActive)
     expect(updateMock).not.toHaveBeenCalled()
   })
 
@@ -292,7 +293,7 @@ describe('PUT /general/board/:id', () => {
     const response = await put({ ...body, resolved: true })
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().code).toBe(ErrorCodes.boardLoanActive)
+    expect(response.json<ErrorBody>().code).toBe(ErrorCodes.boardLoanActive)
     expect(findMock).toHaveBeenCalledTimes(2)
   })
 

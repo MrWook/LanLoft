@@ -11,6 +11,7 @@ import SeatingError from '../../../services/seating/SeatingError'
 import { ErrorCodes } from '../../../fastify/errors/customErrors'
 import setupFastify from '../../../../tests/setup/setupFastify'
 import editSeatingPlanRoute from './edit.route'
+import type { ErrorBody } from '~/tests/utils/errorBody'
 
 const body: EditSeatingPlanBodySchema = {
   version: 2,
@@ -79,7 +80,7 @@ describe('PUT /admin/seating/:id', () => {
     const response = await inject(body)
 
     expect(response.statusCode).toBe(404)
-    expect(response.json().code).toBe('notFound')
+    expect(response.json<ErrorBody>().code).toBe('notFound')
   })
 
   it.each([
@@ -95,7 +96,7 @@ describe('PUT /admin/seating/:id', () => {
       const response = await inject(body)
 
       expect(response.statusCode).toBe(400)
-      expect(response.json().code).toBe(code)
+      expect(response.json<ErrorBody>().code).toBe(code)
     },
   )
 
@@ -107,7 +108,7 @@ describe('PUT /admin/seating/:id', () => {
     const response = await inject(body)
 
     expect(response.statusCode).toBe(409)
-    expect(response.json().code).toBe(ErrorCodes.seatingPlanChanged)
+    expect(response.json<ErrorBody>().code).toBe(ErrorCodes.seatingPlanChanged)
   })
 
   it('should refuse a seat label of blanks', async () => {

@@ -8,6 +8,7 @@ import {
   routeConfigsOf,
 } from '../../../../tests/tournament/routeHarness'
 import withdrawDutyRoute from './withdraw.route'
+import type { ErrorBody } from '~/tests/utils/errorBody'
 
 const send = (url = '/general/duty/3/offer') =>
   injectAs(
@@ -64,7 +65,7 @@ describe('DELETE /general/duty/:id/offer', () => {
     const response = await send()
 
     expect(response.statusCode).toBe(409)
-    expect(response.json().code).toBe(ErrorCodes.dutyShiftNotHeld)
+    expect(response.json<ErrorBody>().code).toBe(ErrorCodes.dutyShiftNotHeld)
   })
 
   it('should answer 404 for an unknown shift', async () => {

@@ -11,6 +11,8 @@ import registerJwt from '../../../tests/setup/registerJwt'
 import registerRateLimit from '../../../tests/setup/registerRateLimit'
 import { setSessionEpoch } from '../../fastify/plugins/authenticate/sessionEpoch'
 import loginRoute from './login.route'
+import type { ErrorBody } from '~/tests/utils/errorBody'
+import type { LoginPayloadSchema } from '@repo/shared/src/api/authenticate/login.schema'
 
 const setupApp = async ({
   frontend = 'http://localhost:2999',
@@ -86,7 +88,7 @@ describe('POST /authenticate/login', () => {
     expect(findByUsernameMock).toHaveBeenCalledWith('user1')
     expect(findHeldRouteNamesMock).toHaveBeenCalledWith(2)
 
-    const payload = response.json()
+    const payload = response.json<LoginPayloadSchema>()
     expect(payload.username).toBe('user1')
     expect(payload.userId).toBe(5)
     expect(payload.mustChangePassword).toBe(false)
@@ -191,7 +193,7 @@ describe('POST /authenticate/login', () => {
     })
 
     expect(response.statusCode).toBe(200)
-    expect(response.json().mustChangePassword).toBe(true)
+    expect(response.json<LoginPayloadSchema>().mustChangePassword).toBe(true)
   })
 
   it('should only send the auth cookie via https when the frontend uses https', async () => {
@@ -230,7 +232,9 @@ describe('POST /authenticate/login', () => {
     })
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().message).toBe('Username or password wrong')
+    expect(response.json<ErrorBody>().message).toBe(
+      'Username or password wrong',
+    )
     expect(response.cookies).toHaveLength(0)
   })
 
@@ -247,7 +251,9 @@ describe('POST /authenticate/login', () => {
     })
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().message).toBe('Username or password wrong')
+    expect(response.json<ErrorBody>().message).toBe(
+      'Username or password wrong',
+    )
     expect(response.cookies).toHaveLength(0)
   })
 
@@ -270,7 +276,7 @@ describe('POST /authenticate/login', () => {
       })
 
       expect(response.statusCode).toBe(400)
-      expect(response.json().message).toBe(message)
+      expect(response.json<ErrorBody>().message).toBe(message)
       expect(response.cookies).toHaveLength(0)
     },
   )
@@ -315,7 +321,7 @@ describe('POST /authenticate/login', () => {
       const locked = await login(app, { password: 'secret' })
 
       expect(locked.statusCode).toBe(429)
-      expect(locked.json().code).toBe('tooManyRequests')
+      expect(locked.json<ErrorBody>().code).toBe('tooManyRequests')
       expect(locked.cookies).toHaveLength(0)
     })
 
@@ -438,7 +444,7 @@ describe('POST /authenticate/login', () => {
       const refused = await login(app, { password: 'secret' })
 
       expect(refused.statusCode).toBe(429)
-      expect(refused.json().code).toBe('tooManyRequests')
+      expect(refused.json<ErrorBody>().code).toBe('tooManyRequests')
       // another IP is counted on its own
       expect(
         (await login(app, { password: 'secret', ip: '10.0.0.2' })).statusCode,
@@ -452,7 +458,7 @@ describe('POST /authenticate/login', () => {
       const app = await setupApp()
       for (let attempt = 0; attempt < 15; attempt += 1) {
         const response = await login(app, { password: 'secret' })
-        expect(response.json().code).toBe('userDisabled')
+        expect(response.json<ErrorBody>().code).toBe('userDisabled')
       }
     })
 

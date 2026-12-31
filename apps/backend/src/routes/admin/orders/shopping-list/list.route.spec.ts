@@ -7,6 +7,7 @@ import {
   routeConfigsOf,
 } from '../../../../../tests/tournament/routeHarness'
 import listRoute from './list.route'
+import type { ShoppingListPayload } from '@repo/shared/src/api/admin/orders/shoppingList.schema'
 
 const setting = (name: string, value: string) => ({ name, value })
 
@@ -88,7 +89,7 @@ describe('GET /admin/orders/shopping-list', () => {
       [3],
       new Date('2026-11-20T00:00:00.000Z'),
     )
-    expect(response.json().items).toEqual([
+    expect(response.json<ShoppingListPayload>().items).toEqual([
       expect.objectContaining({ restockAlertedAt: null, toBuy: 296 }),
     ])
   })

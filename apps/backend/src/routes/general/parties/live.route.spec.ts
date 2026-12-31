@@ -9,6 +9,7 @@ import {
 import { emptyRecap } from '../../../../tests/db/repositories/PartiesTest'
 import buildRecap from '../../../services/parties/buildRecap'
 import liveRoute from './live.route'
+import type { PartyRecapLivePayload } from '@repo/shared/src/api/general/parties/partyRecapLive.schema'
 
 vi.mock('../../../services/parties/buildRecap', () => ({ default: vi.fn() }))
 
@@ -68,9 +69,15 @@ describe('GET /general/parties/live', () => {
     })
 
     expect(invalid.statusCode).toBe(200)
-    expect(invalid.json().recap).not.toHaveProperty('money')
-    expect(attendee.json().recap).not.toHaveProperty('money')
-    expect(admin.json().recap.money).toEqual(recap().money)
+    expect(invalid.json<PartyRecapLivePayload>().recap).not.toHaveProperty(
+      'money',
+    )
+    expect(attendee.json<PartyRecapLivePayload>().recap).not.toHaveProperty(
+      'money',
+    )
+    expect(admin.json<PartyRecapLivePayload>().recap.money).toEqual(
+      recap().money,
+    )
   })
   // The orders report refuses a user who must change the password, so the recap does too.
   it('leaves money out for an admin who must change the password', async () => {
@@ -92,6 +99,8 @@ describe('GET /general/parties/live', () => {
       cookies,
     })
 
-    expect(response.json().recap).not.toHaveProperty('money')
+    expect(response.json<PartyRecapLivePayload>().recap).not.toHaveProperty(
+      'money',
+    )
   })
 })

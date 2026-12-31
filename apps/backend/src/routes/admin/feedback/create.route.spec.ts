@@ -7,6 +7,8 @@ import createTestConfig from '../../../../tests/setup/createTestConfig'
 import registerJwt from '../../../../tests/setup/registerJwt'
 import registerRateLimit from '../../../../tests/setup/registerRateLimit'
 import createFeedbackRoute from './create.route'
+import type { ErrorBody } from '~/tests/utils/errorBody'
+import type { CreateFeedbackPayloadSchema } from '@repo/shared/src/api/admin/feedback/createFeedback.schema'
 
 const setupApp = async () => {
   const app = await setupFastify()
@@ -63,7 +65,7 @@ describe('POST /admin/feedback/create', () => {
     })
 
     expect(response.statusCode).toBe(200)
-    const payload = response.json()
+    const payload = response.json<CreateFeedbackPayloadSchema>()
     expect(payload.id).toBe(1)
     expect(payload.createdAt).toBe(mockDate.toISOString())
     expect(createMock).toHaveBeenCalled()
@@ -168,7 +170,7 @@ describe('POST /admin/feedback/create', () => {
     const refused = await send('10.0.0.1')
 
     expect(refused.statusCode).toBe(429)
-    expect(refused.json().code).toBe('tooManyRequests')
+    expect(refused.json<ErrorBody>().code).toBe('tooManyRequests')
     expect(createMock).toHaveBeenCalledTimes(30)
     expect((await send('10.0.0.2')).statusCode).toBe(200)
   })

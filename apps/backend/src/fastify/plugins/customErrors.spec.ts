@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import setupFastify from '../../../tests/setup/setupFastify'
 import { ErrorCodes } from '../errors/customErrors'
+import type { ErrorBody } from '~/tests/utils/errorBody'
 
 describe('customErrors plugin', () => {
   it('should decorate a factory for every error code', async () => {
@@ -74,7 +75,7 @@ describe('customErrors plugin', () => {
 
     const response = await app.inject({ method: 'GET', url: '/throws' })
 
-    expect(response.json().code).toBe(ErrorCodes.userNotFound)
+    expect(response.json<ErrorBody>().code).toBe(ErrorCodes.userNotFound)
   })
 
   it('should hide the message of unexpected errors', async () => {
@@ -102,7 +103,7 @@ describe('customErrors plugin', () => {
     const response = await app.inject({ method: 'POST', url: '/throws' })
 
     expect(response.statusCode).toBe(500)
-    expect(response.json().code).toBe(ErrorCodes.restoreIncomplete)
+    expect(response.json<ErrorBody>().code).toBe(ErrorCodes.restoreIncomplete)
   })
 
   it('should keep the message of validation errors', async () => {
@@ -125,7 +126,7 @@ describe('customErrors plugin', () => {
     const response = await app.inject({ method: 'GET', url: '/validated' })
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().message).toContain('id')
+    expect(response.json<ErrorBody>().message).toContain('id')
   })
 
   it('should answer unknown routes with the not found error', async () => {

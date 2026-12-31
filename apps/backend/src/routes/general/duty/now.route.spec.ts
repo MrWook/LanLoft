@@ -7,6 +7,7 @@ import {
 } from '../../../../tests/tournament/routeHarness'
 import { dutyShiftRow } from '../../../../tests/duty/fixtures'
 import nowDutyRoute from './now.route'
+import type { NowDutyPayloadSchema } from '@repo/shared/src/api/general/duty/nowDuty.schema'
 
 describe('GET /general/duty/now', () => {
   beforeEach(() => {
@@ -102,7 +103,9 @@ describe('GET /general/duty/now', () => {
       null,
     )
 
-    expect(response.json().running[0].displayName).toBeNull()
+    expect(
+      response.json<NowDutyPayloadSchema>().running[0].displayName,
+    ).toBeNull()
   })
 
   it('adds the count of open tickets and nothing else about them', async () => {

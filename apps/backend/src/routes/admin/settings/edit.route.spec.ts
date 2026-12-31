@@ -9,6 +9,7 @@ import setupFastify from '../../../../tests/setup/setupFastify'
 import { routeConfigsOf } from '../../../../tests/tournament/routeHarness'
 import type GamedigGameServerPoll from '../../../helper/GamedigGameServerPoll'
 import editSettingsRoute from './edit.route'
+import type { ErrorBody } from '~/tests/utils/errorBody'
 
 // The writes run on the transaction the route opens, so the repositories mocked below are built on this one
 const tx = {} as MySql2Database
@@ -233,7 +234,9 @@ describe('PUT /admin/settings/edit', () => {
       })
 
       expect(response.statusCode).toBe(400)
-      expect(response.json().code).toBe(ErrorCodes.settingsTimeZoneInvalid)
+      expect(response.json<ErrorBody>().code).toBe(
+        ErrorCodes.settingsTimeZoneInvalid,
+      )
       expect(updateSettingMock).not.toHaveBeenCalled()
       expect(findMenuMock).not.toHaveBeenCalled()
     },
@@ -263,7 +266,9 @@ describe('PUT /admin/settings/edit', () => {
       })
 
       expect(response.statusCode).toBe(400)
-      expect(response.json().code).toBe(ErrorCodes.settingsQuietHoursInvalid)
+      expect(response.json<ErrorBody>().code).toBe(
+        ErrorCodes.settingsQuietHoursInvalid,
+      )
       expect(updateSettingMock).not.toHaveBeenCalled()
       expect(findMenuMock).not.toHaveBeenCalled()
     },
@@ -313,7 +318,9 @@ describe('PUT /admin/settings/edit', () => {
       const response = await edit({ name: 'LanLoft', ...settings }, [1])
 
       expect(response.statusCode).toBe(400)
-      expect(response.json().code).toBe(ErrorCodes.settingsPartyDatesInvalid)
+      expect(response.json<ErrorBody>().code).toBe(
+        ErrorCodes.settingsPartyDatesInvalid,
+      )
       expect(updateSettingMock).not.toHaveBeenCalled()
       expect(transaction).not.toHaveBeenCalled()
     },

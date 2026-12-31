@@ -16,6 +16,7 @@ import setupFastify from '../../../../tests/setup/setupFastify'
 import registerMultipart from '../../../../tests/setup/registerMultipart'
 import { routeConfigsOf } from '../../../../tests/tournament/routeHarness'
 import setLogoRoute from './setLogo.route'
+import type { ErrorBody } from '~/tests/utils/errorBody'
 
 const oldLogo = { id: 7, filePath: '/files/old.png' }
 // What createFile resolves for the stored logo
@@ -141,7 +142,7 @@ describe('PUT /admin/sponsors/:id/logo', () => {
     const response = await putLogo(form)
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().code).toBe(ErrorCodes.sponsorLogoType)
+    expect(response.json<ErrorBody>().code).toBe(ErrorCodes.sponsorLogoType)
     expect(createFile).not.toHaveBeenCalled()
     expect(findLogoMock).not.toHaveBeenCalled()
   })

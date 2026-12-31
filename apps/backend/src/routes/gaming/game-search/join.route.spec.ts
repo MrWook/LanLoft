@@ -8,6 +8,7 @@ import {
   routeConfigsOf,
 } from '../../../../tests/tournament/routeHarness'
 import joinRoute from './join.route'
+import type { ErrorBody } from '~/tests/utils/errorBody'
 
 const join = async (url = '/tournaments/3/players/me') =>
   await injectAs(joinRoute, { method: 'PUT', url })
@@ -47,7 +48,7 @@ describe('PUT /gaming/game-search/:id/players/me', () => {
       const response = await join()
 
       expect(response.statusCode).toBe(400)
-      expect(response.json().code).toBe(code)
+      expect(response.json<ErrorBody>().code).toBe(code)
     },
   )
 

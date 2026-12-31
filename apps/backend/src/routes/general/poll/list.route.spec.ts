@@ -9,6 +9,7 @@ import setupFastify from '../../../../tests/setup/setupFastify'
 import createTestConfig from '../../../../tests/setup/createTestConfig'
 import registerJwt from '../../../../tests/setup/registerJwt'
 import listPollRoute from './list.route'
+import type { ListPollsPayloadSchema } from '@repo/shared/src/api/general/poll/listPolls.schema'
 
 const setupApp = async () => {
   const app = await setupFastify()
@@ -122,7 +123,7 @@ describe('GET /general/poll', () => {
 
     expect(response.statusCode).toBe(200)
     expect(findAllMock).toHaveBeenCalledWith(5)
-    expect(response.json().polls[0]).toMatchObject({
+    expect(response.json<ListPollsPayloadSchema>().polls[0]).toMatchObject({
       items: [
         { id: 7, votes: 2 },
         { id: 8, votes: 1 },

@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import MarkupContentRepository from '../../db/repository/MarkupContent'
 import setupFastify from '../../../tests/setup/setupFastify'
 import detailMarkupRoute from './detail.route'
+import type { DetailMarkupPayloadSchema } from '@repo/shared/src/api/markup/detailMarkup.schema'
 
 describe('GET /markup/detail', () => {
   it('should return markup content successfully', async () => {
@@ -25,7 +26,7 @@ describe('GET /markup/detail', () => {
     })
 
     expect(response.statusCode).toBe(200)
-    const payload = response.json()
+    const payload = response.json<DetailMarkupPayloadSchema>()
     console.log(payload)
     expect(payload).toEqual({ id: 1, content: 'Hello World', version: 3 })
     expect(findMock).toHaveBeenCalledWith('home', 'en')

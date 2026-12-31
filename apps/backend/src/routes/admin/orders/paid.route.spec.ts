@@ -8,6 +8,7 @@ import {
   routeConfigsOf,
 } from '../../../../tests/tournament/routeHarness'
 import paidRoute from './paid.route'
+import type { ErrorBody } from '~/tests/utils/errorBody'
 
 const set = async (
   payload: object = { isPaid: true },
@@ -55,7 +56,7 @@ describe('PUT /admin/orders/:id/paid', () => {
     const response = await set({ isPaid: false })
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().code).toBe('orderPaidByBalance')
+    expect(response.json<ErrorBody>().code).toBe('orderPaidByBalance')
   })
 
   it.each([

@@ -5,6 +5,7 @@ import { GAME_NAME_MAX_LENGTH } from '@repo/shared/src/api/admin/games/listGames
 import GamesRepository from '../../../db/repository/Games'
 import setupFastify from '../../../../tests/setup/setupFastify'
 import mergeGamesRoute from './merge.route'
+import type { ErrorBody } from '~/tests/utils/errorBody'
 
 const mergeGames = async (targetName: string, sourceName: string) => {
   const app = await setupFastify()
@@ -77,7 +78,7 @@ describe('POST /admin/games/merge', () => {
     const response = await mergeGames('Target', 'Source')
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().message).toBe(message)
+    expect(response.json<ErrorBody>().message).toBe(message)
   })
 
   it('should answer a failing database write with a server error', async () => {
@@ -88,7 +89,9 @@ describe('POST /admin/games/merge', () => {
     const response = await mergeGames('Counter-Strike 2', 'CS2')
 
     expect(response.statusCode).toBe(500)
-    expect(response.json().message).toBe('The server encountered an error')
+    expect(response.json<ErrorBody>().message).toBe(
+      'The server encountered an error',
+    )
   })
 
   it('should reject a request without source', async () => {

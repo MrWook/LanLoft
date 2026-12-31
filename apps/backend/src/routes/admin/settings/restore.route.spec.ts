@@ -24,6 +24,7 @@ import {
   releaseRestoreLock,
 } from '../../../services/backup/restoreLock'
 import restoreRoute from './restore.route'
+import type { ErrorBody } from '~/tests/utils/errorBody'
 
 vi.mock('../../../services/backup/restoreBackup')
 vi.mock('../../../services/backup/restartServer')
@@ -172,7 +173,7 @@ describe('POST /admin/settings/restore', () => {
     const response = await restore()
 
     expect(response.statusCode).toBe(500)
-    expect(response.json().code).toBe('restoreIncomplete')
+    expect(response.json<ErrorBody>().code).toBe('restoreIncomplete')
     expect(isRestoreRunning()).toBe(true)
     expect(publish).toHaveBeenCalledWith([LiveUpdateTopic.SERVER_RESTART])
     expect(scheduleRestart).toHaveBeenCalledOnce()
@@ -186,7 +187,7 @@ describe('POST /admin/settings/restore', () => {
       const response = await restore()
 
       expect(response.statusCode).toBe(400)
-      expect(response.json().code).toBe(code)
+      expect(response.json<ErrorBody>().code).toBe(code)
       expect(publish).not.toHaveBeenCalled()
       expect(scheduleRestart).not.toHaveBeenCalled()
       expect(isRestoreRunning()).toBe(false)
@@ -220,7 +221,7 @@ describe('POST /admin/settings/restore', () => {
     finish(manifest)
 
     expect(second.statusCode).toBe(409)
-    expect(second.json().code).toBe('restoreRunning')
+    expect(second.json<ErrorBody>().code).toBe('restoreRunning')
     expect((await first).statusCode).toBe(200)
     expect(restoreBackup).toHaveBeenCalledOnce()
   })
@@ -232,7 +233,7 @@ describe('POST /admin/settings/restore', () => {
     const response = await restore(data)
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().code).toBe('backupInvalid')
+    expect(response.json<ErrorBody>().code).toBe('backupInvalid')
     expect(restoreBackup).not.toHaveBeenCalled()
   })
 })

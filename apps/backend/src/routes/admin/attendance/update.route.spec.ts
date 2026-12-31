@@ -6,6 +6,7 @@ import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.sc
 import UsersRepository from '../../../db/repository/Users'
 import setupFastify from '../../../../tests/setup/setupFastify'
 import updateAttendanceRoute from './update.route'
+import type { ErrorBody } from '~/tests/utils/errorBody'
 
 const checkedInAt = new Date('2026-11-21T10:00:00.000Z')
 
@@ -95,7 +96,7 @@ describe('PUT /admin/attendance/:id', () => {
 
     // The code answers 400 wherever the codebase throws it.
     expect(response.statusCode).toBe(400)
-    expect(response.json().code).toBe('userNotFound')
+    expect(response.json<ErrorBody>().code).toBe('userNotFound')
   })
 
   it.each([

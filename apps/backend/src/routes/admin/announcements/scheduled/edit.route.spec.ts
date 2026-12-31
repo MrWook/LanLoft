@@ -7,6 +7,7 @@ import {
   routeConfigsOf,
 } from '../../../../../tests/tournament/routeHarness'
 import editScheduledRoute from './edit.route'
+import type { ErrorBody } from '~/tests/utils/errorBody'
 
 const SEND_AT = '2019-11-22T18:00:00.000Z'
 
@@ -91,7 +92,9 @@ describe('PUT /admin/announcements/scheduled/:id', () => {
     })
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().code).toBe('announcementRecipientNotFound')
+    expect(response.json<ErrorBody>().code).toBe(
+      'announcementRecipientNotFound',
+    )
     expect(update).not.toHaveBeenCalled()
   })
 
@@ -101,7 +104,7 @@ describe('PUT /admin/announcements/scheduled/:id', () => {
     const response = await put('4', { message: 'x', sendAt: SEND_AT })
 
     expect(response.statusCode).toBe(404)
-    expect(response.json().code).toBe('notFound')
+    expect(response.json<ErrorBody>().code).toBe('notFound')
   })
 
   it.each([

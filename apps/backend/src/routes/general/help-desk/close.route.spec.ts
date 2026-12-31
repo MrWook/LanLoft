@@ -15,6 +15,7 @@ import {
 } from '../../../../tests/tournament/routeHarness'
 import { ticketRow } from '../../../../tests/helpDesk/fixtures'
 import closeRoute from './close.route'
+import type { ErrorBody } from '~/tests/utils/errorBody'
 
 const ORGA = { ...ATTENDEE, userId: 6, username: 'orga' }
 
@@ -140,7 +141,7 @@ describe('POST /general/help-desk/:id/close', () => {
     const response = await send(ORGA)
 
     expect(response.statusCode).toBe(403)
-    expect(response.json().code).toBe(ErrorCodes.accessDenied)
+    expect(response.json<ErrorBody>().code).toBe(ErrorCodes.accessDenied)
     expect(closeMock).not.toHaveBeenCalled()
     expect(notifyMock).not.toHaveBeenCalled()
   })
@@ -151,7 +152,9 @@ describe('POST /general/help-desk/:id/close', () => {
     const response = await send()
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().code).toBe(ErrorCodes.helpDeskTicketClosed)
+    expect(response.json<ErrorBody>().code).toBe(
+      ErrorCodes.helpDeskTicketClosed,
+    )
     expect(closeMock).not.toHaveBeenCalled()
     expect(notifyMock).not.toHaveBeenCalled()
   })
@@ -162,7 +165,9 @@ describe('POST /general/help-desk/:id/close', () => {
     const response = await send()
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().code).toBe(ErrorCodes.helpDeskTicketClosed)
+    expect(response.json<ErrorBody>().code).toBe(
+      ErrorCodes.helpDeskTicketClosed,
+    )
     expect(notifyMock).not.toHaveBeenCalled()
   })
 

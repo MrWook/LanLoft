@@ -8,6 +8,7 @@ import setupFastify from '../../../tests/setup/setupFastify'
 import createTestConfig from '../../../tests/setup/createTestConfig'
 import registerJwt from '../../../tests/setup/registerJwt'
 import meRoute from './me.route'
+import type { MePayloadSchema } from '@repo/shared/src/api/authenticate/me.schema'
 
 const setupApp = async () => {
   const app = await setupFastify()
@@ -75,7 +76,7 @@ describe('POST /authenticate/me', () => {
     })
 
     expect(response.statusCode).toBe(200)
-    const payload = response.json()
+    const payload = response.json<MePayloadSchema>()
     expect(payload).toMatchObject({
       status: 'loggedIn',
       username: 'user1',
@@ -110,7 +111,7 @@ describe('POST /authenticate/me', () => {
       },
     })
 
-    expect(response.json().username).toBe('renamed')
+    expect(response.json<MePayloadSchema>().username).toBe('renamed')
   })
 
   it('should report a token from before the last password change as invalid', async () => {
@@ -181,7 +182,9 @@ describe('POST /authenticate/me', () => {
     })
 
     expect(response.statusCode).toBe(200)
-    expect(response.json().exp).toBe(new Date(exp * 1000).toISOString())
+    expect(response.json<MePayloadSchema>().exp).toBe(
+      new Date(exp * 1000).toISOString(),
+    )
   })
 
   it.each([UserStatus.BLOCKED, UserStatus.DELETED])(

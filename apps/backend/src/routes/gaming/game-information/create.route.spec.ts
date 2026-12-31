@@ -6,6 +6,7 @@ import {
 } from '@repo/shared/src/api/gaming/gameInformation/createGameInformation.schema'
 import setupFastify from '../../../../tests/setup/setupFastify'
 import createGameInformationRoute from './create.route'
+import type { ErrorBody } from '~/tests/utils/errorBody'
 
 describe('POST /gaming/game-information', () => {
   it('should create a game entry with a slug and a default heading as content', async () => {
@@ -73,7 +74,7 @@ describe('POST /gaming/game-information', () => {
     })
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().code).toBe('gameInformationAlreadyExists')
+    expect(response.json<ErrorBody>().code).toBe('gameInformationAlreadyExists')
   })
 
   it('should reject a body without a name', async () => {
@@ -138,7 +139,7 @@ describe('POST /gaming/game-information', () => {
     })
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().code).toBe('gameInformationNameInvalid')
+    expect(response.json<ErrorBody>().code).toBe('gameInformationNameInvalid')
     expect(createMock).not.toHaveBeenCalled()
   })
 })

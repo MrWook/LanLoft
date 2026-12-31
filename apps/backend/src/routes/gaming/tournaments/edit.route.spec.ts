@@ -17,6 +17,7 @@ import type {
 import setupFastify from '../../../../tests/setup/setupFastify'
 import { storedTournament } from '../../../../tests/tournament/stored'
 import editRoute from './edit.route'
+import type { ErrorBody } from '~/tests/utils/errorBody'
 
 const body = {
   name: ' LAN Cup 2 ',
@@ -158,7 +159,7 @@ describe('PUT /gaming/tournaments/:id', () => {
     const response = await inject({ ...body, maxTeams: 2 })
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().code).toBe('tournamentLimitBelowSignUps')
+    expect(response.json<ErrorBody>().code).toBe('tournamentLimitBelowSignUps')
   })
 
   it('should not hide an error that is not a tournament error', async () => {
@@ -187,7 +188,7 @@ describe('PUT /gaming/tournaments/:id', () => {
       const response = await inject({ ...body, loaded })
 
       expect(response.statusCode).toBe(409)
-      expect(response.json().code).toBe('tournamentChanged')
+      expect(response.json<ErrorBody>().code).toBe('tournamentChanged')
       expect(changes).toEqual([])
     },
   )
@@ -266,7 +267,7 @@ describe('PUT /gaming/tournaments/:id', () => {
         const response = await inject({ ...body, settings: {} })
 
         expect(response.statusCode).toBe(400)
-        expect(response.json().code).toBe('tournamentSettingsLocked')
+        expect(response.json<ErrorBody>().code).toBe('tournamentSettingsLocked')
         expect(changes).toEqual([])
       },
     )
@@ -284,7 +285,7 @@ describe('PUT /gaming/tournaments/:id', () => {
       const response = await inject({ ...body, ...change })
 
       expect(response.statusCode).toBe(400)
-      expect(response.json().code).toBe('tournamentSettingsLocked')
+      expect(response.json<ErrorBody>().code).toBe('tournamentSettingsLocked')
       expect(changes).toEqual([])
     })
 
@@ -383,7 +384,7 @@ describe('PUT /gaming/tournaments/:id', () => {
     const response = await inject({ ...body, ...change })
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().code).toBe('tournamentSettingsInvalid')
+    expect(response.json<ErrorBody>().code).toBe('tournamentSettingsInvalid')
     expect(updateMock).not.toHaveBeenCalled()
   })
 
@@ -394,7 +395,7 @@ describe('PUT /gaming/tournaments/:id', () => {
     const response = await inject(body)
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().code).toBe('gameDoesNotExists')
+    expect(response.json<ErrorBody>().code).toBe('gameDoesNotExists')
     expect(updateMock).not.toHaveBeenCalled()
   })
 

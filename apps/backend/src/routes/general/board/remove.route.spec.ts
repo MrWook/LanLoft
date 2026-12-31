@@ -11,6 +11,7 @@ import {
 } from '../../../../tests/tournament/routeHarness'
 import { OTHER_ATTENDEE, boardPost } from '../../../../tests/board/fixtures'
 import removeBoardPostRoute from './remove.route'
+import type { ErrorBody } from '~/tests/utils/errorBody'
 
 const del = (
   user: typeof ATTENDEE | null = ATTENDEE,
@@ -100,7 +101,7 @@ describe('DELETE /general/board/:id', () => {
     const response = await del(OTHER_ATTENDEE)
 
     expect(response.statusCode).toBe(403)
-    expect(response.json().code).toBe(ErrorCodes.accessDenied)
+    expect(response.json<ErrorBody>().code).toBe(ErrorCodes.accessDenied)
     expect(removeMock).not.toHaveBeenCalled()
   })
 
@@ -135,7 +136,7 @@ describe('DELETE /general/board/:id', () => {
     const response = await del()
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().code).toBe(ErrorCodes.boardLoanActive)
+    expect(response.json<ErrorBody>().code).toBe(ErrorCodes.boardLoanActive)
     expect(removeMock).not.toHaveBeenCalled()
   })
 
@@ -150,7 +151,7 @@ describe('DELETE /general/board/:id', () => {
     const response = await del()
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().code).toBe(ErrorCodes.boardLoanActive)
+    expect(response.json<ErrorBody>().code).toBe(ErrorCodes.boardLoanActive)
   })
 
   it('should answer 404 for a post removed after the read', async () => {

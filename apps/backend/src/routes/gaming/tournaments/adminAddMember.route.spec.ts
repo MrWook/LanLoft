@@ -11,6 +11,7 @@ import {
   storedUser,
 } from '../../../../tests/tournament/routeHarness'
 import adminAddMemberRoute from './adminAddMember.route'
+import type { ErrorBody } from '~/tests/utils/errorBody'
 
 const ADMIN_OPEN = [
   TournamentStatus.DRAFT,
@@ -89,7 +90,7 @@ describe('POST /gaming/tournaments/:id/admin/teams/:teamId/members', () => {
     const response = await addMember({ username: 'nobody' })
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().code).toBe('userNotFound')
+    expect(response.json<ErrorBody>().code).toBe('userNotFound')
     expect(addMemberMock).not.toHaveBeenCalled()
   })
 
@@ -109,7 +110,7 @@ describe('POST /gaming/tournaments/:id/admin/teams/:teamId/members', () => {
       const response = await addMember({ guestName: 'Bob' })
 
       expect(response.statusCode).toBe(statusCode)
-      expect(response.json().code).toBe(code)
+      expect(response.json<ErrorBody>().code).toBe(code)
     },
   )
 

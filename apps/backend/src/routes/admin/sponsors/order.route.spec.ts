@@ -5,6 +5,7 @@ import { ErrorCodes } from '../../../fastify/errors/customErrors'
 import setupFastify from '../../../../tests/setup/setupFastify'
 import { routeConfigsOf } from '../../../../tests/tournament/routeHarness'
 import orderRoute from './order.route'
+import type { ErrorBody } from '~/tests/utils/errorBody'
 
 const put = async (payload: object) => {
   const app = await setupFastify()
@@ -49,7 +50,9 @@ describe('PUT /admin/sponsors/order', () => {
     const response = await put({ ids: [3, 1] })
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().code).toBe(ErrorCodes.sponsorOrderMismatch)
+    expect(response.json<ErrorBody>().code).toBe(
+      ErrorCodes.sponsorOrderMismatch,
+    )
   })
 
   it('should refuse ids that are no numbers', async () => {

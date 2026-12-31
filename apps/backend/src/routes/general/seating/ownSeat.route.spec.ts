@@ -10,6 +10,7 @@ import SeatingError from '../../../services/seating/SeatingError'
 import { ErrorCodes } from '../../../fastify/errors/customErrors'
 import setupFastify from '../../../../tests/setup/setupFastify'
 import ownSeatRoute from './ownSeat.route'
+import type { ErrorBody } from '~/tests/utils/errorBody'
 
 const ATTENDEE: NonNullable<FastifyRequest['user']> = {
   userId: 5,
@@ -91,7 +92,7 @@ describe('PUT /general/seating/own-seat', () => {
       const response = await putOwnSeat({ seatId: 5 })
 
       expect(response.statusCode).toBe(400)
-      expect(response.json().code).toBe(code)
+      expect(response.json<ErrorBody>().code).toBe(code)
     },
   )
 

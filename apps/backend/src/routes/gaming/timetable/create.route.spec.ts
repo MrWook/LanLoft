@@ -3,6 +3,7 @@ import TimetableRepository from '../../../db/repository/Timetable'
 import { TIMETABLE_TITLE_MAX_LENGTH } from '@repo/shared/src/api/gaming/timetable/createTimetable.schema'
 import setupFastify from '../../../../tests/setup/setupFastify'
 import createTimetableRoute from './create.route'
+import type { ErrorBody } from '~/tests/utils/errorBody'
 
 describe('POST /gaming/timetable', () => {
   it('should create a timetable entry with start and end converted to dates', async () => {
@@ -74,7 +75,7 @@ describe('POST /gaming/timetable', () => {
     })
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().code).toBe('timetableEntryInvalid')
+    expect(response.json<ErrorBody>().code).toBe('timetableEntryInvalid')
     expect(createMock).not.toHaveBeenCalled()
   })
 

@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import GameInformationRepository from '../../../db/repository/GameInformation'
 import setupFastify from '../../../../tests/setup/setupFastify'
 import updateContentRoute from './update-content.route'
+import type { ErrorBody } from '~/tests/utils/errorBody'
 
 describe('PUT /gaming/game-information/:id/content', () => {
   it('should update the content and return the id from the params', async () => {
@@ -101,7 +102,7 @@ describe('PUT /gaming/game-information/:id/content', () => {
     })
 
     expect(response.statusCode).toBe(409)
-    expect(response.json().code).toBe('gameInformationChanged')
+    expect(response.json<ErrorBody>().code).toBe('gameInformationChanged')
   })
 
   it('should reject a body without the version', async () => {

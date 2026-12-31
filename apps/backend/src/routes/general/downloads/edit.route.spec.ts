@@ -15,6 +15,7 @@ import setupFastify from '../../../../tests/setup/setupFastify'
 import registerMultipart from '../../../../tests/setup/registerMultipart'
 import { routeConfigsOf } from '../../../../tests/tournament/routeHarness'
 import editDownloadsRoute from './edit.route'
+import type { ErrorBody } from '~/tests/utils/errorBody'
 
 const CHECKSUM = 'a'.repeat(64)
 
@@ -272,7 +273,7 @@ describe('PUT /general/downloads/:id', () => {
     const response = await put(editForm(options))
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().code).toBe('downloadSourceInvalid')
+    expect(response.json<ErrorBody>().code).toBe('downloadSourceInvalid')
     expect(createFile).not.toHaveBeenCalled()
     expect(editMock).not.toHaveBeenCalled()
   })
@@ -286,7 +287,7 @@ describe('PUT /general/downloads/:id', () => {
     const response = await put(editForm())
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().code).toBe('downloadSourceInvalid')
+    expect(response.json<ErrorBody>().code).toBe('downloadSourceInvalid')
     expect(editMock).not.toHaveBeenCalled()
   })
 
@@ -300,7 +301,7 @@ describe('PUT /general/downloads/:id', () => {
     const response = await put()
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().code).toBe('downloadNameTaken')
+    expect(response.json<ErrorBody>().code).toBe('downloadNameTaken')
     expect(editMock).not.toHaveBeenCalled()
   })
 
@@ -361,7 +362,7 @@ describe('PUT /general/downloads/:id', () => {
     const response = await put(editForm({ withImage: true }))
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().code).toBe('downloadNameTaken')
+    expect(response.json<ErrorBody>().code).toBe('downloadNameTaken')
     expect(removeRowMock).toHaveBeenCalledExactlyOnceWith(22)
   })
 })

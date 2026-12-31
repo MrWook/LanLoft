@@ -9,6 +9,7 @@ import {
   routeConfigsOf,
 } from '../../../../tests/tournament/routeHarness'
 import adminSeedsRoute from './adminSeeds.route'
+import type { ErrorBody } from '~/tests/utils/errorBody'
 
 const setSeeds = async (payload: object, url = '/tournaments/3/admin/seeds') =>
   await injectAs(adminSeedsRoute, { method: 'PUT', url, payload })
@@ -60,7 +61,7 @@ describe('PUT /gaming/tournaments/:id/admin/seeds', () => {
       const response = await setSeeds({ teamIds: [7] })
 
       expect(response.statusCode).toBe(statusCode)
-      expect(response.json().code).toBe(code)
+      expect(response.json<ErrorBody>().code).toBe(code)
     },
   )
 

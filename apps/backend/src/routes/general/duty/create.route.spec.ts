@@ -9,6 +9,7 @@ import {
   storedUser,
 } from '../../../../tests/tournament/routeHarness'
 import createDutyRoute from './create.route'
+import type { ErrorBody } from '~/tests/utils/errorBody'
 
 // The driver's error when the user was deleted between the route's check and the write
 const missingUserError = () =>
@@ -91,7 +92,7 @@ describe('POST /general/duty', () => {
     const response = await post(validBody)
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().code).toBe(ErrorCodes.userNotFound)
+    expect(response.json<ErrorBody>().code).toBe(ErrorCodes.userNotFound)
     expect(createMock).not.toHaveBeenCalled()
   })
 
@@ -103,7 +104,7 @@ describe('POST /general/duty', () => {
     const response = await post(validBody)
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().code).toBe(ErrorCodes.userNotFound)
+    expect(response.json<ErrorBody>().code).toBe(ErrorCodes.userNotFound)
   })
 
   it.each([
@@ -115,7 +116,7 @@ describe('POST /general/duty', () => {
     const response = await post({ ...validBody, end })
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().code).toBe(ErrorCodes.dutyShiftInvalid)
+    expect(response.json<ErrorBody>().code).toBe(ErrorCodes.dutyShiftInvalid)
     expect(createMock).not.toHaveBeenCalled()
   })
 

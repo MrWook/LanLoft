@@ -14,6 +14,7 @@ import {
 } from '../../../../tests/tournament/routeHarness'
 import { OTHER_ATTENDEE, foodRun } from '../../../../tests/foodRuns/fixtures'
 import editRoute from './edit.route'
+import type { ErrorBody } from '~/tests/utils/errorBody'
 
 const body = {
   title: 'Pizza',
@@ -127,7 +128,7 @@ describe('PUT /general/food-runs/:id', () => {
     const response = await put(OTHER_ATTENDEE)
 
     expect(response.statusCode).toBe(403)
-    expect(response.json().code).toBe('accessDenied')
+    expect(response.json<ErrorBody>().code).toBe('accessDenied')
     expect(editMock).not.toHaveBeenCalled()
   })
 
@@ -184,7 +185,7 @@ describe('PUT /general/food-runs/:id', () => {
     const response = await put()
 
     expect(response.statusCode).toBe(409)
-    expect(response.json().code).toBe('foodRunNotOpen')
+    expect(response.json<ErrorBody>().code).toBe('foodRunNotOpen')
   })
 
   it('should answer with the code of a menu item someone ordered', async () => {
@@ -196,7 +197,7 @@ describe('PUT /general/food-runs/:id', () => {
     const response = await put()
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().code).toBe('foodRunMenuItemInUse')
+    expect(response.json<ErrorBody>().code).toBe('foodRunMenuItemInUse')
   })
 
   it('should answer 409 when the menu would hold more than 50 dishes', async () => {
@@ -208,7 +209,7 @@ describe('PUT /general/food-runs/:id', () => {
     const response = await put()
 
     expect(response.statusCode).toBe(409)
-    expect(response.json().code).toBe('foodRunMenuFull')
+    expect(response.json<ErrorBody>().code).toBe('foodRunMenuFull')
   })
 
   it('should answer 401 without a user', async () => {

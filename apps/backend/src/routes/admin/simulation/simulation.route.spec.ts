@@ -4,6 +4,7 @@ import type { SimulationStatus } from '../../../services/simulation/PartySimulat
 import statusRoute from './status.route'
 import startRoute from './start.route'
 import stopRoute from './stop.route'
+import type { ErrorBody } from '~/tests/utils/errorBody'
 
 const idle: SimulationStatus = {
   running: false,
@@ -67,7 +68,7 @@ describe('admin simulation routes', () => {
     })
 
     expect(response.statusCode).toBe(403)
-    expect(response.json().code).toBe('simulationUnavailable')
+    expect(response.json<ErrorBody>().code).toBe('simulationUnavailable')
     expect(partySimulation.start).not.toHaveBeenCalled()
   })
 
@@ -85,7 +86,7 @@ describe('admin simulation routes', () => {
     })
 
     expect(response.statusCode).toBe(409)
-    expect(response.json().code).toBe('simulationRunning')
+    expect(response.json<ErrorBody>().code).toBe('simulationRunning')
   })
 
   it('starts and answers the status', async () => {

@@ -9,6 +9,7 @@ import {
   routeConfigsOf,
 } from '../../../../tests/tournament/routeHarness'
 import adminRemoveMemberRoute from './adminRemoveMember.route'
+import type { ErrorBody } from '~/tests/utils/errorBody'
 
 const removeMember = async (url = '/tournaments/3/admin/members/12') =>
   await injectAs(adminRemoveMemberRoute, { method: 'DELETE', url })
@@ -59,7 +60,7 @@ describe('DELETE /gaming/tournaments/:id/admin/members/:memberId', () => {
       const response = await removeMember()
 
       expect(response.statusCode).toBe(statusCode)
-      expect(response.json().code).toBe(code)
+      expect(response.json<ErrorBody>().code).toBe(code)
     },
   )
 

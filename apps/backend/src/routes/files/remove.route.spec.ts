@@ -7,6 +7,7 @@ import setupFastify from '../../../tests/setup/setupFastify'
 import createTestConfig from '../../../tests/setup/createTestConfig'
 import createFilePlugin from '../../fastify/plugins/createFile'
 import removeFileRoute from './remove.route'
+import type { ErrorBody } from '~/tests/utils/errorBody'
 
 describe('DELETE /files/:id', () => {
   let publicPath: string
@@ -115,7 +116,7 @@ describe('DELETE /files/:id', () => {
     })
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().code).toBe('fileInUse')
+    expect(response.json<ErrorBody>().code).toBe('fileInUse')
     expect(fs.existsSync(storedFile)).toBe(true)
   })
 

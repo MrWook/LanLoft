@@ -14,6 +14,7 @@ import {
 } from '../../../../tests/tournament/routeHarness'
 import { OTHER_ATTENDEE, boardPost } from '../../../../tests/board/fixtures'
 import lendBoardPostRoute from './lend.route'
+import type { ErrorBody } from '~/tests/utils/errorBody'
 
 const lend = (
   borrowerUserId: number | null,
@@ -74,7 +75,7 @@ describe('PUT /general/board/:id/lend', () => {
     const response = await lend(OTHER_ATTENDEE.userId, OTHER_ATTENDEE)
 
     expect(response.statusCode).toBe(403)
-    expect(response.json().code).toBe(ErrorCodes.accessDenied)
+    expect(response.json<ErrorBody>().code).toBe(ErrorCodes.accessDenied)
     expect(permissionMock).toHaveBeenCalledWith(2, 'boardModerate')
     expect(setMock).not.toHaveBeenCalled()
   })
@@ -129,7 +130,7 @@ describe('PUT /general/board/:id/lend', () => {
     const response = await lend(null)
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().code).toBe(ErrorCodes.boardNotLent)
+    expect(response.json<ErrorBody>().code).toBe(ErrorCodes.boardNotLent)
   })
 
   it('should answer 404 for a return of a post removed after the read', async () => {
@@ -156,7 +157,7 @@ describe('PUT /general/board/:id/lend', () => {
     const response = await lend(9)
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().code).toBe(ErrorCodes.boardLendInvalid)
+    expect(response.json<ErrorBody>().code).toBe(ErrorCodes.boardLendInvalid)
     expect(setMock).not.toHaveBeenCalled()
   })
 
@@ -169,7 +170,7 @@ describe('PUT /general/board/:id/lend', () => {
     const response = await lend(ATTENDEE.userId)
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().code).toBe(ErrorCodes.boardLendInvalid)
+    expect(response.json<ErrorBody>().code).toBe(ErrorCodes.boardLendInvalid)
     expect(setMock).not.toHaveBeenCalled()
   })
 
@@ -182,7 +183,7 @@ describe('PUT /general/board/:id/lend', () => {
     const response = await lend(9)
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().code).toBe(ErrorCodes.boardLendInvalid)
+    expect(response.json<ErrorBody>().code).toBe(ErrorCodes.boardLendInvalid)
     expect(setMock).not.toHaveBeenCalled()
   })
 
@@ -198,7 +199,7 @@ describe('PUT /general/board/:id/lend', () => {
     const response = await lend(9)
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().code).toBe(ErrorCodes.userNotFound)
+    expect(response.json<ErrorBody>().code).toBe(ErrorCodes.userNotFound)
     expect(setMock).not.toHaveBeenCalled()
   })
 
@@ -212,7 +213,7 @@ describe('PUT /general/board/:id/lend', () => {
     const response = await lend(99)
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().code).toBe(ErrorCodes.userNotFound)
+    expect(response.json<ErrorBody>().code).toBe(ErrorCodes.userNotFound)
     expect(setMock).not.toHaveBeenCalled()
   })
 
@@ -225,7 +226,7 @@ describe('PUT /general/board/:id/lend', () => {
     const response = await lend(OTHER_ATTENDEE.userId)
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().code).toBe(ErrorCodes.boardLoanActive)
+    expect(response.json<ErrorBody>().code).toBe(ErrorCodes.boardLoanActive)
     expect(setMock).not.toHaveBeenCalled()
   })
 
@@ -243,7 +244,7 @@ describe('PUT /general/board/:id/lend', () => {
     const response = await lend(9)
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().code).toBe(ErrorCodes.boardLoanActive)
+    expect(response.json<ErrorBody>().code).toBe(ErrorCodes.boardLoanActive)
   })
 
   it('should refuse the lend when an edit resolved the post in between', async () => {
@@ -258,7 +259,7 @@ describe('PUT /general/board/:id/lend', () => {
     const response = await lend(9)
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().code).toBe(ErrorCodes.boardLendInvalid)
+    expect(response.json<ErrorBody>().code).toBe(ErrorCodes.boardLendInvalid)
   })
 
   it('should answer 404 for an unknown post', async () => {

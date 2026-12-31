@@ -9,6 +9,7 @@ import {
   routeConfigsOf,
 } from '../../../../tests/tournament/routeHarness'
 import kickMemberRoute from './kickMember.route'
+import type { ErrorBody } from '~/tests/utils/errorBody'
 
 const kick = async (url = '/tournaments/3/teams/7/members/12') =>
   await injectAs(kickMemberRoute, { method: 'DELETE', url })
@@ -65,7 +66,7 @@ describe('DELETE /gaming/tournaments/:id/teams/:teamId/members/:memberId', () =>
     const response = await kick()
 
     expect(response.statusCode).toBe(403)
-    expect(response.json().code).toBe('accessDenied')
+    expect(response.json<ErrorBody>().code).toBe('accessDenied')
     expect(removeMemberMock).not.toHaveBeenCalled()
   })
 
@@ -75,7 +76,7 @@ describe('DELETE /gaming/tournaments/:id/teams/:teamId/members/:memberId', () =>
     const response = await kick('/tournaments/3/teams/7/members/10')
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().code).toBe('paramsInvalid')
+    expect(response.json<ErrorBody>().code).toBe('paramsInvalid')
     expect(removeMemberMock).not.toHaveBeenCalled()
   })
 
@@ -88,7 +89,7 @@ describe('DELETE /gaming/tournaments/:id/teams/:teamId/members/:memberId', () =>
 
       const response = await kick()
 
-      expect(response.json().code).toBe(code)
+      expect(response.json<ErrorBody>().code).toBe(code)
     },
   )
 

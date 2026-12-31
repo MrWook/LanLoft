@@ -7,6 +7,7 @@ import setupFastify from '../../../../tests/setup/setupFastify'
 import createTestConfig from '../../../../tests/setup/createTestConfig'
 import createFilePlugin from '../../../fastify/plugins/createFile'
 import listDownloadsRoute from './list.route'
+import type { ListDownloadsPayloadSchema } from '@repo/shared/src/api/general/downloads/listDownloads.schema'
 
 const createDownload = (id: number, filename: string) => ({
   id,
@@ -112,7 +113,7 @@ describe('GET /general/downloads/list', () => {
     const response = await app.inject({ method: 'GET', url: '/list' })
 
     expect(response.statusCode).toBe(200)
-    expect(response.json()[0]).toMatchObject({
+    expect(response.json<ListDownloadsPayloadSchema>()[0]).toMatchObject({
       filename: null,
       filePath: null,
       fileSize: null,
@@ -135,6 +136,8 @@ describe('GET /general/downloads/list', () => {
     })
 
     expect(response.statusCode).toBe(200)
-    expect(response.json()[0].description).toBeNull()
+    expect(
+      response.json<ListDownloadsPayloadSchema>()[0].description,
+    ).toBeNull()
   })
 })

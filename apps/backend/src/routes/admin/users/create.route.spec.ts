@@ -6,12 +6,16 @@ import pluginRoutes from '@fastify/routes'
 import type { RouteOptions } from 'fastify'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import { UserStatus } from '@repo/shared/src/api/typeList.schema'
-import { PASSWORD_MAX_LENGTH } from '@repo/shared/src/api/admin/users/createUser.schema'
+import {
+  PASSWORD_MAX_LENGTH,
+  type CreateUserPayloadSchema,
+} from '@repo/shared/src/api/admin/users/createUser.schema'
 import UsersRepository from '../../../db/repository/Users'
 import PermissionsRepository from '../../../db/repository/Permissions'
 import setupFastify from '../../../../tests/setup/setupFastify'
 import createTestConfig from '../../../../tests/setup/createTestConfig'
 import createUserRoute from './create.route'
+import type { ErrorBody } from '~/tests/utils/errorBody'
 
 // Stands in for the jwtVerify of the authentication hook, which sets request.user
 const setupApp = async ({ isSuper = true } = {}) => {
@@ -86,7 +90,7 @@ describe('POST /admin/users/create', () => {
     expect(takenMock).toHaveBeenCalledWith('newUser')
     expect(nameLockMock).toHaveBeenCalledOnce()
     expect(response.statusCode).toBe(400)
-    expect(response.json().code).toBe('usernameTaken')
+    expect(response.json<ErrorBody>().code).toBe('usernameTaken')
     expect(createMock).not.toHaveBeenCalled()
   })
 
@@ -195,7 +199,9 @@ describe('POST /admin/users/create', () => {
     })
 
     expect(response.statusCode).toBe(200)
-    expect(response.json().mustChangePassword).toBe(false)
+    expect(response.json<CreateUserPayloadSchema>().mustChangePassword).toBe(
+      false,
+    )
     expect(createMock.mock.calls[0][0].mustChangePassword).toBe(false)
   })
 
@@ -266,7 +272,7 @@ describe('POST /admin/users/create', () => {
     })
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().code).toBe('usernameTaken')
+    expect(response.json<ErrorBody>().code).toBe('usernameTaken')
   })
 
   it('should answer a group removed meanwhile with not found', async () => {
@@ -287,7 +293,7 @@ describe('POST /admin/users/create', () => {
     })
 
     expect(response.statusCode).toBe(404)
-    expect(response.json().code).toBe('permissionGroupNotFound')
+    expect(response.json<ErrorBody>().code).toBe('permissionGroupNotFound')
   })
 
   it('should not let the requester create a user of a group that holds more than their own', async () => {
@@ -307,7 +313,7 @@ describe('POST /admin/users/create', () => {
     })
 
     expect(response.statusCode).toBe(403)
-    expect(response.json().code).toBe('permissionNotHeld')
+    expect(response.json<ErrorBody>().code).toBe('permissionNotHeld')
     expect(createMock).not.toHaveBeenCalled()
   })
 
@@ -342,7 +348,7 @@ describe('POST /admin/users/create', () => {
     })
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().code).toBe('superUserChange')
+    expect(response.json<ErrorBody>().code).toBe('superUserChange')
     expect(createMock).not.toHaveBeenCalled()
   })
 })

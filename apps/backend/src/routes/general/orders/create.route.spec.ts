@@ -13,6 +13,7 @@ import {
   routeConfigsOf,
 } from '../../../../tests/tournament/routeHarness'
 import createRoute from './create.route'
+import type { ErrorBody } from '~/tests/utils/errorBody'
 
 const line = { kind: OrderLineKind.ITEM, id: 3, quantity: 2 }
 const payload = {
@@ -162,7 +163,7 @@ describe('POST /general/orders', () => {
       const response = await create()
 
       expect(response.statusCode).toBe(400)
-      expect(response.json().code).toBe(code)
+      expect(response.json<ErrorBody>().code).toBe(code)
     },
   )
 

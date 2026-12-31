@@ -23,6 +23,7 @@ import Notifier from '../../../services/notifications/Notifier'
 import { NotificationKey } from '../../../services/notifications/messages'
 import TournamentRepository from '../../../db/repository/Tournament'
 import confirmRoute from './confirm.route'
+import type { ErrorBody } from '~/tests/utils/errorBody'
 
 const USER_6 = { ...ATTENDEE, userId: 6, username: 'user2' }
 const USER_9 = { ...ATTENDEE, userId: 9, username: 'user3' }
@@ -86,7 +87,7 @@ describe('POST /gaming/tournaments/:id/matches/:matchId/confirm', () => {
     const response = await confirm(ATTENDEE)
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().code).toBe('tournamentOwnReport')
+    expect(response.json<ErrorBody>().code).toBe('tournamentOwnReport')
     expect(changes).toEqual([])
   })
 
@@ -96,7 +97,7 @@ describe('POST /gaming/tournaments/:id/matches/:matchId/confirm', () => {
     const response = await confirm(USER_9)
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().code).toBe('tournamentNotParticipant')
+    expect(response.json<ErrorBody>().code).toBe('tournamentNotParticipant')
     expect(changes).toEqual([])
   })
 
@@ -106,7 +107,7 @@ describe('POST /gaming/tournaments/:id/matches/:matchId/confirm', () => {
     const response = await confirm(USER_9)
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().code).toBe('tournamentNotParticipant')
+    expect(response.json<ErrorBody>().code).toBe('tournamentNotParticipant')
   })
 
   it('should refuse a match nobody reported', async () => {
@@ -115,7 +116,7 @@ describe('POST /gaming/tournaments/:id/matches/:matchId/confirm', () => {
     const response = await confirm()
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().code).toBe('tournamentMatchNotReady')
+    expect(response.json<ErrorBody>().code).toBe('tournamentMatchNotReady')
   })
 
   it('should refuse a result that was reported again since it was loaded and change nothing', async () => {
@@ -135,7 +136,7 @@ describe('POST /gaming/tournaments/:id/matches/:matchId/confirm', () => {
     )
 
     expect(response.statusCode).toBe(409)
-    expect(response.json().code).toBe('tournamentMatchChanged')
+    expect(response.json<ErrorBody>().code).toBe('tournamentMatchChanged')
     expect(changes).toEqual([])
   })
 
@@ -161,7 +162,7 @@ describe('POST /gaming/tournaments/:id/matches/:matchId/confirm', () => {
     const response = await confirm()
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().code).toBe('tournamentNotRunning')
+    expect(response.json<ErrorBody>().code).toBe('tournamentNotRunning')
   })
 
   it('should answer 404 for a match that is not in the tournament', async () => {

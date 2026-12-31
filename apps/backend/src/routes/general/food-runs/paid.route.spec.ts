@@ -13,6 +13,7 @@ import {
 } from '../../../../tests/tournament/routeHarness'
 import { OTHER_ATTENDEE, foodRun } from '../../../../tests/foodRuns/fixtures'
 import paidRoute from './paid.route'
+import type { ErrorBody } from '~/tests/utils/errorBody'
 
 const put = (
   user = ATTENDEE as typeof ATTENDEE | null,
@@ -106,7 +107,7 @@ describe('PUT /general/food-runs/:id/participants/:userId/paid', () => {
     const response = await put(OTHER_ATTENDEE)
 
     expect(response.statusCode).toBe(403)
-    expect(response.json().code).toBe('accessDenied')
+    expect(response.json<ErrorBody>().code).toBe('accessDenied')
     expect(setPaidMock).not.toHaveBeenCalled()
   })
 
@@ -119,7 +120,7 @@ describe('PUT /general/food-runs/:id/participants/:userId/paid', () => {
     const response = await put()
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().code).toBe('foodRunPaidByBalance')
+    expect(response.json<ErrorBody>().code).toBe('foodRunPaidByBalance')
   })
 
   it('should answer 409 once the payment or the share changed', async () => {
@@ -131,7 +132,7 @@ describe('PUT /general/food-runs/:id/participants/:userId/paid', () => {
     const response = await put()
 
     expect(response.statusCode).toBe(409)
-    expect(response.json().code).toBe('foodRunShareChanged')
+    expect(response.json<ErrorBody>().code).toBe('foodRunShareChanged')
   })
 
   it('should answer 404 for an unknown run', async () => {

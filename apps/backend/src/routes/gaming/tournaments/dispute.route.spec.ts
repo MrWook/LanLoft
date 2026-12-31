@@ -22,6 +22,7 @@ import {
 import Notifier from '../../../services/notifications/Notifier'
 import TournamentRepository from '../../../db/repository/Tournament'
 import disputeRoute from './dispute.route'
+import type { ErrorBody } from '~/tests/utils/errorBody'
 
 const USER_6 = { ...ATTENDEE, userId: 6, username: 'user2' }
 const USER_9 = { ...ATTENDEE, userId: 9, username: 'user3' }
@@ -79,7 +80,7 @@ describe('POST /gaming/tournaments/:id/matches/:matchId/dispute', () => {
     const response = await dispute(ATTENDEE)
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().code).toBe('tournamentOwnReport')
+    expect(response.json<ErrorBody>().code).toBe('tournamentOwnReport')
     expect(changes).toEqual([])
   })
 
@@ -89,7 +90,7 @@ describe('POST /gaming/tournaments/:id/matches/:matchId/dispute', () => {
     const response = await dispute(USER_9)
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().code).toBe('tournamentNotParticipant')
+    expect(response.json<ErrorBody>().code).toBe('tournamentNotParticipant')
     expect(changes).toEqual([])
   })
 
@@ -99,7 +100,7 @@ describe('POST /gaming/tournaments/:id/matches/:matchId/dispute', () => {
     const response = await dispute()
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().code).toBe('tournamentMatchNotReady')
+    expect(response.json<ErrorBody>().code).toBe('tournamentMatchNotReady')
   })
 
   it('should refuse a result that was reported again since it was loaded and change nothing', async () => {
@@ -119,7 +120,7 @@ describe('POST /gaming/tournaments/:id/matches/:matchId/dispute', () => {
     )
 
     expect(response.statusCode).toBe(409)
-    expect(response.json().code).toBe('tournamentMatchChanged')
+    expect(response.json<ErrorBody>().code).toBe('tournamentMatchChanged')
     expect(changes).toEqual([])
   })
 
@@ -145,7 +146,7 @@ describe('POST /gaming/tournaments/:id/matches/:matchId/dispute', () => {
     const response = await dispute()
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().code).toBe('tournamentNotRunning')
+    expect(response.json<ErrorBody>().code).toBe('tournamentNotRunning')
   })
 
   it('should answer 404 for a match that is not in the tournament', async () => {

@@ -3,6 +3,7 @@ import ListsRepository from '../../../db/repository/List'
 import setupFastify from '../../../../tests/setup/setupFastify'
 import listRulesRoute from './list.route'
 import { ListTypes } from '../../../db/schema/independent/list'
+import type { ListRulesPayloadSchema } from '@repo/shared/src/api/general/rules/listRules.schema'
 
 describe('GET /general/rules/list', () => {
   it('should return rules successfully', async () => {
@@ -28,7 +29,7 @@ describe('GET /general/rules/list', () => {
 
     console.log(response.payload)
     expect(response.statusCode).toBe(200)
-    const payload = response.json()
+    const payload = response.json<ListRulesPayloadSchema>()
     console.log(payload)
     expect(payload).toHaveLength(1)
     expect(payload[0].text).toBe('Text 1')

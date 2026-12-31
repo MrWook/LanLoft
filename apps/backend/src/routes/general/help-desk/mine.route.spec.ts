@@ -6,6 +6,7 @@ import {
 } from '../../../../tests/tournament/routeHarness'
 import { ticketRow } from '../../../../tests/helpDesk/fixtures'
 import mineRoute from './mine.route'
+import type { ListHelpDeskPayloadSchema } from '@repo/shared/src/api/general/helpDesk/listHelpDesk.schema'
 
 describe('GET /general/help-desk/mine', () => {
   it('should need the helpDeskMine permission', async () => {
@@ -30,12 +31,16 @@ describe('GET /general/help-desk/mine', () => {
     expect(response.statusCode).toBe(200)
     expect(findByUser).toHaveBeenCalledWith(5)
     expect(
-      response.json().tickets.map((ticket: { id: number }) => ticket.id),
+      response
+        .json<ListHelpDeskPayloadSchema>()
+        .tickets.map((ticket: { id: number }) => ticket.id),
     ).toEqual([2, 1])
-    expect(response.json().tickets[0]).toMatchObject({
-      status: 'open',
-      seat: 'A3',
-      asker: { id: 5, displayName: 'user1' },
-    })
+    expect(response.json<ListHelpDeskPayloadSchema>().tickets[0]).toMatchObject(
+      {
+        status: 'open',
+        seat: 'A3',
+        asker: { id: 5, displayName: 'user1' },
+      },
+    )
   })
 })

@@ -13,6 +13,7 @@ import {
 } from '../../../../tests/tournament/routeHarness'
 import { OTHER_ATTENDEE } from '../../../../tests/foodRuns/fixtures'
 import route from './menuRemove.route'
+import type { ErrorBody } from '~/tests/utils/errorBody'
 
 // The host and title the route loads, those of the fixture run.
 const run = { hostUserId: ATTENDEE.userId, title: 'Pizza' }
@@ -145,7 +146,7 @@ describe('DELETE /general/food-runs/:id/menu/:itemId', () => {
     const response = await call(OTHER_ATTENDEE)
 
     expect(response.statusCode).toBe(status)
-    expect(response.json().code).toBe(code)
+    expect(response.json<ErrorBody>().code).toBe(code)
   })
 
   it('should answer 404 for an unknown run', async () => {

@@ -11,6 +11,7 @@ import {
   routeConfigsOf,
 } from '../../../../../tests/tournament/routeHarness'
 import bookRoute from './book.route'
+import type { ErrorBody } from '~/tests/utils/errorBody'
 
 const book = async (
   payload: object = { kind: 'topUp', amount: 1500 },
@@ -119,7 +120,7 @@ describe('POST /admin/orders/balance/:userId/transactions', () => {
       const response = await book({ kind: 'payout', amount: 500 })
 
       expect(response.statusCode).toBe(statusCode)
-      expect(response.json().code).toBe(code)
+      expect(response.json<ErrorBody>().code).toBe(code)
     },
   )
 

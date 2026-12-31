@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import setupFastify from '../../../tests/setup/setupFastify'
 import exportUserData from '../../services/users/exportUserData'
 import exportRoute from './export.route'
+import type { ErrorBody } from '~/tests/utils/errorBody'
 
 vi.mock('../../services/users/exportUserData', () => ({ default: vi.fn() }))
 
@@ -86,6 +87,6 @@ describe('GET /profile/export', () => {
 
     const response = await app.inject({ method: 'GET', url: '/export' })
 
-    expect(response.json().code).toBe('userNotFound')
+    expect(response.json<ErrorBody>().code).toBe('userNotFound')
   })
 })

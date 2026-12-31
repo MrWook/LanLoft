@@ -15,6 +15,7 @@ import {
   routeConfigsOf,
 } from '../../../../tests/tournament/routeHarness'
 import signUpRoute from './signUp.route'
+import type { ErrorBody } from '~/tests/utils/errorBody'
 
 const OPEN = [TournamentStatus.REGISTRATION, TournamentStatus.CHECK_IN]
 
@@ -131,7 +132,9 @@ describe('POST /gaming/tournaments/:id/teams', () => {
     const response = await signUp()
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().code).toBe(ErrorCodes.tournamentTeamNameTaken)
+    expect(response.json<ErrorBody>().code).toBe(
+      ErrorCodes.tournamentTeamNameTaken,
+    )
     expect(createTeamMock).toHaveBeenCalledTimes(10)
     expect(createTeamMock).toHaveBeenLastCalledWith(
       3,
@@ -185,7 +188,7 @@ describe('POST /gaming/tournaments/:id/teams', () => {
     const response = await signUp({})
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().code).toBe('paramsInvalid')
+    expect(response.json<ErrorBody>().code).toBe('paramsInvalid')
     expect(createTeamMock).not.toHaveBeenCalled()
   })
 
@@ -219,7 +222,7 @@ describe('POST /gaming/tournaments/:id/teams', () => {
       const response = await signUp({ name: 'Team Rocket' })
 
       expect(response.statusCode).toBe(400)
-      expect(response.json().code).toBe(code)
+      expect(response.json<ErrorBody>().code).toBe(code)
     },
   )
 

@@ -10,6 +10,7 @@ import GamesRepository from '../../../db/repository/Games'
 import TournamentRepository from '../../../db/repository/Tournament'
 import setupFastify from '../../../../tests/setup/setupFastify'
 import createRoute from './create.route'
+import type { ErrorBody } from '~/tests/utils/errorBody'
 
 const body = {
   name: ' LAN Cup ',
@@ -168,7 +169,7 @@ describe('POST /gaming/tournaments', () => {
     const response = await inject({ ...body, ...change })
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().code).toBe('tournamentSettingsInvalid')
+    expect(response.json<ErrorBody>().code).toBe('tournamentSettingsInvalid')
     expect(createMock).not.toHaveBeenCalled()
   })
 
@@ -179,7 +180,7 @@ describe('POST /gaming/tournaments', () => {
     const response = await inject(body)
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().code).toBe('gameDoesNotExists')
+    expect(response.json<ErrorBody>().code).toBe('gameDoesNotExists')
     expect(createMock).not.toHaveBeenCalled()
   })
 

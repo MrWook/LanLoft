@@ -6,6 +6,7 @@ import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.sc
 import UsersRepository from '../../db/repository/Users'
 import setupFastify from '../../../tests/setup/setupFastify'
 import editRoute from './edit.route'
+import type { ErrorBody } from '~/tests/utils/errorBody'
 
 // Stands in for the jwtVerify of the authentication hook, which sets request.user
 const setupApp = async ({ isLoggedIn = true } = {}) => {
@@ -118,7 +119,7 @@ describe('PUT /profile', () => {
     const response = await app.inject({ method: 'PUT', url: '/', payload })
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().code).toBe('nicknameTaken')
+    expect(response.json<ErrorBody>().code).toBe('nicknameTaken')
   })
 
   it.each([

@@ -6,6 +6,7 @@ import {
 } from '../../../../tests/tournament/routeHarness'
 import { dutyShiftRow } from '../../../../tests/duty/fixtures'
 import listDutyRoute from './list.route'
+import type { ListDutyPayloadSchema } from '@repo/shared/src/api/general/duty/listDuty.schema'
 
 describe('GET /general/duty', () => {
   it('should need the dutyList permission', async () => {
@@ -68,6 +69,6 @@ describe('GET /general/duty', () => {
       url: '/tournaments',
     })
 
-    expect(response.json().shifts[0].user).toBeNull()
+    expect(response.json<ListDutyPayloadSchema>().shifts[0].user).toBeNull()
   })
 })

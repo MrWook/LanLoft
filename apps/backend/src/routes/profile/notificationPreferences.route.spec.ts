@@ -8,6 +8,8 @@ import SettingsRepository from '../../db/repository/Settings'
 import setupFastify from '../../../tests/setup/setupFastify'
 
 import route from './notificationPreferences.route'
+import type { ErrorBody } from '~/tests/utils/errorBody'
+import type { NotificationPreferencesPayload } from '@repo/shared/src/api/profile/notificationPreferences.schema'
 
 // Stands in for the jwtVerify of the authentication hook, which sets request.user
 const setupApp = async () => {
@@ -90,7 +92,9 @@ describe('GET /profile/notifications', () => {
 
     const response = await app.inject({ method: 'GET', url: '/notifications' })
 
-    expect(response.json().defaultQuietHours).toBeNull()
+    expect(
+      response.json<NotificationPreferencesPayload>().defaultQuietHours,
+    ).toBeNull()
   })
 
   it('should answer the muted areas and the custom hours', async () => {
@@ -133,6 +137,6 @@ describe('GET /profile/notifications', () => {
     const response = await app.inject({ method: 'GET', url: '/notifications' })
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().code).toBe('userNotFound')
+    expect(response.json<ErrorBody>().code).toBe('userNotFound')
   })
 })

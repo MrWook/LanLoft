@@ -18,6 +18,7 @@ import registerMultipart from '../../../../../tests/setup/registerMultipart'
 import { routeConfigsOf } from '../../../../../tests/tournament/routeHarness'
 import { readAudit } from '../../../../services/auditLog/auditContext'
 import setImageRoute from './setImage.route'
+import type { ErrorBody } from '~/tests/utils/errorBody'
 
 const oldImage = { imageId: 7, imagePath: '/images/old.png' }
 // What createFile resolves for the stored image
@@ -292,7 +293,7 @@ describe('PUT /admin/orders/catalog/:kind/:id/image', () => {
     const response = await putImage()
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().code).toBe(ErrorCodes.fileAlreadyExists)
+    expect(response.json<ErrorBody>().code).toBe(ErrorCodes.fileAlreadyExists)
     expect(swapImageMock).not.toHaveBeenCalled()
     expect(removeFile).not.toHaveBeenCalled()
     expect(removeRowMock).not.toHaveBeenCalled()
@@ -346,7 +347,7 @@ describe('PUT /admin/orders/catalog/:kind/:id/image', () => {
       )
 
       expect(response.statusCode).toBe(400)
-      expect(response.json().code).toBe(ErrorCodes.orderImageType)
+      expect(response.json<ErrorBody>().code).toBe(ErrorCodes.orderImageType)
       expect(createFile).not.toHaveBeenCalled()
       expect(findImageMock).not.toHaveBeenCalled()
       expect(swapImageMock).not.toHaveBeenCalled()

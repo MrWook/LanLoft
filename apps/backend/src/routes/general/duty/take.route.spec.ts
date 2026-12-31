@@ -11,6 +11,7 @@ import {
   storedUser,
 } from '../../../../tests/tournament/routeHarness'
 import takeDutyRoute from './take.route'
+import type { ErrorBody } from '~/tests/utils/errorBody'
 
 const shiftOf = (userId: number | null) => ({
   id: 3,
@@ -127,7 +128,7 @@ describe('POST /general/duty/:id/take', () => {
     const response = await send()
 
     expect(response.statusCode).toBe(409)
-    expect(response.json().code).toBe(ErrorCodes.dutyShiftTaken)
+    expect(response.json<ErrorBody>().code).toBe(ErrorCodes.dutyShiftTaken)
     expect(notifyMock).not.toHaveBeenCalled()
   })
 

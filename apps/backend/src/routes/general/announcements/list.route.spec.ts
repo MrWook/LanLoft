@@ -12,6 +12,7 @@ import setupFastify from '../../../../tests/setup/setupFastify'
 import createTestConfig from '../../../../tests/setup/createTestConfig'
 import registerJwt from '../../../../tests/setup/registerJwt'
 import listAnnouncementsRoute from './list.route'
+import type { ListAnnouncementsPayloadSchema } from '@repo/shared/src/api/general/announcements/listAnnouncements.schema'
 
 const setupApp = async () => {
   const app = await setupFastify()
@@ -269,7 +270,7 @@ describe('GET /general/announcements', () => {
         cookies: { authorization: tokenOf(app) },
       })
 
-      expect(response.json().quiet).toBe(true)
+      expect(response.json<ListAnnouncementsPayloadSchema>().quiet).toBe(true)
       expect(preferencesMock).toHaveBeenCalledWith([5])
     })
 
@@ -303,7 +304,7 @@ describe('GET /general/announcements', () => {
         cookies: { authorization: tokenOf(app) },
       })
 
-      expect(response.json().quiet).toBe(false)
+      expect(response.json<ListAnnouncementsPayloadSchema>().quiet).toBe(false)
     })
 
     it('should never be quiet for a guest, who has no preferences', async () => {
@@ -322,7 +323,7 @@ describe('GET /general/announcements', () => {
         url: '/announcements',
       })
 
-      expect(response.json().quiet).toBe(false)
+      expect(response.json<ListAnnouncementsPayloadSchema>().quiet).toBe(false)
       expect(preferencesMock).not.toHaveBeenCalled()
     })
 
@@ -343,7 +344,7 @@ describe('GET /general/announcements', () => {
         cookies: { authorization: tokenOf(app) },
       })
 
-      expect(response.json().quiet).toBe(false)
+      expect(response.json<ListAnnouncementsPayloadSchema>().quiet).toBe(false)
       expect(preferencesMock).not.toHaveBeenCalled()
     })
   })

@@ -11,6 +11,7 @@ import {
 } from '../../../../tests/tournament/routeHarness'
 import { storedTournament } from '../../../../tests/tournament/stored'
 import renameTeamRoute from './renameTeam.route'
+import type { ErrorBody } from '~/tests/utils/errorBody'
 
 const rename = async (payload: object, url = '/tournaments/3/teams/7') =>
   await injectAs(renameTeamRoute, { method: 'PUT', url, payload })
@@ -79,7 +80,7 @@ describe('PUT /gaming/tournaments/:id/teams/:teamId', () => {
     const response = await rename({ name: 'Team Rocket' })
 
     expect(response.statusCode).toBe(403)
-    expect(response.json().code).toBe('accessDenied')
+    expect(response.json<ErrorBody>().code).toBe('accessDenied')
     expect(updateTeamMock).not.toHaveBeenCalled()
   })
 
@@ -94,7 +95,7 @@ describe('PUT /gaming/tournaments/:id/teams/:teamId', () => {
     const response = await rename({ name: 'Team Rocket' })
 
     expect(response.statusCode).toBe(403)
-    expect(response.json().code).toBe('accessDenied')
+    expect(response.json<ErrorBody>().code).toBe('accessDenied')
     expect(updateTeamMock).not.toHaveBeenCalled()
   })
 
@@ -141,7 +142,7 @@ describe('PUT /gaming/tournaments/:id/teams/:teamId', () => {
       const response = await rename({ name: 'Team Rocket' })
 
       expect(response.statusCode).toBe(400)
-      expect(response.json().code).toBe(code)
+      expect(response.json<ErrorBody>().code).toBe(code)
     },
   )
 

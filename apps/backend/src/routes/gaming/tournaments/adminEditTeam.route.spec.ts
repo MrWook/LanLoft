@@ -9,6 +9,7 @@ import {
   routeConfigsOf,
 } from '../../../../tests/tournament/routeHarness'
 import adminEditTeamRoute from './adminEditTeam.route'
+import type { ErrorBody } from '~/tests/utils/errorBody'
 
 const ANY_STATUS = [
   TournamentStatus.DRAFT,
@@ -100,7 +101,7 @@ describe('PUT /gaming/tournaments/:id/admin/teams/:teamId', () => {
     const response = await edit({ name: 'Team Rocket', checkedIn: true })
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().code).toBe('tournamentTeamNameTaken')
+    expect(response.json<ErrorBody>().code).toBe('tournamentTeamNameTaken')
     expect(setCheckedInMock).not.toHaveBeenCalled()
   })
 
@@ -114,7 +115,7 @@ describe('PUT /gaming/tournaments/:id/admin/teams/:teamId', () => {
 
     const response = await edit({ checkedIn: true })
 
-    expect(response.json().code).toBe(code)
+    expect(response.json<ErrorBody>().code).toBe(code)
   })
 
   it.each([

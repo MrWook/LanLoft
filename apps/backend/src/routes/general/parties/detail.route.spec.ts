@@ -7,6 +7,7 @@ import {
 } from '../../../../tests/parties/partiesApp'
 import { emptyRecap } from '../../../../tests/db/repositories/PartiesTest'
 import detailRoute from './detail.route'
+import type { PartyDetailPayload } from '@repo/shared/src/api/general/parties/partyDetail.schema'
 
 const party = () => ({
   id: 3,
@@ -59,7 +60,9 @@ describe('GET /general/parties/:id', () => {
 
     for (const response of [guest, invalid, attendee]) {
       expect(response.statusCode).toBe(200)
-      expect(response.json().recap).not.toHaveProperty('money')
+      expect(response.json<PartyDetailPayload>().recap).not.toHaveProperty(
+        'money',
+      )
     }
     expect(guest.json()).toMatchObject({
       id: 3,
@@ -81,7 +84,9 @@ describe('GET /general/parties/:id', () => {
     })
 
     expect(response.statusCode).toBe(200)
-    expect(response.json().recap.money).toEqual(emptyRecap().money)
+    expect(response.json<PartyDetailPayload>().recap.money).toEqual(
+      emptyRecap().money,
+    )
   })
 
   it('sends a stored recap without sponsors and one with them', async () => {
@@ -100,8 +105,10 @@ describe('GET /general/parties/:id', () => {
     const withSponsors = await app.inject({ method: 'GET', url: '/parties/3' })
 
     expect(without.statusCode).toBe(200)
-    expect(without.json().recap).not.toHaveProperty('sponsors')
-    expect(withSponsors.json().recap.sponsors).toEqual([
+    expect(without.json<PartyDetailPayload>().recap).not.toHaveProperty(
+      'sponsors',
+    )
+    expect(withSponsors.json<PartyDetailPayload>().recap.sponsors).toEqual([
       { name: 'Acme', link: 'https://acme.example' },
     ])
   })

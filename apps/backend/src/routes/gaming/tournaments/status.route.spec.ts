@@ -6,6 +6,7 @@ import TournamentRepository from '../../../db/repository/Tournament'
 import setupFastify from '../../../../tests/setup/setupFastify'
 import { storedTournament } from '../../../../tests/tournament/stored'
 import statusRoute from './status.route'
+import type { ErrorBody } from '~/tests/utils/errorBody'
 
 const inject = async (payload: object, url = '/tournaments/3/status') => {
   const app = await setupFastify()
@@ -74,7 +75,7 @@ describe('PUT /gaming/tournaments/:id/status', () => {
     const response = await inject({ status: TournamentStatus.REGISTRATION })
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().code).toBe('tournamentNotOpen')
+    expect(response.json<ErrorBody>().code).toBe('tournamentNotOpen')
     expect(findMock).toHaveBeenCalledWith(3)
   })
 

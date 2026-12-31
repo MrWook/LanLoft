@@ -1,6 +1,6 @@
 import 'fastify'
 import type { MySql2Database } from 'drizzle-orm/mysql2'
-import type { CustomErrors } from '../src/fastify/plugins/customErrors'
+import type { CustomErrors } from '../src/fastify/errors/customErrors'
 import type { Config } from '../src/fastify/plugins/env'
 import type { JsonSchema } from '../src/types'
 import PlayingService from '../src/services/Playing'

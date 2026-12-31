@@ -10,6 +10,7 @@ import createTestConfig from '../../../tests/setup/createTestConfig'
 import registerRateLimit from '../../../tests/setup/registerRateLimit'
 import registerJwt from '../../../tests/setup/registerJwt'
 import deleteRoute from './delete.route'
+import type { ErrorBody } from '~/tests/utils/errorBody'
 
 // Stands in for the jwtVerify of the authentication hook, which sets request.user; the x-user-id header picks
 // another user than 5
@@ -105,7 +106,7 @@ describe('DELETE /profile', () => {
     const response = await deleteProfile(app, 'guessed')
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().code).toBe('currentPasswordInvalid')
+    expect(response.json<ErrorBody>().code).toBe('currentPasswordInvalid')
     expect(removeMock).not.toHaveBeenCalled()
     expect(response.headers['set-cookie']).toBeUndefined()
   })
@@ -126,7 +127,7 @@ describe('DELETE /profile', () => {
       const response = await deleteProfile(app)
 
       expect(response.statusCode).toBe(400)
-      expect(response.json().code).toBe(code)
+      expect(response.json<ErrorBody>().code).toBe(code)
       expect(response.headers['set-cookie']).toBeUndefined()
     },
   )
@@ -140,7 +141,7 @@ describe('DELETE /profile', () => {
 
     const response = await deleteProfile(app)
 
-    expect(response.json().code).toBe('superUserDelete')
+    expect(response.json<ErrorBody>().code).toBe('superUserDelete')
     expect(response.headers['set-cookie']).toBeUndefined()
   })
 
@@ -154,7 +155,7 @@ describe('DELETE /profile', () => {
 
     const response = await deleteProfile(app)
 
-    expect(response.json().code).toBe('userNotFound')
+    expect(response.json<ErrorBody>().code).toBe('userNotFound')
     expect(response.headers['set-cookie']).toBeUndefined()
   })
 
@@ -166,7 +167,7 @@ describe('DELETE /profile', () => {
 
     const response = await deleteProfile(app)
 
-    expect(response.json().code).toBe('userNotFound')
+    expect(response.json<ErrorBody>().code).toBe('userNotFound')
     expect(removeMock).not.toHaveBeenCalled()
   })
 

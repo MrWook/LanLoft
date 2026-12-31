@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import GameInformationRepository from '../../../db/repository/GameInformation'
 import setupFastify from '../../../../tests/setup/setupFastify'
 import detailsGameInformationRoute from './details.route'
+import type { ErrorBody } from '~/tests/utils/errorBody'
 
 describe('GET /gaming/game-information/:slug', () => {
   it('should return the game details for the slug and language', async () => {
@@ -43,7 +44,7 @@ describe('GET /gaming/game-information/:slug', () => {
     })
 
     expect(response.statusCode).toBe(404)
-    expect(response.json().message).toBe('Page not found')
+    expect(response.json<ErrorBody>().message).toBe('Page not found')
     expect(findMock).toHaveBeenCalledWith('missing-game', 'de')
   })
 

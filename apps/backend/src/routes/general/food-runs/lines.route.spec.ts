@@ -10,6 +10,7 @@ import {
   routeConfigsOf,
 } from '../../../../tests/tournament/routeHarness'
 import linesRoute from './lines.route'
+import type { ErrorBody } from '~/tests/utils/errorBody'
 
 const body = {
   payment: FoodRunPayment.BALANCE,
@@ -68,7 +69,7 @@ describe('PUT /general/food-runs/:id/lines', () => {
     const response = await put()
 
     expect(response.statusCode).toBe(409)
-    expect(response.json().code).toBe('foodRunNotOpen')
+    expect(response.json<ErrorBody>().code).toBe('foodRunNotOpen')
   })
 
   it('should answer 404 for an unknown run', async () => {

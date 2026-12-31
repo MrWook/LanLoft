@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import FeedbackRepository from '../../../db/repository/Feedback'
 import setupFastify from '../../../../tests/setup/setupFastify'
 import listFeedbackRoute from './list.route'
+import type { ListFeedbackPayloadSchema } from '@repo/shared/src/api/admin/feedback/listFeedback.schema'
 
 describe('GET /admin/feedback/list', () => {
   it('should return feedback entries successfully', async () => {
@@ -29,7 +30,7 @@ describe('GET /admin/feedback/list', () => {
     })
 
     expect(response.statusCode).toBe(200)
-    const payload = response.json()
+    const payload = response.json<ListFeedbackPayloadSchema>()
     expect(payload).toHaveLength(1)
     expect(payload[0].id).toBe(1)
     expect(findAllMock).toHaveBeenCalledTimes(1)

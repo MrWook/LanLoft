@@ -14,6 +14,7 @@ import {
   routeConfigsOf,
 } from '../../../../tests/tournament/routeHarness'
 import saleRoute from './sale.route'
+import type { ErrorBody } from '~/tests/utils/errorBody'
 
 const line = { kind: OrderLineKind.ITEM, id: 3, quantity: 2 }
 const payload = { paymentMethodId: 1, lines: [line] }
@@ -207,7 +208,7 @@ describe('POST /admin/orders/sales', () => {
       const response = await sell()
 
       expect(response.statusCode).toBe(400)
-      expect(response.json().code).toBe(code)
+      expect(response.json<ErrorBody>().code).toBe(code)
     },
   )
 

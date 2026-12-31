@@ -5,6 +5,7 @@ import PermissionGroupsRepository from '../../../db/repository/PermissionGroups'
 import PermissionsRepository from '../../../db/repository/Permissions'
 import setupFastify from '../../../../tests/setup/setupFastify'
 import createPermissionGroupRoute from './create.route'
+import type { ErrorBody } from '~/tests/utils/errorBody'
 
 // Stands in for the jwtVerify of the authentication hook, which sets request.user
 const setupApp = async ({ isSuper = true } = {}) => {
@@ -129,7 +130,7 @@ describe('POST /admin/permission-groups', () => {
     const response = await inject({ name: ' Helpers ', routeNames: [] })
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().code).toBe('permissionGroupAlreadyExists')
+    expect(response.json<ErrorBody>().code).toBe('permissionGroupAlreadyExists')
     expect(findByNameMock).toHaveBeenCalledWith('Helpers')
     expect(createMock).not.toHaveBeenCalled()
   })
@@ -148,7 +149,7 @@ describe('POST /admin/permission-groups', () => {
     const response = await inject({ name: 'Helpers', routeNames: [] })
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().code).toBe('permissionGroupAlreadyExists')
+    expect(response.json<ErrorBody>().code).toBe('permissionGroupAlreadyExists')
   })
 
   it.each([
@@ -167,7 +168,7 @@ describe('POST /admin/permission-groups', () => {
     })
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().code).toBe('paramsInvalid')
+    expect(response.json<ErrorBody>().code).toBe('paramsInvalid')
     expect(createMock).not.toHaveBeenCalled()
   })
 
@@ -207,7 +208,7 @@ describe('POST /admin/permission-groups', () => {
       const response = await injectAsMember(['timetableCreate'])
 
       expect(response.statusCode).toBe(403)
-      expect(response.json().code).toBe('permissionNotHeld')
+      expect(response.json<ErrorBody>().code).toBe('permissionNotHeld')
       expect(createMock).not.toHaveBeenCalled()
     })
 

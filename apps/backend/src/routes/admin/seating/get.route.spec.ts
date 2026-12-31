@@ -3,6 +3,7 @@ import { type RouteOptions } from 'fastify'
 import SeatingRepository from '../../../db/repository/Seating'
 import setupFastify from '../../../../tests/setup/setupFastify'
 import getSeatingPlanRoute from './get.route'
+import type { ErrorBody } from '~/tests/utils/errorBody'
 
 const inject = async (url: string) => {
   const app = await setupFastify()
@@ -54,6 +55,6 @@ describe('GET /admin/seating/:id', () => {
     const response = await inject('/seating/3')
 
     expect(response.statusCode).toBe(404)
-    expect(response.json().code).toBe('notFound')
+    expect(response.json<ErrorBody>().code).toBe('notFound')
   })
 })

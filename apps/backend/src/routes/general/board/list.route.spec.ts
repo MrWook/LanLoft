@@ -10,6 +10,7 @@ import {
   routeConfigsOf,
 } from '../../../../tests/tournament/routeHarness'
 import listBoardRoute from './list.route'
+import type { ListBoardPayloadSchema } from '@repo/shared/src/api/general/board/listBoard.schema'
 
 const row = (overrides: Partial<BoardPostListRow> = {}): BoardPostListRow => ({
   id: 3,
@@ -121,7 +122,7 @@ describe('GET /general/board', () => {
       url: '/tournaments',
     })
 
-    expect(response.json().posts[0]).toMatchObject({
+    expect(response.json<ListBoardPayloadSchema>().posts[0]).toMatchObject({
       borrower: null,
       lentAt: null,
     })

@@ -5,6 +5,7 @@ import setupFastify from '../../../../tests/setup/setupFastify'
 import listUsersRoute from './list.route'
 import { UsersTable } from '../../../db/schema/users'
 import { UserStatus } from '@repo/shared/src/api/typeList.schema'
+import type { ListUserPayloadSchema } from '@repo/shared/src/api/admin/users/listUser.schema'
 
 describe('GET /admin/users/list', () => {
   const user: UsersTable = {
@@ -43,7 +44,7 @@ describe('GET /admin/users/list', () => {
     })
 
     expect(response.statusCode).toBe(200)
-    const payload = response.json()
+    const payload = response.json<ListUserPayloadSchema>()
     expect(payload).toHaveLength(1)
     expect(payload[0].username).toBe('admin')
     expect(findAllMock).toHaveBeenCalledTimes(1)
@@ -56,7 +57,7 @@ describe('GET /admin/users/list', () => {
     app.register(listUsersRoute, { prefix: '/list' })
     const response = await app.inject({ method: 'GET', url: '/list' })
 
-    expect(response.json()[0]).toMatchObject({
+    expect(response.json<ListUserPayloadSchema>()[0]).toMatchObject({
       paidAt: '2026-11-20T10:00:00.000Z',
       checkedInAt: null,
     })

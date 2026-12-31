@@ -3,6 +3,7 @@ import SettingsRepository from '../../../../../db/repository/Settings'
 import setupFastify from '../../../../../../tests/setup/setupFastify'
 import { ErrorCodes } from '../../../../../fastify/errors/customErrors'
 import { agentTokenPreHandler, isAgentTokenValid } from './checkAgentToken'
+import type { ErrorBody } from '~/tests/utils/errorBody'
 
 const TOKEN = 'x'.repeat(32)
 
@@ -45,7 +46,7 @@ describe('agentTokenPreHandler', () => {
     const response = await app.inject({ method: 'GET', url: '/ping' })
 
     expect(response.statusCode).toBe(401)
-    expect(response.json().code).toBe(ErrorCodes.agentTokenInvalid)
+    expect(response.json<ErrorBody>().code).toBe(ErrorCodes.agentTokenInvalid)
   })
 
   it('should refuse a request while no token is stored', async () => {

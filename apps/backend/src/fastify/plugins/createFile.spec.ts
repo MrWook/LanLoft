@@ -7,8 +7,12 @@ import pluginMultipart, { type MultipartFile } from '@fastify/multipart'
 import FilesRepository from '../../db/repository/Files'
 import setupFastify from '../../../tests/setup/setupFastify'
 import createTestConfig from '../../../tests/setup/createTestConfig'
-import createFilePlugin from './createFile'
+import createFilePlugin, { type StoredFile } from './createFile'
 import { MAX_UPLOAD_BYTES, MAX_UPLOAD_FILES, MAX_UPLOAD_PARTS } from './index'
+import type { ErrorBody } from '~/tests/utils/errorBody'
+
+// What the test route answers: the stored file, with the size and checksum only a file gets
+type Uploaded = StoredFile & { size?: number; checksum?: string }
 
 interface UploadBody {
   file: MultipartFile
@@ -182,7 +186,7 @@ describe('createFile plugin', () => {
     const response = await upload(app, 'cover.png', 'png', 'images')
 
     // nothing shows the size or checksum of an image, so it is not hashed
-    const { filename, ...stored } = response.json()
+    const { filename, ...stored } = response.json<Uploaded>()
     expect(filename).toMatch(/^cover-[0-9a-f]{8}\.png$/)
     expect(stored).toEqual({ id: 5, filePath: `/images/${filename}` })
     expect(createMock).toHaveBeenCalledExactlyOnceWith({
@@ -203,11 +207,13 @@ describe('createFile plugin', () => {
     const app = await setupApp()
 
     const first = await upload(app, 'logo.png', 'first', 'images')
-    fs.rmSync(path.join(uploadPath, 'images', first.json().filename))
+    fs.rmSync(path.join(uploadPath, 'images', first.json<Uploaded>().filename))
     const second = await upload(app, 'logo.png', 'second', 'images')
 
-    expect(second.json().filename).toMatch(/^logo-[0-9a-f]{8}\.png$/)
-    expect(second.json().filename).not.toBe(first.json().filename)
+    expect(second.json<Uploaded>().filename).toMatch(/^logo-[0-9a-f]{8}\.png$/)
+    expect(second.json<Uploaded>().filename).not.toBe(
+      first.json<Uploaded>().filename,
+    )
   })
 
   it('should cut a long name to its column and keep the extension', async () => {
@@ -239,7 +245,7 @@ describe('createFile plugin', () => {
       const response = await upload(app, name, 'zip')
 
       expect(response.statusCode).toBe(200)
-      const { filename } = response.json()
+      const { filename } = response.json<Uploaded>()
       expect(filename).toMatch(/^[0-9a-f-]{36}$/)
       expect(createMock).toHaveBeenCalledWith({
         name: filename,
@@ -263,7 +269,7 @@ describe('createFile plugin', () => {
     const response = await upload(app, '.minecraft.zip', 'zip')
 
     expect(response.statusCode).toBe(200)
-    expect(response.json().filename).toBe('minecraft.zip')
+    expect(response.json<Uploaded>().filename).toBe('minecraft.zip')
     expect(fs.existsSync(path.join(uploadPath, 'files', 'minecraft.zip'))).toBe(
       true,
     )
@@ -280,7 +286,9 @@ describe('createFile plugin', () => {
     const response = await upload(app, '.png', 'png', 'images')
 
     expect(response.statusCode).toBe(200)
-    expect(response.json().filename).toMatch(/^[0-9a-f-]{36}-[0-9a-f]{8}\.png$/)
+    expect(response.json<Uploaded>().filename).toMatch(
+      /^[0-9a-f-]{36}-[0-9a-f]{8}\.png$/,
+    )
   })
 
   it('should refuse to overwrite an existing file', async () => {
@@ -292,7 +300,7 @@ describe('createFile plugin', () => {
     const response = await upload(app, 'Map Pack.zip', 'new')
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().code).toBe('fileAlreadyExists')
+    expect(response.json<ErrorBody>().code).toBe('fileAlreadyExists')
     expect(createMock).not.toHaveBeenCalled()
     expect(fs.readFileSync(existingFile, 'utf8')).toBe('original')
     await expectNoIncomingFiles()
@@ -310,7 +318,7 @@ describe('createFile plugin', () => {
     const response = await upload(app, 'logo.png', 'png')
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().code).toBe('fileAlreadyExists')
+    expect(response.json<ErrorBody>().code).toBe('fileAlreadyExists')
     expect(fs.existsSync(path.join(uploadPath, 'files', 'logo.png'))).toBe(
       false,
     )
@@ -327,7 +335,7 @@ describe('createFile plugin', () => {
     const response = await upload(app, 'logo.png', 'new', 'images')
 
     expect(response.statusCode).toBe(200)
-    const { filename, filePath } = response.json()
+    const { filename, filePath } = response.json<Uploaded>()
     expect(filename).toMatch(/^logo-[0-9a-f]{8}\.png$/)
     expect(filePath).toBe(`/images/${filename}`)
     expect(createMock).toHaveBeenCalledExactlyOnceWith({
@@ -356,7 +364,7 @@ describe('createFile plugin', () => {
     const response = await upload(app, 'logo.png', 'new', 'images')
 
     expect(response.statusCode).toBe(200)
-    const { filename } = response.json()
+    const { filename } = response.json<Uploaded>()
     expect(filename).toMatch(/^logo-[0-9a-f]{8}\.png$/)
     expect(createMock).toHaveBeenCalledTimes(2)
     expect(createMock).toHaveBeenLastCalledWith({
@@ -376,7 +384,7 @@ describe('createFile plugin', () => {
 
     const response = await upload(app, longName, 'new', 'images')
 
-    const { filename } = response.json()
+    const { filename } = response.json<Uploaded>()
     // "/images/" leaves 183 of the 191 characters
     expect(filename).toHaveLength(183)
     expect(filename).toMatch(/^a+-[0-9a-f]{8}\.png$/)
@@ -402,7 +410,7 @@ describe('createFile plugin', () => {
     const response = await upload(app, 'logo.png', 'new', 'images')
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().code).toBe('fileAlreadyExists')
+    expect(response.json<ErrorBody>().code).toBe('fileAlreadyExists')
     // the first suffixed name and 5 more
     expect(createMock).toHaveBeenCalledTimes(6)
     expect(fs.readdirSync(path.join(uploadPath, 'images'))).toEqual([])
@@ -448,7 +456,7 @@ describe('createFile plugin', () => {
     const response = await upload(app, 'big.zip', 'x'.repeat(64))
 
     expect(response.statusCode).toBe(200)
-    expect(response.json().size).toBe(64)
+    expect(response.json<Uploaded>().size).toBe(64)
   })
 
   it('should allow uploads of 8 GiB, far above the old cap of 131 MB', () => {
@@ -468,7 +476,7 @@ describe('createFile plugin', () => {
     const response = await uploadStream(app, 'maps.zip', size)
 
     expect(response.statusCode).toBe(200)
-    expect(response.json().size).toBe(size)
+    expect(response.json<Uploaded>().size).toBe(size)
     expect(fs.statSync(path.join(uploadPath, 'files', 'maps.zip')).size).toBe(
       size,
     )

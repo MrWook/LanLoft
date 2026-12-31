@@ -8,6 +8,7 @@ import {
   routeConfigsOf,
 } from '../../../../tests/tournament/routeHarness'
 import matchServerRoute from './matchServer.route'
+import type { ErrorBody } from '~/tests/utils/errorBody'
 
 const gameServer: GameServersTable = {
   id: 12,
@@ -93,7 +94,7 @@ describe('PUT /gaming/tournaments/:id/matches/:matchId/server', () => {
     const response = await setServer({ gameServerId: 99 })
 
     expect(response.statusCode).toBe(404)
-    expect(response.json().code).toBe('notFound')
+    expect(response.json<ErrorBody>().code).toBe('notFound')
     expect(setGameServerMock).not.toHaveBeenCalled()
   })
 
@@ -116,7 +117,7 @@ describe('PUT /gaming/tournaments/:id/matches/:matchId/server', () => {
     const response = await setServer({ gameServerId: 12 })
 
     expect(response.statusCode).toBe(404)
-    expect(response.json().code).toBe('gameServerNotFound')
+    expect(response.json<ErrorBody>().code).toBe('gameServerNotFound')
   })
 
   it('should answer 404 for a match that is not in the tournament', async () => {
@@ -134,7 +135,7 @@ describe('PUT /gaming/tournaments/:id/matches/:matchId/server', () => {
     )
 
     expect(response.statusCode).toBe(404)
-    expect(response.json().code).toBe('notFound')
+    expect(response.json<ErrorBody>().code).toBe('notFound')
   })
 
   it('should answer 404 for a match that is not in the tournament when the server is taken away', async () => {

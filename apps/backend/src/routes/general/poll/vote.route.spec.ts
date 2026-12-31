@@ -4,6 +4,7 @@ import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.sc
 import PollRepository, { type PollDetails } from '../../../db/repository/Poll'
 import setupFastify from '../../../../tests/setup/setupFastify'
 import votePollRoute from './vote.route'
+import type { ErrorBody } from '~/tests/utils/errorBody'
 
 // Stands in for the jwtVerify of the authentication hook, which sets request.user
 const setupApp = async () => {
@@ -105,7 +106,7 @@ describe('POST /general/poll/:id/vote', () => {
     const response = await vote([8])
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().code).toBe('pollAlreadyVoted')
+    expect(response.json<ErrorBody>().code).toBe('pollAlreadyVoted')
   })
 
   it('should refuse a vote when the poll was closed meanwhile', async () => {
@@ -115,7 +116,7 @@ describe('POST /general/poll/:id/vote', () => {
     const response = await vote([8])
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().code).toBe('pollExpired')
+    expect(response.json<ErrorBody>().code).toBe('pollExpired')
   })
 
   it('should refuse a vote for an item that was removed meanwhile', async () => {
@@ -125,7 +126,7 @@ describe('POST /general/poll/:id/vote', () => {
     const response = await vote([8])
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().code).toBe('paramsInvalid')
+    expect(response.json<ErrorBody>().code).toBe('paramsInvalid')
   })
 
   it('should answer 404 when the poll was removed meanwhile', async () => {
@@ -147,7 +148,7 @@ describe('POST /general/poll/:id/vote', () => {
     const response = await vote([8])
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().code).toBe('pollExpired')
+    expect(response.json<ErrorBody>().code).toBe('pollExpired')
     expect(voteMock).not.toHaveBeenCalled()
   })
 
@@ -171,7 +172,7 @@ describe('POST /general/poll/:id/vote', () => {
     const response = await vote(itemIds)
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().code).toBe('paramsInvalid')
+    expect(response.json<ErrorBody>().code).toBe('paramsInvalid')
     expect(voteMock).not.toHaveBeenCalled()
   })
 

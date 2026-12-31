@@ -5,6 +5,7 @@ import SettingsRepository from '../../db/repository/Settings'
 import setupFastify from '../../../tests/setup/setupFastify'
 
 import route from './notificationPreferencesEdit.route'
+import type { ErrorBody } from '~/tests/utils/errorBody'
 
 // Stands in for the jwtVerify of the authentication hook, which sets request.user
 const setupApp = async () => {
@@ -134,6 +135,6 @@ describe('PUT /profile/notifications', () => {
     })
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().code).toBe('userNotFound')
+    expect(response.json<ErrorBody>().code).toBe('userNotFound')
   })
 })

@@ -6,6 +6,7 @@ import SeatingError from '../../../services/seating/SeatingError'
 import { ErrorCodes } from '../../../fastify/errors/customErrors'
 import setupFastify from '../../../../tests/setup/setupFastify'
 import removeSeatingPlanRoute from './remove.route'
+import type { ErrorBody } from '~/tests/utils/errorBody'
 
 const inject = async (url: string) => {
   const app = await setupFastify()
@@ -51,7 +52,7 @@ describe('DELETE /admin/seating/:id', () => {
     const response = await inject('/seating/5')
 
     expect(response.statusCode).toBe(404)
-    expect(response.json().code).toBe('notFound')
+    expect(response.json<ErrorBody>().code).toBe('notFound')
   })
 
   it('should refuse the active plan', async () => {
@@ -62,6 +63,6 @@ describe('DELETE /admin/seating/:id', () => {
     const response = await inject('/seating/5')
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().code).toBe('seatingPlanActive')
+    expect(response.json<ErrorBody>().code).toBe('seatingPlanActive')
   })
 })

@@ -9,6 +9,7 @@ import {
   routeConfigsOf,
 } from '../../../../tests/tournament/routeHarness'
 import cancelRoute from './cancel.route'
+import type { ErrorBody } from '~/tests/utils/errorBody'
 
 const cancel = async (url = '/tournaments/4/cancel') =>
   await injectAs(cancelRoute, { method: 'PUT', url })
@@ -60,7 +61,7 @@ describe('PUT /general/orders/:id/cancel', () => {
     const response = await cancel()
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().code).toBe('orderNotCancelable')
+    expect(response.json<ErrorBody>().code).toBe('orderNotCancelable')
   })
 
   it('should reject a non-numeric id', async () => {

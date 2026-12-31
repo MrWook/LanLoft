@@ -3,6 +3,7 @@ import { PermissionGroupsTable } from '../db/schema/permissionGroups'
 import PermissionGroupsRepository from '../db/repository/PermissionGroups.js'
 import setupFastify from '../../tests/setup/setupFastify'
 import typeListRoute from './typeList.route'
+import type { TypeListPayloadSchema } from '@repo/shared/src/api/typeList.schema'
 
 describe('GET /types', () => {
   it('should return permission groups successfully', async () => {
@@ -28,7 +29,7 @@ describe('GET /types', () => {
     })
 
     expect(response.statusCode).toBe(200)
-    const payload = response.json()
+    const payload = response.json<TypeListPayloadSchema>()
     expect(payload.permissionGroups).toEqual(mockPermissionGroups)
     expect(findAllMock).toHaveBeenCalledTimes(1)
   })

@@ -16,6 +16,7 @@ import type {
 import setupFastify from '../../../../tests/setup/setupFastify'
 import { stateOf, tournamentOf } from '../../../../tests/tournament/engine'
 import resetRoute from './reset.route'
+import type { ErrorBody } from '~/tests/utils/errorBody'
 
 // applyChange runs the change on the stored state, which is what the repository does inside its transaction
 const runChangeOn = (state: TournamentState) => {
@@ -100,7 +101,7 @@ describe('POST /gaming/tournaments/:id/reset', () => {
     const response = await inject()
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().code).toBe('tournamentNotRunning')
+    expect(response.json<ErrorBody>().code).toBe('tournamentNotRunning')
   })
 
   it('should answer 404 for an unknown tournament', async () => {

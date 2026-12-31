@@ -6,6 +6,7 @@ import UsersRepository from '../../../db/repository/Users'
 import PermissionsRepository from '../../../db/repository/Permissions'
 import setupFastify from '../../../../tests/setup/setupFastify'
 import removeUserRoute from './remove.route'
+import type { ErrorBody } from '~/tests/utils/errorBody'
 
 // the requester is in group 1, the removed user in group 2 unless a test says otherwise; group 3 holds a permission
 // group 1 doesn't
@@ -106,7 +107,7 @@ describe('DELETE /admin/users/remove/:id', () => {
     const response = await remove('3')
 
     expect(response.statusCode).toBe(403)
-    expect(response.json().code).toBe('permissionNotHeld')
+    expect(response.json<ErrorBody>().code).toBe('permissionNotHeld')
   })
 
   it('should let a super user remove a user whose group holds more', async () => {
@@ -141,7 +142,7 @@ describe('DELETE /admin/users/remove/:id', () => {
       const response = await remove('3')
 
       expect(response.statusCode).toBe(statusCode)
-      expect(response.json().code).toBe(code)
+      expect(response.json<ErrorBody>().code).toBe(code)
     },
   )
 

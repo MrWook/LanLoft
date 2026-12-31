@@ -14,6 +14,7 @@ import {
 } from '../../../../tests/tournament/routeHarness'
 import { OTHER_ATTENDEE, foodRun } from '../../../../tests/foodRuns/fixtures'
 import route from './restaurant.route'
+import type { ErrorBody } from '~/tests/utils/errorBody'
 
 const body = { name: 'Pizza Roma', phone: '0123' }
 const LOADED_UPDATED_AT = '2026-11-30T10:00:00.000Z'
@@ -200,7 +201,7 @@ describe('POST and PUT /general/food-runs/:id/restaurant', () => {
       const response = await save(method)
 
       expect(response.statusCode).toBe(status)
-      expect(response.json().code).toBe(code)
+      expect(response.json<ErrorBody>().code).toBe(code)
     },
   )
 

@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import TimetableRepository from '../../../db/repository/Timetable'
 import setupFastify from '../../../../tests/setup/setupFastify'
 import editTimetableRoute from './edit.route'
+import type { ErrorBody } from '~/tests/utils/errorBody'
 
 const loaded = {
   title: 'CS2 Finals',
@@ -70,7 +71,7 @@ describe('PUT /gaming/timetable/:id', () => {
     })
 
     expect(response.statusCode).toBe(409)
-    expect(response.json().code).toBe('timetableEntryChanged')
+    expect(response.json<ErrorBody>().code).toBe('timetableEntryChanged')
   })
 
   it('should reject an edit without the loaded entry', async () => {
@@ -178,7 +179,7 @@ describe('PUT /gaming/timetable/:id', () => {
     })
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().code).toBe('timetableEntryInvalid')
+    expect(response.json<ErrorBody>().code).toBe('timetableEntryInvalid')
     expect(updateMock).not.toHaveBeenCalled()
   })
 })

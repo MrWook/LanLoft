@@ -15,6 +15,7 @@ import setupFastify from '../../../../tests/setup/setupFastify'
 import registerRateLimit from '../../../../tests/setup/registerRateLimit'
 import * as findHelpDeskRecipients from './helper/findHelpDeskRecipients'
 import createRoute from './create.route'
+import type { ErrorBody } from '~/tests/utils/errorBody'
 
 const send = (body: object = { category: 'network', text: 'need a cable' }) =>
   injectAs(createRoute, {
@@ -127,7 +128,7 @@ describe('POST /general/help-desk', () => {
     const response = await send()
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().code).toBe(ErrorCodes.helpDeskTooManyOpen)
+    expect(response.json<ErrorBody>().code).toBe(ErrorCodes.helpDeskTooManyOpen)
     expect(createMock).not.toHaveBeenCalled()
     expect(notifyMock).not.toHaveBeenCalled()
   })
@@ -164,6 +165,6 @@ describe('POST /general/help-desk', () => {
     }
     const sixth = await ask()
     expect(sixth.statusCode).toBe(429)
-    expect(sixth.json().code).toBe(ErrorCodes.tooManyRequests)
+    expect(sixth.json<ErrorBody>().code).toBe(ErrorCodes.tooManyRequests)
   })
 })

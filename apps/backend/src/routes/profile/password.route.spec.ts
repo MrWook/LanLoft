@@ -8,6 +8,7 @@ import createTestConfig from '../../../tests/setup/createTestConfig'
 import registerRateLimit from '../../../tests/setup/registerRateLimit'
 import registerJwt from '../../../tests/setup/registerJwt'
 import passwordRoute from './password.route'
+import type { ErrorBody } from '~/tests/utils/errorBody'
 
 // Stands in for the jwtVerify of the authentication hook, which sets request.user; the x-user-id header picks
 // another user than 5
@@ -131,7 +132,7 @@ describe('PUT /profile/password', () => {
     })
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().code).toBe('currentPasswordInvalid')
+    expect(response.json<ErrorBody>().code).toBe('currentPasswordInvalid')
     expect(updateMock).not.toHaveBeenCalled()
     expect(response.cookies).toHaveLength(0)
   })
@@ -149,7 +150,7 @@ describe('PUT /profile/password', () => {
     })
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().code).toBe('passwordUnchanged')
+    expect(response.json<ErrorBody>().code).toBe('passwordUnchanged')
     expect(updateMock).not.toHaveBeenCalled()
   })
 
@@ -161,7 +162,7 @@ describe('PUT /profile/password', () => {
     const response = await changePassword(app)
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().code).toBe('userNotFound')
+    expect(response.json<ErrorBody>().code).toBe('userNotFound')
     expect(updateMock).not.toHaveBeenCalled()
   })
 

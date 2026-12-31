@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import GameInformationRepository from '../../../db/repository/GameInformation'
 import setupFastify from '../../../../tests/setup/setupFastify'
 import listGamesRoute from './list.route'
+import type { ListGameInformationPayloadSchema } from '@repo/shared/src/api/gaming/gameInformation/listGameInformation.schema'
 
 describe('GET /gaming/game-information/list', () => {
   it('should return games successfully', async () => {
@@ -33,7 +34,7 @@ describe('GET /gaming/game-information/list', () => {
     })
 
     expect(response.statusCode).toBe(200)
-    const payload = response.json()
+    const payload = response.json<ListGameInformationPayloadSchema>()
     expect(payload).toEqual(mockGames)
     expect(findAllMock).toHaveBeenCalledWith('en')
   })

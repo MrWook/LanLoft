@@ -3,6 +3,7 @@ import MarkupContentRepository from '../../db/repository/MarkupContent'
 import { MARKUP_NAME_MAX_LENGTH } from '@repo/shared/src/api/markup/createMarkup.schema'
 import setupFastify from '../../../tests/setup/setupFastify'
 import createMarkupRoute from './create.route'
+import type { ErrorBody } from '~/tests/utils/errorBody'
 
 describe('POST /markup', () => {
   it('should create markup content and return its id', async () => {
@@ -65,7 +66,7 @@ describe('POST /markup', () => {
     })
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().message).toBe(
+    expect(response.json<ErrorBody>().message).toBe(
       'Markup content with this name and language already exists',
     )
   })

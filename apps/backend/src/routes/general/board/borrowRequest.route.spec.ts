@@ -14,6 +14,7 @@ import {
 import { OTHER_ATTENDEE, boardPost } from '../../../../tests/board/fixtures'
 import setupFastify from '../../../../tests/setup/setupFastify'
 import borrowRequestRoute from './borrowRequest.route'
+import type { ErrorBody } from '~/tests/utils/errorBody'
 
 const request = (user: typeof ATTENDEE | null = OTHER_ATTENDEE) =>
   injectAs(
@@ -91,7 +92,7 @@ describe('POST /general/board/:id/borrow-request', () => {
     const response = await request()
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().code).toBe(ErrorCodes.boardLendInvalid)
+    expect(response.json<ErrorBody>().code).toBe(ErrorCodes.boardLendInvalid)
     expect(notifyMock).not.toHaveBeenCalled()
   })
 
@@ -104,7 +105,7 @@ describe('POST /general/board/:id/borrow-request', () => {
     const response = await request(ATTENDEE)
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().code).toBe(ErrorCodes.boardLendInvalid)
+    expect(response.json<ErrorBody>().code).toBe(ErrorCodes.boardLendInvalid)
     expect(notifyMock).not.toHaveBeenCalled()
   })
 
@@ -138,7 +139,7 @@ describe('POST /general/board/:id/borrow-request', () => {
     expect((await ask(3)).statusCode).toBe(200)
     const again = await ask(3)
     expect(again.statusCode).toBe(429)
-    expect(again.json().code).toBe(ErrorCodes.tooManyRequests)
+    expect(again.json<ErrorBody>().code).toBe(ErrorCodes.tooManyRequests)
     // another post and another asker each have a cooldown of their own
     expect((await ask(4)).statusCode).toBe(200)
     user = { ...OTHER_ATTENDEE, userId: 7 }

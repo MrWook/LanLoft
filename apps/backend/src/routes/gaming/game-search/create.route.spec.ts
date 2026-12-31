@@ -8,6 +8,7 @@ import {
   routeConfigsOf,
 } from '../../../../tests/tournament/routeHarness'
 import createRoute from './create.route'
+import type { ErrorBody } from '~/tests/utils/errorBody'
 
 const payload = {
   gameName: 'Counter-Strike 2',
@@ -76,7 +77,7 @@ describe('POST /gaming/game-search', () => {
       const response = await create()
 
       expect(response.statusCode).toBe(400)
-      expect(response.json().code).toBe(code)
+      expect(response.json<ErrorBody>().code).toBe(code)
     },
   )
 

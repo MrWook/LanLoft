@@ -9,6 +9,7 @@ import { ErrorCodes } from '../../../fastify/errors/customErrors'
 import { ATTENDEE } from '../../../../tests/tournament/routeHarness'
 import setupFastify from '../../../../tests/setup/setupFastify'
 import assignSeatRoute from './assign.route'
+import type { ErrorBody } from '~/tests/utils/errorBody'
 
 const putOccupant = async (
   seatId: number | string,
@@ -81,7 +82,7 @@ describe('PUT /general/seating/seats/:seatId/occupant', () => {
     const response = await putOccupant(5, { userId: null })
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().code).toBe(ErrorCodes.paramsInvalid)
+    expect(response.json<ErrorBody>().code).toBe(ErrorCodes.paramsInvalid)
     expect(unseatMock).not.toHaveBeenCalled()
   })
 
@@ -93,7 +94,9 @@ describe('PUT /general/seating/seats/:seatId/occupant', () => {
     const response = await putOccupant(5, { userId: null, occupantUserId: 3 })
 
     expect(response.statusCode).toBe(409)
-    expect(response.json().code).toBe(ErrorCodes.seatingOccupantChanged)
+    expect(response.json<ErrorBody>().code).toBe(
+      ErrorCodes.seatingOccupantChanged,
+    )
   })
 
   it.each([
@@ -110,7 +113,7 @@ describe('PUT /general/seating/seats/:seatId/occupant', () => {
       const response = await putOccupant(5, { userId: 3 })
 
       expect(response.statusCode).toBe(400)
-      expect(response.json().code).toBe(code)
+      expect(response.json<ErrorBody>().code).toBe(code)
     },
   )
 

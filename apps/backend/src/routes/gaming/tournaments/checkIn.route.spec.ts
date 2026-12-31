@@ -9,6 +9,7 @@ import {
   routeConfigsOf,
 } from '../../../../tests/tournament/routeHarness'
 import checkInRoute from './checkIn.route'
+import type { ErrorBody } from '~/tests/utils/errorBody'
 
 const checkIn = async (payload: object, url = '/tournaments/3/check-in') =>
   await injectAs(checkInRoute, { method: 'PUT', url, payload })
@@ -63,7 +64,7 @@ describe('PUT /gaming/tournaments/:id/check-in', () => {
     const response = await checkIn({ checkedIn: true })
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().code).toBe('tournamentNotSignedUp')
+    expect(response.json<ErrorBody>().code).toBe('tournamentNotSignedUp')
     expect(setCheckedInMock).not.toHaveBeenCalled()
   })
 
@@ -79,7 +80,7 @@ describe('PUT /gaming/tournaments/:id/check-in', () => {
       const response = await checkIn({ checkedIn: true })
 
       expect(response.statusCode).toBe(400)
-      expect(response.json().code).toBe(code)
+      expect(response.json<ErrorBody>().code).toBe(code)
     },
   )
 

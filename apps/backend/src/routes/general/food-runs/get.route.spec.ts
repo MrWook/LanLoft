@@ -8,6 +8,7 @@ import {
 } from '../../../../tests/tournament/routeHarness'
 import { OTHER_ATTENDEE, foodRun } from '../../../../tests/foodRuns/fixtures'
 import getRoute from './get.route'
+import type { GetFoodRunResponse } from '@repo/shared/src/api/general/foodRuns/getFoodRun.schema'
 
 const get = (
   user = ATTENDEE as typeof ATTENDEE | null,
@@ -47,7 +48,7 @@ describe('GET /general/food-runs/:id', () => {
     expect(host.statusCode).toBe(200)
     expect(host.json()).toEqual({ ...foodRun(), canManage: true })
     expect(other.statusCode).toBe(200)
-    expect(other.json().canManage).toBe(false)
+    expect(other.json<GetFoodRunResponse>().canManage).toBe(false)
   })
 
   it('should report canManage for a holder of foodRunsManage', async () => {
@@ -56,7 +57,7 @@ describe('GET /general/food-runs/:id', () => {
 
     const response = await get(OTHER_ATTENDEE)
 
-    expect(response.json().canManage).toBe(true)
+    expect(response.json<GetFoodRunResponse>().canManage).toBe(true)
   })
 
   it('should report canManage for a super user', async () => {
@@ -65,7 +66,7 @@ describe('GET /general/food-runs/:id', () => {
 
     const response = await get({ ...OTHER_ATTENDEE, isSuper: true })
 
-    expect(response.json().canManage).toBe(true)
+    expect(response.json<GetFoodRunResponse>().canManage).toBe(true)
     expect(findMock).not.toHaveBeenCalled()
   })
 
@@ -77,7 +78,7 @@ describe('GET /general/food-runs/:id', () => {
 
     const response = await get(ATTENDEE)
 
-    expect(response.json().canManage).toBe(false)
+    expect(response.json<GetFoodRunResponse>().canManage).toBe(false)
   })
 
   it('should answer 404 for an unknown run', async () => {

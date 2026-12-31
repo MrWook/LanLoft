@@ -15,6 +15,7 @@ import createTestConfig from '../../../../tests/setup/createTestConfig'
 import registerJwt from '../../../../tests/setup/registerJwt'
 import { storedTournament } from '../../../../tests/tournament/stored'
 import listTournamentsRoute from './list.route'
+import type { ListTournamentsPayloadSchema } from '@repo/shared/src/api/gaming/tournaments/listTournaments.schema'
 
 const setupApp = async () => {
   const app = await setupFastify()
@@ -136,7 +137,9 @@ describe('GET /gaming/tournaments', () => {
 
       const response = await app.inject({ method: 'GET', url: '/tournaments' })
 
-      expect(response.json()[0].matchSize).toBe(matchSize)
+      expect(response.json<ListTournamentsPayloadSchema>()[0].matchSize).toBe(
+        matchSize,
+      )
     },
   )
 
@@ -148,7 +151,7 @@ describe('GET /gaming/tournaments', () => {
 
     const response = await app.inject({ method: 'GET', url: '/tournaments' })
 
-    expect(response.json()[0]).toMatchObject({
+    expect(response.json<ListTournamentsPayloadSchema>()[0]).toMatchObject({
       gameName: null,
       gameEtiId: null,
       maxTeams: null,

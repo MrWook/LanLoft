@@ -7,6 +7,7 @@ import {
 } from '../../../../tests/tournament/routeHarness'
 import { ticketRow } from '../../../../tests/helpDesk/fixtures'
 import queueRoute from './queue.route'
+import type { ListHelpDeskPayloadSchema } from '@repo/shared/src/api/general/helpDesk/listHelpDesk.schema'
 
 describe('GET /general/help-desk', () => {
   it('should need helpDeskQueue', async () => {
@@ -46,17 +47,21 @@ describe('GET /general/help-desk', () => {
     )
 
     expect(response.statusCode).toBe(200)
-    expect(response.json().tickets).toHaveLength(2)
-    expect(response.json().tickets[0]).toMatchObject({
-      id: 1,
-      status: 'open',
-      seat: 'A3',
-      asker: { id: 5, displayName: 'user1' },
-      claimer: null,
-    })
-    expect(response.json().tickets[1]).toMatchObject({
-      status: 'claimed',
-      claimer: { id: 6, displayName: 'Orga' },
-    })
+    expect(response.json<ListHelpDeskPayloadSchema>().tickets).toHaveLength(2)
+    expect(response.json<ListHelpDeskPayloadSchema>().tickets[0]).toMatchObject(
+      {
+        id: 1,
+        status: 'open',
+        seat: 'A3',
+        asker: { id: 5, displayName: 'user1' },
+        claimer: null,
+      },
+    )
+    expect(response.json<ListHelpDeskPayloadSchema>().tickets[1]).toMatchObject(
+      {
+        status: 'claimed',
+        claimer: { id: 6, displayName: 'Orga' },
+      },
+    )
   })
 })

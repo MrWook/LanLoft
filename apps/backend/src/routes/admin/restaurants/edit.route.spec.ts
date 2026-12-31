@@ -9,6 +9,7 @@ import {
   routeConfigsOf,
 } from '../../../../tests/tournament/routeHarness'
 import route from './edit.route'
+import type { ErrorBody } from '~/tests/utils/errorBody'
 
 const body = {
   name: 'Pizza Roma',
@@ -84,7 +85,7 @@ describe('PUT /admin/restaurants/:id', () => {
     const response = await edit()
 
     expect(response.statusCode).toBe(409)
-    expect(response.json().code).toBe(ErrorCodes.restaurantNameTaken)
+    expect(response.json<ErrorBody>().code).toBe(ErrorCodes.restaurantNameTaken)
   })
 
   it('should answer 409 for a restaurant that changed since it was loaded', async () => {
@@ -95,7 +96,7 @@ describe('PUT /admin/restaurants/:id', () => {
     const response = await edit()
 
     expect(response.statusCode).toBe(409)
-    expect(response.json().code).toBe(ErrorCodes.restaurantChanged)
+    expect(response.json<ErrorBody>().code).toBe(ErrorCodes.restaurantChanged)
   })
 
   it('should refuse an edit without the update time it was loaded with', async () => {

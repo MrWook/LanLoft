@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import MarkupContentRepository from '../../db/repository/MarkupContent'
 import setupFastify from '../../../tests/setup/setupFastify'
 import editMarkupRoute from './edit.route'
+import type { ErrorBody } from '~/tests/utils/errorBody'
 
 describe('PUT /markup/:id', () => {
   it('should update the markup content with the given id', async () => {
@@ -80,7 +81,7 @@ describe('PUT /markup/:id', () => {
     })
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().message).toBe(
+    expect(response.json<ErrorBody>().message).toBe(
       'Markup content with this name and language already exists',
     )
   })
@@ -125,7 +126,7 @@ describe('PUT /markup/:id', () => {
     })
 
     expect(response.statusCode).toBe(409)
-    expect(response.json().code).toBe('markupChanged')
+    expect(response.json<ErrorBody>().code).toBe('markupChanged')
   })
 
   it('should reject a body without the version', async () => {

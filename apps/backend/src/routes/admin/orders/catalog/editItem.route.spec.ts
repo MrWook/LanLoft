@@ -8,6 +8,7 @@ import {
   routeConfigsOf,
 } from '../../../../../tests/tournament/routeHarness'
 import editItemRoute from './editItem.route'
+import type { ErrorBody } from '~/tests/utils/errorBody'
 
 const item = {
   name: 'Cola',
@@ -84,7 +85,9 @@ describe('PUT /admin/orders/catalog/items/:id', () => {
     const response = await edit()
 
     expect(response.statusCode).toBe(409)
-    expect(response.json().code).toBe(ErrorCodes.orderItemStockChanged)
+    expect(response.json<ErrorBody>().code).toBe(
+      ErrorCodes.orderItemStockChanged,
+    )
   })
 
   it('should answer 404 for an unknown item', async () => {

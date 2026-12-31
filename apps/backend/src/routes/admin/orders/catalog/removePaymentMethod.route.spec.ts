@@ -8,6 +8,7 @@ import {
   routeConfigsOf,
 } from '../../../../../tests/tournament/routeHarness'
 import removePaymentMethodRoute from './removePaymentMethod.route'
+import type { ErrorBody } from '~/tests/utils/errorBody'
 
 const remove = async (url = '/tournaments/payment-methods/3') =>
   await injectAs(removePaymentMethodRoute, { method: 'DELETE', url })
@@ -57,7 +58,7 @@ describe('DELETE /admin/orders/catalog/payment-methods/:id', () => {
     const response = await remove()
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().code).toBe('orderPaymentMethodInUse')
+    expect(response.json<ErrorBody>().code).toBe('orderPaymentMethodInUse')
   })
 
   it('should reject a non-numeric id', async () => {

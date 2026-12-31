@@ -9,6 +9,7 @@ import {
   storedUser,
 } from '../../../../tests/tournament/routeHarness'
 import editDutyRoute from './edit.route'
+import type { ErrorBody } from '~/tests/utils/errorBody'
 
 // The driver's error when the user was deleted between the route's check and the write
 const missingUserError = () =>
@@ -84,7 +85,9 @@ describe('PUT /general/duty/:id', () => {
     const response = await put({ ...validBody, expectedUserId: 4 })
 
     expect(response.statusCode).toBe(409)
-    expect(response.json().code).toBe(ErrorCodes.dutyShiftHolderChanged)
+    expect(response.json<ErrorBody>().code).toBe(
+      ErrorCodes.dutyShiftHolderChanged,
+    )
   })
 
   it('rejects end before start', async () => {
@@ -96,7 +99,7 @@ describe('PUT /general/duty/:id', () => {
     })
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().code).toBe(ErrorCodes.dutyShiftInvalid)
+    expect(response.json<ErrorBody>().code).toBe(ErrorCodes.dutyShiftInvalid)
     expect(updateMock).not.toHaveBeenCalled()
   })
 
@@ -107,7 +110,7 @@ describe('PUT /general/duty/:id', () => {
     const response = await put({ ...validBody, userId: 99 })
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().code).toBe(ErrorCodes.userNotFound)
+    expect(response.json<ErrorBody>().code).toBe(ErrorCodes.userNotFound)
     expect(updateMock).not.toHaveBeenCalled()
   })
 
@@ -129,7 +132,7 @@ describe('PUT /general/duty/:id', () => {
     const response = await put({ ...validBody, userId: 21 })
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().code).toBe(ErrorCodes.userNotFound)
+    expect(response.json<ErrorBody>().code).toBe(ErrorCodes.userNotFound)
   })
 
   it.each(['1.5', '0', '-1'])('should reject the id %s', async (id) => {

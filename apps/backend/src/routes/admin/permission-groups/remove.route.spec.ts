@@ -3,6 +3,7 @@ import { type RouteOptions } from 'fastify'
 import PermissionGroupsRepository from '../../../db/repository/PermissionGroups'
 import setupFastify from '../../../../tests/setup/setupFastify'
 import removePermissionGroupRoute from './remove.route'
+import type { ErrorBody } from '~/tests/utils/errorBody'
 
 const inject = async (url: string) => {
   const app = await setupFastify()
@@ -90,7 +91,7 @@ describe('DELETE /admin/permission-groups/:id', () => {
     const response = await inject('/permission-groups/5')
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().code).toBe('permissionGroupInUse')
+    expect(response.json<ErrorBody>().code).toBe('permissionGroupInUse')
     expect(countUsersMock).toHaveBeenCalledWith(5)
     expect(removeMock).not.toHaveBeenCalled()
   })
@@ -113,7 +114,7 @@ describe('DELETE /admin/permission-groups/:id', () => {
     const response = await inject('/permission-groups/5')
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().code).toBe('permissionGroupInUse')
+    expect(response.json<ErrorBody>().code).toBe('permissionGroupInUse')
   })
 
   it('should not remove the attendee group, even without users', async () => {
@@ -130,7 +131,7 @@ describe('DELETE /admin/permission-groups/:id', () => {
     const response = await inject('/permission-groups/2')
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().code).toBe('permissionGroupProtected')
+    expect(response.json<ErrorBody>().code).toBe('permissionGroupProtected')
     expect(removeMock).not.toHaveBeenCalled()
   })
 
@@ -148,7 +149,7 @@ describe('DELETE /admin/permission-groups/:id', () => {
     const response = await inject('/permission-groups/1')
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().code).toBe('permissionGroupProtected')
+    expect(response.json<ErrorBody>().code).toBe('permissionGroupProtected')
     expect(removeMock).not.toHaveBeenCalled()
   })
 
@@ -166,7 +167,7 @@ describe('DELETE /admin/permission-groups/:id', () => {
     const response = await inject('/permission-groups/1')
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().code).toBe('permissionGroupProtected')
+    expect(response.json<ErrorBody>().code).toBe('permissionGroupProtected')
     expect(removeMock).not.toHaveBeenCalled()
   })
 

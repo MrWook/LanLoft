@@ -39,7 +39,7 @@ describe('GET /gaming/game-server/list', () => {
     })
 
     expect(response.statusCode).toBe(200)
-    const payload = response.json()
+    const payload = response.json<ListGameServerPayloadSchema>()
     expect(payload).toHaveLength(1)
     expect(payload[0].gameName).toBe('Counter-Strike')
     expect(payload[0].info.serverName).toBe('CS Server')

@@ -29,6 +29,9 @@ import bcrypt from 'bcrypt'
 import type { AuditLogTable } from './db/schema/auditLog'
 import AuditLogTestRepository from '../tests/db/repositories/AuditLogTest'
 import { getSessionEpoch } from './fastify/plugins/authenticate/sessionEpoch'
+import type { ErrorBody } from '~/tests/utils/errorBody'
+import type { DutyUsersPayloadSchema } from '@repo/shared/src/api/general/duty/dutyUsers.schema'
+import type { PartyRecapLivePayload } from '@repo/shared/src/api/general/parties/partyRecapLive.schema'
 
 // The permission routes that write and opt out of the audit log with `config.audit: false`. A new one is added here
 // together with its reason, such as a call that runs often and that no one starts by hand.
@@ -652,7 +655,7 @@ describe('routes', () => {
       // the lent thing keeps its post until it is returned
       const kindChange = await edit(owner.cookies, BoardPostKind.FOUND)
       expect(kindChange.statusCode).toBe(400)
-      expect(kindChange.json().code).toBe('boardLoanActive')
+      expect(kindChange.json<ErrorBody>().code).toBe('boardLoanActive')
       expect((await edit(owner.cookies, BoardPostKind.LEND)).statusCode).toBe(
         200,
       )
@@ -720,7 +723,7 @@ describe('routes', () => {
 
       expect(asAttendee.statusCode).toBe(403)
       expect(asAdmin.statusCode).toBe(200)
-      expect(asAdmin.json().users).toContainEqual({
+      expect(asAdmin.json<DutyUsersPayloadSchema>().users).toContainEqual({
         id: 1,
         displayName: expect.any(String),
       })
@@ -775,7 +778,9 @@ describe('routes', () => {
       })
 
       expect(response.statusCode).toBe(200)
-      expect(response.json().recap).not.toHaveProperty('money')
+      expect(response.json<PartyRecapLivePayload>().recap).not.toHaveProperty(
+        'money',
+      )
     })
   })
 

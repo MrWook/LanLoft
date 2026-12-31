@@ -15,6 +15,7 @@ import {
 } from '../../../../tests/tournament/routeHarness'
 import { OTHER_ATTENDEE, foodRun } from '../../../../tests/foodRuns/fixtures'
 import statusRoute from './status.route'
+import type { ErrorBody } from '~/tests/utils/errorBody'
 
 const setStatus = (
   status: string,
@@ -291,7 +292,7 @@ describe('PUT /general/food-runs/:id/status', () => {
       const response = await setStatus(to)
 
       expect(response.statusCode).toBe(400)
-      expect(response.json().code).toBe('foodRunStatusInvalid')
+      expect(response.json<ErrorBody>().code).toBe('foodRunStatusInvalid')
       expect(sendMock).not.toHaveBeenCalled()
       expect(cancelMock).not.toHaveBeenCalled()
       expect(setStatusMock).not.toHaveBeenCalled()
@@ -309,7 +310,7 @@ describe('PUT /general/food-runs/:id/status', () => {
     const response = await setStatus(FoodRunStatus.ORDERED)
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().code).toBe('foodRunEmpty')
+    expect(response.json<ErrorBody>().code).toBe('foodRunEmpty')
     expect(notifyMock).not.toHaveBeenCalled()
   })
 
@@ -324,7 +325,7 @@ describe('PUT /general/food-runs/:id/status', () => {
     const response = await setStatus(FoodRunStatus.ORDERED, OTHER_ATTENDEE)
 
     expect(response.statusCode).toBe(403)
-    expect(response.json().code).toBe('accessDenied')
+    expect(response.json<ErrorBody>().code).toBe('accessDenied')
     expect(sendMock).not.toHaveBeenCalled()
   })
 

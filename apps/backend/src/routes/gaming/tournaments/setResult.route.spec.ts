@@ -27,6 +27,7 @@ import Notifier from '../../../services/notifications/Notifier'
 import { NotificationKey } from '../../../services/notifications/messages'
 import TournamentRepository from '../../../db/repository/Tournament'
 import setResultRoute from './setResult.route'
+import type { ErrorBody } from '~/tests/utils/errorBody'
 
 // The admin route needs no user of the match: the permission hook lets an admin through. The admin loaded the ready
 // final, unless the payload says what they loaded.
@@ -138,7 +139,7 @@ describe('PUT /gaming/tournaments/:id/matches/:matchId/result', () => {
     const response = await setResult(resultOfUser5)
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().code).toBe('tournamentMatchNotReady')
+    expect(response.json<ErrorBody>().code).toBe('tournamentMatchNotReady')
   })
 
   it('should refuse a result that does not fit the match', async () => {
@@ -153,7 +154,7 @@ describe('PUT /gaming/tournaments/:id/matches/:matchId/result', () => {
 
     // A final has no draw
     expect(response.statusCode).toBe(400)
-    expect(response.json().code).toBe('tournamentResultInvalid')
+    expect(response.json<ErrorBody>().code).toBe('tournamentResultInvalid')
   })
 
   it('should refuse a match that was reported since it was loaded and change nothing', async () => {
@@ -162,7 +163,7 @@ describe('PUT /gaming/tournaments/:id/matches/:matchId/result', () => {
     const response = await setResult(resultOfUser5)
 
     expect(response.statusCode).toBe(409)
-    expect(response.json().code).toBe('tournamentMatchChanged')
+    expect(response.json<ErrorBody>().code).toBe('tournamentMatchChanged')
     expect(changes).toEqual([])
   })
 
@@ -178,7 +179,7 @@ describe('PUT /gaming/tournaments/:id/matches/:matchId/result', () => {
     })
 
     expect(response.statusCode).toBe(409)
-    expect(response.json().code).toBe('tournamentMatchChanged')
+    expect(response.json<ErrorBody>().code).toBe('tournamentMatchChanged')
     expect(changes).toEqual([])
   })
 
@@ -208,7 +209,7 @@ describe('PUT /gaming/tournaments/:id/matches/:matchId/result', () => {
     const response = await setResult(resultOfUser5)
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().code).toBe('tournamentNotRunning')
+    expect(response.json<ErrorBody>().code).toBe('tournamentNotRunning')
   })
 
   it('should answer 404 for a match that is not in the tournament', async () => {

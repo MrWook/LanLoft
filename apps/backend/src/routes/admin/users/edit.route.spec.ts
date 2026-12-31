@@ -16,6 +16,7 @@ import registerJwt from '../../../../tests/setup/registerJwt'
 import Notifier from '../../../services/notifications/Notifier'
 import { NotificationKey } from '../../../services/notifications/messages'
 import editUserRoute from './edit.route'
+import type { ErrorBody } from '~/tests/utils/errorBody'
 
 // Stands in for the jwtVerify of the authentication hook, which sets request.user
 const setupApp = async ({ isSuper = false } = {}) => {
@@ -226,7 +227,7 @@ describe('PUT /admin/users/edit/:id', () => {
     })
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().code).toBe(ErrorCodes.userNotFound)
+    expect(response.json<ErrorBody>().code).toBe(ErrorCodes.userNotFound)
     expect(notifyMock).not.toHaveBeenCalled()
   })
 
@@ -348,7 +349,9 @@ describe('PUT /admin/users/edit/:id', () => {
     })
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().message).toBe('The user could not be found')
+    expect(response.json<ErrorBody>().message).toBe(
+      'The user could not be found',
+    )
     expect(updateMock).not.toHaveBeenCalled()
   })
 
@@ -369,7 +372,7 @@ describe('PUT /admin/users/edit/:id', () => {
     })
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().message).toBe(
+    expect(response.json<ErrorBody>().message).toBe(
       'Cannot change specific superuser data',
     )
     expect(updateMock).not.toHaveBeenCalled()
@@ -395,7 +398,7 @@ describe('PUT /admin/users/edit/:id', () => {
       })
 
       expect(response.statusCode).toBe(400)
-      expect(response.json().message).toBe(
+      expect(response.json<ErrorBody>().message).toBe(
         'Cannot change specific superuser data',
       )
       expect(updateMock).not.toHaveBeenCalled()
@@ -443,7 +446,7 @@ describe('PUT /admin/users/edit/:id', () => {
     })
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().code).toBe('superUserChange')
+    expect(response.json<ErrorBody>().code).toBe('superUserChange')
     expect(updateMock).not.toHaveBeenCalled()
   })
 
@@ -496,7 +499,7 @@ describe('PUT /admin/users/edit/:id', () => {
     })
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().code).toBe('superUserChange')
+    expect(response.json<ErrorBody>().code).toBe('superUserChange')
     expect(updateMock).not.toHaveBeenCalled()
   })
 
@@ -590,7 +593,7 @@ describe('PUT /admin/users/edit/:id', () => {
       })
 
       expect(response.statusCode).toBe(409)
-      expect(response.json().code).toBe(ErrorCodes.userChanged)
+      expect(response.json<ErrorBody>().code).toBe(ErrorCodes.userChanged)
       expect(updateMock).not.toHaveBeenCalled()
     },
   )
@@ -624,7 +627,7 @@ describe('PUT /admin/users/edit/:id', () => {
     })
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().code).toBe('superUserChange')
+    expect(response.json<ErrorBody>().code).toBe('superUserChange')
     expect(countMock).toHaveBeenCalledWith(3)
     expect(updateMock).not.toHaveBeenCalled()
   })
@@ -672,7 +675,7 @@ describe('PUT /admin/users/edit/:id', () => {
       })
 
       expect(response.statusCode).toBe(403)
-      expect(response.json().code).toBe('permissionNotHeld')
+      expect(response.json<ErrorBody>().code).toBe('permissionNotHeld')
       expect(updateMock).not.toHaveBeenCalled()
     })
 
@@ -738,7 +741,7 @@ describe('PUT /admin/users/edit/:id', () => {
     })
 
     expect(response.statusCode).toBe(400)
-    expect(response.json().code).toBe('usernameTaken')
+    expect(response.json<ErrorBody>().code).toBe('usernameTaken')
   })
 
   it('should refuse a new username another user has as nickname', async () => {
@@ -757,7 +760,7 @@ describe('PUT /admin/users/edit/:id', () => {
     expect(takenMock).toHaveBeenCalledWith('Nick', 3)
     expect(nameLockMock).toHaveBeenCalledOnce()
     expect(response.statusCode).toBe(400)
-    expect(response.json().code).toBe('usernameTaken')
+    expect(response.json<ErrorBody>().code).toBe('usernameTaken')
     expect(updateMock).not.toHaveBeenCalled()
   })
 
@@ -782,7 +785,7 @@ describe('PUT /admin/users/edit/:id', () => {
     })
 
     expect(response.statusCode).toBe(404)
-    expect(response.json().code).toBe('permissionGroupNotFound')
+    expect(response.json<ErrorBody>().code).toBe('permissionGroupNotFound')
   })
 
   it('should not check a username that stays the same', async () => {

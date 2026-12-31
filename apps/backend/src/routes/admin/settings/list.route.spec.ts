@@ -7,6 +7,7 @@ import createTestConfig from '../../../../tests/setup/createTestConfig'
 import registerJwt from '../../../../tests/setup/registerJwt'
 import { sessionCookies } from '../../../../tests/parties/partiesApp'
 import listSettingsRoute from './list.route'
+import type { ListSettingsPayloadSchema } from '@repo/shared/src/api/admin/settings/listSettings.schema'
 
 const setupApp = async () => {
   const app = await setupFastify()
@@ -40,7 +41,7 @@ describe('GET /admin/settings/list', () => {
     const response = await app.inject({ method: 'GET', url: '/list' })
 
     expect(response.statusCode).toBe(200)
-    const payload = response.json()
+    const payload = response.json<ListSettingsPayloadSchema>()
     expect(payload.settings).toEqual({
       name: 'LanLoft',
       selfRegistration: 'true',
@@ -64,7 +65,9 @@ describe('GET /admin/settings/list', () => {
     })
 
     expect(response.statusCode).toBe(200)
-    expect(response.json().settings).not.toHaveProperty('streamKey')
+    expect(
+      response.json<ListSettingsPayloadSchema>().settings,
+    ).not.toHaveProperty('streamKey')
   })
 
   it('should return every setting to whoever may edit them', async () => {
@@ -81,7 +84,7 @@ describe('GET /admin/settings/list', () => {
     })
 
     expect(response.statusCode).toBe(200)
-    expect(response.json().settings).toEqual({
+    expect(response.json<ListSettingsPayloadSchema>().settings).toEqual({
       name: 'LanLoft',
       selfRegistration: 'true',
       streamKey: 'secret',

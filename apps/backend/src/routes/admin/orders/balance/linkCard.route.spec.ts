@@ -8,6 +8,7 @@ import {
   routeConfigsOf,
 } from '../../../../../tests/tournament/routeHarness'
 import linkCardRoute from './linkCard.route'
+import type { ErrorBody } from '~/tests/utils/errorBody'
 
 const link = async (
   payload: object = { uid: 'a1:b2:c3:d4' },
@@ -57,7 +58,7 @@ describe('PUT /admin/orders/balance/:userId/card', () => {
       const response = await link()
 
       expect(response.statusCode).toBe(statusCode)
-      expect(response.json().code).toBe(code)
+      expect(response.json<ErrorBody>().code).toBe(code)
     },
   )
 
