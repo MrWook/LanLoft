@@ -21,7 +21,13 @@ export default defineNuxtConfig({
       },
     },
     optimizeDeps: {
-      include: ['workbox-window', 'date-fns', '@fastify/type-provider-typebox'],
+      include: [
+        'workbox-window',
+        'date-fns',
+        '@fastify/type-provider-typebox',
+        'showdown', // CJS
+        'xss', // CJS
+      ],
     },
   },
 

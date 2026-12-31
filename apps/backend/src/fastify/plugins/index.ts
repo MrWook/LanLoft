@@ -73,6 +73,9 @@ const pluginRegister: FastifyPluginAsync = async (fastify) => {
   await fastify.register(pluginMultipart, {
     attachFieldsToBody: true,
     sharedSchemaId: '#multipartSharedSchema',
+    limits: {
+      fileSize: 131100 * 1000, // is in bytes so 131100 bytes * 1000 are 1gb
+    },
   })
   await fastify.register(pluginStatic, {
     root: path.join(__dirname, '..', '..', 'public'),

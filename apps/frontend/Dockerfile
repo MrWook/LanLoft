@@ -13,6 +13,7 @@ EXPOSE ${PORT}
 COPY /apps/frontend/.output /app/
 WORKDIR /app
 
+RUN chown -R node:node /app
 USER node
 
 CMD ["node", "server/index.mjs"]

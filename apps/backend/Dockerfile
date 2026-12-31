@@ -14,6 +14,7 @@ COPY /packages/shared /app/packages/shared
 WORKDIR /app
 RUN yarn install --frozen-lockfile --no-cache --production  && yarn cache clean
 
+RUN chown -R node:node /app
 USER node
 
 WORKDIR /app/apps/backend
