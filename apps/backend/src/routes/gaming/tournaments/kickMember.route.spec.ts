@@ -1,12 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
-import {
-  TournamentStatus,
-  TournamentTeamStatus,
-} from '@repo/shared/src/api/gaming/tournaments/tournamentTypes'
-import TournamentTeamsRepository, {
-  type TournamentTeamWithMembers,
-} from '../../../db/repository/TournamentTeams'
+import { TournamentStatus } from '@repo/shared/src/api/gaming/tournaments/tournamentTypes'
+import TournamentTeamsRepository from '../../../db/repository/TournamentTeams'
 import { ErrorCodes } from '../../../fastify/errors/customErrors'
 import TournamentError from '../../../services/tournament/TournamentError'
 import {
@@ -18,36 +13,12 @@ import kickMemberRoute from './kickMember.route'
 const kick = async (url = '/tournaments/3/teams/7/members/12') =>
   await injectAs(kickMemberRoute, { method: 'DELETE', url })
 
-// The captain (member 10) and another member (12) of team 7, and a member (20) of team 8
-const teamOf = (
-  id: number,
-  memberIds: number[],
-): TournamentTeamWithMembers => ({
-  id,
-  tournamentId: 3,
-  name: `Team ${id}`,
-  seed: null,
-  status: TournamentTeamStatus.REGISTERED,
-  createdAt: new Date('2019-11-20T10:00:00.000Z'),
-  members: memberIds.map((memberId, index) => ({
-    id: memberId,
-    userId: memberId + 100,
-    username: `user${memberId + 100}`,
-    guestName: null,
-    isCaptain: index === 0,
-    joinedAt: new Date('2019-11-20T10:00:00.000Z'),
-  })),
-})
-
+// The requesting user is member 10
 const setup = (membership: { teamId: number; isCaptain: boolean } | null) => {
   vi.spyOn(
     TournamentTeamsRepository.prototype,
     'findMembership',
   ).mockResolvedValue(membership && { ...membership, memberId: 10 })
-  vi.spyOn(
-    TournamentTeamsRepository.prototype,
-    'findByTournament',
-  ).mockResolvedValue([teamOf(7, [10, 12]), teamOf(8, [20, 21])])
   return vi.spyOn(TournamentTeamsRepository.prototype, 'removeMember')
 }
 
@@ -75,10 +46,12 @@ describe('DELETE /gaming/tournaments/:id/teams/:teamId/members/:memberId', () =>
     const response = await kick()
 
     expect(response.statusCode).toBe(200)
-    expect(removeMemberMock).toHaveBeenCalledWith(3, 12, [
-      TournamentStatus.REGISTRATION,
-      TournamentStatus.CHECK_IN,
-    ])
+    expect(removeMemberMock).toHaveBeenCalledWith(
+      3,
+      12,
+      [TournamentStatus.REGISTRATION, TournamentStatus.CHECK_IN],
+      7,
+    )
   })
 
   it.each([
@@ -102,18 +75,6 @@ describe('DELETE /gaming/tournaments/:id/teams/:teamId/members/:memberId', () =>
 
     expect(response.statusCode).toBe(400)
     expect(response.json().code).toBe('paramsInvalid')
-    expect(removeMemberMock).not.toHaveBeenCalled()
-  })
-
-  it.each([
-    ['a member of another team', 20],
-    ['a member who does not exist', 99],
-  ])('should answer 404 for %s', async (_name, memberId) => {
-    const removeMemberMock = setup({ teamId: 7, isCaptain: true })
-
-    const response = await kick(`/tournaments/3/teams/7/members/${memberId}`)
-
-    expect(response.statusCode).toBe(404)
     expect(removeMemberMock).not.toHaveBeenCalled()
   })
 

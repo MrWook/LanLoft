@@ -684,6 +684,29 @@ describe('TournamentTeamsRepository', () => {
       expect(await repository.findMembership(other.id, user.id)).not.toBeNull()
     })
 
+    it('should refuse a member of another team than the one given', async () => {
+      const tournament = await seedTournament()
+      const user = await seedUser()
+      const team = await tournamentRepository.seedTeam(tournament.id, {}, [
+        { userId: user.id },
+      ])
+      const other = await tournamentRepository.seedTeam(tournament.id, {
+        name: 'other',
+      })
+      const memberId = await memberIdOf(tournament.id, user.id)
+
+      await expectTournamentError(
+        repository.removeMember(tournament.id, memberId, OPEN, other.id),
+        ErrorCodes.notFound,
+      )
+      expect(
+        await repository.findMembership(tournament.id, user.id),
+      ).not.toBeNull()
+
+      await repository.removeMember(tournament.id, memberId, OPEN, team.id)
+      expect(await repository.findMembership(tournament.id, user.id)).toBeNull()
+    })
+
     it('should refuse a tournament whose status is not allowed', async () => {
       const tournament = await seedTournament({
         status: TournamentStatus.RUNNING,

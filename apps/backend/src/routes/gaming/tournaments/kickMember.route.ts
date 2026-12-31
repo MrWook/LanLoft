@@ -49,16 +49,13 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       }
 
       // The member has to be one of this team, the captain has no say over the other teams
-      const teamsRepository = new TournamentTeamsRepository(fastify.db)
-      const team = (await teamsRepository.findByTournament(id)).find(
-        (candidate) => candidate.id === teamId,
-      )
-      if (!team?.members.some((member) => member.id === memberId)) {
-        throw fastify.customErrors.notFound({ origin: 'tournamentTeamKick' })
-      }
-
       try {
-        await teamsRepository.removeMember(id, memberId, OPEN_STATUSES)
+        await new TournamentTeamsRepository(fastify.db).removeMember(
+          id,
+          memberId,
+          OPEN_STATUSES,
+          teamId,
+        )
       } catch (error) {
         rethrowTournamentError(fastify, error, 'tournamentTeamKick')
       }

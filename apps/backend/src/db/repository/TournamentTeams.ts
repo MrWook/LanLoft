@@ -246,11 +246,12 @@ class TournamentTeamsRepository {
   }
 
   // The member who joined first after the captain takes over when the captain leaves, the team goes with its last
-  // member
+  // member. With a team, a member of another team is refused as notFound, as a captain has no say over other teams.
   async removeMember(
     tournamentId: number,
     memberId: number,
     allowedStatuses: TournamentStatus[],
+    ofTeamId?: number,
   ): Promise<void> {
     await this.withLockedTournament(
       tournamentId,
@@ -263,6 +264,9 @@ class TournamentTeamsRepository {
             and(
               eq(tournamentTeamMembersTable.id, memberId),
               eq(tournamentTeamMembersTable.tournamentId, tournamentId),
+              ofTeamId === undefined
+                ? undefined
+                : eq(tournamentTeamMembersTable.teamId, ofTeamId),
             ),
           )
           .execute()
