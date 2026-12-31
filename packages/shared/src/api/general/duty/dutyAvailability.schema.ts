@@ -35,8 +35,10 @@ export const allDutyAvailabilityTypebox = Type.Array(
   Type.Object({
     userId: Type.Integer(),
     displayName: Type.String(),
-    ranges: Type.Array(dutyAvailabilityRangeTypebox),
-    preferences: Type.String(),
+    ranges: Type.Array(dutyAvailabilityRangeTypebox, {
+      maxItems: DUTY_AVAILABILITY_MAX_RANGES,
+    }),
+    preferences: Type.String({ maxLength: DUTY_PREFERENCES_MAX_LENGTH }),
   }),
 )
 export type AllDutyAvailability = Static<typeof allDutyAvailabilityTypebox>

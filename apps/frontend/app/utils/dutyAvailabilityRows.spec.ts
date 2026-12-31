@@ -84,4 +84,23 @@ describe('dutyAvailabilityRows', () => {
       },
     ])
   })
+
+  it('keeps the wall clock across the change of the clocks', () => {
+    // 2026-10-25 has 25 hours in Berlin, so 23:00 on the 24th to midnight on the 26th is 26 hours of instants
+    const ranges = [
+      {
+        start: '2026-10-24T21:00:00.000Z',
+        end: '2026-10-25T23:00:00.000Z',
+        note: null,
+      },
+    ]
+
+    const rows = toRows(ranges, berlin)
+
+    expect(rows).toEqual([
+      { day: '2026-10-24', start: 1380, end: 1440, note: '' },
+      { day: '2026-10-25', start: 0, end: 1440, note: '' },
+    ])
+    expect(toRanges(rows, berlin)).toEqual(ranges)
+  })
 })

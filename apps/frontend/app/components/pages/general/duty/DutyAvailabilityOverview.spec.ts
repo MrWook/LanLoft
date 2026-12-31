@@ -69,6 +69,48 @@ describe('DutyAvailabilityOverview', () => {
     expect(within(barney).queryByTestId('duty-availability-chip')).toBeNull()
   })
 
+  it('gives every helper the same days on the axis', () => {
+    renderComponent(DutyAvailabilityOverview, {
+      props: {
+        availability: [
+          {
+            userId: 2,
+            displayName: 'Alyx',
+            preferences: '',
+            ranges: [
+              {
+                start: '2026-10-17T06:00:00.000Z',
+                end: '2026-10-17T10:00:00.000Z',
+                note: null,
+              },
+            ],
+          },
+          {
+            userId: 3,
+            displayName: 'Barney',
+            preferences: '',
+            ranges: [
+              {
+                start: '2026-10-19T06:00:00.000Z',
+                end: '2026-10-19T10:00:00.000Z',
+                note: null,
+              },
+            ],
+          },
+        ],
+      },
+    })
+
+    const [alyx, barney] = screen.getAllByTestId('duty-availability-axis')
+    const days = (axis: HTMLElement) =>
+      Array.from(axis.querySelectorAll('.overview-axis__day')).map((day) =>
+        day.textContent.trim(),
+      )
+    // the days of both helpers, whatever the party's dates add
+    expect(days(alyx)).toEqual(expect.arrayContaining(['Sat', 'Mon']))
+    expect(days(barney)).toEqual(days(alyx))
+  })
+
   it('says that nobody entered a time', () => {
     renderComponent(DutyAvailabilityOverview, { props: { availability: [] } })
 
