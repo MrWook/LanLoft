@@ -31,8 +31,8 @@ even with LanLoft closed. Each attendee picks what to get under **Profile → No
 the night.
 
 Push notifications need LanLoft to run over **HTTPS**. Browsers don't allow them over plain `http://` (except on
-`localhost`). The keys need no setup: LanLoft makes them on its first start and keeps them in the database. A [backup](./backup) brings
-them along, so attendees who turned notifications on keep getting them after a restore.
+`localhost`). The keys need no setup: LanLoft makes them on its first start and keeps them in the database. A
+[backup](./backup) brings them along, so attendees who turned notifications on keep getting them after a restore.
 
 ::: details Your own keys
 To use keys of your own, add all three to the `.env` and run `docker compose up -d --wait` again. They then win over the

@@ -46,20 +46,10 @@ When the backend isn't running, there is nothing to back up. The script then ask
 
 ## Go back
 
-An older version can't read a database the newer one updated, so going back needs the backup from before the update.
-Restore it first, while the newer version still runs, then switch the version.
+An older version can't read a database the newer one updated. So switch to the older version first, then restore the
+backup the update took: its file names the older version, so the older LanLoft accepts it.
 
-1. [Restore](./backup#restore) the backup the update took.
-
-   ```sh
-   # Linux, macOS
-   sh setup.sh restore lanloft-backup-2026-12-08-1430.tar.gz
-
-   # Windows (PowerShell)
-   powershell -ExecutionPolicy Bypass -File setup.ps1 restore lanloft-backup-2026-12-08-1430.tar.gz
-   ```
-
-2. Update to the version before:
+1. Update to the version before. The script takes another backup of the current state, which does no harm:
 
    ```sh
    # Linux, macOS
@@ -69,8 +59,18 @@ Restore it first, while the newer version still runs, then switch the version.
    powershell -ExecutionPolicy Bypass -File setup.ps1 update 1.3.0
    ```
 
-By hand, restore the backup as described [here](./backup#by-hand), set `LANLOFT_VERSION` back to the version before and
-run the two commands of the update again.
+2. [Restore](./backup#restore) the backup the update took:
+
+   ```sh
+   # Linux, macOS
+   sh setup.sh restore lanloft-backup-2026-12-08-1430.tar.gz
+
+   # Windows (PowerShell)
+   powershell -ExecutionPolicy Bypass -File setup.ps1 restore lanloft-backup-2026-12-08-1430.tar.gz
+   ```
+
+By hand, set `LANLOFT_VERSION` back to the version before and run the two commands of the update again, then restore the
+backup as described [here](./backup#by-hand).
 
 ::: details `latest`
 `LANLOFT_VERSION=latest` takes the newest version on every `docker compose pull`. That's handy, but an update may then

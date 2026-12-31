@@ -3,8 +3,8 @@
 A backup saves the database and the uploaded files. Take one before every [update](./update), and at the end of the
 party.
 
-**Who can do it:** downloading a backup needs the permission to download and restore backups, a restore needs a super user. For the script you need
-access to the machine that runs LanLoft.
+**Who can do it:** downloading a backup needs the permission **Download and restore backups**, a restore needs a super
+user. For the script you need access to the machine that runs LanLoft.
 
 The backup is one file named like `lanloft-backup-2026-12-08-1430.tar.gz` (the time is UTC). It holds the database, the
 uploads and the LanLoft version that made it. A file from the settings and a file from the script are the same, so you
@@ -42,8 +42,8 @@ The file lands in the folder you run it in.
 A restore replaces **everything**: the database, the uploads and the push notification keys, with the ones of the
 backup. Use it to go back after a failed update or to move LanLoft to another machine.
 
-LanLoft refuses a backup from a newer LanLoft and a file it doesn't know. A backup from an older LanLoft works, as LanLoft
-updates the database itself.
+LanLoft refuses a backup from a newer LanLoft and a file it doesn't know. A backup from an older LanLoft works, as
+LanLoft updates the database itself.
 
 **In the settings:** click **Restore backup**, pick the file, type `RESTORE` and click **Restore**. LanLoft restarts,
 and every open page reloads on its own. If the restored database doesn't know your user, you have to log in again.
