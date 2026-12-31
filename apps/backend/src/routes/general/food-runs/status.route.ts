@@ -62,12 +62,19 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         if (status === FoodRunStatus.ORDERED) {
           const sent = await repository.send(id, user.userId, now)
           // TODO audit: hand each of sent.bookings to auditRequest once the audit log has landed.
-          recipients = sent.cash
+          // The plan puts the host's own lines into cash, but that is money the host collects, not pays
+          recipients = sent.cash.filter((userId) => userId !== run.host?.id)
           key = NotificationKey.FOOD_RUN_PAY_CASH
         } else if (status === FoodRunStatus.CANCELED) {
           const canceled = await repository.cancel(id, user.userId, now)
           // TODO audit: hand each of canceled.bookings to auditRequest once the audit log has landed.
-          recipients = canceled.participantIds
+          // The cancel takes the host's credit back, so the host hears of it too; the notifier skips the actor
+          recipients = [
+            ...new Set([
+              ...canceled.participantIds,
+              ...(run.host ? [run.host.id] : []),
+            ]),
+          ]
           key = NotificationKey.FOOD_RUN_CANCELED
         } else if (status === FoodRunStatus.DELIVERED) {
           await repository.setStatus(id, FoodRunStatus.DELIVERED, now)

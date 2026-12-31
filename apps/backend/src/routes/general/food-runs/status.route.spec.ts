@@ -120,6 +120,65 @@ describe('PUT /general/food-runs/:id/status', () => {
     )
   })
 
+  // The plan puts the host's own lines into cash, but the host collects that money and is never asked to pay it.
+  it('status ordered by a holder of foodRunsManage does not ask the host to pay cash', async () => {
+    vi.spyOn(FoodRunRepository.prototype, 'get').mockResolvedValue(foodRun())
+    vi.spyOn(
+      PermissionsRepository.prototype,
+      'findRoutePermission',
+    ).mockResolvedValue({
+      id: 9,
+      routeName: 'foodRunsManage',
+      permissionGroupId: 2,
+    })
+    vi.spyOn(FoodRunRepository.prototype, 'send').mockResolvedValue({
+      cash: [ATTENDEE.userId, 7],
+      participantIds: [ATTENDEE.userId, 7],
+      bookings: [],
+    })
+    const notifyMock = vi.spyOn(Notifier.prototype, 'notify')
+
+    const response = await setStatus(FoodRunStatus.ORDERED, OTHER_ATTENDEE)
+
+    expect(response.statusCode).toBe(200)
+    expect(notifyMock).toHaveBeenCalledExactlyOnceWith(
+      [7],
+      NotificationKey.FOOD_RUN_PAY_CASH,
+      { title: 'Pizza' },
+      OTHER_ATTENDEE.userId,
+    )
+  })
+
+  // The cancel takes the host's credit back, so a host who did not cancel is told as well, even without own lines.
+  it('status canceled by a holder of foodRunsManage notifies the host too', async () => {
+    vi.spyOn(FoodRunRepository.prototype, 'get').mockResolvedValue(
+      foodRun({ status: FoodRunStatus.ORDERED }),
+    )
+    vi.spyOn(
+      PermissionsRepository.prototype,
+      'findRoutePermission',
+    ).mockResolvedValue({
+      id: 9,
+      routeName: 'foodRunsManage',
+      permissionGroupId: 2,
+    })
+    vi.spyOn(FoodRunRepository.prototype, 'cancel').mockResolvedValue({
+      participantIds: [7],
+      bookings: [],
+    })
+    const notifyMock = vi.spyOn(Notifier.prototype, 'notify')
+
+    const response = await setStatus(FoodRunStatus.CANCELED, OTHER_ATTENDEE)
+
+    expect(response.statusCode).toBe(200)
+    expect(notifyMock).toHaveBeenCalledExactlyOnceWith(
+      [7, ATTENDEE.userId],
+      NotificationKey.FOOD_RUN_CANCELED,
+      { title: 'Pizza' },
+      OTHER_ATTENDEE.userId,
+    )
+  })
+
   // The audit-log plan has not landed, so there is no auditRequest to spy on yet.
   it.todo('send and cancel hand each booking to auditRequest')
 
