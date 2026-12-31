@@ -77,6 +77,7 @@ import type {
 import DialogConfirm from '~/components/dialogs/DialogConfirm.vue'
 import DialogTimetableEvent from '~/components/pages/gaming/timetable/DialogTimetableEvent.vue'
 import useTimetable from '~/composables/pages/gaming/useTimetable'
+import useTimetableLiveUpdates from '~/composables/pages/gaming/useTimetableLiveUpdates'
 import useConfirmationDialog from '~/composables/utils/useConfirmationDialog'
 import useEditAddDialog from '~/composables/utils/useEditAddDialog'
 import type {
@@ -85,9 +86,7 @@ import type {
 } from '@repo/shared/src/api/gaming/timetable/listTimetable.schema'
 import { isAfter } from 'date-fns'
 import pollInterval from '~/utils/pollInterval'
-import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import useHighlight from '~/composables/utils/useHighlight'
-import useLiveUpdates from '~/composables/utils/useLiveUpdates'
 
 const $i18n = useI18n()
 useHead({
@@ -107,11 +106,8 @@ const parseBackendEventToCalendar = (entry: TimetableEntry): TimetableEvent => {
 const { data, refresh } = await useAsyncData('timetable', async () => {
   return await $timetable.apiList()
 })
-// the starts of the tournaments follow their own topic
-useLiveUpdates(
-  [LiveUpdateTopic.TIMETABLE, LiveUpdateTopic.TOURNAMENTS],
-  refresh,
-)
+// follows the starts of the tournaments and the setting that lists them as well
+useTimetableLiveUpdates(refresh)
 const isLoadFailed = useLoadFailed(data)
 watch(
   data,

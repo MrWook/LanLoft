@@ -37,10 +37,9 @@ import TimetableAgendaEntry from '~/components/pages/gaming/timetable/TimetableA
 import toTimetableEvent from '~/components/pages/gaming/timetable/toTimetableEvent'
 import type { TimetableEvent } from '~/components/pages/gaming/timetable/formTimetable/formTimetable.props'
 import useTimetable from '~/composables/pages/gaming/useTimetable'
+import useTimetableLiveUpdates from '~/composables/pages/gaming/useTimetableLiveUpdates'
 import useTimeZone from '~/composables/useTimeZone'
 import pollInterval from '~/utils/pollInterval'
-import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
-import useLiveUpdates from '~/composables/utils/useLiveUpdates'
 import useLastLoaded from '~/composables/utils/useLastLoaded'
 import useLoadFailed from '~/composables/utils/useLoadFailed'
 
@@ -59,11 +58,8 @@ const $timetable = useTimetable()
 const { data, refresh } = await useAsyncData('timetable-now-next', async () => {
   return await $timetable.apiList()
 })
-// the starts of the tournaments follow their own topic
-useLiveUpdates(
-  [LiveUpdateTopic.TIMETABLE, LiveUpdateTopic.TOURNAMENTS],
-  refresh,
-)
+// follows the starts of the tournaments and the setting that lists them as well
+useTimetableLiveUpdates(refresh)
 // a failed reload keeps the events shown
 const entries = useLastLoaded(data, [])
 const isLoadFailed = useLoadFailed(data)

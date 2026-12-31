@@ -156,6 +156,7 @@ import {
 } from '~/composables/pages/general/useScreenRotation'
 import usePlaying from '~/composables/pages/gaming/usePlaying'
 import useTimetable from '~/composables/pages/gaming/useTimetable'
+import useTimetableLiveUpdates from '~/composables/pages/gaming/useTimetableLiveUpdates'
 import useTournaments from '~/composables/pages/gaming/useTournaments'
 import useSettings from '~/composables/useSettings'
 import useTimeZone from '~/composables/useTimeZone'
@@ -218,11 +219,8 @@ const duty = useLastLoaded(dutyNow.data, null)
 const polls = useLastLoaded(pollList.data, null)
 const seating = useLastLoaded(seatingList.data, null)
 
-// the timetable holds the starts of the tournaments, so it follows their topic as well
-useLiveUpdates(
-  [LiveUpdateTopic.TIMETABLE, LiveUpdateTopic.TOURNAMENTS],
-  timetable.refresh,
-)
+// follows the starts of the tournaments and the setting that lists them as well
+useTimetableLiveUpdates(timetable.refresh)
 useLiveUpdates(LiveUpdateTopic.ANNOUNCEMENTS, announcements.refresh)
 useLiveUpdates(LiveUpdateTopic.TOURNAMENTS, tournaments.refresh)
 useLiveUpdates(LiveUpdateTopic.PLAYING, playingGames.refresh)

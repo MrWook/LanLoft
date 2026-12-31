@@ -16,6 +16,7 @@ import {
   setLiveUpdatesConnected,
 } from '~~/tests/utils/liveUpdates'
 import useTimetable from '~/composables/pages/gaming/useTimetable'
+import useSettings from '~/composables/useSettings'
 import type { TimetableEvent } from '~/components/pages/gaming/timetable/formTimetable/formTimetable.props'
 import pollInterval from '~/utils/pollInterval'
 import Timetable from './timetable.vue'
@@ -455,6 +456,26 @@ describe('timetable page', () => {
     expect(shownEvents()).toEqual([
       expect.objectContaining({ kind: 'tournament', tournamentId: 7 }),
     ])
+  })
+
+  it('should reload the entries once the tournaments are switched on or off', async () => {
+    const $timetable = mockTimetable({}, [...entries, tournament])
+    await renderPage()
+    $timetable.apiList.mockResolvedValue(entries)
+    const { settings } = useSettings()
+
+    settings.value.config.timetableShowTournaments = false
+    await flushPromises()
+
+    expect($timetable.apiList).toHaveBeenCalledTimes(2)
+    expect(shownEvents()).toEqual(
+      entries.map(({ id }) => expect.objectContaining({ id }) as unknown),
+    )
+
+    settings.value.config.timetableShowTournaments = true
+    await flushPromises()
+
+    expect($timetable.apiList).toHaveBeenCalledTimes(3)
   })
 
   it('should show a tournament with a trophy and link it', async () => {

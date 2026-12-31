@@ -5,11 +5,10 @@
 </template>
 
 <script lang="ts" setup>
-import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import ScreenNowNext from '~/components/pages/screen/ScreenNowNext.vue'
 import useTimetable from '~/composables/pages/gaming/useTimetable'
+import useTimetableLiveUpdates from '~/composables/pages/gaming/useTimetableLiveUpdates'
 import useLastLoaded from '~/composables/utils/useLastLoaded'
-import useLiveUpdates from '~/composables/utils/useLiveUpdates'
 import pollInterval from '~/utils/pollInterval'
 import { getTimetableNowNext } from '~/utils/timetableNowNext'
 
@@ -19,11 +18,8 @@ const timetable = await useAsyncData('overlay-timetable', () =>
   useTimetable().apiList(),
 )
 const entries = useLastLoaded(timetable.data, [])
-// the starts of the tournaments follow their own topic
-useLiveUpdates(
-  [LiveUpdateTopic.TIMETABLE, LiveUpdateTopic.TOURNAMENTS],
-  timetable.refresh,
-)
+// follows the starts of the tournaments and the setting that lists them as well
+useTimetableLiveUpdates(timetable.refresh)
 
 // a clock, not a refetch: what is running changes without any data changing
 const now = useNow({
