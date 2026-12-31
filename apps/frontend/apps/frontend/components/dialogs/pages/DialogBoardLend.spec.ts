@@ -44,6 +44,7 @@ const post: BoardPostEntry = {
   author: { id: 1, displayName: 'Gordon' },
   borrower: null,
   lentAt: null,
+  canManage: false,
 }
 
 describe('DialogBoardLend', () => {

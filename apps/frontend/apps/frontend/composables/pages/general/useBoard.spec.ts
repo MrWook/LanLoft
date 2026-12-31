@@ -21,14 +21,21 @@ const post = (overrides: Partial<BoardPostEntry>): BoardPostEntry => ({
   author: gordon,
   borrower: null,
   lentAt: null,
+  canManage: false,
   ...overrides,
 })
 
-const ownLend = post({ id: 1, kind: BoardPostKind.LEND, author: gordon })
+const ownLend = post({
+  id: 1,
+  kind: BoardPostKind.LEND,
+  author: gordon,
+  canManage: true,
+})
 const lentByMe = post({
   id: 2,
   kind: BoardPostKind.LEND,
   author: gordon,
+  canManage: true,
   borrower: alyx,
   lentAt: '2019-11-22T11:00:00.000Z',
 })
@@ -177,7 +184,7 @@ describe('useBoard', () => {
   })
 
   describe('permissions', () => {
-    it('should show edit and delete on own posts only', () => {
+    it('should show edit and delete on the posts the server flags as manageable', () => {
       grantPermissions('boardEdit', 'boardDelete')
       const $board = useBoard()
 
@@ -185,22 +192,17 @@ describe('useBoard', () => {
       expect($board.canDelete(ownLend)).toBe(true)
       expect($board.canEdit(found)).toBe(false)
       expect($board.canDelete(found)).toBe(false)
-    })
-
-    it('should let a moderator change every post', () => {
-      grantPermissions('boardEdit', 'boardDelete', 'boardModerate')
-      const $board = useBoard()
-
-      expect($board.canEdit(found)).toBe(true)
-      expect($board.canDelete(found)).toBe(true)
+      // a moderator gets the flag on every post
+      expect($board.canEdit({ ...found, canManage: true })).toBe(true)
+      expect($board.canDelete({ ...found, canManage: true })).toBe(true)
     })
 
     it('should need the route permission as well', () => {
-      grantPermissions('boardModerate')
+      grantPermissions('boardList')
       const $board = useBoard()
 
-      expect($board.canEdit(found)).toBe(false)
-      expect($board.canDelete(found)).toBe(false)
+      expect($board.canEdit(ownLend)).toBe(false)
+      expect($board.canDelete(ownLend)).toBe(false)
     })
 
     it('should let the owner lend an open lend post', () => {

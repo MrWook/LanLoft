@@ -18,6 +18,8 @@ const boardPostEntry = Type.Object({
   // only a lend post has a borrower
   borrower: Type.Union([boardUser, Type.Null()]),
   lentAt: Type.Union([Type.String({ format: 'date-time' }), Type.Null()]),
+  // the caller owns the post or moderates the board, so the page offers the changes only to them
+  canManage: Type.Boolean(),
 })
 export type BoardPostEntry = Static<typeof boardPostEntry>
 

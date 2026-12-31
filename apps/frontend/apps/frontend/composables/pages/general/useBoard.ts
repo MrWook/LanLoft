@@ -107,23 +107,15 @@ export default function useBoard() {
   const isAllowedToAdd = computed(() =>
     $permissions.checkPermissionByRouteName('boardCreate'),
   )
-  // boardModerate names no route, so it only shows up in the permissions of a user who has it listed as a route
-  const isModerator = computed(() =>
-    $permissions.checkPermissionByRouteName('boardModerate'),
-  )
-  const isOwnOrModerated = (post: BoardPostEntry) =>
-    post.author.id === user.value.userId || isModerator.value
-
+  // the server flags the posts the caller owns or moderates, boardModerate names no route the page could check
   const canEdit = (post: BoardPostEntry) =>
-    $permissions.checkPermissionByRouteName('boardEdit') &&
-    isOwnOrModerated(post)
+    $permissions.checkPermissionByRouteName('boardEdit') && post.canManage
   const canDelete = (post: BoardPostEntry) =>
-    $permissions.checkPermissionByRouteName('boardDelete') &&
-    isOwnOrModerated(post)
+    $permissions.checkPermissionByRouteName('boardDelete') && post.canManage
   // the backend refuses a resolved post, a post of another kind and a borrower that owns the post
   const canLend = (post: BoardPostEntry) =>
     $permissions.checkPermissionByRouteName('boardLend') &&
-    isOwnOrModerated(post) &&
+    post.canManage &&
     post.kind === BoardPostKind.LEND &&
     (post.resolvedAt === null || post.borrower !== null)
   const canRequestBorrow = (post: BoardPostEntry) =>
@@ -147,7 +139,6 @@ export default function useBoard() {
     lend,
     requestBorrow,
     isAllowedToAdd,
-    isModerator,
     canEdit,
     canDelete,
     canLend,

@@ -26,6 +26,7 @@ const post = (overrides: Partial<BoardPostEntry>): BoardPostEntry => ({
   author: alyx,
   borrower: null,
   lentAt: null,
+  canManage: false,
   ...overrides,
 })
 
@@ -67,10 +68,10 @@ describe('board page', () => {
     expect(screen.getByText('Keys')).toBeTruthy()
   })
 
-  it('shows edit and delete on own posts only (and on all with boardModerate)', async () => {
+  it('shows edit and delete on own posts only (and on all for a moderator)', async () => {
     grantPermissions('boardList', 'boardEdit', 'boardDelete')
     mockList([
-      post({ id: 1, title: 'Mine', author: gordon }),
+      post({ id: 1, title: 'Mine', author: gordon, canManage: true }),
       post({ id: 2, title: 'Theirs', author: alyx }),
     ])
     await render()
@@ -83,9 +84,9 @@ describe('board page', () => {
     expect(within(cards[1]).queryByTestId('button-delete')).toBeNull()
   })
 
-  it('shows edit and delete on all posts with boardModerate', async () => {
-    grantPermissions('boardList', 'boardEdit', 'boardDelete', 'boardModerate')
-    mockList([post({ id: 2, title: 'Theirs', author: alyx })])
+  it('shows edit and delete on any post the server flags for a moderator', async () => {
+    grantPermissions('boardList', 'boardEdit', 'boardDelete')
+    mockList([post({ id: 2, title: 'Theirs', author: alyx, canManage: true })])
     await render()
     await screen.findByText('Theirs')
 
@@ -155,12 +156,19 @@ describe('board page', () => {
   it('the owner picks the borrower from the attendees and marks it returned', async () => {
     grantPermissions('boardList', 'boardLend')
     mockList([
-      post({ id: 1, kind: BoardPostKind.LEND, title: 'Cable', author: gordon }),
+      post({
+        id: 1,
+        kind: BoardPostKind.LEND,
+        title: 'Cable',
+        author: gordon,
+        canManage: true,
+      }),
       post({
         id: 2,
         kind: BoardPostKind.LEND,
         title: 'Mouse',
         author: gordon,
+        canManage: true,
         borrower: alyx,
         lentAt: '2019-11-22T11:00:00.000Z',
       }),
@@ -187,7 +195,13 @@ describe('board page', () => {
   it('opens the borrower picker from the lend button', async () => {
     grantPermissions('boardList', 'boardLend')
     mockList([
-      post({ id: 1, kind: BoardPostKind.LEND, title: 'Cable', author: gordon }),
+      post({
+        id: 1,
+        kind: BoardPostKind.LEND,
+        title: 'Cable',
+        author: gordon,
+        canManage: true,
+      }),
     ])
     await render()
 

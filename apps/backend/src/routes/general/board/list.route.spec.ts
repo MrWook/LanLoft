@@ -1,9 +1,11 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { BoardPostKind } from '@repo/shared/src/api/general/board/boardFields.schema'
 import BoardPostsRepository, {
   type BoardPostListRow,
 } from '../../../db/repository/BoardPosts'
+import PermissionsRepository from '../../../db/repository/Permissions'
 import {
+  ATTENDEE,
   injectAs,
   routeConfigsOf,
 } from '../../../../tests/tournament/routeHarness'
@@ -27,6 +29,14 @@ const row = (overrides: Partial<BoardPostListRow> = {}): BoardPostListRow => ({
 })
 
 describe('GET /general/board', () => {
+  beforeEach(() => {
+    // no database in the specs, the caller moderates nothing unless a spec says so
+    vi.spyOn(
+      PermissionsRepository.prototype,
+      'findRoutePermission',
+    ).mockResolvedValue(null)
+  })
+
   afterEach(() => {
     vi.useRealTimers()
   })
@@ -79,6 +89,7 @@ describe('GET /general/board', () => {
           author: { id: 5, displayName: 'user1' },
           borrower: null,
           lentAt: null,
+          canManage: true,
         },
         {
           id: 4,
@@ -90,6 +101,7 @@ describe('GET /general/board', () => {
           author: { id: 5, displayName: 'Nick' },
           borrower: { id: 9, displayName: 'bob' },
           lentAt: '2026-11-21T11:00:00.000Z',
+          canManage: true,
         },
       ],
     })
@@ -109,6 +121,43 @@ describe('GET /general/board', () => {
       borrower: null,
       lentAt: null,
     })
+  })
+
+  it('should let the owner and a moderator manage a post', async () => {
+    vi.spyOn(BoardPostsRepository.prototype, 'findVisible').mockResolvedValue([
+      row({ id: 1, authorId: 5 }),
+      row({ id: 2, authorId: 6 }),
+    ])
+    const permissionMock = vi
+      .spyOn(PermissionsRepository.prototype, 'findRoutePermission')
+      .mockResolvedValue(null)
+    const flags = async (user: typeof ATTENDEE) =>
+      (
+        await injectAs(
+          listBoardRoute,
+          { method: 'GET', url: '/tournaments' },
+          user,
+        )
+      )
+        .json()
+        .posts.map(({ canManage }: { canManage: boolean }) => canManage)
+
+    expect(await flags(ATTENDEE)).toEqual([true, false])
+    expect(permissionMock).toHaveBeenCalledTimes(1)
+
+    permissionMock.mockResolvedValue({
+      id: 1,
+      routeName: 'boardModerate',
+      permissionGroupId: 2,
+    })
+    expect(await flags(ATTENDEE)).toEqual([true, true])
+
+    permissionMock.mockClear()
+    expect(await flags({ ...ATTENDEE, userId: 99, isSuper: true })).toEqual([
+      true,
+      true,
+    ])
+    expect(permissionMock).not.toHaveBeenCalled()
   })
 
   it('should list nothing on an empty board', async () => {

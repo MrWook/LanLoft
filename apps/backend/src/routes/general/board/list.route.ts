@@ -1,6 +1,7 @@
 import { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox'
 import { listBoardPayloadSchema } from '@repo/shared/src/api/general/board/listBoard.schema'
 import BoardPostsRepository from '../../../db/repository/BoardPosts'
+import canModerateBoard from './helper/canModerateBoard'
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   const schema = {
@@ -20,7 +21,9 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         name: 'boardList',
       },
     },
-    async () => {
+    async (request) => {
+      // once per request, the answer is the same for every post
+      const isModerator = await canModerateBoard(fastify.db, request.user)
       const rows = await new BoardPostsRepository(fastify.db).findVisible(
         new Date(),
       )
@@ -49,6 +52,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
             borrower,
             // a deleted borrower leaves the date behind, but the post is available again
             lentAt: borrower ? (row.lentAt?.toISOString() ?? null) : null,
+            canManage: isModerator || row.authorId === request.user?.userId,
           }
         }),
       }
