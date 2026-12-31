@@ -1445,6 +1445,37 @@
         "battleNet": "Battle.net",
         "epic": "Epic Games",
         "success": "Profil gespeichert"
+      },
+      "account": {
+        "title": "Deine Daten und dein Konto",
+        "export": {
+          "hint": "Lade alles, was die App über dich speichert, als JSON-Datei herunter.",
+          "button": "Meine Daten herunterladen"
+        },
+        "delete": {
+          "hint": "Lösche dein Konto. Das lässt sich nicht rückgängig machen.",
+          "button": "Konto löschen",
+          "success": "Dein Konto wurde gelöscht"
+        },
+        "dialog": {
+          "title": "Konto löschen",
+          "warning": "Dein Konto wird endgültig gelöscht. Du wirst abgemeldet und kannst dich nicht mehr anmelden.",
+          "deleted": "Das wird gelöscht:",
+          "kept": "Das bleibt ohne deinen Namen erhalten:",
+          "items": {
+            "profile": "Dein Profil",
+            "posts": "Deine Beiträge am Brett",
+            "gameSearches": "Deine Spielersuchen",
+            "teams": "Deine Teammitgliedschaften",
+            "seat": "Dein Sitzplatz",
+            "votes": "Deine Stimmen",
+            "orders": "Bestellungen",
+            "transactions": "Guthabenbuchungen",
+            "dutyShifts": "Dienstschichten"
+          },
+          "password": "Dein Passwort",
+          "submit": "Endgültig löschen"
+        }
       }
     },
     "screen": {
@@ -1541,9 +1572,15 @@
       "withdraw": "Zurückziehen",
       "take": "Übernehmen",
       "toast": {
-        "offer": { "success": "Schicht angeboten." },
-        "withdraw": { "success": "Angebot zurückgezogen." },
-        "take": { "success": "Schicht übernommen." }
+        "offer": {
+          "success": "Schicht angeboten."
+        },
+        "withdraw": {
+          "success": "Angebot zurückgezogen."
+        },
+        "take": {
+          "success": "Schicht übernommen."
+        }
       },
       "header": "Dienstplan",
       "noShifts": "Es sind noch keine Dienste geplant.",

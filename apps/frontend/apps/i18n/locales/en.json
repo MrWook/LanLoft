@@ -1445,6 +1445,37 @@
         "battleNet": "Battle.net",
         "epic": "Epic Games",
         "success": "Profile saved"
+      },
+      "account": {
+        "title": "Your data and account",
+        "export": {
+          "hint": "Download everything the app stores about you as a JSON file.",
+          "button": "Download my data"
+        },
+        "delete": {
+          "hint": "Delete your account. This cannot be undone.",
+          "button": "Delete account",
+          "success": "Your account was deleted"
+        },
+        "dialog": {
+          "title": "Delete account",
+          "warning": "Your account is deleted for good. You are logged out and cannot log in again.",
+          "deleted": "These are deleted:",
+          "kept": "These stay, without your name:",
+          "items": {
+            "profile": "Your profile",
+            "posts": "Your posts on the board",
+            "gameSearches": "Your game searches",
+            "teams": "Your team memberships",
+            "seat": "Your seat",
+            "votes": "Your votes",
+            "orders": "Orders",
+            "transactions": "Balance transactions",
+            "dutyShifts": "Duty shifts"
+          },
+          "password": "Your password",
+          "submit": "Delete account for good"
+        }
       }
     },
     "screen": {
@@ -1541,9 +1572,15 @@
       "withdraw": "Withdraw",
       "take": "Take",
       "toast": {
-        "offer": { "success": "Shift offered." },
-        "withdraw": { "success": "Offer withdrawn." },
-        "take": { "success": "Shift taken." }
+        "offer": {
+          "success": "Shift offered."
+        },
+        "withdraw": {
+          "success": "Offer withdrawn."
+        },
+        "take": {
+          "success": "Shift taken."
+        }
       },
       "header": "Duty rota",
       "noShifts": "No shifts are planned yet.",

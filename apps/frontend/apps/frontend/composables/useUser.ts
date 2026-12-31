@@ -96,6 +96,13 @@ export default () => {
     }
   }
 
+  // The server ended the session itself (the account is deleted), so there is nothing to log out of, and the browser
+  // only drops the subscription, like for any session that is gone.
+  const forgetAccount = async () => {
+    resetState()
+    await forgetNotifications(false)
+  }
+
   const checkUser = async () => {
     const apiConfig = {
       route: '/authenticate/me',
@@ -221,6 +228,7 @@ export default () => {
     login,
     register,
     logout,
+    forgetAccount,
     checkUser,
     changePassword,
     isExpired,

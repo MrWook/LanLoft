@@ -6,6 +6,7 @@ import userEvent from '@testing-library/user-event'
 import renderComponent from '~~/tests/utils/renderComponent'
 import useUser from '~/composables/useUser'
 import useApiCall from '~/composables/utils/useApiCall'
+import grantPermissions from '~~/tests/utils/grantPermissions'
 import Profile from './profile.vue'
 
 vi.mock('~/composables/utils/useApiCall')
@@ -63,6 +64,13 @@ describe('profile page', () => {
     renderComponent(Profile)
 
     expect(useHead).toHaveBeenCalledWith({ title: 'pages.profile.header' })
+  })
+
+  it('should show the account card to a user who may export their data', () => {
+    grantPermissions('profileExport')
+    renderComponent(Profile)
+
+    expect(screen.getByTestId('profile-account')).toBeVisible()
   })
 
   it('should head the page like the other pages', () => {
