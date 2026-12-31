@@ -52,7 +52,7 @@ class UsersRepository {
     return await this.findById(id)
   }
 
-  async delete(id: number): Promise<boolean> {
+  async remove(id: number): Promise<boolean> {
     const result = await this.db
       .delete(usersTable)
       .where(eq(usersTable.id, id))

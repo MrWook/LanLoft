@@ -44,7 +44,7 @@ class FeedbackRepository {
     return await this.findById(id)
   }
 
-  async delete(id: number): Promise<boolean> {
+  async remove(id: number): Promise<boolean> {
     const result = await this.db
       .delete(feedbackTable)
       .where(eq(feedbackTable.id, id))

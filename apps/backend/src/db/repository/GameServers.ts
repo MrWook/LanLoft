@@ -20,7 +20,7 @@ class GameServersRepository {
     return result
   }
 
-  async delete(id: number) {
+  async remove(id: number) {
     await this.db
       .delete(gameServersTable)
       .where(eq(gameServersTable.id, id))

@@ -28,7 +28,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         })
       }
 
-      await usersRepository.delete(request.params.id)
+      await usersRepository.remove(request.params.id)
     },
   )
 }

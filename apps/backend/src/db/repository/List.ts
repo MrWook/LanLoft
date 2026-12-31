@@ -1,0 +1,39 @@
+import type { MySql2Database } from 'drizzle-orm/mysql2'
+import { and, eq } from 'drizzle-orm'
+import listsTable, {
+  ListsTable,
+  ListsTableNew,
+  ListTypes,
+} from '../schema/independent/list'
+
+class ListsRepository {
+  constructor(private db: MySql2Database) {
+    this.db = db
+  }
+
+  async findAll(): Promise<ListsTable[]> {
+    return await this.db.select().from(listsTable).execute()
+  }
+
+  async find(language: string, type: ListTypes): Promise<ListsTable[]> {
+    return await this.db
+      .select()
+      .from(listsTable)
+      .where(and(eq(listsTable.language, language), eq(listsTable.type, type)))
+      .execute()
+  }
+
+  async remove(id: number) {
+    await this.db.delete(listsTable).where(eq(listsTable.id, id)).execute()
+  }
+
+  async create(listEntry: ListsTableNew) {
+    return await this.db.insert(listsTable).values(listEntry).$returningId()
+  }
+
+  async update(id: number, listEntry: ListsTableNew) {
+    await this.db.update(listsTable).set(listEntry).where(eq(listsTable.id, id))
+  }
+}
+
+export default ListsRepository
