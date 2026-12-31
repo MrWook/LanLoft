@@ -613,6 +613,22 @@ const dialogs: Dialog[] = [
         '/api/admin/users',
       ),
   },
+  {
+    // the open money of seedExampleData.ts's orders and its two loans of the board, once both requests answered
+    name: 'archive-party',
+    path: '/admin/settings',
+    open: async (page) => {
+      const dialog = await openDialogLoading(
+        page,
+        page
+          .getByTestId('settings-archive-party')
+          .getByRole('button', { name: de.pages.settings.archiveParty }),
+        '/api/admin/parties/open-loans',
+      )
+      await expect(dialog.getByTestId('archive-open-loans')).toBeVisible()
+      return dialog
+    },
+  },
 ]
 
 test.beforeEach(async ({ page }) => {

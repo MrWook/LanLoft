@@ -130,6 +130,24 @@ migration isn't undone by an older image.
 
 ### After the party
 
+The recap page (`/general/recap`, menu "Rückblick") shows the running party as the archive would store it, and below
+it the Hall of Fame of the archived parties, each with its own page. The money of a recap (revenue, open payments, the
+balances) shows only to a group with the permission of the orders report.
+
+Archive the party on the settings page (`/admin/settings`, "Party archivieren"), which takes the permission
+`partiesArchive`: the super admin has it, a group only once an admin grants it. The dialog first downloads a database dump, then stores the recap and empties the party:
+
+- It asks for the name, the start and the end of the next party (a party of one day starts and ends on the same day),
+  which replace the settings.
+- Open money, i.e. an outstanding balance or an unpaid order, needs a confirmation, since the wipe deletes it; settle
+  it at the counter first. The dialog follows the orders while it is open.
+- It lists the things of the board that are still lent out, which the wipe deletes too, so hand them back first.
+- The wipe deletes the tournaments, the orders and the balance transactions, the polls, the announcements, the game
+  searches, the seats taken, the ETI playing data, the timetable, the feedback, the board, the duty rota and the
+  history of the game servers, and it clears every user's paid and checked-in state. It keeps the users and groups,
+  the games, the seating plans, the shop's catalog, the cards and the settings.
+- A second archive within a minute is refused, so a double click never archives an empty party.
+
 ```sh
 docker compose stop    # stops LanLoft, `docker compose up -d --wait` starts it again
 docker compose down    # also removes the containers; the database and the uploads stay in their volumes

@@ -86,6 +86,14 @@ const pages: {
       await expect(page.getByTestId('recap-live')).toBeVisible()
     },
   },
+  // the archived party of seedExampleData.ts with its fixed recap
+  {
+    name: 'recap-party',
+    path: '/general/recap/1',
+    prepare: async (page) => {
+      await expect(page.getByTestId('party-days')).toBeVisible()
+    },
+  },
   { name: 'admin-settings', path: '/admin/settings' },
   { name: 'admin-games', path: '/admin/games' },
   { name: 'admin-users', path: '/admin/users' },
