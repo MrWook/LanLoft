@@ -4,6 +4,7 @@
     :title="$t('pages.duty.dialog.header')"
     :edit-title="$t('pages.duty.dialog.editHeader')"
     :is-edit="isEdit"
+    :is-primary-disabled="isRepeat && !isSeriesValid"
     @save="onSave"
     @edit="onEdit"
   >
@@ -20,7 +21,7 @@
             data-testid="duty-dialog-title"
           />
         </VCol>
-        <VCol cols="12">
+        <VCol v-if="!isRepeat" cols="12">
           <!-- searchable, as a party has a hundred users; cleared, the shift is free for anyone to take -->
           <VAutocomplete
             v-model="model.userId"
@@ -76,6 +77,9 @@
             data-testid="duty-dialog-end"
           />
         </VCol>
+        <VCol v-if="isRepeat" cols="12" class="text-body-2">
+          {{ $t('pages.duty.dialog.noHolder') }}
+        </VCol>
         <VCol cols="12">
           <VTextarea
             v-model="model.note"
@@ -88,6 +92,112 @@
             data-testid="duty-dialog-note"
           />
         </VCol>
+        <!-- a series is made, not edited, and only by who may make one -->
+        <VCol v-if="!isEdit && $duty.isAllowedToCreateSeries.value" cols="12">
+          <VSwitch
+            v-model="isRepeat"
+            :label="$t('pages.duty.dialog.repeat')"
+            color="primary"
+            density="compact"
+            hide-details
+            data-testid="duty-dialog-repeat"
+          />
+        </VCol>
+        <template v-if="isRepeat">
+          <VCol cols="12" class="text-body-2" data-testid="duty-series-length">
+            {{ $t('pages.duty.dialog.length', { minutes: durationMinutes }) }}
+          </VCol>
+          <VCol cols="12" sm="6">
+            <VSwitch
+              v-model="isBackToBack"
+              :label="$t('pages.duty.dialog.backToBack')"
+              color="primary"
+              density="compact"
+              hide-details
+              data-testid="duty-series-back-to-back"
+            />
+          </VCol>
+          <VCol v-if="!isBackToBack" cols="12" sm="6">
+            <VTextField
+              v-model.number="intervalInput"
+              name="interval"
+              type="number"
+              :min="15"
+              :step="15"
+              :label="$t('pages.duty.dialog.interval')"
+              data-testid="duty-series-interval"
+            />
+          </VCol>
+          <VCol cols="12" sm="6">
+            <VRadioGroup
+              v-model="endMode"
+              :label="$t('pages.duty.dialog.endMode')"
+              density="compact"
+              hide-details
+              data-testid="duty-series-end-mode"
+            >
+              <VRadio
+                value="lastStart"
+                :label="$t('pages.duty.dialog.byLastStart')"
+              />
+              <VRadio value="count" :label="$t('pages.duty.dialog.byCount')" />
+            </VRadioGroup>
+          </VCol>
+          <VCol cols="12" sm="6">
+            <VTextField
+              v-if="endMode === 'lastStart'"
+              v-model="lastStartInput"
+              name="lastStart"
+              type="datetime-local"
+              :label="$t('pages.duty.dialog.lastStart')"
+              data-testid="duty-series-last-start"
+            />
+            <VTextField
+              v-else
+              v-model.number="countInput"
+              name="count"
+              type="number"
+              :min="1"
+              :max="DUTY_SERIES_MAX_SHIFTS"
+              :label="$t('pages.duty.dialog.count')"
+              data-testid="duty-series-count"
+            />
+          </VCol>
+          <VCol cols="12" data-testid="duty-series-preview">
+            <div class="text-subtitle-2">
+              {{ $t('pages.duty.dialog.preview') }}
+            </div>
+            <VAlert
+              v-if="seriesShifts.length === 0"
+              type="warning"
+              variant="tonal"
+              density="compact"
+              data-testid="duty-series-none"
+            >
+              {{ $t('pages.duty.dialog.none') }}
+            </VAlert>
+            <VAlert
+              v-else-if="isTooMany"
+              type="warning"
+              variant="tonal"
+              density="compact"
+              data-testid="duty-series-too-many"
+            >
+              {{
+                $t('pages.duty.dialog.tooMany', { max: DUTY_SERIES_MAX_SHIFTS })
+              }}
+            </VAlert>
+            <ul v-else class="duty-series-preview">
+              <li
+                v-for="{ start, end } in seriesShifts"
+                :key="start.getTime()"
+                data-testid="duty-series-shift"
+              >
+                {{ formatShift(start, end) }}
+              </li>
+            </ul>
+          </VCol>
+        </template>
       </VRow>
     </template>
   </DialogEditAdd>
@@ -95,11 +205,17 @@
 
 <script lang="ts" setup>
 import { mdiAlert } from '@mdi/js'
+import { TZDate } from '@date-fns/tz'
 import { addHours, format, startOfHour } from 'date-fns'
 import DialogEditAdd from '~/components/dialogs/DialogEditAdd.vue'
 import useFormRules from '~/composables/utils/useFormRules'
 import useModelWrapper from '~/composables/utils/useModelWrapper'
 import useDuty from '~/composables/pages/general/useDuty'
+import useTimeZone from '~/composables/useTimeZone'
+import {
+  buildSeriesShifts,
+  DUTY_SERIES_MAX_SHIFTS,
+} from '@repo/shared/src/api/general/duty/dutySeries'
 import type { DutyShiftEntry } from '@repo/shared/src/api/general/duty/listDuty.schema'
 import type { AllDutyAvailability } from '@repo/shared/src/api/general/duty/dutyAvailability.schema'
 import { rankDutyHelpers } from '@repo/shared/src/api/general/duty/rankDutyHelpers'
@@ -146,6 +262,7 @@ const props = withDefaults(defineProps<Props>(), {
 const $emit = defineEmits(['update:modelValue', 'save', 'edit'])
 const isDialogOpen = useModelWrapper<boolean>(props)
 const $i18n = useI18n()
+const { timeZone, inTimeZone } = useTimeZone()
 
 const isEdit = computed(() => Boolean(props.data))
 
@@ -162,6 +279,99 @@ const createEmptyForm = (): DutyForm => {
   }
 }
 const model = ref<DutyForm>(createEmptyForm())
+
+// The series: the length is the one of the dialog's start and end, the interval defaults to back to back, and a count
+// is turned into the last start in the party's zone, as the route builds the shifts in it as well.
+const isRepeat = ref(false)
+const isBackToBack = ref(true)
+const intervalInput = ref(0)
+const endMode = ref<'lastStart' | 'count'>('lastStart')
+const lastStartInput = ref('')
+const countInput = ref(1)
+
+const durationMinutes = computed(() =>
+  Math.round(
+    (new Date(model.value.end).getTime() -
+      new Date(model.value.start).getTime()) /
+      60_000,
+  ),
+)
+const intervalMinutes = computed(() =>
+  isBackToBack.value ? durationMinutes.value : intervalInput.value,
+)
+
+const lastStartDate = computed(() => {
+  const first = new Date(model.value.start)
+  if (endMode.value === 'lastStart') {
+    return new Date(lastStartInput.value)
+  }
+  const zoned = new TZDate(first, timeZone.value)
+  zoned.setMinutes(
+    zoned.getMinutes() + (countInput.value - 1) * intervalMinutes.value,
+  )
+  return new Date(zoned.getTime())
+})
+
+const isSeriesInputValid = computed(
+  () =>
+    Number.isInteger(durationMinutes.value) &&
+    durationMinutes.value >= 15 &&
+    durationMinutes.value <= 1440 &&
+    Number.isInteger(intervalMinutes.value) &&
+    intervalMinutes.value >= 15 &&
+    intervalMinutes.value <= 10080 &&
+    !Number.isNaN(new Date(model.value.start).getTime()) &&
+    !Number.isNaN(lastStartDate.value.getTime()) &&
+    (endMode.value === 'lastStart' ||
+      (Number.isInteger(countInput.value) && countInput.value >= 1)),
+)
+
+const seriesShifts = computed(() =>
+  isRepeat.value && isSeriesInputValid.value
+    ? buildSeriesShifts(
+        {
+          title: model.value.title,
+          note: null,
+          firstStart: new Date(model.value.start),
+          lastStart: lastStartDate.value,
+          durationMinutes: durationMinutes.value,
+          intervalMinutes: intervalMinutes.value,
+        },
+        timeZone.value,
+      )
+    : [],
+)
+// The builder stops one past the maximum, so one more than it means too many.
+const isTooMany = computed(
+  () => seriesShifts.value.length > DUTY_SERIES_MAX_SHIFTS,
+)
+const isSeriesValid = computed(
+  () => seriesShifts.value.length > 0 && !isTooMany.value,
+)
+
+const formatShift = (start: Date, end: Date) =>
+  `${format(start, 'yyyy-MM-dd HH:mm', { in: inTimeZone.value })} – ${format(end, 'HH:mm', { in: inTimeZone.value })}`
+
+const resetSeries = () => {
+  isRepeat.value = false
+  isBackToBack.value = true
+  intervalInput.value = 0
+  endMode.value = 'lastStart'
+  lastStartInput.value = ''
+  countInput.value = 1
+}
+
+// The interval and the last start follow the dialog's first shift until the planner types their own.
+watch(isBackToBack, (isOn) => {
+  if (!isOn && !intervalInput.value) {
+    intervalInput.value = durationMinutes.value
+  }
+})
+watch(isRepeat, (isOn) => {
+  if (isOn && !lastStartInput.value) {
+    lastStartInput.value = model.value.start
+  }
+})
 
 // the server refuses titles of only spaces as well
 const ruleRequireText = (value: string) => ruleRequire(value.trim())
@@ -200,6 +410,7 @@ watch(
       // the default start is the next hour, which a dialog left alive since an earlier opening has outlived
       if (!props.data) {
         model.value = createEmptyForm()
+        resetSeries()
       }
     }
   },
@@ -280,8 +491,32 @@ const dialogClose = () => {
   isDialogOpen.value = false
 }
 
+const onSaveSeries = async () => {
+  if (!isSeriesValid.value) {
+    return
+  }
+  const success = await $duty.createSeries({
+    title: model.value.title.trim(),
+    note: model.value.note.trim(),
+    firstStart: new Date(model.value.start).toISOString(),
+    lastStart: lastStartDate.value.toISOString(),
+    durationMinutes: durationMinutes.value,
+    intervalMinutes: intervalMinutes.value,
+  })
+  if (success) {
+    $emit('save')
+    model.value = createEmptyForm()
+    resetSeries()
+    dialogClose()
+  }
+}
+
 const onSave = async () => {
   if (!(new Date(model.value.end) > new Date(model.value.start))) {
+    return
+  }
+  if (isRepeat.value) {
+    await onSaveSeries()
     return
   }
   const success = await $duty.create(toBody())
@@ -330,3 +565,11 @@ const onEdit = async () => {
   }
 }
 </script>
+
+<style lang="scss" scoped>
+.duty-series-preview {
+  max-height: 12rem;
+  padding-left: 1.25rem;
+  overflow-y: auto;
+}
+</style>

@@ -91,7 +91,18 @@
                     {{ formatTime(shift.start) }} – {{ formatTime(shift.end) }}
                   </div>
                   <div class="duty-shift__main">
-                    <div class="text-subtitle-1">{{ shift.title }}</div>
+                    <div class="text-subtitle-1">
+                      {{ shift.title }}
+                      <VIcon
+                        v-if="shift.seriesId !== null"
+                        :icon="mdiRepeat"
+                        size="small"
+                        class="ml-1 text-medium-emphasis"
+                        :title="$t('pages.duty.series')"
+                        :aria-label="$t('pages.duty.series')"
+                        data-testid="duty-series-mark"
+                      />
+                    </div>
                     <div class="text-body-2">
                       <span v-if="shift.user">
                         {{ shift.user.displayName }}
@@ -181,6 +192,19 @@
                       :label="shift.title"
                       @click="openEdit(shift)"
                     />
+                    <VBtn
+                      v-if="
+                        shift.seriesId !== null &&
+                        $duty.isAllowedToRemoveSeries.value
+                      "
+                      :icon="mdiDeleteSweepOutline"
+                      :aria-label="$t('pages.duty.deleteSeries')"
+                      :title="$t('pages.duty.deleteSeries')"
+                      density="compact"
+                      variant="plain"
+                      data-testid="duty-delete-series"
+                      @click="onDeleteSeries(shift)"
+                    />
                     <ButtonDelete
                       v-if="$duty.isAllowedToDelete.value"
                       :label="shift.title"
@@ -239,6 +263,22 @@
       @edit="$duty.load"
     />
     <DialogConfirm
+      v-model="isSeriesConfirmOpen"
+      :data="heldSeries"
+      :title="$t('pages.duty.seriesConfirm.title')"
+      :text="$t('pages.duty.seriesConfirm.heldText')"
+      :confirm-text="$t('pages.duty.seriesConfirm.confirm')"
+      :irreversible="true"
+      @confirm="onConfirmRemoveSeries"
+    >
+      <ul data-testid="duty-series-held">
+        <li v-for="held in heldSeries?.held" :key="held.id">
+          {{ held.title }}, {{ formatDateTime(held.start) }},
+          {{ held.holderName }}
+        </li>
+      </ul>
+    </DialogConfirm>
+    <DialogConfirm
       v-model="isConfirmDialogOpen"
       :data="confirmDialogData"
       :item-name="confirmDialogData?.title"
@@ -248,7 +288,7 @@
 </template>
 
 <script lang="ts" setup>
-import { mdiCalendarClock } from '@mdi/js'
+import { mdiCalendarClock, mdiDeleteSweepOutline, mdiRepeat } from '@mdi/js'
 import { format } from 'date-fns'
 import ButtonDelete from '~/components/common/buttons/ButtonDelete.vue'
 import ButtonEdit from '~/components/common/buttons/ButtonEdit.vue'
@@ -262,10 +302,12 @@ import useDutyAvailability from '~/composables/pages/general/useDutyAvailability
 import useConfirmationDialog from '~/composables/utils/useConfirmationDialog'
 import useEditAddDialog from '~/composables/utils/useEditAddDialog'
 import useLiveUpdates from '~/composables/utils/useLiveUpdates'
+import useToast, { ToastType } from '~/composables/utils/useToast'
 import useUser from '~/composables/useUser'
 import useTimeZone from '~/composables/useTimeZone'
 import pollInterval from '~/utils/pollInterval'
 import type { DutyShiftEntry } from '@repo/shared/src/api/general/duty/listDuty.schema'
+import type { DeleteDutySeriesPayloadSchema } from '@repo/shared/src/api/general/duty/dutySeries.schema'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 
 const $i18n = useI18n()
@@ -293,6 +335,46 @@ const { isConfirmDialogOpen, confirmDialogData, onDelete } =
 
 const onConfirmRemove = async (shift: DutyShiftEntry) => {
   await $duty.remove(shift.id)
+}
+
+// The first call goes without confirmHeld and the server answers with the held shifts when there are any, which the
+// confirmation lists before the call is sent again.
+const $toast = useToast()
+const isSeriesConfirmOpen = ref(false)
+const heldSeries = ref<{
+  seriesId: number
+  held: Extract<
+    DeleteDutySeriesPayloadSchema,
+    { status: 'confirmNeeded' }
+  >['held']
+}>()
+const showRemoved = (result: DeleteDutySeriesPayloadSchema | null) => {
+  if (result?.status === 'deleted') {
+    $toast.show({
+      type: ToastType.SUCCESS,
+      message: $i18n.t('pages.duty.toast.seriesRemoved', {
+        deleted: result.deleted,
+        kept: result.kept,
+      }),
+    })
+  }
+}
+const onDeleteSeries = async ({ seriesId }: DutyShiftEntry) => {
+  if (seriesId === null) {
+    return
+  }
+  const result = await $duty.removeSeries(seriesId, false)
+  if (result?.status === 'confirmNeeded') {
+    heldSeries.value = { seriesId, held: result.held }
+    isSeriesConfirmOpen.value = true
+    return
+  }
+  showRemoved(result)
+}
+const onConfirmRemoveSeries = async ({
+  seriesId,
+}: NonNullable<typeof heldSeries.value>) => {
+  showRemoved(await $duty.removeSeries(seriesId, true))
 }
 
 // the clock ticks on its own, so the highlight moves on when a shift starts or ends
@@ -353,6 +435,8 @@ const shownDays = computed(() =>
 
 const formatTime = (iso: string) =>
   format(new Date(iso), 'HH:mm', { in: inTimeZone.value })
+const formatDateTime = (iso: string) =>
+  format(new Date(iso), 'yyyy-MM-dd HH:mm', { in: inTimeZone.value })
 </script>
 
 <style lang="scss" scoped>

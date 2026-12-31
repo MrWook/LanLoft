@@ -5,6 +5,10 @@ import useApiCall from '~/composables/utils/useApiCall'
 import usePermissions from '~/composables/usePermissions'
 import useTimeZone from '~/composables/useTimeZone'
 import type { CreateDutyShiftBodySchema } from '@repo/shared/src/api/general/duty/createDutyShift.schema'
+import type {
+  CreateDutySeriesBodySchema,
+  DeleteDutySeriesPayloadSchema,
+} from '@repo/shared/src/api/general/duty/dutySeries.schema'
 import type { NowDutyPayloadSchema } from '@repo/shared/src/api/general/duty/nowDuty.schema'
 import type {
   DutyUserEntry,
@@ -100,6 +104,26 @@ export default function useDuty() {
     )
   }
 
+  const createSeries = async (body: CreateDutySeriesBodySchema) => {
+    return await changeAndReload(
+      useApiCall(`${apiBasePath}/series`, { method: 'post', body }),
+    )
+  }
+
+  // The first call asks without confirmHeld and gets the held shifts back when there are any; a message path without a
+  // success text keeps the call from toasting, as the page shows the counts itself.
+  const removeSeries = async (id: number, confirmHeld: boolean) => {
+    const result = await useApiCall<DeleteDutySeriesPayloadSchema>(
+      `${apiBasePath}/series/${id}`,
+      { method: 'delete', query: confirmHeld ? { confirmHeld: true } : {} },
+      'pages.duty.toast.seriesRemove',
+    )
+    if (result?.status === 'deleted') {
+      await load()
+    }
+    return result
+  }
+
   // An edit refused because the shift changed hands since the dialog opened (a take came first) reloads the list as
   // well, so the dialog can close and the next edit starts from the current holder.
   const update = async (
@@ -182,6 +206,12 @@ export default function useDuty() {
   const isAllowedToDelete = computed(() =>
     $permissions.checkPermissionByRouteName('dutyDelete'),
   )
+  const isAllowedToCreateSeries = computed(() =>
+    $permissions.checkPermissionByRouteName('dutySeriesCreate'),
+  )
+  const isAllowedToRemoveSeries = computed(() =>
+    $permissions.checkPermissionByRouteName('dutySeriesRemove'),
+  )
 
   return {
     apiList,
@@ -195,6 +225,8 @@ export default function useDuty() {
     create,
     update,
     remove,
+    createSeries,
+    removeSeries,
     isSwapping,
     offer,
     withdraw,
@@ -205,5 +237,7 @@ export default function useDuty() {
     isAllowedToAdd,
     isAllowedToUpdate,
     isAllowedToDelete,
+    isAllowedToCreateSeries,
+    isAllowedToRemoveSeries,
   }
 }

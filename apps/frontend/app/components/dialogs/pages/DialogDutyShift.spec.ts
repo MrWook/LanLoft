@@ -7,13 +7,20 @@ import type { DutyShiftEntry } from '@repo/shared/src/api/general/duty/listDuty.
 import renderComponent from '~~/tests/utils/renderComponent'
 import DialogDutyShift from './DialogDutyShift.vue'
 
-const { create, update, apiUsers } = vi.hoisted(() => ({
+const { create, update, apiUsers, createSeries } = vi.hoisted(() => ({
   create: vi.fn(),
   update: vi.fn(),
   apiUsers: vi.fn(),
+  createSeries: vi.fn(),
 }))
 vi.mock('~/composables/pages/general/useDuty', () => ({
-  default: () => ({ create, update, apiUsers }),
+  default: () => ({
+    create,
+    update,
+    apiUsers,
+    createSeries,
+    isAllowedToCreateSeries: { value: true },
+  }),
 }))
 
 const shift: DutyShiftEntry = {
@@ -37,7 +44,23 @@ describe('DialogDutyShift', () => {
     create.mockReset().mockResolvedValue(true)
     update.mockReset().mockResolvedValue('saved')
     apiUsers.mockReset().mockResolvedValue([])
+    createSeries.mockReset().mockResolvedValue(true)
   })
+
+  // The series of a 4 hour shift from 08:00 on the 22nd, back to back, as the spec sets it up
+  const openSeries = async () => {
+    const view = renderComponent(DialogDutyShift, {
+      props: { modelValue: true },
+    })
+    await userEvent.type(
+      screen.getByLabelText('pages.duty.dialog.title'),
+      'Door',
+    )
+    await setDate('pages.duty.dialog.start', '2019-11-22T08:00')
+    await setDate('pages.duty.dialog.end', '2019-11-22T12:00')
+    await userEvent.click(screen.getByLabelText('pages.duty.dialog.repeat'))
+    return view
+  }
 
   it('creates an unassigned shift with ISO dates and a trimmed title', async () => {
     const view = renderComponent(DialogDutyShift, {
@@ -329,6 +352,80 @@ describe('DialogDutyShift', () => {
       await screen.findAllByRole('option')
 
       expect(document.querySelectorAll('.v-list-subheader')).toHaveLength(0)
+    })
+  })
+
+  describe('series', () => {
+    it('previews the shifts of a series', async () => {
+      await openSeries()
+      await setDate('pages.duty.dialog.lastStart', '2019-11-23T00:00')
+
+      const shifts = await screen.findAllByTestId('duty-series-shift')
+      // 08:00, 12:00, 16:00, 20:00 and 00:00 of the next day, back to back
+      expect(shifts).toHaveLength(5)
+      expect(shifts[0].textContent).toContain('2019-11-22 08:00 – 12:00')
+      expect(shifts[4].textContent).toContain('2019-11-23 00:00 – 04:00')
+    })
+
+    it('turns a count into the last start', async () => {
+      await openSeries()
+      await userEvent.click(screen.getByLabelText('pages.duty.dialog.byCount'))
+      await fireEvent.update(
+        screen.getByLabelText('pages.duty.dialog.count'),
+        '3',
+      )
+      await userEvent.click(screen.getByRole('button', { name: 'form.submit' }))
+
+      await waitFor(() => {
+        expect(createSeries).toHaveBeenCalledTimes(1)
+      })
+      expect(createSeries).toHaveBeenCalledWith(
+        expect.objectContaining({
+          firstStart: new Date('2019-11-22T08:00').toISOString(),
+          lastStart: new Date('2019-11-22T16:00').toISOString(),
+        }) as unknown,
+      )
+    })
+
+    it('creates the series', async () => {
+      const view = await openSeries()
+      await setDate('pages.duty.dialog.lastStart', '2019-11-22T16:00')
+      await userEvent.click(screen.getByRole('button', { name: 'form.submit' }))
+
+      await waitFor(() => {
+        expect(createSeries).toHaveBeenCalledTimes(1)
+      })
+      expect(createSeries).toHaveBeenCalledWith({
+        title: 'Door',
+        note: '',
+        firstStart: new Date('2019-11-22T08:00').toISOString(),
+        lastStart: new Date('2019-11-22T16:00').toISOString(),
+        durationMinutes: 240,
+        intervalMinutes: 240,
+      })
+      expect(create).not.toHaveBeenCalled()
+      expect(view.emitted('save')).toHaveLength(1)
+    })
+
+    it('blocks the save for more than 100 shifts', async () => {
+      await openSeries()
+      await userEvent.click(screen.getByLabelText('pages.duty.dialog.byCount'))
+      await fireEvent.update(
+        screen.getByLabelText('pages.duty.dialog.count'),
+        '101',
+      )
+
+      expect(await screen.findByTestId('duty-series-too-many')).toBeTruthy()
+      const submit = screen.getByRole('button', { name: 'form.submit' })
+      expect(submit.hasAttribute('disabled')).toBe(true)
+    })
+
+    it('offers no repeat when editing a shift', async () => {
+      renderComponent(DialogDutyShift, {
+        props: { modelValue: true, data: shift },
+      })
+
+      expect(screen.queryByTestId('duty-dialog-repeat')).toBeNull()
     })
   })
 })

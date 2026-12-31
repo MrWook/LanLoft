@@ -440,4 +440,103 @@ describe('duty page', () => {
       expect(listCalls).toHaveLength(2)
     })
   })
+
+  describe('series', () => {
+    const upcoming = [
+      '2019-11-22T16:00:00.000Z',
+      '2019-11-22T18:00:00.000Z',
+    ] as const
+
+    const answerDelete = (answer: unknown, list: DutyShiftEntry[]) => {
+      vi.mocked(useApiCall).mockImplementation(async (url, options) =>
+        url.startsWith('/general/duty/series/') && options.method === 'delete'
+          ? answer
+          : (answerOthers(url) ?? { shifts: list }),
+      )
+    }
+
+    it('shows the series mark', async () => {
+      mockList([
+        shift(1, ...upcoming, { seriesId: 7 }),
+        shift(2, ...upcoming, { seriesId: null }),
+      ])
+      await renderAsyncComponent(DutyPage)
+      await screen.findByText('Shift 1')
+
+      const [inSeries, single] = screen.getAllByTestId('duty-shift')
+      expect(within(inSeries).queryByTestId('duty-series-mark')).toBeTruthy()
+      expect(within(single).queryByTestId('duty-series-mark')).toBeNull()
+    })
+
+    it('shows no delete of the series without dutySeriesRemove', async () => {
+      mockList([shift(1, ...upcoming, { seriesId: 7 })])
+      await renderAsyncComponent(DutyPage)
+      await screen.findByText('Shift 1')
+
+      expect(screen.queryByTestId('duty-delete-series')).toBeNull()
+    })
+
+    it('asks with the held shifts before deleting a series', async () => {
+      grantPermissions('dutyList', 'dutySeriesRemove')
+      answerDelete(
+        {
+          status: 'confirmNeeded',
+          held: [
+            {
+              id: 1,
+              title: 'Door',
+              start: '2019-11-22T16:00:00.000Z',
+              holderName: 'Alyx',
+            },
+          ],
+        },
+        [shift(1, ...upcoming, { seriesId: 7 })],
+      )
+      await renderAsyncComponent(DutyPage)
+      await fireEvent.click(await screen.findByTestId('duty-delete-series'))
+
+      const held = await screen.findByTestId('duty-series-held')
+      expect(held.textContent).toContain('Door')
+      expect(held.textContent).toContain('Alyx')
+      expect(useApiCall).toHaveBeenCalledWith(
+        '/general/duty/series/7',
+        { method: 'delete', query: {} },
+        'pages.duty.toast.seriesRemove',
+      )
+    })
+
+    it('deletes after the confirmation', async () => {
+      grantPermissions('dutyList', 'dutySeriesRemove')
+      answerDelete(
+        {
+          status: 'confirmNeeded',
+          held: [
+            {
+              id: 1,
+              title: 'Door',
+              start: '2019-11-22T16:00:00.000Z',
+              holderName: 'Alyx',
+            },
+          ],
+        },
+        [shift(1, ...upcoming, { seriesId: 7 })],
+      )
+      await renderAsyncComponent(DutyPage)
+      await fireEvent.click(await screen.findByTestId('duty-delete-series'))
+      await screen.findByTestId('duty-series-held')
+      answerDelete({ status: 'deleted', deleted: 1, kept: 0 }, [])
+      await fireEvent.click(
+        screen.getByRole('button', {
+          name: 'pages.duty.seriesConfirm.confirm',
+        }),
+      )
+      await flushPromises()
+
+      expect(useApiCall).toHaveBeenCalledWith(
+        '/general/duty/series/7',
+        { method: 'delete', query: { confirmHeld: true } },
+        'pages.duty.toast.seriesRemove',
+      )
+    })
+  })
 })

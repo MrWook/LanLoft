@@ -2284,7 +2284,16 @@
         },
         "take": {
           "success": "Schicht übernommen."
-        }
+        },
+        "seriesRemoved": "{deleted} Schichten gelöscht, {kept} behalten, weil sie schon begonnen haben."
+      },
+      "series": "Teil einer Serie",
+      "deleteSeries": "Serie löschen",
+      "seriesConfirm": {
+        "title": "Serie löschen",
+        "text": "Die Schichten der Serie löschen, die noch nicht begonnen haben?",
+        "heldText": "Diese Schichten haben Inhaber, die benachrichtigt werden:",
+        "confirm": "Trotzdem löschen"
       },
       "header": "Dienstplan",
       "noShifts": "Es sind noch keine Schichten geplant.",
@@ -2331,7 +2340,20 @@
         "start": "Beginn",
         "end": "Ende",
         "note": "Notiz",
-        "endAfterStart": "Das Ende muss nach dem Beginn liegen."
+        "endAfterStart": "Das Ende muss nach dem Beginn liegen.",
+        "repeat": "Als Serie wiederholen",
+        "length": "Länge: {minutes} Minuten",
+        "backToBack": "Nahtlos aneinander",
+        "interval": "Abstand in Minuten",
+        "endMode": "Die Serie endet mit",
+        "byLastStart": "Einem letzten Beginn",
+        "byCount": "Einer Anzahl von Schichten",
+        "lastStart": "Letzter Beginn",
+        "count": "Anzahl der Schichten",
+        "preview": "Schichten der Serie",
+        "noHolder": "Wer die Schichten hat, wird danach eingetragen.",
+        "tooMany": "Das wären mehr als {max} Schichten.",
+        "none": "Keine Schicht passt: Der letzte Beginn liegt vor dem ersten, oder die Länge oder der Abstand ist ungültig."
       }
     },
     "helpDesk": {
@@ -2855,6 +2877,7 @@
       "dutyShiftNotHeld": "Nur wer die Schicht hat, kann sie abgeben oder zurückziehen, und nur bevor sie beginnt.",
       "dutyShiftTaken": "Die Schicht wurde schon übernommen oder hat begonnen.",
       "dutyShiftHolderChanged": "Die Schicht hat inzwischen jemand anderes. Der Dienstplan zeigt jetzt den aktuellen Stand.",
+      "dutySeriesInvalid": "Eine Serie braucht mindestens eine und höchstens 100 Schichten, und die letzte muss innerhalb der Party enden.",
       "tournamentMatchChanged": "Das Spiel wurde inzwischen geändert. Das Turnier zeigt jetzt den aktuellen Stand.",
       "tournamentChanged": "Das Turnier wurde inzwischen geändert. Die Seite zeigt jetzt den aktuellen Stand.",
       "tournamentTemplateNameTaken": "Eine andere Turniervorlage hat schon diesen Namen.",

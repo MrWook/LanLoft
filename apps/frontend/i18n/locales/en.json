@@ -2284,7 +2284,16 @@
         },
         "take": {
           "success": "Shift taken."
-        }
+        },
+        "seriesRemoved": "{deleted} shifts deleted, {kept} kept because they had started."
+      },
+      "series": "Part of a series",
+      "deleteSeries": "Delete series",
+      "seriesConfirm": {
+        "title": "Delete the series",
+        "text": "Delete the shifts of the series that have not started?",
+        "heldText": "These shifts have holders, who will be told:",
+        "confirm": "Delete anyway"
       },
       "header": "Duty rota",
       "noShifts": "No shifts are planned yet.",
@@ -2331,7 +2340,20 @@
         "start": "Start",
         "end": "End",
         "note": "Note",
-        "endAfterStart": "The end must be after the start."
+        "endAfterStart": "The end must be after the start.",
+        "repeat": "Repeat as a series",
+        "length": "Length: {minutes} minutes",
+        "backToBack": "Back to back",
+        "interval": "Interval in minutes",
+        "endMode": "The series ends with",
+        "byLastStart": "A last start",
+        "byCount": "A number of shifts",
+        "lastStart": "Last start",
+        "count": "Number of shifts",
+        "preview": "Shifts of the series",
+        "noHolder": "The holders are assigned afterwards.",
+        "tooMany": "That would be more than {max} shifts.",
+        "none": "No shift fits: the last start lies before the first, or the length or interval is invalid."
       }
     },
     "helpDesk": {
@@ -2855,6 +2877,7 @@
       "dutyShiftNotHeld": "Only the holder can offer or withdraw a shift, and only before it starts.",
       "dutyShiftTaken": "The shift was already taken or has started.",
       "dutyShiftHolderChanged": "Someone else holds the shift by now. The roster shows the current state.",
+      "dutySeriesInvalid": "A series needs at least one and at most 100 shifts, and the last one must end inside the party.",
       "tournamentMatchChanged": "The match was changed meanwhile. The tournament shows the current state.",
       "tournamentChanged": "The tournament was changed meanwhile. The page shows the current state.",
       "tournamentTemplateNameTaken": "Another tournament template already has this name.",

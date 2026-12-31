@@ -52,7 +52,7 @@ it. The **Menu** tab of the [settings](./settings#menu-selection) switches off e
 - **[Notice board](./board):** lost, found, offers, wanted and things to lend, with the loans tracked.
 - **[Help desk](./help-desk):** requests for the orga in a queue, with an optional picture and suggestions from the FAQ; an answer can go into
   the FAQ; a closed request can carry an answer, from saved answers or typed; the helpers see the requests on the seating plan; a request nobody takes reminds the duty and then the orga. **[Feedback](./help-desk#feedback)** with a message and star ratings for food, network, organisation and overall, also without a login.
-- **[Duty rota](./duty):** the shifts of the helpers, who offer and take shifts among each other; the holder gets a reminder before a shift starts; helpers enter when they can help, and the holder list of a shift is sorted by it.
+- **[Duty rota](./duty):** the shifts of the helpers, also created as a series (e.g. one every four hours, up to 100) and deleted together, who offer and take shifts among each other; the holder gets a reminder before a shift starts; helpers enter when they can help, and the holder list of a shift is sorted by it.
 - **[Food runs](./food-runs):** group orders from a restaurant outside, paid from the balance or in cash, with saved
   restaurants for next time.
 - **[Recap](./after-the-party):** this party so far, and the Hall of Fame of the past parties.

@@ -14,6 +14,26 @@ open ones.
 4. Set the **Start** and **End**, and a **Note** if needed.
 5. Save.
 
+### A series of shifts
+
+For a desk that is staffed all weekend, create the shifts at once instead of one by one (for who may, `dutySeriesCreate`).
+
+1. Click **Add**, enter the **Title**, the **Start** and the **End** of the first shift. Its length is the length of
+   every shift of the series.
+2. Switch on **Repeat as a series**. The holders are assigned afterwards, so the field is hidden.
+3. Leave **Back to back** on for shifts that follow each other, or switch it off and enter an **Interval in minutes**
+   (a multiple of 15, e.g. a pause between the shifts).
+4. Choose how the series ends: with a **Last start** or with a **Number of shifts**.
+5. Check the preview, which lists the shifts in the zone of the party, and save.
+
+A series has at most 100 shifts, and its last shift has to end inside the party. The times keep their clock time across
+the change to and from daylight saving time. The shifts are ordinary shifts afterwards: edit, assign or delete each one.
+A shift of a series carries a repeat icon.
+
+**Delete series** (in the row of such a shift, for who may, `dutySeriesRemove`) deletes the shifts of the series that
+have not started. If some of them have a holder, a list shows them first and the holders are told once you confirm.
+Shifts that have already started stay.
+
 ![The duty rota](../../e2e/visual/__screenshots__/darwin/pages/duty.png)
 
 ## Availability
