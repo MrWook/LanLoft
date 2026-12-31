@@ -9,8 +9,13 @@ import {
 } from '../../../../tests/tournament/routeHarness'
 import withdrawDutyRoute from './withdraw.route'
 
-const send = (url = '/tournaments/3/offer') =>
-  injectAs(withdrawDutyRoute, { method: 'DELETE', url })
+const send = (url = '/general/duty/3/offer') =>
+  injectAs(
+    withdrawDutyRoute,
+    { method: 'DELETE', url },
+    undefined,
+    '/general/duty',
+  )
 
 describe('DELETE /general/duty/:id/offer', () => {
   let withdrawMock: ReturnType<typeof vi.spyOn>
@@ -65,7 +70,7 @@ describe('DELETE /general/duty/:id/offer', () => {
   it('should answer 404 for an unknown shift', async () => {
     vi.spyOn(DutyShiftsRepository.prototype, 'findById').mockResolvedValue(null)
 
-    const response = await send('/tournaments/99/offer')
+    const response = await send('/general/duty/99/offer')
 
     expect(response.statusCode).toBe(404)
     expect(withdrawMock).not.toHaveBeenCalled()

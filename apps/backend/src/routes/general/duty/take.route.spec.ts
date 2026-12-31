@@ -22,8 +22,8 @@ const shiftOf = (userId: number | null) => ({
   offeredAt: userId === null ? null : new Date('2026-11-20T10:00:00.000Z'),
 })
 
-const send = (url = '/tournaments/3/take') =>
-  injectAs(takeDutyRoute, { method: 'POST', url })
+const send = (url = '/general/duty/3/take') =>
+  injectAs(takeDutyRoute, { method: 'POST', url }, undefined, '/general/duty')
 
 // The taker is the logged in user 5, the previous holder is user 8
 describe('POST /general/duty/:id/take', () => {
@@ -112,7 +112,7 @@ describe('POST /general/duty/:id/take', () => {
   it('should answer 404 for an unknown shift', async () => {
     vi.spyOn(DutyShiftsRepository.prototype, 'findById').mockResolvedValue(null)
 
-    const response = await send('/tournaments/99/take')
+    const response = await send('/general/duty/99/take')
 
     expect(response.statusCode).toBe(404)
     expect(takeMock).not.toHaveBeenCalled()

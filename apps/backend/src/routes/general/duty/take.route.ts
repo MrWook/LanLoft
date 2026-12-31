@@ -2,13 +2,14 @@ import { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import { emptyResponseTypebox } from '@repo/shared/src/api/emptyResponse.schema'
 import { dutyShiftParamsSchema } from '@repo/shared/src/api/general/duty/dutyFields.schema'
-import { ADMIN_PERMISSION_GROUP_NAME } from '@repo/shared/src/api/admin/permissionGroups/permissionGroupFields.schema'
+import {
+  ADMIN_PERMISSION_GROUP_NAME,
+  ORGA_PERMISSION_GROUP_NAME,
+} from '@repo/shared/src/api/admin/permissionGroups/permissionGroupFields.schema'
 import DutyShiftsRepository from '../../../db/repository/DutyShifts'
 import UsersRepository from '../../../db/repository/Users'
 import { NotificationKey } from '../../../services/notifications/messages'
 import requireRequestUser from '../../gaming/tournaments/helper/requireRequestUser'
-
-const ORGA_PERMISSION_GROUP_NAME = 'orga'
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   const schema = {

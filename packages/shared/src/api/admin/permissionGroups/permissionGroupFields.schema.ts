@@ -27,6 +27,9 @@ export type StaffPermissionGroupName =
 // The group whose members get the notifications about the game servers
 export const SERVERS_PERMISSION_GROUP_NAME: StaffPermissionGroupName = 'servers'
 
+// The group whose members get the notifications about a taken duty shift, next to admin
+export const ORGA_PERMISSION_GROUP_NAME: StaffPermissionGroupName = 'orga'
+
 // In the order of their ids in a seeded database
 export const PREDEFINED_PERMISSION_GROUP_NAMES: string[] = [
   ADMIN_PERMISSION_GROUP_NAME,
