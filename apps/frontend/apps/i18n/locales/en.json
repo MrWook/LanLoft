@@ -18,6 +18,17 @@
     }
   },
   "pages": {
+    "firstSteps": {
+      "title": "First steps",
+      "dismiss": "Hide the first steps",
+      "steps": {
+        "seating": "Find your seat",
+        "rules": "Read the house rules",
+        "downloads": "Grab the tools and patches",
+        "gameSearch": "Find players for a game",
+        "helpDesk": "Something broken? Ask the crew"
+      }
+    },
     "weekend": {
       "title": "My weekend",
       "match": "Your next match",
@@ -131,7 +142,7 @@
       "limited": "Only the newest {count} announcements are shown."
     },
     "games": {
-      "header": "Game information",
+      "header": "Game guides",
       "dialog": {
         "header": "Add game",
         "editHeader": "Edit game",
@@ -576,7 +587,7 @@
       }
     },
     "playing": {
-      "header": "Now playing"
+      "header": "Who's playing what"
     },
     "livestream": {
       "header": "Livestream",
@@ -729,7 +740,7 @@
           "tournament": "Tournaments",
           "gameSearch": "Player searches",
           "helpDesk": "Help desk",
-          "board": "Board",
+          "board": "Notice board",
           "poll": "Polls",
           "announcement": "Announcements"
         }
@@ -813,7 +824,7 @@
         "adminSimulation": "Party simulation",
         "adminUsers": "Users",
         "files": "Files",
-        "gamingGameInformation": "Game information",
+        "gamingGameInformation": "Game guides",
         "gamingGameSearch": "Game search",
         "gamingGameServer": "Game servers",
         "gamingPlaying": "Now playing",
@@ -821,7 +832,7 @@
         "gamingTournaments": "Tournaments",
         "generalAnnouncements": "Announcements",
         "generalAttendees": "Attendee list",
-        "generalBoard": "Board",
+        "generalBoard": "Notice board",
         "generalDownloads": "Downloads",
         "generalDuty": "Duty rota",
         "generalFoodRuns": "Food runs",
@@ -1415,7 +1426,7 @@
       "more": "+{n} more"
     },
     "board": {
-      "header": "Board",
+      "header": "Notice board",
       "filter": "Filter by kind",
       "allKinds": "All",
       "noPosts": "There are no posts yet.",
@@ -1719,19 +1730,19 @@
       "downloads": "Downloads"
     },
     "gaming": {
-      "title": "Gaming",
-      "playing": "Now playing",
-      "gameSearch": "Search for players",
+      "title": "Play",
+      "playing": "Who's playing what",
+      "gameSearch": "Find teammates",
       "tournaments": "Tournaments",
-      "server": "Game servers",
-      "gameInformation": "Game information",
-      "livestream": "Livestream"
+      "server": "Servers & IPs",
+      "gameInformation": "Game guides",
+      "livestream": "Watch the stream"
     },
     "party": {
       "title": "Party",
       "orders": "Order",
       "foodRuns": "Food runs",
-      "board": "Board",
+      "board": "Notice board",
       "poll": "Polls",
       "helpDesk": "Help desk",
       "duty": "Duty rota",

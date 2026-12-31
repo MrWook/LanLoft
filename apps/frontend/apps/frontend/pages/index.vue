@@ -19,6 +19,7 @@
 import { defineAsyncComponent } from 'vue'
 import useSettings from '~/composables/useSettings'
 import AnnouncementsSection from '~/components/pages/general/AnnouncementsSection.vue'
+import FirstStepsSection from '~/components/pages/general/FirstStepsSection.vue'
 import MyWeekendSection from '~/components/pages/general/weekend/MyWeekendSection.vue'
 
 // Async so that only the sections of active pages are loaded
@@ -63,6 +64,12 @@ const elements = [
     props: {
       maxEntries: 5,
     },
+  },
+  // where to start for a guest who just arrived, until they hide it
+  {
+    name: 'firstSteps',
+    component: FirstStepsSection,
+    props: {},
   },
   // the viewer's own part of the weekend, which hides itself without any
   {

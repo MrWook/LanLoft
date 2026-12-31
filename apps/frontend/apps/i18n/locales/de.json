@@ -18,6 +18,17 @@
     }
   },
   "pages": {
+    "firstSteps": {
+      "title": "Erste Schritte",
+      "dismiss": "Erste Schritte ausblenden",
+      "steps": {
+        "seating": "Finde deinen Platz",
+        "rules": "Lies die Regeln",
+        "downloads": "Hol dir Tools und Patches",
+        "gameSearch": "Finde Mitspieler für ein Spiel",
+        "helpDesk": "Etwas kaputt? Frag die Orga"
+      }
+    },
     "weekend": {
       "title": "Mein Wochenende",
       "match": "Dein nächstes Match",
@@ -131,7 +142,7 @@
       "limited": "Es werden nur die neuesten {count} Ankündigungen angezeigt."
     },
     "games": {
-      "header": "Spielinformationen",
+      "header": "Spielanleitungen",
       "dialog": {
         "header": "Spiel hinzufügen",
         "editHeader": "Spiel bearbeiten",
@@ -576,7 +587,7 @@
       }
     },
     "playing": {
-      "header": "Wird gerade gespielt"
+      "header": "Wer spielt was"
     },
     "livestream": {
       "header": "Livestream",
@@ -760,7 +771,7 @@
         "adminSimulation": "Party-Simulation",
         "adminUsers": "Benutzer",
         "files": "Dateien",
-        "gamingGameInformation": "Spielinformationen",
+        "gamingGameInformation": "Spielanleitungen",
         "gamingGameSearch": "Mitspielersuche",
         "gamingGameServer": "Game-Server",
         "gamingPlaying": "Wird gerade gespielt",
@@ -1719,13 +1730,13 @@
       "downloads": "Downloads"
     },
     "gaming": {
-      "title": "Gaming",
-      "playing": "Wird gerade gespielt",
-      "gameSearch": "Mitspielersuche",
+      "title": "Spielen",
+      "playing": "Wer spielt was",
+      "gameSearch": "Mitspieler finden",
       "tournaments": "Turniere",
-      "server": "Game-Server",
-      "gameInformation": "Spielinformationen",
-      "livestream": "Livestream"
+      "server": "Server & IPs",
+      "gameInformation": "Spielanleitungen",
+      "livestream": "Livestream ansehen"
     },
     "party": {
       "title": "Party",
