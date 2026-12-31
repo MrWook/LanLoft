@@ -296,15 +296,22 @@ const submit = async () => {
   isSending.value = true
   try {
     const isSent = await props.onSend({ body: text, reply })
-    // A failed send keeps the text to try again, and a text typed further or a switched conversation keeps its draft.
+    // A failed send keeps the text to try again.
     if (!isSent) {
       return
     }
-    if (props.conversationId === conversationId && body.value === text) {
-      body.value = ''
-      caret.value = 0
-    } else if (drafts.get(conversationId) === text) {
-      drafts.delete(conversationId)
+    // Only the sent text leaves the field or the draft of the conversation that was left meanwhile, so what was typed
+    // behind it stays. A text changed in front of it is kept whole, as it is no longer the sent one plus more.
+    if (props.conversationId === conversationId) {
+      if (body.value.startsWith(text)) {
+        body.value = body.value.slice(text.length)
+        caret.value = Math.max(0, caret.value - text.length)
+      }
+    } else {
+      const draft = drafts.get(conversationId)
+      if (draft?.startsWith(text)) {
+        drafts.set(conversationId, draft.slice(text.length))
+      }
     }
   } finally {
     isSending.value = false

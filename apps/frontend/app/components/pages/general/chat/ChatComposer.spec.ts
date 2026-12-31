@@ -108,6 +108,51 @@ describe('ChatComposer', () => {
     })
   })
 
+  it('keeps what was typed while the send was on its way', async () => {
+    let finish: (isSent: boolean) => void = () => undefined
+    onSend.mockReturnValue(
+      new Promise<boolean>((resolve) => {
+        finish = resolve
+      }),
+    )
+    const user = userEvent.setup()
+    renderComposer()
+    const input = screen.getByTestId('chat-composer-input')
+
+    await user.type(input, 'hello{Enter}')
+    await user.type(input, ' and more')
+    finish(true)
+
+    await vi.waitFor(() => {
+      expect(input).toHaveValue(' and more')
+    })
+  })
+
+  it('keeps what was typed into the draft of a conversation left while sending', async () => {
+    let finish: (isSent: boolean) => void = () => undefined
+    onSend.mockReturnValue(
+      new Promise<boolean>((resolve) => {
+        finish = resolve
+      }),
+    )
+    const user = userEvent.setup()
+    const view = renderComposer(null, 1)
+    const input = screen.getByTestId('chat-composer-input')
+
+    await user.type(input, 'hello{Enter}')
+    await user.type(input, ' again')
+    await view.rerender({ conversationId: 2 })
+    finish(true)
+    await vi.waitFor(() => {
+      expect(onSend).toHaveBeenCalledOnce()
+    })
+    await view.rerender({ conversationId: 1 })
+
+    await vi.waitFor(() => {
+      expect(input).toHaveValue(' again')
+    })
+  })
+
   it('keeps a draft per conversation', async () => {
     const user = userEvent.setup()
     const view = renderComposer(null, 1)
