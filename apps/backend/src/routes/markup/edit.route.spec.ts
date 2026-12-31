@@ -7,44 +7,55 @@ describe('PUT /markup/:id', () => {
   it('should update the markup content with the given id', async () => {
     const updateMock = vi
       .spyOn(MarkupContentRepository.prototype, 'update')
-      .mockResolvedValue(true)
+      .mockResolvedValue('updated')
 
     const app = await setupFastify()
     app.register(editMarkupRoute, { prefix: '/markup' })
     const response = await app.inject({
       method: 'PUT',
       url: '/markup/4',
-      payload: { name: 'home', language: 'de', content: '<p>Willkommen</p>' },
+      payload: {
+        name: 'home',
+        language: 'de',
+        content: '<p>Willkommen</p>',
+        version: 2,
+      },
     })
 
     expect(response.statusCode).toBe(200)
-    expect(response.json()).toEqual({ id: 4 })
-    expect(updateMock).toHaveBeenCalledWith(4, {
-      name: 'home',
-      language: 'de',
-      content: '<p>Willkommen</p>',
-    })
+    expect(response.json()).toEqual({ id: 4, version: 3 })
+    expect(updateMock).toHaveBeenCalledWith(
+      4,
+      { name: 'home', language: 'de', content: '<p>Willkommen</p>' },
+      2,
+    )
   })
 
   it('should store only the fields of the form', async () => {
     const updateMock = vi
       .spyOn(MarkupContentRepository.prototype, 'update')
-      .mockResolvedValue(true)
+      .mockResolvedValue('updated')
 
     const app = await setupFastify()
     app.register(editMarkupRoute, { prefix: '/markup' })
     const response = await app.inject({
       method: 'PUT',
       url: '/markup/4',
-      payload: { name: 'home', language: 'de', content: '', id: 999 },
+      payload: {
+        name: 'home',
+        language: 'de',
+        content: '',
+        version: 2,
+        id: 999,
+      },
     })
 
     expect(response.statusCode).toBe(200)
-    expect(updateMock).toHaveBeenCalledWith(4, {
-      name: 'home',
-      language: 'de',
-      content: '',
-    })
+    expect(updateMock).toHaveBeenCalledWith(
+      4,
+      { name: 'home', language: 'de', content: '' },
+      2,
+    )
   })
 
   it('should not rename into the name and language of another entry', async () => {
@@ -60,7 +71,12 @@ describe('PUT /markup/:id', () => {
     const response = await app.inject({
       method: 'PUT',
       url: '/markup/4',
-      payload: { name: 'home', language: 'de', content: '<p>Willkommen</p>' },
+      payload: {
+        name: 'home',
+        language: 'de',
+        content: '<p>Willkommen</p>',
+        version: 2,
+      },
     })
 
     expect(response.statusCode).toBe(400)
@@ -71,7 +87,7 @@ describe('PUT /markup/:id', () => {
 
   it('should answer 404 for an entry that does not exist', async () => {
     vi.spyOn(MarkupContentRepository.prototype, 'update').mockResolvedValue(
-      false,
+      'notFound',
     )
 
     const app = await setupFastify()
@@ -79,10 +95,52 @@ describe('PUT /markup/:id', () => {
     const response = await app.inject({
       method: 'PUT',
       url: '/markup/99',
-      payload: { name: 'home', language: 'de', content: '<p>Willkommen</p>' },
+      payload: {
+        name: 'home',
+        language: 'de',
+        content: '<p>Willkommen</p>',
+        version: 2,
+      },
     })
 
     expect(response.statusCode).toBe(404)
+  })
+
+  it('should answer 409 when the text changed since the editor loaded it', async () => {
+    vi.spyOn(MarkupContentRepository.prototype, 'update').mockResolvedValue(
+      'changed',
+    )
+
+    const app = await setupFastify()
+    app.register(editMarkupRoute, { prefix: '/markup' })
+    const response = await app.inject({
+      method: 'PUT',
+      url: '/markup/4',
+      payload: {
+        name: 'home',
+        language: 'de',
+        content: '<p>Willkommen</p>',
+        version: 2,
+      },
+    })
+
+    expect(response.statusCode).toBe(409)
+    expect(response.json().code).toBe('markupChanged')
+  })
+
+  it('should reject a body without the version', async () => {
+    const updateMock = vi.spyOn(MarkupContentRepository.prototype, 'update')
+
+    const app = await setupFastify()
+    app.register(editMarkupRoute, { prefix: '/markup' })
+    const response = await app.inject({
+      method: 'PUT',
+      url: '/markup/4',
+      payload: { name: 'home', language: 'de', content: '<p>Willkommen</p>' },
+    })
+
+    expect(response.statusCode).toBe(400)
+    expect(updateMock).not.toHaveBeenCalled()
   })
 
   it.each(['1.5', '0', '-1'])('should reject the id %s', async (id) => {
@@ -93,7 +151,12 @@ describe('PUT /markup/:id', () => {
     const response = await app.inject({
       method: 'PUT',
       url: `/markup/${id}`,
-      payload: { name: 'home', language: 'de', content: '<p>Willkommen</p>' },
+      payload: {
+        name: 'home',
+        language: 'de',
+        content: '<p>Willkommen</p>',
+        version: 2,
+      },
     })
 
     expect(response.statusCode).toBe(400)
@@ -108,7 +171,12 @@ describe('PUT /markup/:id', () => {
     const response = await app.inject({
       method: 'PUT',
       url: '/markup/abc',
-      payload: { name: 'home', language: 'de', content: '<p>Willkommen</p>' },
+      payload: {
+        name: 'home',
+        language: 'de',
+        content: '<p>Willkommen</p>',
+        version: 2,
+      },
     })
 
     expect(response.statusCode).toBe(400)

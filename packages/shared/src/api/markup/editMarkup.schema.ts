@@ -13,11 +13,17 @@ export const editMarkupBodySchema = Type.Object(
     name: Type.String({ maxLength: MARKUP_NAME_MAX_LENGTH }),
     language: languageTypebox,
     content: Type.String(),
+    // the version of the text the editor loaded, the save is refused when it changed since
+    version: Type.Integer({ minimum: 0 }),
   },
   { additionalProperties: false },
 )
 
-export const editMarkupPayloadSchema = Type.Object({ id: Type.Number() })
+// the version after the save, which the next save of the same editor sends
+export const editMarkupPayloadSchema = Type.Object({
+  id: Type.Number(),
+  version: Type.Number(),
+})
 
 export type EditMarkupParamsSchema = Static<typeof editMarkupParamsSchema>
 export type EditMarkupBodySchema = Static<typeof editMarkupBodySchema>

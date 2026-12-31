@@ -121,6 +121,8 @@ useLiveUpdates(LiveUpdateTopic.MARKUP, async () => {
 
 const content = ref('')
 const id = ref<number | null>(null)
+// the version the editor's text is based on; the server refuses a save over a text that changed since
+const version = ref(0)
 
 const $config = useRuntimeConfig()
 const html = computed(() => {
@@ -137,18 +139,25 @@ watch(
     if (newValue) {
       content.value = newValue.content
       id.value = newValue.id
+      version.value = newValue.version
     }
   },
   { immediate: true },
 )
 
 const { settings } = useSettings()
+// The editor skips the live refresh, so the next save goes on from the version this one answers. A refused save
+// keeps the typed text, the toast asks to reload.
 const onSave = async () => {
-  await $markup.apiUpdate(id.value!, {
+  const saved = await $markup.apiUpdate(id.value!, {
     content: content.value,
     name: markupName,
     language: settings.value.config.language,
+    version: version.value,
   })
+  if (saved) {
+    version.value = saved.version
+  }
 }
 </script>
 

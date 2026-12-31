@@ -6,6 +6,7 @@ import { waitForHydration } from '../../support/nuxt'
 interface MarkupEntry {
   id: number
   content: string
+  version: number
 }
 
 // The FAQ is a single entry every visitor sees, so this is the only test that changes it and it restores the
@@ -19,9 +20,12 @@ test.beforeEach(async ({ request }) => {
   original = (await response.json()) as MarkupEntry
 })
 
+// the save over the current version, as the edit refuses one over a text that changed since it was loaded
 test.afterEach(async ({ request }) => {
+  const current = await request.get(apiUrl('/markup'), { params: faq })
+  const { version } = (await current.json()) as MarkupEntry
   const response = await request.put(apiUrl(`/markup/${original.id}`), {
-    data: { ...faq, content: original.content },
+    data: { ...faq, content: original.content, version },
   })
   expect(response.status()).toBe(200)
 })

@@ -5,6 +5,8 @@ import markupContentTable, {
   MarkupContentTableNew,
 } from '../schema/independent/markupContent'
 
+export type UpdateResult = 'updated' | 'notFound' | 'changed'
+
 class MarkupContentRepository {
   constructor(protected db: MySql2Database) {
     this.db = db
@@ -47,7 +49,10 @@ class MarkupContentRepository {
       .insert(markupContentTable)
       .values({ name, language, content: initialContent + text })
       .onDuplicateKeyUpdate({
-        set: { content: sql`CONCAT(content, ${text})` },
+        set: {
+          content: sql`CONCAT(content, ${text})`,
+          version: sql`${markupContentTable.version} + 1`,
+        },
       })
   }
 
@@ -68,14 +73,29 @@ class MarkupContentRepository {
     return result[0]
   }
 
-  // False when the entry is gone. The connection counts the matched rows, so a save without a change still finds it.
-  async update(id: number, listEntry: MarkupContentTableNew): Promise<boolean> {
+  // Saves only over the version the editor loaded, so a question that the help desk appended meanwhile is not
+  // overwritten by a text that lacks it. The connection counts the matched rows, so a save without a change still
+  // finds the entry; a miss is told apart by looking the entry up.
+  async update(
+    id: number,
+    listEntry: Pick<MarkupContentTableNew, 'name' | 'language' | 'content'>,
+    expectedVersion: number,
+  ): Promise<UpdateResult> {
     const result = await this.db
       .update(markupContentTable)
-      .set(listEntry)
-      .where(eq(markupContentTable.id, id))
+      .set({ ...listEntry, version: sql`${markupContentTable.version} + 1` })
+      .where(
+        and(
+          eq(markupContentTable.id, id),
+          eq(markupContentTable.version, expectedVersion),
+        ),
+      )
       .execute()
-    return result[0].affectedRows > 0
+    if (result[0].affectedRows > 0) {
+      return 'updated'
+    }
+    const current = await this.findById(id)
+    return current ? 'changed' : 'notFound'
   }
 }
 

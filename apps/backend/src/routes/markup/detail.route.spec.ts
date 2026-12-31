@@ -10,6 +10,7 @@ describe('GET /markup/detail', () => {
       name: 'home',
       language: 'en',
       content: 'Hello World',
+      version: 3,
     }
 
     const findMock = vi
@@ -26,7 +27,7 @@ describe('GET /markup/detail', () => {
     expect(response.statusCode).toBe(200)
     const payload = response.json()
     console.log(payload)
-    expect(payload.content).toBe('Hello World')
+    expect(payload).toEqual({ id: 1, content: 'Hello World', version: 3 })
     expect(findMock).toHaveBeenCalledWith('home', 'en')
   })
 

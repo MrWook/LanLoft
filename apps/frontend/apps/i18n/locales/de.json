@@ -2036,6 +2036,7 @@
       "fileInUse": "Ein Download, ein Artikel oder ein Paket verwendet diese Datei. Entferne sie dort zuerst.",
       "gamesNotMergeable": "Spiele können nur zusammengeführt werden, wenn eines nur eine GameDig-ID und das andere nur eine ETI-ID hat.",
       "markupAlreadyExists": "Inhalt mit diesem Namen und dieser Sprache existiert bereits.",
+      "markupChanged": "Die FAQ wurde inzwischen geändert, z. B. durch eine Frage vom Helpdesk. Kopiere deinen Text, lade die Seite neu und übernimm deine Änderungen erneut.",
       "faqAnswerInvalid": "Eine Antwort darf keine Überschrift der Ebene 1 oder 2 und keinen offenen Codeblock enthalten.",
       "gameInformationAlreadyExists": "Ein Spiel mit diesem Namen existiert in dieser Sprache bereits.",
       "gameInformationNameInvalid": "Der Name braucht mindestens einen Buchstaben von A bis Z oder eine Ziffer.",

@@ -27,6 +27,7 @@ export enum ErrorCodes {
   fileInUse = 'fileInUse',
   gamesNotMergeable = 'gamesNotMergeable',
   markupAlreadyExists = 'markupAlreadyExists',
+  markupChanged = 'markupChanged',
   faqAnswerInvalid = 'faqAnswerInvalid',
   gameInformationAlreadyExists = 'gameInformationAlreadyExists',
   gameInformationNameInvalid = 'gameInformationNameInvalid',
@@ -217,6 +218,11 @@ export const errors: Record<ErrorCodes, ErrorDefinition> = {
   },
   [ErrorCodes.markupAlreadyExists]: {
     message: 'Markup content with this name and language already exists',
+  },
+  // The text changed since the editor loaded it, e.g. by a question the help desk appended
+  [ErrorCodes.markupChanged]: {
+    message: 'The markup content changed since it was loaded',
+    httpCode: 409,
   },
   [ErrorCodes.faqAnswerInvalid]: {
     message:

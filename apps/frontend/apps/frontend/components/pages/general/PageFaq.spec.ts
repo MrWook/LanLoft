@@ -18,11 +18,13 @@ vi.mock('~/composables/pages/general/useMarkup', () => ({ default: vi.fn() }))
 
 const mockMarkup = (isAllowedToUpdate = false) => {
   const $markup = {
-    apiDetail: vi
-      .fn()
-      .mockResolvedValue({ id: 4, content: '# FAQ\n\nAsk the orga team' }),
+    apiDetail: vi.fn().mockResolvedValue({
+      id: 4,
+      content: '# FAQ\n\nAsk the orga team',
+      version: 2,
+    }),
     apiCreate: vi.fn(),
-    apiUpdate: vi.fn().mockResolvedValue({ id: 4 }),
+    apiUpdate: vi.fn().mockResolvedValue({ id: 4, version: 3 }),
     apiDelete: vi.fn(),
     isAllowedToUpdate: computed(() => isAllowedToUpdate),
     isAllowedToDelete: computed(() => false),
@@ -133,7 +135,39 @@ describe('PageFaq', () => {
       content: '# Help',
       name: 'faq',
       language: 'en',
+      version: 2,
     })
+  })
+
+  it('should send the version of its last save with the next one', async () => {
+    const $markup = mockMarkup(true)
+    await renderPage()
+
+    await userEvent.click(screen.getByRole('button', { name: 'form.save' }))
+    await userEvent.click(screen.getByRole('button', { name: 'form.save' }))
+
+    expect($markup.apiUpdate).toHaveBeenLastCalledWith(
+      4,
+      expect.objectContaining({ version: 3 }),
+    )
+  })
+
+  it('should keep the typed text and its version when the save is refused', async () => {
+    const $markup = mockMarkup(true)
+    $markup.apiUpdate.mockResolvedValue(null)
+    await renderPage()
+
+    await userEvent.type(screen.getByRole('textbox'), ' now')
+    await userEvent.click(screen.getByRole('button', { name: 'form.save' }))
+    await userEvent.click(screen.getByRole('button', { name: 'form.save' }))
+
+    expect(screen.getByRole('textbox')).toHaveValue(
+      '# FAQ\n\nAsk the orga team now',
+    )
+    expect($markup.apiUpdate).toHaveBeenLastCalledWith(
+      4,
+      expect.objectContaining({ version: 2 }),
+    )
   })
 
   it('should preview the edited faq right away', async () => {

@@ -8,6 +8,7 @@ export const detailMarkupQuerystringSchema = Type.Object({
 export const detailMarkupPayloadSchema = Type.Object({
   id: Type.Number(),
   content: Type.String(),
+  version: Type.Number(),
 })
 
 export type DetailMarkupQuerystringSchema = Static<

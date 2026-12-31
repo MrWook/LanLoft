@@ -136,9 +136,10 @@ class ScheduledAnnouncementsRepository {
     return result[0].affectedRows > 0
   }
 
-  // The users the targets name now, sorted and without duplicates: the members of the teams of a tournament, the
-  // active users of a group, the occupants of the seats of a plan and the picked users. A target whose row is gone
-  // adds nobody.
+  // The active users the targets name now, sorted and without duplicates: the members of the teams of a tournament,
+  // the users of a group, the occupants of the seats of a plan and the picked users. A target whose row is gone adds
+  // nobody, and a blocked or registered user is left out whatever named them, as a public announcement reaches only the
+  // active users too.
   async resolveRecipients(targets: AnnouncementTarget[]): Promise<number[]> {
     const recipients = new Set<number>()
 
@@ -173,12 +174,7 @@ class ScheduledAnnouncementsRepository {
       const rows = await this.db
         .select({ id: usersTable.id })
         .from(usersTable)
-        .where(
-          and(
-            inArray(usersTable.permissionGroupId, groupIds),
-            eq(usersTable.status, UserStatus.ACTIVE),
-          ),
-        )
+        .where(inArray(usersTable.permissionGroupId, groupIds))
         .execute()
       rows.forEach(({ id }) => recipients.add(id))
     }
@@ -201,7 +197,20 @@ class ScheduledAnnouncementsRepository {
       rows.forEach(({ id }) => recipients.add(id))
     }
 
-    return [...recipients].sort((a, b) => a - b)
+    if (recipients.size === 0) {
+      return []
+    }
+    const active = await this.db
+      .select({ id: usersTable.id })
+      .from(usersTable)
+      .where(
+        and(
+          inArray(usersTable.id, [...recipients]),
+          eq(usersTable.status, UserStatus.ACTIVE),
+        ),
+      )
+      .execute()
+    return active.map(({ id }) => id).sort((a, b) => a - b)
   }
 
   // The targets whose row does not exist, for a route that refuses to schedule for them.

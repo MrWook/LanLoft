@@ -264,6 +264,25 @@ describe('ScheduledAnnouncementsRepository', () => {
       ).resolves.toEqual([])
     })
 
+    it('should leave out a blocked or registered user, whatever named them', async () => {
+      const blocked = await seedUser({ status: UserStatus.BLOCKED })
+      const pending = await seedUser({ status: UserStatus.REGISTERED })
+      const active = await seedUser()
+      const plan = await seedSeatedPlan([pending])
+      const tournament = await tournaments.seedEntry()
+      await tournaments.seedTeam(tournament.id, {}, [{ userId: blocked }])
+
+      await expect(
+        repository.resolveRecipients([
+          { kind: USER, id: blocked },
+          { kind: USER, id: pending },
+          { kind: USER, id: active },
+          { kind: SEATING_PLAN, id: plan.planId },
+          { kind: TOURNAMENT, id: tournament.id },
+        ]),
+      ).resolves.toEqual([active])
+    })
+
     it('should follow an occupant who moves to another plan', async () => {
       const occupant = await seedUser()
       const planA = await seedSeatedPlan([occupant])

@@ -5,7 +5,9 @@ import {
   editMarkupBodySchema,
   editMarkupPayloadSchema,
 } from '@repo/shared/src/api/markup/editMarkup.schema'
-import MarkupContentRepository from '../../db/repository/MarkupContent'
+import MarkupContentRepository, {
+  type UpdateResult,
+} from '../../db/repository/MarkupContent'
 import isDuplicateEntry from '../../db/isDuplicateEntry'
 
 const NAME_LANGUAGE_INDEX = 'uniqueNameLanguage'
@@ -20,6 +22,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       200: editMarkupPayloadSchema,
       400: { $ref: 'HttpError' },
       404: { $ref: 'HttpError' },
+      409: { $ref: 'HttpError' },
     },
   }
 
@@ -36,12 +39,14 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     async (request) => {
       const markupContentRepository = new MarkupContentRepository(fastify.db)
 
+      const { version, ...fields } = request.body
       // the unique index decides, so two edits at the same time can't both take a name and language
-      let updated: boolean
+      let result: UpdateResult
       try {
-        updated = await markupContentRepository.update(
+        result = await markupContentRepository.update(
           request.params.id,
-          request.body,
+          fields,
+          version,
         )
       } catch (error) {
         if (isDuplicateEntry(error, NAME_LANGUAGE_INDEX)) {
@@ -51,11 +56,14 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         }
         throw error
       }
-      if (!updated) {
+      if (result === 'notFound') {
         throw fastify.customErrors.notFound({ origin: 'markupEdit' })
       }
+      if (result === 'changed') {
+        throw fastify.customErrors.markupChanged({ origin: 'markupEdit' })
+      }
 
-      return { id: request.params.id }
+      return { id: request.params.id, version: version + 1 }
     },
   )
 }

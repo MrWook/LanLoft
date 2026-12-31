@@ -10,6 +10,7 @@ vi.mock('~/composables/utils/useApiCall')
 type Markup = ReturnType<typeof useMarkup>
 
 const body = { name: 'faq', language: 'en' as const, content: '# FAQ' }
+const editBody = { ...body, version: 2 }
 
 describe('useMarkup', () => {
   beforeEach(() => {
@@ -52,9 +53,9 @@ describe('useMarkup', () => {
     ],
     [
       'update',
-      (markup: Markup) => markup.apiUpdate(3, body),
+      (markup: Markup) => markup.apiUpdate(3, editBody),
       '/markup/3',
-      { method: 'put', body },
+      { method: 'put', body: editBody },
     ],
     [
       'delete',

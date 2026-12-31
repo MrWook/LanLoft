@@ -1,0 +1,1 @@
+ALTER TABLE `markupContent` ADD `version` int DEFAULT 0 NOT NULL;
