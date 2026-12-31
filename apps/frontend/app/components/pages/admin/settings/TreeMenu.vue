@@ -21,6 +21,7 @@
 <script setup lang="ts">
 import useSettings, { type MenuRoutes } from '~/composables/useSettings'
 import useModelWrapper from '~/composables/utils/useModelWrapper'
+import { activeMenuKeys } from '~/utils/menuSelection'
 
 export interface Props {
   modelValue?: string[]
@@ -37,20 +38,6 @@ interface SimpleMenu extends Pick<MenuRoutes, 'key' | 'title'> {
 }
 const simpleMenu = ref<SimpleMenu[]>([])
 
-const getPreselected = (routes: MenuRoutes[]) => {
-  return routes
-    .map((route): (string | boolean)[] => {
-      if (route.children) {
-        return getPreselected(route.children)
-      }
-      if (route.isActive) {
-        return [route.key]
-      }
-      return [false]
-    })
-    .flat()
-    .filter(Boolean) as string[]
-}
 const createSimpleMenu = (routes: MenuRoutes[]) => {
   return routes.reduce<SimpleMenu[]>((previousValue, entry) => {
     let children: SimpleMenu[] = []
@@ -70,7 +57,7 @@ const createSimpleMenu = (routes: MenuRoutes[]) => {
 
 const { menu } = useSettings()
 onMounted(() => {
-  selectedMenuEntries.value = getPreselected(menu.value)
+  selectedMenuEntries.value = activeMenuKeys(menu.value)
   simpleMenu.value = createSimpleMenu(menu.value)
 })
 </script>

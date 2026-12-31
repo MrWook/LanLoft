@@ -289,6 +289,7 @@ import MaintenanceCard from '~/components/pages/admin/settings/MaintenanceCard.v
 import TreeMenu from '~/components/pages/admin/settings/TreeMenu.vue'
 import { QUIET_TIME_PATTERN } from '@repo/shared/src/api/notificationAreas'
 import { generateAgentToken } from '~/utils/generateAgentToken'
+import { menuIdsToSave } from '~/utils/menuSelection'
 import { PARTY_NAME_MAX_LENGTH } from '@repo/shared/src/api/admin/parties/archiveParty.schema'
 import {
   AGENT_TOKEN_MIN_LENGTH,
@@ -430,46 +431,6 @@ const selectedMenuEntries = ref<string[]>([])
 const { exportDatabase, isLoading: isExportLoading } = useDatabaseExport()
 const isArchiveDialogOpen = ref(false)
 
-const hasActiveChildren = (
-  menuSettings: string[],
-  routes: MenuRoutes[] = [],
-): boolean => {
-  return routes.some((entry) => {
-    if (entry.children) {
-      return (
-        hasActiveChildren(menuSettings, entry.children) ||
-        menuSettings.includes(entry.key)
-      )
-    }
-    return menuSettings.includes(entry.key)
-  })
-}
-const activeEntriesWithChildren = (
-  menuSettings: string[],
-  routes: MenuRoutes[] = [],
-) => {
-  const newMenuSettings: number[] = []
-  routes.forEach((entry) => {
-    const isActive = menuSettings.includes(entry.key)
-
-    if (!entry.children) {
-      if (isActive) {
-        newMenuSettings.push(entry.id)
-      }
-      return
-    }
-
-    if (!isActive && hasActiveChildren(menuSettings, entry.children)) {
-      newMenuSettings.push(entry.id)
-    }
-    newMenuSettings.push(
-      ...activeEntriesWithChildren(menuSettings, entry.children),
-    )
-  })
-
-  return newMenuSettings
-}
-
 const isLoading = ref(false)
 const save = async () => {
   isLoading.value = true
@@ -491,7 +452,7 @@ const save = async () => {
         quietHoursEnd: form.value.quietHoursEnd,
         gameServerPollAgentToken: form.value.gameServerPollAgentToken.trim(),
       },
-      menu: activeEntriesWithChildren(selectedMenuEntries.value, menu.value),
+      menu: menuIdsToSave(selectedMenuEntries.value, menu.value),
     },
   })
   // the stored settings, menu activations included, so the next save starts from them
