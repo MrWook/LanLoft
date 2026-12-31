@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { count, eq, isNotNull } from 'drizzle-orm'
+import { addDays, format, parseISO } from 'date-fns'
 import type { FastifyInstance } from 'fastify'
 import buildBaseSet, { SIM_GAME_SERVER_COUNT } from './buildBaseSet'
 import { PREFERRED_SIM_GAMES } from './actions/gameServer'
@@ -98,6 +99,19 @@ describe('buildBaseSet', () => {
 
     expect(start).toBe(today)
     expect(end! > today).toBe(true)
+  })
+
+  it('keeps party dates that already lie around today', async () => {
+    const timeZone = (await settings.findValue('timeZone')) ?? 'Europe/Berlin'
+    const today = todayIn(timeZone)
+    const end = format(addDays(parseISO(today), 10), 'yyyy-MM-dd')
+    const start = (await settings.findValue('lanPartyStart'))!
+    await settings.update('lanPartyEnd', end)
+
+    await buildBaseSet(fastify, new SimulationClient(fastify))
+
+    expect(await settings.findValue('lanPartyStart')).toBe(start)
+    expect(await settings.findValue('lanPartyEnd')).toBe(end)
   })
 
   it('a second call creates nothing new', async () => {

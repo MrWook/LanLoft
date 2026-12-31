@@ -216,6 +216,13 @@ visitor sees what it creates, so never run it during a real party. Its announcem
 to the [webhooks](#webhooks). Archiving the party stops it and removes the
 simulated attendees and game servers with the rest of the party's data.
 
+Run it on a test instance, not on one you are preparing for a real party. When today lies outside **LAN party start**
+and **LAN party end** (see [The party](#the-party)), the start moves them to today and two days later. Without an active seating plan it
+creates and activates the plan **Simulation**, without a payment method the method **Bar**, and without catalog items
+a few drinks and snacks. Neither a stop nor the archive undoes that: set the dates again and delete the plan, the
+payment method and the items yourself, or start the real party from a fresh instance or a
+[backup](./backup) taken before the simulation.
+
 A chip shows whether it runs, and a line below says when the status was last updated, or that it couldn't be updated.
 While it runs, the card counts the actions so far, those the server refused (a normal part of a party, e.g. a seat
 already taken) and those that failed, whose reason is in the server log.
