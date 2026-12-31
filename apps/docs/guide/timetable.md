@@ -18,6 +18,16 @@ The calendar shows the days of the party, an entry with a reminder carries a bel
 
 ![The timetable](../../e2e/visual/__screenshots__/darwin/pages/timetable.png)
 
+## Next party {#next-party}
+
+Archiving a party moves its timetable to the next one. Every entry moves by the days between the two start days and
+keeps its time of day, also across a change to or from summer time, and keeps its length. The title and the details come
+along, the reminders don't, so attendees set them again. Entries after the end of the old party, such as a teardown on
+Monday, move like the rest.
+
+An entry that would start on or after the end of the next party is left out, for instance when the next party is shorter.
+The archive dialog lists those entries with their start, so you can add them by hand.
+
 ## During the party
 
 - Attendees click **Remind me before it starts** on an entry and get a notification shortly before.

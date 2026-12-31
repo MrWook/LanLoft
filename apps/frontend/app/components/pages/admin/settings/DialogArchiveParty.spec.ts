@@ -43,6 +43,14 @@ const LOAN = {
 }
 
 // The live recap and the loans are functions, so a spec can change what a reload answers.
+const archiveResult: {
+  carriedOver: { timetable: number; dutyShifts: number; dutySeries: number }
+  leftOut: { kind: string; title: string; start: string; count: number }[]
+} = {
+  carriedOver: { timetable: 0, dutyShifts: 0, dutySeries: 0 },
+  leftOut: [],
+}
+
 const mockApi = ({
   live = () => liveRecap(),
   loans = () => [],
@@ -66,7 +74,7 @@ const mockApi = ({
       return exportFails ? null : new Blob(['dump'])
     }
     if (url === '/admin/parties/archive') {
-      return { id: 7 }
+      return { id: 7, ...archiveResult }
     }
     return null
   })
@@ -134,6 +142,8 @@ const typeName = async () => {
 describe('DialogArchiveParty', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    archiveResult.carriedOver = { timetable: 0, dutyShifts: 0, dutySeries: 0 }
+    archiveResult.leftOut = []
     grantPermissions('partiesArchive', 'settingsExportDatabase')
   })
 
@@ -223,6 +233,49 @@ describe('DialogArchiveParty', () => {
     await waitFor(() => {
       expect(submit()).toBeEnabled()
     })
+  })
+
+  it('says that the timetable and the duty rota carry over', async () => {
+    mockApi()
+    await renderDialog()
+
+    expect(screen.getByTestId('archive-carry-over-hint')).toHaveTextContent(
+      'pages.settings.archive.carryOverHint',
+    )
+  })
+
+  it('shows the carried counts and the left-out entries after the archive', async () => {
+    mockApi()
+    archiveResult.carriedOver = { timetable: 12, dutyShifts: 8, dutySeries: 1 }
+    archiveResult.leftOut = [
+      {
+        kind: 'timetable',
+        title: 'Teardown',
+        start: '2026-10-19T16:00:00.000Z',
+        count: 1,
+      },
+    ]
+    await renderDialog()
+    await typeName()
+    await waitFor(() => expect(submit()).toBeEnabled())
+
+    await userEvent.click(submit())
+
+    expect(
+      await screen.findByTestId('archive-carried-timetable'),
+    ).toHaveTextContent('12')
+    expect(screen.getByTestId('archive-carried-dutyShifts')).toHaveTextContent(
+      '8',
+    )
+    expect(screen.getByTestId('archive-carried-dutySeries')).toHaveTextContent(
+      '1',
+    )
+    const leftOut = screen.getByTestId('archive-left-out')
+    expect(leftOut).toHaveTextContent('Teardown')
+    expect(leftOut).toHaveTextContent('dateDayTime 2026-10-19T16:00:00.000Z')
+    // The dialog stays open until the admin closes it.
+    expect(screen.getByTestId('archive-party-dialog')).toBeInTheDocument()
+    expect(screen.queryByTestId('archive-carry-over-hint')).toBeNull()
   })
 
   it('exports first, then archives', async () => {

@@ -22,6 +22,10 @@ next one".
 3. If money is still open, confirm with **I know this money is deleted by archiving.**
 4. Type the name of the current party under **Name of the current party** to confirm, and click **Export and archive**.
 
+The [timetable](./timetable#next-party) and the [duty rota](./duty#next-party) move to the next party on their own, so
+you don't enter them again. When the archive is done, the dialog stays open and shows how many entries and shifts came
+along, and which were left out.
+
 LanLoft first downloads the database as an SQL file (`lanloft-<date>.sql`), then archives. That file is a copy of the
 database for your records, not a backup: LanLoft can't restore it, so take a full [backup](./backup) under
 **Maintenance** before you archive.
@@ -32,10 +36,13 @@ The recap also carries the averages of the feedback's star ratings. Only those w
 
 ::: details What goes and what stays
 **Deleted:** the tournaments, orders and balances, food runs, polls, announcements, game searches, taken seats, who
-played what, the timetable and its reminders, feedback, the help desk's requests, the notice board, the duty rota, the
+played what, the reminders of the timetable, feedback, the help desk's requests, the notice board, the duty rota, the
 chat messages, chat groups and direct messages, and the history of the game servers. Every account's **Checked in** and
 **Paid** is cleared. The attendees and game servers of the [party simulation](./settings#maintenance-and-archive) are
 deleted too.
+
+**Moved to the next party:** the timetable and the duty rota, see [Timetable](./timetable#next-party) and
+[Duty rota](./duty#next-party).
 
 **Kept:** users and permission groups, games and game guides, the tournament templates, the rules and the FAQ, downloads, seating plans, game
 servers, the chat rooms (empty), the shop's items and payment methods, the cards, restaurants, sponsors and the

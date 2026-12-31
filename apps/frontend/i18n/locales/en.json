@@ -1010,6 +1010,19 @@
         "confirmLabel": "Name of the current party",
         "submit": "Export and archive",
         "success": "The party was archived.",
+        "carryOverHint": "The timetable and the duty rota of this party move to the next one by the days between the two starts and keep their times of day, without the holders of the duty shifts and without the reminders. What would start after the end of the next party is left out, and the result lists it.",
+        "carriedOver": {
+          "title": "Carried over to the next party",
+          "timetable": "Timetable entries",
+          "dutyShifts": "Duty shifts",
+          "dutySeries": "Series of duty shifts"
+        },
+        "leftOut": {
+          "title": "Left out, because it would start after the end of the next party:",
+          "timetable": "timetable entry",
+          "dutyShift": "duty shift",
+          "dutySeries": "series, {count} shifts cut"
+        },
         "deleted": {
           "playing": "what is being played now",
           "tournaments": "the tournaments",

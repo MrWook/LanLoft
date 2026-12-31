@@ -74,3 +74,16 @@ see [Settings](./settings#notifications)).
 - A shift nobody holds, shortly before it starts, notifies the `orga` group and `admin` once.
 - If a helper takes the shift after the reminder, the new holder is reminded too, as long as it has not started.
 - Moving the start of a shift later makes its reminder come again.
+
+## Next party {#next-party}
+
+Archiving a party moves the duty rota to the next one. Every shift moves by the days between the two start days and
+keeps its time of day and its length, also across a change to or from summer time.
+
+- **Single shifts** come along with title, note, start and end, but **without their holder**: they start unassigned, and
+  an offer to swap is gone. Assign them again.
+- **A series** is created again as a series and its shifts are generated again. A shift you deleted from the old series
+  comes back, since the series is the template.
+
+A shift that would start on or after the end of the next party is left out. A series that is too long for it is cut after
+its last shift that fits. The archive dialog lists what was left out, with its start.

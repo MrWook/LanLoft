@@ -9,7 +9,46 @@
     <VCard data-testid="archive-party-dialog">
       <VCardTitle>{{ $t('pages.settings.archive.title') }}</VCardTitle>
 
-      <VCardText>
+      <VCardText v-if="carryOver" data-testid="archive-done">
+        <VAlert type="success" class="mb-4">
+          {{ $t('pages.settings.archive.success') }}
+        </VAlert>
+        <div class="text-subtitle-2 mb-1">
+          {{ $t('pages.settings.archive.carriedOver.title') }}
+        </div>
+        <ul class="ml-4 mb-4" data-testid="archive-carried-over">
+          <li v-for="item in CARRIED_ITEMS" :key="item">
+            {{ $t(`pages.settings.archive.carriedOver.${item}`) }}:
+            <strong :data-testid="`archive-carried-${item}`">
+              {{ carryOver.carriedOver[item] }}
+            </strong>
+          </li>
+        </ul>
+        <VAlert
+          v-if="carryOver.leftOut.length"
+          type="warning"
+          data-testid="archive-left-out"
+        >
+          <div>{{ $t('pages.settings.archive.leftOut.title') }}</div>
+          <ul class="ml-4 mt-1">
+            <li v-for="(entry, index) in carryOver.leftOut" :key="index">
+              <strong>{{ entry.title }}</strong>
+              ({{
+                $t(`pages.settings.archive.leftOut.${entry.kind}`, {
+                  count: entry.count,
+                })
+              }}),
+              {{ $d(new Date(entry.start), 'dateDayTime') }}
+            </li>
+          </ul>
+        </VAlert>
+      </VCardText>
+
+      <VCardText v-else>
+        <VAlert type="info" class="mb-4" data-testid="archive-carry-over-hint">
+          {{ $t('pages.settings.archive.carryOverHint') }}
+        </VAlert>
+
         <VAlert type="warning" class="mb-4" data-testid="archive-warning">
           <div>{{ $t('pages.settings.archive.warning') }}</div>
           <ul class="ml-4 my-1" data-testid="archive-deleted">
@@ -128,10 +167,19 @@
 
       <VCardActions>
         <VSpacer />
-        <VBtn variant="outlined" :disabled="isLoading" @click="close">
+        <VBtn v-if="carryOver" variant="outlined" @click="close">
+          {{ $t('form.close') }}
+        </VBtn>
+        <VBtn
+          v-if="!carryOver"
+          variant="outlined"
+          :disabled="isLoading"
+          @click="close"
+        >
           {{ $t('form.cancel') }}
         </VBtn>
         <VBtn
+          v-if="!carryOver"
           color="error"
           :loading="isLoading"
           :disabled="!canSubmit"
@@ -156,6 +204,7 @@ import useFormRules from '~/composables/utils/useFormRules'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import {
   type ArchivePartyPayload,
+  type CarryOverResultPayload,
   PARTY_NAME_MAX_LENGTH,
 } from '@repo/shared/src/api/admin/parties/archiveParty.schema'
 import type { OpenLoansPayload } from '@repo/shared/src/api/admin/parties/openLoans.schema'
@@ -180,6 +229,9 @@ const DELETED_ITEMS = [
   'serverHistory',
   'attendance',
 ] as const
+
+// The counts of what the archive carried over, in the order of the list.
+const CARRIED_ITEMS = ['timetable', 'dutyShifts', 'dutySeries'] as const
 
 const isOpen = defineModel<boolean>()
 
@@ -206,6 +258,8 @@ const nextEnd = ref('')
 // The name to type is the one of the party at the time the dialog opened.
 const currentName = ref('')
 const openLoans = ref<OpenLoansPayload['loans']>([])
+// What the archive carried over and left out. While it is set the dialog shows it instead of the form, until closed.
+const carryOver = ref<CarryOverResultPayload | null>(null)
 
 const outstanding = computed(() => {
   return live.value?.money?.balance.outstanding ?? 0
@@ -278,6 +332,7 @@ watch(
     if (!open) {
       return
     }
+    carryOver.value = null
     typedName.value = ''
     acceptOpenMoney.value = false
     isOpenMoneyRefused.value = false
@@ -333,8 +388,11 @@ const archive = async () => {
   )
   isLoading.value = false
   if (result) {
+    carryOver.value = {
+      carriedOver: result.carriedOver,
+      leftOut: result.leftOut,
+    }
     await getSettings()
-    close()
   }
 }
 </script>
