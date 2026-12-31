@@ -5,6 +5,7 @@ import {
   dropPushSubscription,
   forgetNotifications,
 } from '~/composables/utils/useNotificationOptIn'
+import { forgetOfflineUser, switchOfflineUser } from '~/utils/offlineCache'
 import type {
   LoginBodySchema,
   LoginPayloadSchema,
@@ -110,6 +111,8 @@ export default () => {
     // and a cookie that survived restores it with the next checkUser.
     resetState()
     renewSocket()
+    // The cached pages are rendered for this user, the next one on the browser must not open them offline.
+    await forgetOfflineUser()
     // A session that is already gone or expired (the one of checkUser and of the auth middleware, which does not wait
     // for the logout) has nothing to delete the subscription with, so the browser only drops it, or the next user on it
     // would get this one's pushes. It runs after the request, which needs the Nuxt context an await before it would
@@ -215,6 +218,7 @@ export default () => {
   // expired while the browser was closed, so it goes before the new user's pushes could mix with it.
   const startSession = async (session: LoginPayloadSchema) => {
     await dropPushSubscription()
+    await switchOfflineUser(session.userId)
     user.value.exp = session.exp
     user.value.username = session.username
     user.value.userId = session.userId

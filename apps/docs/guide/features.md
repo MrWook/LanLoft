@@ -7,6 +7,10 @@ it. The **Menu** tab of the [settings](./settings#menu-selection) switches off e
 
 - **Home page:** the newest announcements, what runs now and next, your next tournament match and the sponsors.
 - **Works on any device:** phone, tablet and PC, in German or English, without internet in the hall.
+- **Offline pages:** the rules, FAQ, timetable, seating plan, attendees, downloads, game servers, game guides and the poll
+  open without a connection once the device has visited them. They are marked "Offline: shown as of <time>" and
+  read-only. Every other page shows a note that it needs a connection. See
+  [Troubleshooting](./troubleshooting#a-page-says-offline).
 - **Notifications:** a strip at the top of the page, a sound, and a push to the phone or PC over HTTPS. Every attendee
   picks the kinds they get and their quiet hours. See [Push notifications](./announcements-screen#push-notifications).
 - **Profile:** password, nickname, clan tag, Steam, Discord, Battle.net and Epic names, the blocks of the chat, a

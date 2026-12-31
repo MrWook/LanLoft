@@ -61,6 +61,18 @@ at the next login**. See [Accounts](./accounts).
 Push notifications need HTTPS. LanLoft makes the keys itself. See
 [Push notifications](./announcements-screen#push-notifications).
 
+## A page says "Offline"
+
+The device lost the connection to LanLoft, or the live updates stayed down for a few seconds. The rules, FAQ, timetable,
+seating plan, attendees, downloads, game servers, game guides and the poll then open from what the device saw on its
+last visit, marked "Offline: shown as of <time>". Voting, picking a seat and following a game are locked until the
+connection is back, and the page refreshes by itself then. Every other page, and a page the device never visited, shows
+"You are offline" with a button to try again.
+
+The saved pages belong to the account that visited them. Logging out, and logging in as another account, deletes them, so
+a shared PC never shows the pages of the previous attendee. A page also needs a first visit with a connection, and works
+only over HTTPS or on `localhost`, like [push notifications](#notifications-dont-work).
+
 ## The big screen goes to sleep
 
 Over plain `http` the browser can't keep the display awake. Turn off the display's sleep in the operating system or in

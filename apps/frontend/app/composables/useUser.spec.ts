@@ -42,10 +42,21 @@ const loggedOutUser = {
   permissions: [],
 }
 
+const cacheDelete = vi.fn<(name: string) => Promise<boolean>>()
+const storage = new Map<string, string>()
+
 describe('useUser', () => {
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date('2026-10-15T12:00:00.000Z'))
+    cacheDelete.mockReset().mockResolvedValue(true)
+    storage.clear()
+    vi.stubGlobal('caches', { delete: cacheDelete })
+    vi.stubGlobal('localStorage', {
+      getItem: (key: string) => storage.get(key) ?? null,
+      setItem: (key: string, value: string) => storage.set(key, value),
+      removeItem: (key: string) => storage.delete(key),
+    })
   })
 
   afterEach(() => {
@@ -156,6 +167,57 @@ describe('useUser', () => {
       expect(user.value.userId).toBe(2)
     })
 
+    describe('offline pages', () => {
+      const session = (userId: number) => ({
+        username: `user${userId}`,
+        userId,
+        exp: '2026-10-16T12:00:00.000Z',
+        mustChangePassword: false,
+        isSuper: false,
+        permissions,
+      })
+
+      it('clears them at a login of another user', async () => {
+        storage.set('lanloft-last-user', '1')
+        vi.mocked(useApiCall).mockResolvedValue(session(2))
+
+        await useUser().login({ username: 'user2', password: 'secret' })
+
+        expect(cacheDelete).toHaveBeenCalledExactlyOnceWith('pages-offline')
+        expect(storage.get('lanloft-last-user')).toBe('2')
+      })
+
+      it('keeps them at a login of the same user', async () => {
+        storage.set('lanloft-last-user', '2')
+        vi.mocked(useApiCall).mockResolvedValue(session(2))
+
+        await useUser().login({ username: 'user2', password: 'secret' })
+
+        expect(cacheDelete).not.toHaveBeenCalled()
+      })
+
+      it('logs in without the Cache API and without storage', async () => {
+        vi.stubGlobal('caches', undefined)
+        vi.stubGlobal('localStorage', {
+          getItem: () => {
+            throw new Error('blocked')
+          },
+          setItem: () => {
+            throw new Error('blocked')
+          },
+          removeItem: () => {
+            throw new Error('blocked')
+          },
+        })
+        vi.mocked(useApiCall).mockResolvedValue(session(2))
+        const { user, login } = useUser()
+
+        await login({ username: 'user2', password: 'secret' })
+
+        expect(user.value.isLoggedIn).toBe(true)
+      })
+    })
+
     it('should stay logged out when the login failed', async () => {
       vi.mocked(useApiCall).mockResolvedValue(null)
       const { user, login } = useUser()
@@ -264,6 +326,18 @@ describe('useUser', () => {
         'logout',
       )
       expect(user.value).toEqual(loggedOutUser)
+    })
+
+    it('clears the cached pages at the logout', async () => {
+      vi.mocked(useApiCall).mockResolvedValue(true)
+      storage.set('lanloft-last-user', '1')
+      const { user, logout } = useUser()
+      user.value = { ...loggedInUser }
+
+      await logout()
+
+      expect(cacheDelete).toHaveBeenCalledExactlyOnceWith('pages-offline')
+      expect(storage.has('lanloft-last-user')).toBe(false)
     })
 
     it('should forget the follows of the user who logged out', async () => {
