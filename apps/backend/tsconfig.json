@@ -6,6 +6,7 @@
     "specs",
     "@types",
     "./drizzle.config.ts",
-    "./vite.config.mts"
+    "./vite.config.mts",
+    "./eslint.config.mjs"
   ]
 }

@@ -25,7 +25,6 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     async (request) => {
       const gameServersRepository = new GameServersRepository(fastify.db)
 
-      // eslint-disable-next-line @typescript-eslint/no-confusing-void-expression
       await gameServersRepository.update(request.params.id, {
         ...request.body,
         port: request.body.port ?? '',
