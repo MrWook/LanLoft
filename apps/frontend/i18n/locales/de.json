@@ -2578,6 +2578,7 @@
       "settingsTimeZoneInvalid": "Die Zeitzone ist unbekannt.",
       "settingsQuietHoursInvalid": "Gib beide Zeiten der Ruhezeit an oder lass beide leer.",
       "settingsPartyDatesInvalid": "Die Party kann nicht nach ihrem letzten Tag beginnen.",
+      "settingsHomeSectionsInvalid": "Die Standardreihenfolge muss jeden Bereich der Startseite genau einmal enthalten.",
       "orderItemUnavailable": "Etwas in deinem Warenkorb gibt es nicht mehr.",
       "orderOutOfStock": "Nicht mehr genug auf Lager.",
       "orderStockTooHigh": "Der Bestand würde sein Maximum von 100.000 überschreiten.",

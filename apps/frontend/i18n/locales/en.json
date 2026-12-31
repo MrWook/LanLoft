@@ -2578,6 +2578,7 @@
       "settingsTimeZoneInvalid": "The time zone is unknown.",
       "settingsQuietHoursInvalid": "Set both times of the quiet hours or leave both empty.",
       "settingsPartyDatesInvalid": "The party can't start after its last day.",
+      "settingsHomeSectionsInvalid": "The default order must list every section of the home page exactly once.",
       "orderItemUnavailable": "Something in your cart is no longer available.",
       "orderOutOfStock": "Not enough left in stock.",
       "orderStockTooHigh": "The stock would exceed its maximum of 100,000.",

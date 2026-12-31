@@ -72,6 +72,7 @@ export enum ErrorCodes {
   settingsTimeZoneInvalid = 'settingsTimeZoneInvalid',
   settingsQuietHoursInvalid = 'settingsQuietHoursInvalid',
   settingsPartyDatesInvalid = 'settingsPartyDatesInvalid',
+  settingsHomeSectionsInvalid = 'settingsHomeSectionsInvalid',
   orderItemUnavailable = 'orderItemUnavailable',
   orderOutOfStock = 'orderOutOfStock',
   orderStockTooHigh = 'orderStockTooHigh',
@@ -393,6 +394,9 @@ export const errors: Record<ErrorCodes, ErrorDefinition> = {
   },
   [ErrorCodes.settingsPartyDatesInvalid]: {
     message: 'The party starts after it ends',
+  },
+  [ErrorCodes.settingsHomeSectionsInvalid]: {
+    message: 'The default order needs every home section exactly once',
   },
   [ErrorCodes.orderItemUnavailable]: {
     message: "An item or bundle of the order isn't available",

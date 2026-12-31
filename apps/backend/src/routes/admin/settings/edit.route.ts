@@ -3,6 +3,7 @@ import {
   editSettingsBodySchema,
   editSettingsPayloadSchema,
 } from '@repo/shared/src/api/admin/settings/editSettings.schema'
+import { HOME_SECTIONS } from '@repo/shared/src/api/admin/settings/settingsTypes'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import SettingsRepository from '../../../db/repository/Settings'
 import saveSettings from '../../../services/settings/saveSettings'
@@ -66,6 +67,20 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         const hasEnd = (await valueAfterSave('quietHoursEnd')) !== ''
         if (hasStart !== hasEnd) {
           throw fastify.customErrors.settingsQuietHoursInvalid({
+            origin: 'settingsEdit',
+          })
+        }
+      }
+
+      // A default order that misses or doubles a section would leave it off the home page of everyone who follows it.
+      const { homeSections } = request.body.settings
+      if (homeSections !== undefined) {
+        const sent = homeSections.split(',')
+        const isComplete =
+          sent.length === HOME_SECTIONS.length &&
+          HOME_SECTIONS.every((section) => sent.includes(section))
+        if (!isComplete) {
+          throw fastify.customErrors.settingsHomeSectionsInvalid({
             origin: 'settingsEdit',
           })
         }
