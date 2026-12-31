@@ -43,10 +43,17 @@
         </NuxtLink>
       </LayoutWidgetGrid>
     </VCol>
-    <VCol v-else cols="12">
+    <VCol v-else-if="isListLoaded" cols="12">
       <p class="text-medium-emphasis" data-testid="hall-of-fame-empty">
         {{ $t('pages.recap.noParties') }}
       </p>
+    </VCol>
+    <!-- The list loads in the browser, so the server renders this and the empty state shows only once it is true. -->
+    <VCol v-else cols="12" data-testid="hall-of-fame-loading">
+      <VProgressCircular
+        indeterminate
+        :aria-label="$t('pages.recap.loading')"
+      />
     </VCol>
   </VRow>
 </template>
@@ -71,7 +78,7 @@ useHead({
 })
 const { locale } = $i18n
 
-const { live, parties, load } = useParties()
+const { live, parties, isListLoaded, load } = useParties()
 
 // The money of the recap depends on the login, so the browser loads it.
 onMounted(load)

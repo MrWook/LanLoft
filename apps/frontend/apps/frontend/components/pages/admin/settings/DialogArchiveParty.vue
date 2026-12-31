@@ -35,6 +35,27 @@
           />
         </VAlert>
 
+        <VAlert
+          v-if="openLoans.length"
+          type="info"
+          class="mb-4"
+          data-testid="archive-open-loans"
+        >
+          <strong>{{ $t('pages.settings.archive.openLoansTitle') }}</strong>
+          <div>{{ $t('pages.settings.archive.openLoansHint') }}</div>
+          <ul class="ml-4">
+            <li v-for="loan in openLoans" :key="loan.id">
+              {{
+                $t('pages.settings.archive.openLoanEntry', {
+                  title: loan.title,
+                  owner: loan.owner,
+                  borrower: loan.borrower,
+                })
+              }}
+            </li>
+          </ul>
+        </VAlert>
+
         <div class="text-subtitle-2 mb-2">
           {{ $t('pages.settings.archive.nextParty') }}
         </div>
@@ -59,7 +80,9 @@
               :label="$t('pages.settings.archive.nextEnd')"
               :rules="[ruleRequire]"
               :error-messages="
-                isEndValid ? [] : [$t('pages.settings.archive.endAfterStart')]
+                isEndValid
+                  ? []
+                  : [$t('pages.settings.archive.endNotBeforeStart')]
               "
             />
           </VCol>
@@ -98,8 +121,11 @@ import useDatabaseExport from '~/composables/admin/useDatabaseExport'
 import useParties from '~/composables/pages/general/useParties'
 import useSettings from '~/composables/useSettings'
 import useApiCall from '~/composables/utils/useApiCall'
+import useLiveUpdates from '~/composables/utils/useLiveUpdates'
 import { ruleRequire } from '~/utils/formRules'
+import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import type { ArchivePartyPayload } from '@repo/shared/src/api/admin/parties/archiveParty.schema'
+import type { OpenLoansPayload } from '@repo/shared/src/api/admin/parties/openLoans.schema'
 
 const isOpen = defineModel<boolean>()
 
@@ -118,6 +144,7 @@ const nextStart = ref('')
 const nextEnd = ref('')
 // The name to type is the one of the party at the time the dialog opened.
 const currentName = ref('')
+const openLoans = ref<OpenLoansPayload['loans']>([])
 
 // The party days are midnight UTC, so the calendar day is read in UTC too.
 const toDay = (date: Date | null) => {
@@ -139,7 +166,8 @@ const hasOpenMoney = computed(() => {
   )
 })
 const isEndValid = computed(() => {
-  return !nextStart.value || !nextEnd.value || nextEnd.value > nextStart.value
+  // A party of one day starts and ends on the same day.
+  return !nextStart.value || !nextEnd.value || nextEnd.value >= nextStart.value
 })
 const canSubmit = computed(() => {
   return (
@@ -154,6 +182,31 @@ const canSubmit = computed(() => {
     isEndValid.value &&
     (!hasOpenMoney.value || acceptOpenMoney.value)
   )
+})
+
+const loadOpenLoans = async () => {
+  const payload = await useApiCall<OpenLoansPayload>(
+    '/admin/parties/open-loans',
+    {},
+  )
+  // A failed reload keeps the loans that are shown.
+  if (payload) {
+    openLoans.value = payload.loans
+  }
+}
+
+// The money and the loans come from two routes that don't wait on each other.
+const loadWarnings = async () => {
+  // eslint-disable-next-line compat/compat
+  await Promise.all([load(), loadOpenLoans()])
+}
+
+// Money is settled and things are lent or returned while the dialog is open, so the warnings follow the changes
+// instead of showing what was open when it opened.
+useLiveUpdates([LiveUpdateTopic.ORDERS, LiveUpdateTopic.BOARD], async () => {
+  if (isOpen.value) {
+    await loadWarnings()
+  }
 })
 
 watch(
@@ -171,7 +224,8 @@ watch(
     nextEnd.value = toDay(settings.value.config.lanPartyEnd)
     // The recap of an earlier opening may hold money that was settled since, so it does not count until it reloaded.
     live.value = null
-    await load()
+    openLoans.value = []
+    await loadWarnings()
   },
   { immediate: true },
 )
@@ -206,6 +260,8 @@ const archive = async () => {
     (code) => {
       if (code === 'partyOpenMoney') {
         isOpenMoneyRefused.value = true
+        // The recap behind the amounts may predate the money the server found, so the alert shows them afresh.
+        void load()
       }
       // The toast still explains the refusal, the alert only lists the open money.
       return false

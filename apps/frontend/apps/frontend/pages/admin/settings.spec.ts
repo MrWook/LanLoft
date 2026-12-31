@@ -8,6 +8,7 @@ import useSettings, { type MenuRoutes } from '~/composables/useSettings'
 import useApiCall from '~/composables/utils/useApiCall'
 import download from '~/utils/download'
 import { Language } from '~/types'
+import grantPermissions from '~~/tests/utils/grantPermissions'
 import Settings from './settings.vue'
 
 vi.mock('~/composables/utils/useApiCall')
@@ -439,6 +440,7 @@ describe('settings page', () => {
 
   it('should open the archive dialog from its own section', async () => {
     vi.mocked(useApiCall).mockResolvedValue(null)
+    grantPermissions('partiesArchive')
     await renderPage()
     const section = screen.getByTestId('settings-archive-party')
     expect(section).toHaveTextContent('pages.settings.archivePartyHeader')
@@ -452,5 +454,18 @@ describe('settings page', () => {
     expect(
       await screen.findByText('pages.settings.archive.title'),
     ).toBeVisible()
+  })
+
+  it('should hide the archive without the permission to archive', async () => {
+    vi.mocked(useApiCall).mockResolvedValue(null)
+    grantPermissions('settingsEdit')
+    await renderPage()
+
+    expect(
+      screen.queryByTestId('settings-archive-party'),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.queryByText('pages.settings.archive.title'),
+    ).not.toBeInTheDocument()
   })
 })

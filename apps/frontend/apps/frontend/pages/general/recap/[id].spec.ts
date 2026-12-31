@@ -37,7 +37,7 @@ describe('archived party page', () => {
     expect(await screen.findByTestId('recap-game')).toHaveTextContent(
       'Trackmania',
     )
-    expect(useApiCall).toHaveBeenCalledWith('/general/parties/7', {})
+    expect(vi.mocked(useApiCall).mock.calls[0][0]).toBe('/general/parties/7')
     expect(screen.getByTestId('page-header-title')).toHaveTextContent(
       'LanLoft 2025',
     )
@@ -50,5 +50,13 @@ describe('archived party page', () => {
     renderComponent(PartyPage)
 
     expect(await screen.findByTestId('party-not-found')).toBeInTheDocument()
+  })
+
+  it('should not ask the server for an id that is no number', async () => {
+    useRoute().params.id = 'abc'
+    renderComponent(PartyPage)
+
+    expect(await screen.findByTestId('party-not-found')).toBeInTheDocument()
+    expect(useApiCall).not.toHaveBeenCalled()
   })
 })

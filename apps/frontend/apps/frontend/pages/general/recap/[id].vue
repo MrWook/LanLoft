@@ -52,7 +52,11 @@ const isLoaded = ref(false)
 const $parties = useParties()
 // the money of the recap depends on the login, so the browser loads it
 onMounted(async () => {
-  party.value = await $parties.apiDetail(Number(useRoute().params.id))
+  const id = String(useRoute().params.id)
+  // An id that is no number names no party, so the page says so without asking the server for /parties/NaN.
+  if (/^[1-9]\d*$/.test(id)) {
+    party.value = await $parties.apiDetail(Number(id))
+  }
   isLoaded.value = true
 })
 

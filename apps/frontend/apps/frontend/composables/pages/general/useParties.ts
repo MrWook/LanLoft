@@ -13,12 +13,20 @@ export default function useParties() {
   const apiList = async () => {
     return await useApiCall<ListPartiesPayload>(apiBasePath, {})
   }
+  // The page of a party says itself that the party does not exist, so it leaves out that toast.
   const apiDetail = async (id: number) => {
-    return await useApiCall<PartyDetailPayload>(`${apiBasePath}/${id}`, {})
+    return await useApiCall<PartyDetailPayload>(
+      `${apiBasePath}/${id}`,
+      {},
+      undefined,
+      (code) => code === 'notFound',
+    )
   }
 
   const live = ref<PartyRecap | null>(null)
   const parties = ref<ListPartiesPayload['parties']>([])
+  // An empty list means no party was archived only once the list arrived, not while it loads or after it failed.
+  const isListLoaded = ref(false)
 
   const load = async () => {
     // Both requests run at once.
@@ -32,8 +40,9 @@ export default function useParties() {
     }
     if (listPayload) {
       parties.value = listPayload.parties
+      isListLoaded.value = true
     }
   }
 
-  return { live, parties, load, apiDetail }
+  return { live, parties, isListLoaded, load, apiDetail }
 }

@@ -53,6 +53,35 @@ describe('useParties', () => {
     const $parties = useParties()
 
     expect(await $parties.apiDetail(3)).toEqual(party)
-    expect(useApiCall).toHaveBeenCalledWith('/general/parties/3', {})
+    expect(useApiCall).toHaveBeenCalledWith(
+      '/general/parties/3',
+      {},
+      undefined,
+      expect.any(Function),
+    )
+  })
+
+  // The page shows that the party does not exist, any other failure still toasts.
+  it('should leave out the toast of a party that does not exist', async () => {
+    vi.mocked(useApiCall).mockResolvedValue(null)
+    await useParties().apiDetail(3)
+    const onError = vi.mocked(useApiCall).mock.lastCall![3]!
+
+    expect(onError('notFound')).toBe(true)
+    expect(onError('internalServerError')).toBe(false)
+  })
+
+  it('should tell an empty list from one that has not arrived', async () => {
+    vi.mocked(useApiCall).mockResolvedValue(null)
+    const $parties = useParties()
+    await $parties.load()
+    expect($parties.isListLoaded.value).toBe(false)
+
+    vi.mocked(useApiCall).mockImplementation(async (url: string) =>
+      url === '/general/parties/live' ? { recap } : { parties: [] },
+    )
+    await $parties.load()
+
+    expect($parties.isListLoaded.value).toBe(true)
   })
 })

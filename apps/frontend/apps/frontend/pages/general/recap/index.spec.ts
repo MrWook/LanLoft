@@ -139,4 +139,36 @@ describe('recap page', () => {
       '/general/parties',
     ])
   })
+
+  it('should not claim an empty Hall of Fame while the list loads', async () => {
+    let answerList: ((payload: unknown) => void) | undefined
+    vi.mocked(useApiCall).mockImplementation(async (url: string) =>
+      url === '/general/parties/live'
+        ? { recap }
+        : // eslint-disable-next-line compat/compat
+          await new Promise((resolve) => {
+            answerList = resolve
+          }),
+    )
+    renderComponent(RecapPage)
+
+    expect(await screen.findByTestId('hall-of-fame-loading')).toBeVisible()
+    expect(screen.queryByTestId('hall-of-fame-empty')).not.toBeInTheDocument()
+
+    answerList?.({ parties: [] })
+
+    expect(await screen.findByTestId('hall-of-fame-empty')).toBeInTheDocument()
+    expect(screen.queryByTestId('hall-of-fame-loading')).not.toBeInTheDocument()
+  })
+
+  it('should not claim an empty Hall of Fame when the list failed to load', async () => {
+    vi.mocked(useApiCall).mockImplementation(async (url: string) =>
+      url === '/general/parties/live' ? { recap } : null,
+    )
+    renderComponent(RecapPage)
+    await screen.findByTestId('recap-live')
+
+    expect(screen.getByTestId('hall-of-fame-loading')).toBeInTheDocument()
+    expect(screen.queryByTestId('hall-of-fame-empty')).not.toBeInTheDocument()
+  })
 })

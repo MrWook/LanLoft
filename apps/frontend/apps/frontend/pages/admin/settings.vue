@@ -156,7 +156,7 @@
       </LayoutWidget>
     </VCol>
     <!-- not a setting either: it empties the data of the party and starts the next one -->
-    <VCol cols="12">
+    <VCol v-if="canArchive" cols="12">
       <LayoutWidget
         :title="$t('pages.settings.archivePartyHeader')"
         :enable-content-actions="true"
@@ -177,7 +177,7 @@
         </template>
       </LayoutWidget>
     </VCol>
-    <DialogArchiveParty v-model="isArchiveDialogOpen" />
+    <DialogArchiveParty v-if="canArchive" v-model="isArchiveDialogOpen" />
   </VRow>
 </template>
 
@@ -193,6 +193,7 @@ import { Language } from '~/types'
 import useDatabaseExport from '~/composables/admin/useDatabaseExport'
 import DialogArchiveParty from '~/components/pages/admin/settings/DialogArchiveParty.vue'
 import useSettings from '~/composables/useSettings'
+import usePermissions from '~/composables/usePermissions'
 import type { MenuRoutes } from '~/composables/useSettings'
 import useApiCall from '~/composables/utils/useApiCall'
 import { SCREEN_PANELS } from '~/composables/pages/general/useScreenRotation'
@@ -204,6 +205,10 @@ useHead({
 })
 
 const { settings } = useSettings()
+
+// The settings and the archive are separate permissions, so an admin of the settings may not be allowed to archive.
+const { checkPermissionByRouteName } = usePermissions()
+const canArchive = computed(() => checkPermissionByRouteName('partiesArchive'))
 
 // every language in its own name, as language pickers usually show them
 const languages = Object.values(Language).map((language) => ({

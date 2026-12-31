@@ -6,6 +6,8 @@ import renderComponent from '~~/tests/utils/renderComponent'
 import useSettings from '~/composables/useSettings'
 import useApiCall from '~/composables/utils/useApiCall'
 import download from '~/utils/download'
+import { publishLiveUpdate } from '~~/tests/utils/liveUpdates'
+import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import { Language } from '~/types'
 import DialogArchiveParty from './DialogArchiveParty.vue'
 
@@ -31,13 +33,30 @@ const liveRecap = (outstanding = 0, unpaidTotal = 0) => ({
   },
 })
 
+const LOAN = {
+  id: 3,
+  title: 'Network cable',
+  owner: 'Anna',
+  borrower: 'Ben',
+  lentAt: '2026-10-17T10:00:00.000Z',
+}
+
+// The live recap and the loans are functions, so a spec can change what a reload answers.
 const mockApi = ({
-  live = liveRecap(),
+  live = () => liveRecap(),
+  loans = () => [],
   exportFails = false,
-}: { live?: unknown; exportFails?: boolean } = {}) => {
+}: {
+  live?: () => unknown
+  loans?: () => unknown[]
+  exportFails?: boolean
+} = {}) => {
   vi.mocked(useApiCall).mockImplementation(async (url: string) => {
     if (url === '/general/parties/live') {
-      return live
+      return live()
+    }
+    if (url === '/admin/parties/open-loans') {
+      return { loans: loans() }
     }
     if (url === '/general/parties') {
       return { parties: [] }
@@ -166,7 +185,7 @@ describe('DialogArchiveParty', () => {
 
   it('keeps the confirm button disabled while the running party has not loaded', async () => {
     // Without the recap the dialog cannot know whether money is still open.
-    mockApi({ live: null })
+    mockApi({ live: () => null })
     await renderDialog()
     await waitFor(() => {
       expect(useApiCall).toHaveBeenCalledWith(
@@ -181,7 +200,7 @@ describe('DialogArchiveParty', () => {
   })
 
   it('shows the open money and needs the extra confirmation', async () => {
-    mockApi({ live: liveRecap(1250, 300) })
+    mockApi({ live: () => liveRecap(1250, 300) })
     await renderDialog()
     await screen.findByText('pages.settings.archive.openMoneyTitle')
     await typeName()
@@ -203,7 +222,7 @@ describe('DialogArchiveParty', () => {
   it('asks again with the confirmation when the server refuses open money the recap hid', async () => {
     // Without the order report the recap carries no money, so only the refusal tells of it.
     const { recap } = liveRecap()
-    mockApi({ live: { recap: { ...recap, money: undefined } } })
+    mockApi({ live: () => ({ recap: { ...recap, money: undefined } }) })
     const mockedApi = vi.mocked(useApiCall)
     const answer = mockedApi.getMockImplementation()!
     mockedApi.mockImplementation(async (url, options, messagePath, onError) => {
@@ -248,5 +267,104 @@ describe('DialogArchiveParty', () => {
     expect(
       screen.queryByText('pages.settings.archive.openMoneyTitle'),
     ).not.toBeInTheDocument()
+  })
+
+  it('accepts a party of one day, which ends the day it starts', async () => {
+    mockApi()
+    await renderDialog()
+    const end = screen.getByLabelText('pages.settings.archive.nextEnd')
+    await userEvent.clear(end)
+    await userEvent.type(end, '2026-10-16')
+    await typeName()
+
+    await waitFor(() => expect(submit()).toBeEnabled())
+    expect(
+      screen.queryByText('pages.settings.archive.endNotBeforeStart'),
+    ).not.toBeInTheDocument()
+  })
+
+  it('refuses an end before the start', async () => {
+    mockApi()
+    await renderDialog()
+    const end = screen.getByLabelText('pages.settings.archive.nextEnd')
+    await userEvent.clear(end)
+    await userEvent.type(end, '2026-10-15')
+    await typeName()
+
+    await screen.findByText('pages.settings.archive.endNotBeforeStart')
+    expect(submit()).toBeDisabled()
+  })
+
+  it('lists the things that are still lent', async () => {
+    mockApi({ loans: () => [LOAN] })
+    await renderDialog()
+
+    const alert = await screen.findByTestId('archive-open-loans')
+    expect(alert).toHaveTextContent('pages.settings.archive.openLoanEntry')
+  })
+
+  it('hides the loans when nothing is lent', async () => {
+    mockApi()
+    await renderDialog()
+    await waitFor(() => {
+      expect(useApiCall).toHaveBeenCalledWith(
+        '/admin/parties/open-loans',
+        expect.anything(),
+      )
+    })
+
+    expect(screen.queryByTestId('archive-open-loans')).not.toBeInTheDocument()
+  })
+
+  it('follows money and loans that change while it is open', async () => {
+    let outstanding = 0
+    let loans: unknown[] = []
+    mockApi({ live: () => liveRecap(outstanding), loans: () => loans })
+    await renderDialog()
+    await typeName()
+    await waitFor(() => expect(submit()).toBeEnabled())
+
+    outstanding = 800
+    loans = [LOAN]
+    publishLiveUpdate(LiveUpdateTopic.ORDERS)
+
+    await screen.findByTestId('archive-open-money')
+    await screen.findByTestId('archive-open-loans')
+    // The money that turned up needs the extra confirmation as well.
+    expect(submit()).toBeDisabled()
+  })
+
+  it('shows the amounts afresh when the server refuses money the recap missed', async () => {
+    let outstanding = 0
+    mockApi({ live: () => liveRecap(outstanding) })
+    const mockedApi = vi.mocked(useApiCall)
+    const answer = mockedApi.getMockImplementation()!
+    mockedApi.mockImplementation(async (url, options, messagePath, onError) => {
+      const body = options.body as { acceptOpenMoney?: boolean } | undefined
+      if (url === '/admin/parties/archive' && !body?.acceptOpenMoney) {
+        // Someone topped up between the last reload and the archive.
+        outstanding = 1500
+        onError?.('partyOpenMoney')
+        return null
+      }
+      return answer(url, options, messagePath, onError)
+    })
+    await renderDialog()
+    await typeName()
+    await waitFor(() => expect(submit()).toBeEnabled())
+    const liveCalls = () =>
+      mockedApi.mock.calls.filter((c) => c[0] === '/general/parties/live')
+        .length
+    const before = liveCalls()
+
+    await userEvent.click(submit())
+
+    await waitFor(() => {
+      expect(liveCalls()).toBeGreaterThan(before)
+    })
+    const alert = await screen.findByTestId('archive-open-money')
+    await waitFor(() => {
+      expect(alert).toHaveTextContent('15')
+    })
   })
 })
