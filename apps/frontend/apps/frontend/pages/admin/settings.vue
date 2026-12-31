@@ -72,6 +72,7 @@
           <VCol cols="12">
             <!-- readonly: a token is generated, never typed, so it is always long and random enough -->
             <VTextField
+              ref="tokenField"
               v-model="form.gameServerPollAgentToken"
               name="gameServerPollAgentToken"
               :label="$t('pages.settings.gameServerPollAgentToken')"
@@ -263,6 +264,7 @@ import {
   mdiMonitor,
 } from '@mdi/js'
 import { useI18n } from 'vue-i18n'
+import useToast from '~/composables/utils/useToast'
 import LayoutWidget from '~/components/layout/Widget/LayoutWidget.vue'
 import LayoutWidgetForm from '~/components/layout/Widget/LayoutWidgetForm.vue'
 import LayoutWidgetPageHeader from '~/components/layout/Widget/LayoutWidgetPageHeader.vue'
@@ -361,8 +363,31 @@ onMounted(async () => {
 const generateToken = () => {
   form.value.gameServerPollAgentToken = generateAgentToken()
 }
+const toast = useToast()
+const tokenField = ref<{ $el: HTMLElement } | null>(null)
+// The LAN is usually served over plain http, where browsers have no clipboard api, so the selected text of the field
+// is copied with execCommand there.
+const copyText = async (text: string) => {
+  if (navigator.clipboard) {
+    await navigator.clipboard.writeText(text)
+    return
+  }
+  tokenField.value?.$el.querySelector('input')?.select()
+  // execCommand is the only way to copy without the clipboard api
+  // eslint-disable-next-line @typescript-eslint/no-deprecated
+  if (!document.execCommand('copy')) {
+    throw new Error('copy refused')
+  }
+}
 const copyToken = async () => {
-  await navigator.clipboard.writeText(form.value.gameServerPollAgentToken)
+  try {
+    await copyText(form.value.gameServerPollAgentToken)
+    toast.success($i18n.t('pages.settings.gameServerPollAgentTokenCopied'))
+  } catch {
+    // The text stays selected, so the admin can copy it by hand.
+    tokenField.value?.$el.querySelector('input')?.select()
+    toast.error($i18n.t('pages.settings.gameServerPollAgentTokenCopyFailed'))
+  }
 }
 const selectedMenuEntries = ref<string[]>([])
 const { exportDatabase, isLoading: isExportLoading } = useDatabaseExport()

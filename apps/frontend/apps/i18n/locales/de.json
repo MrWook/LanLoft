@@ -686,6 +686,8 @@
       "gameServerPollAgentTokenGenerate": "Token erzeugen",
       "gameServerPollAgentTokenCopy": "Token kopieren",
       "gameServerPollAgentTokenClear": "Token entfernen",
+      "gameServerPollAgentTokenCopied": "Token in die Zwischenablage kopiert.",
+      "gameServerPollAgentTokenCopyFailed": "Das Token konnte nicht kopiert werden. Markiere es im Feld und kopiere es von Hand.",
       "timeZone": "Zeitzone",
       "timeZoneHint": "Die Seite zeigt alle Zeiten in der Zeitzone der LAN-Party, egal, auf welche Zeitzone der Server oder das Gerät gestellt ist.",
       "selfRegistration": "Selbstregistrierung",

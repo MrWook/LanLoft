@@ -8,6 +8,7 @@ import useSettings, {
   type MenuRoutes,
 } from '~/composables/useSettings'
 import useApiCall from '~/composables/utils/useApiCall'
+import useToast, { ToastType } from '~/composables/utils/useToast'
 import download from '~/utils/download'
 import { Language } from '~/types'
 import grantPermissions from '~~/tests/utils/grantPermissions'
@@ -632,6 +633,50 @@ describe('settings page', () => {
     )
 
     expect(writeText).toHaveBeenCalledWith('a'.repeat(43))
+    expect(useToast().type.value).toBe(ToastType.SUCCESS)
+    expect(useToast().message.value).toBe(
+      'pages.settings.gameServerPollAgentTokenCopied',
+    )
+  })
+
+  it('should tell the admin to copy by hand without a clipboard', async () => {
+    Object.defineProperty(navigator, 'clipboard', {
+      value: undefined,
+      configurable: true,
+    })
+    await renderPage(undefined, { gameServerPollAgentToken: 'a'.repeat(43) })
+
+    await userEvent.click(
+      screen.getByRole('button', {
+        name: 'pages.settings.gameServerPollAgentTokenCopy',
+      }),
+    )
+
+    expect(useToast().type.value).toBe(ToastType.ERROR)
+    expect(useToast().message.value).toBe(
+      'pages.settings.gameServerPollAgentTokenCopyFailed',
+    )
+  })
+
+  it('should tell the admin to copy by hand when copying is refused', async () => {
+    const writeText = vi.fn().mockRejectedValue(new Error('denied'))
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText },
+      configurable: true,
+    })
+    await renderPage(undefined, { gameServerPollAgentToken: 'a'.repeat(43) })
+
+    await userEvent.click(
+      screen.getByRole('button', {
+        name: 'pages.settings.gameServerPollAgentTokenCopy',
+      }),
+    )
+
+    expect(writeText).toHaveBeenCalled()
+    expect(useToast().type.value).toBe(ToastType.ERROR)
+    expect(useToast().message.value).toBe(
+      'pages.settings.gameServerPollAgentTokenCopyFailed',
+    )
   })
 
   it('should link to the big screen, which opens in a new tab', async () => {
