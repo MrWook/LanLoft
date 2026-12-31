@@ -25,6 +25,8 @@ export enum LiveUpdateTopic {
   SPONSORS = 'sponsors',
   // the routes a user holds, which the frontend loads again for its menu and buttons
   PERMISSIONS = 'permissions',
+  // the server restarts after a restore, so the open pages reload once it is back
+  SERVER_RESTART = 'serverRestart',
 }
 
 export interface LiveUpdatesMessage {

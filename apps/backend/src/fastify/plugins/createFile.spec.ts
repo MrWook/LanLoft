@@ -116,6 +116,35 @@ describe('createFile plugin', () => {
     fs.rmSync(path.dirname(uploadPath), { recursive: true, force: true })
   })
 
+  it('should tell where the received file of a part lies until the request is answered', async () => {
+    const app = await setupApp()
+    let content = ''
+    app.post(
+      '/read',
+      { schema: { consumes: ['multipart/form-data'] }, config: { name: 'r' } },
+      async (request) => {
+        const { file } = request.body as UploadBody
+        content = await fs.promises.readFile(
+          app.receivedUploadPath(file) ?? '',
+          'utf8',
+        )
+        return {}
+      },
+    )
+    const form = new FormData()
+    form.append('file', new Blob(['archive']), 'backup.tar.gz')
+
+    const response = await app.inject({
+      method: 'POST',
+      url: '/read',
+      payload: form,
+    })
+
+    expect(response.statusCode).toBe(200)
+    expect(content).toBe('archive')
+    await expectNoIncomingFiles()
+  })
+
   it('should write the file with a slugified name and store it', async () => {
     const createMock = vi
       .spyOn(FilesRepository.prototype, 'create')

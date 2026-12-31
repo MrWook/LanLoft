@@ -32,6 +32,10 @@ export type ReceiveUpload = (
   part: MultipartFile,
 ) => Promise<void>
 
+// Where the received file of a part lies, for a route that reads an upload in place instead of storing it; it stays
+// there until the request is answered
+export type ReceivedUploadPath = (part: MultipartFile) => string | undefined
+
 // Stored file paths are relative to the upload folder, e.g. "/files/foo.png",
 // so they double as the URL path below the public static route
 export type ResolvePublicFile = (storedPath: string) => string
@@ -225,6 +229,9 @@ const createFilePlugin: FastifyPluginAsync = async (fastify) => {
 
   fastify.decorate('createFile', createFile)
   fastify.decorate('receiveUpload', receiveUpload)
+  fastify.decorate('receivedUploadPath', (part: MultipartFile) =>
+    receivedFiles.get(part),
+  )
   fastify.decorate('resolvePublicFile', resolvePublicFile)
   fastify.decorate('removeFile', removeFile)
 }

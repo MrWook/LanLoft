@@ -1,0 +1,155 @@
+import type { FastifyInstance } from 'fastify'
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest'
+import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
+import setupFastify from '../../../../tests/setup/setupFastify'
+import registerMultipart from '../../../../tests/setup/registerMultipart'
+import createTestConfig from '../../../../tests/setup/createTestConfig'
+import { BackupRefusedError } from '../../../services/backup/manifest'
+import { restoreBackup } from '../../../services/backup/restoreBackup'
+import { scheduleRestart } from '../../../services/backup/restartServer'
+import { releaseRestoreLock } from '../../../services/backup/restoreLock'
+import restoreRoute from './restore.route'
+
+vi.mock('../../../services/backup/restoreBackup')
+vi.mock('../../../services/backup/restartServer')
+
+const manifest = {
+  format: 1,
+  version: '1.2.0',
+  createdAt: '2026-12-01T10:00:00.000Z',
+}
+
+const form = (withFile = true) => {
+  const data = new FormData()
+  if (withFile) {
+    data.append('backup', new Blob(['archive']), 'backup.tar.gz')
+  }
+  return data
+}
+
+describe('POST /admin/settings/restore', () => {
+  // One app for all tests: ajvFilePlugin rewrites the `isFile` schemas it compiles, and the schema is module-level
+  const publish = vi.fn()
+  const configs: unknown[] = []
+  let app: FastifyInstance
+
+  beforeAll(async () => {
+    app = await setupFastify()
+    await registerMultipart(app)
+    app.decorate('config', createTestConfig())
+    app.decorate('liveUpdates', { publish } as never)
+    app.decorate('receivedUploadPath', () => '/uploads/.incoming/abc')
+    app.addHook('onRoute', ({ config }) => {
+      configs.push(config)
+    })
+    app.register(restoreRoute)
+    await app.ready()
+  })
+
+  afterAll(async () => {
+    await app.close()
+  })
+
+  afterEach(() => {
+    releaseRestoreLock()
+    vi.resetAllMocks()
+  })
+
+  const restore = (data: FormData = form()) =>
+    app.inject({ method: 'POST', url: '/restore', payload: data })
+
+  it('should be audited and only for a super user', () => {
+    expect(configs).toHaveLength(1)
+    expect(configs[0]).toMatchObject({
+      name: 'settingsRestore',
+      isSuperOnly: true,
+      audit: true,
+    })
+  })
+
+  it('should restore, tell the clients and restart', async () => {
+    vi.mocked(restoreBackup).mockResolvedValue(manifest)
+
+    const response = await restore()
+
+    expect(response.statusCode).toBe(200)
+    expect(response.json()).toEqual({
+      restoredAt: manifest.createdAt,
+      version: manifest.version,
+    })
+    expect(restoreBackup).toHaveBeenCalledWith(
+      expect.objectContaining({
+        archivePath: '/uploads/.incoming/abc',
+        version: 'dev',
+        uploadDir: expect.any(String),
+      }),
+    )
+    expect(publish).toHaveBeenCalledWith([LiveUpdateTopic.SERVER_RESTART])
+    expect(scheduleRestart).toHaveBeenCalledOnce()
+  })
+
+  it.each(['backupInvalid', 'backupTooNew'] as const)(
+    'should answer 400 %s and neither publish nor restart',
+    async (code) => {
+      vi.mocked(restoreBackup).mockRejectedValue(new BackupRefusedError(code))
+
+      const response = await restore()
+
+      expect(response.statusCode).toBe(400)
+      expect(response.json().code).toBe(code)
+      expect(publish).not.toHaveBeenCalled()
+      expect(scheduleRestart).not.toHaveBeenCalled()
+    },
+  )
+
+  it('should allow another try after a refusal', async () => {
+    vi.mocked(restoreBackup)
+      .mockRejectedValueOnce(new BackupRefusedError('backupInvalid'))
+      .mockResolvedValueOnce(manifest)
+
+    await restore()
+    const response = await restore()
+
+    expect(response.statusCode).toBe(200)
+  })
+
+  it('should answer 409 restoreRunning to a second request while one runs', async () => {
+    let finish: (value: typeof manifest) => void = () => undefined
+    vi.mocked(restoreBackup).mockReturnValue(
+      new Promise((resolve) => {
+        finish = resolve
+      }),
+    )
+
+    const first = restore()
+    await vi.waitFor(() => {
+      expect(restoreBackup).toHaveBeenCalledOnce()
+    })
+    const second = await restore()
+    finish(manifest)
+
+    expect(second.statusCode).toBe(409)
+    expect(second.json().code).toBe('restoreRunning')
+    expect((await first).statusCode).toBe(200)
+    expect(restoreBackup).toHaveBeenCalledOnce()
+  })
+
+  it('should answer 400 backupInvalid without a file part', async () => {
+    const data = new FormData()
+    data.append('other', 'value')
+
+    const response = await restore(data)
+
+    expect(response.statusCode).toBe(400)
+    expect(response.json().code).toBe('backupInvalid')
+    expect(restoreBackup).not.toHaveBeenCalled()
+  })
+})

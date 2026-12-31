@@ -120,6 +120,9 @@ export enum ErrorCodes {
   helpDeskNotClaimed = 'helpDeskNotClaimed',
   partyJustArchived = 'partyJustArchived',
   partyOpenMoney = 'partyOpenMoney',
+  backupInvalid = 'backupInvalid',
+  backupTooNew = 'backupTooNew',
+  restoreRunning = 'restoreRunning',
   foodRunNotOpen = 'foodRunNotOpen',
   foodRunStatusInvalid = 'foodRunStatusInvalid',
   foodRunMenuItemInUse = 'foodRunMenuItemInUse',
@@ -543,6 +546,17 @@ export const errors: Record<ErrorCodes, ErrorDefinition> = {
   [ErrorCodes.partyOpenMoney]: {
     message:
       'Balances or unpaid orders are still open, the archive would delete them',
+  },
+  [ErrorCodes.backupInvalid]: {
+    message: 'The file is no usable LanLoft backup',
+  },
+  [ErrorCodes.backupTooNew]: {
+    message: 'The backup was made by a newer LanLoft than the running one',
+  },
+  // Another restore is under way, which the server's restart ends
+  [ErrorCodes.restoreRunning]: {
+    message: 'A backup is being restored already',
+    httpCode: 409,
   },
   // A conflict with the run's state, which a reload of the page shows
   [ErrorCodes.foodRunNotOpen]: {

@@ -13,6 +13,7 @@ import Notifier from '../src/services/notifications/Notifier'
 import type { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import {
   CreateFile,
+  ReceivedUploadPath,
   ReceiveUpload,
   RemoveFile,
   ResolvePublicFile,
@@ -40,6 +41,7 @@ declare module 'fastify' {
     pushPublicKey: string | null
     createFile: CreateFile
     receiveUpload: ReceiveUpload
+    receivedUploadPath: ReceivedUploadPath
     resolvePublicFile: ResolvePublicFile
     removeFile: RemoveFile
   }
