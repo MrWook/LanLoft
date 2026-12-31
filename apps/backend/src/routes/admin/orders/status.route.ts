@@ -5,6 +5,7 @@ import { updateOrderStatusBodySchema } from '@repo/shared/src/api/admin/orders/a
 import { orderParamsSchema } from '@repo/shared/src/api/general/orders/placeOrder.schema'
 import OrdersRepository from '../../../db/repository/Orders'
 import rethrowOrderError from '../../../services/orders/rethrowOrderError'
+import requireRequestUser from '../../gaming/tournaments/helper/requireRequestUser'
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   const schema = {
@@ -28,11 +29,15 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       },
     },
     async (request) => {
+      // a rejection's refund is booked by the staff user
+      const user = requireRequestUser(fastify, request, 'ordersAdminUpdate')
+
       try {
         await new OrdersRepository(fastify.db).updateStatus(
           request.params.id,
           request.body.status,
           new Date(),
+          user.userId,
         )
       } catch (error) {
         rethrowOrderError(fastify, error, 'ordersAdminUpdate')

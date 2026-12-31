@@ -1,4 +1,12 @@
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest'
 import mysql, { type Pool } from 'mysql2/promise'
 import { drizzle } from 'drizzle-orm/mysql2'
 import { eq } from 'drizzle-orm'
@@ -13,6 +21,10 @@ import PermissionGroupsTestRepository from '~/tests/db/repositories/PermissionGr
 import getDrizzleClient, { DrizzleSetup } from '~/tests/setup/getDrizzleClient'
 import ordersTable, { OrdersTableNew } from '~/src/db/schema/orders/orders'
 import itemsTable, { ItemsTableNew } from '~/src/db/schema/orders/items'
+import paymentMethodsTable, {
+  PaymentMethodsTableNew,
+} from '~/src/db/schema/orders/paymentMethods'
+import balanceTransactionsTable from '~/src/db/schema/orders/balanceTransactions'
 import OrderError from '~/src/services/orders/OrderError'
 import { ErrorCodes } from '~/src/fastify/errors/customErrors'
 import {
@@ -20,6 +32,7 @@ import {
   OrderLineKind,
   OrderScope,
   OrderStatus,
+  PaymentMethodKind,
 } from '@repo/shared/src/api/general/orders/orderTypes'
 import type { RequestedOrderLine } from '@repo/shared/src/api/general/orders/placeOrder.schema'
 
@@ -67,25 +80,40 @@ describe('OrdersRepository', () => {
   let drizzleSetup: DrizzleSetup
   let repository: OrdersTestRepository
   let catalog: OrderCatalogTestRepository
+  let balances: BalanceTestRepository
   let usersRepository: UsersTestRepository
   let permissionGroupsRepository: PermissionGroupsTestRepository
   let permissionGroupId: number
+  // the counter's user, who books the refunds of rejected and deleted orders and the counter's sales
+  let staff: { id: number }
 
   // The other spec files run in parallel on the same database, so every test works with the rows it created, under
-  // names no other test uses, and removes them again: the orders before the bundles, the items and the payment methods
-  // they use
+  // names no other test uses, and removes them again: the balance transactions first, then the orders before the
+  // bundles, the items and the payment methods they use. The transactions of a user that a test deleted outlive it, so
+  // those are removed by id.
   let orderIds: number[] = []
   let bundleIds: number[] = []
   let itemIds: number[] = []
   let paymentMethodIds: number[] = []
   let userIds: number[] = []
+  let transactionIds: number[] = []
 
   const uniqueName = (prefix: string) => `${prefix} ${randomUUID()}`
+
+  // A card uid no other test uses
+  const uniqueCardUid = () => randomUUID().replaceAll('-', '').toUpperCase()
 
   const seedUser = async () => {
     const user = await usersRepository.seedEntry({ permissionGroupId })
     userIds.push(user.id)
     return user
+  }
+
+  // Deletes the user as the admin does, keeping the ids of the transactions that stay without it
+  const deleteUser = async (id: number) => {
+    const transactions = await balances.findTransactionsOf(id)
+    transactionIds.push(...transactions.map((transaction) => transaction.id))
+    await usersRepository.deleteEntry(id)
   }
 
   const seedItem = async (overrides?: Partial<ItemsTableNew>) => {
@@ -115,6 +143,62 @@ describe('OrdersRepository', () => {
     const result = await repository.place(...args)
     orderIds.push(result.id)
     return result
+  }
+
+  // Keeps the id of an order that was sold, also of one a test expected to be refused
+  const sell = async (...args: Parameters<OrdersRepository['sell']>) => {
+    const result = await repository.sell(...args)
+    orderIds.push(result.id)
+    return result
+  }
+
+  const updatePaymentMethod = async (
+    id: number,
+    values: Partial<PaymentMethodsTableNew>,
+  ) => {
+    await drizzleSetup.db
+      .update(paymentMethodsTable)
+      .set(values)
+      .where(eq(paymentMethodsTable.id, id))
+      .execute()
+  }
+
+  // The orders of the payment method, to show that a refused sale without a user stored none
+  const ordersPaidWith = async (paymentMethodId: number) =>
+    await drizzleSetup.db
+      .select({ id: ordersTable.id })
+      .from(ordersTable)
+      .where(eq(ordersTable.paymentMethodId, paymentMethodId))
+      .execute()
+
+  // The transactions that belong to the order, whoever's they are
+  const transactionsOfOrder = async (orderId: number) =>
+    await drizzleSetup.db
+      .select()
+      .from(balanceTransactionsTable)
+      .where(eq(balanceTransactionsTable.orderId, orderId))
+      .execute()
+
+  const refundsOf = async (userId: number) =>
+    (await balances.findTransactionsOf(userId)).filter(
+      (transaction) => transaction.kind === BalanceTransactionKind.REFUND,
+    )
+
+  // An open order of 2 colas for 600 paid from a balance of 1000, which leaves 400 on the balance and 3 of the 5 in
+  // stock
+  const placeBalanceOrder = async () => {
+    const user = await seedUser()
+    await balances.seedTransaction(user.id, 1000)
+    const paymentMethodId = await seedPaymentMethod({
+      kind: PaymentMethodKind.BALANCE,
+    })
+    const colaId = await seedItem({ price: 300, stock: 5 })
+    const { id } = await place(
+      user.id,
+      { paymentMethodId, note: '', lines: [item(colaId, 2)] },
+      nowInSeconds(),
+    )
+    return { id, user, colaId, paymentMethodId }
   }
 
   const updateItem = async (id: number, values: Partial<ItemsTableNew>) => {
@@ -150,18 +234,23 @@ describe('OrdersRepository', () => {
     drizzleSetup = await getDrizzleClient()
     repository = new OrdersTestRepository(drizzleSetup.db)
     catalog = new OrderCatalogTestRepository(drizzleSetup.db)
+    balances = new BalanceTestRepository(drizzleSetup.db)
     usersRepository = new UsersTestRepository(drizzleSetup.db)
     permissionGroupsRepository = new PermissionGroupsTestRepository(
       drizzleSetup.db,
     )
     permissionGroupId = (await permissionGroupsRepository.seedEntry()).id
+    staff = await usersRepository.seedEntry({ permissionGroupId })
   })
 
   afterEach(async () => {
+    await balances.deleteTransactionsOf(userIds)
+    await balances.deleteTransactions(transactionIds)
     await repository.deleteOrders(orderIds)
     await catalog.deleteBundles(bundleIds)
     await catalog.deleteItems(itemIds)
     await catalog.deletePaymentMethods(paymentMethodIds)
+    await balances.deleteCardsOf(userIds)
     for (const id of userIds) {
       await usersRepository.deleteEntry(id)
     }
@@ -170,9 +259,11 @@ describe('OrdersRepository', () => {
     itemIds = []
     paymentMethodIds = []
     userIds = []
+    transactionIds = []
   })
 
   afterAll(async () => {
+    await usersRepository.deleteEntry(staff.id)
     await permissionGroupsRepository.deleteEntry(permissionGroupId)
     await drizzleSetup.stop()
   })
@@ -369,6 +460,66 @@ describe('OrdersRepository', () => {
 
       expect(await repository.findByUser(user.id)).toEqual([])
       expect(await catalog.findItemStock(colaId)).toBe(5)
+    })
+
+    describe('from the balance', () => {
+      it('should pay the order of a balance method from the balance and book the payment with the order', async () => {
+        const now = nowInSeconds()
+        const user = await seedUser()
+        await balances.seedTransaction(user.id, 1000)
+        const paymentMethodId = await seedPaymentMethod({
+          kind: PaymentMethodKind.BALANCE,
+        })
+        const colaId = await seedItem({ price: 300, stock: 5 })
+
+        const { id } = await place(
+          user.id,
+          { paymentMethodId, note: '', lines: [item(colaId, 2)] },
+          now,
+        )
+
+        expect(await repository.findOrder(id)).toMatchObject({
+          status: OrderStatus.ORDERED,
+          isPaid: true,
+        })
+        expect(await balances.balanceOf(user.id)).toBe(400)
+        expect(await balances.findTransactionsOf(user.id)).toEqual([
+          expect.objectContaining({ kind: BalanceTransactionKind.TOP_UP }),
+          {
+            id: expect.any(Number),
+            userId: user.id,
+            amount: -600,
+            kind: BalanceTransactionKind.PAYMENT,
+            orderId: id,
+            createdByUserId: user.id,
+            createdAt: now,
+          },
+        ])
+        expect(await catalog.findItemStock(colaId)).toBe(3)
+      })
+
+      it('should refuse an order above the balance and change nothing', async () => {
+        const user = await seedUser()
+        await balances.seedTransaction(user.id, 1000)
+        const paymentMethodId = await seedPaymentMethod({
+          kind: PaymentMethodKind.BALANCE,
+        })
+        const colaId = await seedItem({ price: 550, stock: 5 })
+
+        await expectOrderError(
+          place(
+            user.id,
+            { paymentMethodId, note: '', lines: [item(colaId, 2)] },
+            nowInSeconds(),
+          ),
+          ErrorCodes.orderBalanceInsufficient,
+        )
+
+        expect(await repository.findByUser(user.id)).toEqual([])
+        expect(await catalog.findItemStock(colaId)).toBe(5)
+        expect(await balances.balanceOf(user.id)).toBe(1000)
+        expect(await balances.findTransactionsOf(user.id)).toHaveLength(1)
+      })
     })
   })
 
@@ -601,6 +752,53 @@ describe('OrdersRepository', () => {
         )
       })
     })
+
+    describe('from the balance', () => {
+      it('should refund the payment once and clear paid', async () => {
+        const now = nowInSeconds()
+        const { id, user, colaId } = await placeBalanceOrder()
+
+        await repository.cancel(id, user.id, now)
+        await expectOrderError(
+          repository.cancel(id, user.id, nowInSeconds()),
+          ErrorCodes.orderNotCancelable,
+        )
+
+        expect(await repository.findOrder(id)).toMatchObject({
+          status: OrderStatus.CANCELED,
+          isPaid: false,
+        })
+        expect(await refundsOf(user.id)).toEqual([
+          {
+            id: expect.any(Number),
+            userId: user.id,
+            amount: 600,
+            kind: BalanceTransactionKind.REFUND,
+            orderId: id,
+            createdByUserId: user.id,
+            createdAt: now,
+          },
+        ])
+        expect(await balances.balanceOf(user.id)).toBe(1000)
+        expect(await catalog.findItemStock(colaId)).toBe(5)
+      })
+
+      // the counter hands cash back by hand, and clears the flag with it
+      it('should book nothing and leave the paid flag for the order of a manual method', async () => {
+        const { id, user } = await placeOpenOrder()
+        await balances.seedTransaction(user.id, 1000)
+        await repository.setPaid(id, true)
+
+        await repository.cancel(id, user.id, nowInSeconds())
+
+        expect(await repository.findOrder(id)).toMatchObject({
+          status: OrderStatus.CANCELED,
+          isPaid: true,
+        })
+        expect(await balances.findTransactionsOf(user.id)).toHaveLength(1)
+        expect(await balances.balanceOf(user.id)).toBe(1000)
+      })
+    })
   })
 
   describe('findByScope', () => {
@@ -692,7 +890,7 @@ describe('OrdersRepository', () => {
         [OrderStatus.READY, now],
       ]
       for (const [status, changedAt] of changes) {
-        await repository.updateStatus(id, status, changedAt)
+        await repository.updateStatus(id, status, changedAt, staff.id)
 
         expect(await repository.findOrder(id)).toMatchObject({
           status,
@@ -706,7 +904,12 @@ describe('OrdersRepository', () => {
       const { id, colaId } = await placeOpenOrder()
       await updateOrder(id, { status: OrderStatus.READY })
 
-      await repository.updateStatus(id, OrderStatus.REJECTED, nowInSeconds())
+      await repository.updateStatus(
+        id,
+        OrderStatus.REJECTED,
+        nowInSeconds(),
+        staff.id,
+      )
 
       expect((await repository.findOrder(id))?.status).toBe(
         OrderStatus.REJECTED,
@@ -714,7 +917,12 @@ describe('OrdersRepository', () => {
       expect(await catalog.findItemStock(colaId)).toBe(5)
 
       await expectOrderError(
-        repository.updateStatus(id, OrderStatus.REJECTED, nowInSeconds()),
+        repository.updateStatus(
+          id,
+          OrderStatus.REJECTED,
+          nowInSeconds(),
+          staff.id,
+        ),
         ErrorCodes.orderStatusInvalid,
       )
       expect(await catalog.findItemStock(colaId)).toBe(5)
@@ -723,7 +931,12 @@ describe('OrdersRepository', () => {
     it('should leave the stock when an ordered order is done', async () => {
       const { id, colaId } = await placeOpenOrder()
 
-      await repository.updateStatus(id, OrderStatus.DONE, nowInSeconds())
+      await repository.updateStatus(
+        id,
+        OrderStatus.DONE,
+        nowInSeconds(),
+        staff.id,
+      )
 
       expect((await repository.findOrder(id))?.status).toBe(OrderStatus.DONE)
       expect(await catalog.findItemStock(colaId)).toBe(3)
@@ -740,7 +953,7 @@ describe('OrdersRepository', () => {
         await updateOrder(id, { status: from })
 
         await expectOrderError(
-          repository.updateStatus(id, to, nowInSeconds()),
+          repository.updateStatus(id, to, nowInSeconds(), staff.id),
           ErrorCodes.orderStatusInvalid,
         )
 
@@ -751,9 +964,147 @@ describe('OrdersRepository', () => {
 
     it('should refuse an order that does not exist as not found', async () => {
       await expectOrderError(
-        repository.updateStatus(999999, OrderStatus.READY, nowInSeconds()),
+        repository.updateStatus(
+          999999,
+          OrderStatus.READY,
+          nowInSeconds(),
+          staff.id,
+        ),
         ErrorCodes.notFound,
       )
+    })
+
+    describe('from the balance', () => {
+      // a rejected order is final, so whichever way it took, it refunds once
+      it.each([
+        [
+          'ordered → ready → rejected',
+          [OrderStatus.READY, OrderStatus.REJECTED],
+        ],
+        [
+          'ordered → done → ready → rejected',
+          [OrderStatus.DONE, OrderStatus.READY, OrderStatus.REJECTED],
+        ],
+      ])(
+        'should refund the payment once on the way %s and clear paid',
+        async (_way, statuses) => {
+          const now = nowInSeconds()
+          const { id, user, colaId } = await placeBalanceOrder()
+
+          for (const status of statuses) {
+            await repository.updateStatus(id, status, now, staff.id)
+          }
+          await expectOrderError(
+            repository.updateStatus(
+              id,
+              OrderStatus.REJECTED,
+              nowInSeconds(),
+              staff.id,
+            ),
+            ErrorCodes.orderStatusInvalid,
+          )
+
+          expect(await repository.findOrder(id)).toMatchObject({
+            status: OrderStatus.REJECTED,
+            isPaid: false,
+          })
+          expect(await refundsOf(user.id)).toEqual([
+            {
+              id: expect.any(Number),
+              userId: user.id,
+              amount: 600,
+              kind: BalanceTransactionKind.REFUND,
+              orderId: id,
+              createdByUserId: staff.id,
+              createdAt: now,
+            },
+          ])
+          expect(await balances.balanceOf(user.id)).toBe(1000)
+          expect(await catalog.findItemStock(colaId)).toBe(5)
+        },
+      )
+
+      // Ruling R27: the money of a deleted user belongs to nobody, and the order still gives its stock back
+      it('should reject the order of a deleted user without a refund', async () => {
+        const { id, user, colaId } = await placeBalanceOrder()
+        await deleteUser(user.id)
+
+        await repository.updateStatus(
+          id,
+          OrderStatus.REJECTED,
+          nowInSeconds(),
+          staff.id,
+        )
+
+        expect(await repository.findOrder(id)).toMatchObject({
+          userId: null,
+          status: OrderStatus.REJECTED,
+          isPaid: true,
+        })
+        expect(await transactionsOfOrder(id)).toEqual([
+          expect.objectContaining({
+            userId: null,
+            amount: -600,
+            kind: BalanceTransactionKind.PAYMENT,
+          }),
+        ])
+        expect(await catalog.findItemStock(colaId)).toBe(5)
+      })
+    })
+  })
+
+  describe('setPaid from the balance', () => {
+    it('should refuse to clear the paid flag of an order paid from the balance', async () => {
+      const { id } = await placeBalanceOrder()
+
+      await expectOrderError(
+        repository.setPaid(id, false),
+        ErrorCodes.orderPaidByBalance,
+      )
+
+      expect((await repository.findOrder(id))?.isPaid).toBe(true)
+    })
+
+    // Ruling R26: the money follows the order's own transactions, never its payment method's kind of today
+    it('should change the flag and book no refund for an order of a manual method that is a balance method since', async () => {
+      const { id, user, colaId } = await placeOpenOrder()
+      const { paymentMethodId } = (await repository.findOrder(id))!
+      await balances.seedTransaction(user.id, 1000)
+      await updatePaymentMethod(paymentMethodId, {
+        kind: PaymentMethodKind.BALANCE,
+      })
+
+      expect(await repository.setPaid(id, true)).toBe(true)
+      expect(await repository.setPaid(id, false)).toBe(true)
+      await repository.cancel(id, user.id, nowInSeconds())
+
+      expect(await repository.findOrder(id)).toMatchObject({
+        status: OrderStatus.CANCELED,
+        isPaid: false,
+      })
+      expect(await balances.findTransactionsOf(user.id)).toHaveLength(1)
+      expect(await balances.balanceOf(user.id)).toBe(1000)
+      expect(await catalog.findItemStock(colaId)).toBe(5)
+    })
+
+    // Ruling R26
+    it('should keep the flag and still refund once an order paid from the balance whose method is manual since', async () => {
+      const { id, user, paymentMethodId } = await placeBalanceOrder()
+      await updatePaymentMethod(paymentMethodId, {
+        kind: PaymentMethodKind.MANUAL,
+      })
+
+      await expectOrderError(
+        repository.setPaid(id, false),
+        ErrorCodes.orderPaidByBalance,
+      )
+      await repository.cancel(id, user.id, nowInSeconds())
+
+      expect((await repository.findOrder(id))?.isPaid).toBe(false)
+      expect(await refundsOf(user.id)).toEqual([
+        expect.objectContaining({ amount: 600, orderId: id }),
+      ])
+      expect(await balances.balanceOf(user.id)).toBe(1000)
     })
   })
 
@@ -803,7 +1154,7 @@ describe('OrdersRepository', () => {
         const { id, colaId } = await placeOpenOrder()
         await updateOrder(id, { status })
 
-        expect(await repository.remove(id)).toBe(true)
+        expect(await repository.remove(id, nowInSeconds(), staff.id)).toBe(true)
 
         expect(await repository.findOrder(id)).toBeNull()
         expect(await repository.findLines(id)).toEqual([])
@@ -818,7 +1169,7 @@ describe('OrdersRepository', () => {
         const { id, colaId } = await placeOpenOrder()
         await updateOrder(id, { status })
 
-        expect(await repository.remove(id)).toBe(true)
+        expect(await repository.remove(id, nowInSeconds(), staff.id)).toBe(true)
 
         expect(await repository.findOrder(id)).toBeNull()
         expect(await catalog.findItemStock(colaId)).toBe(3)
@@ -826,7 +1177,233 @@ describe('OrdersRepository', () => {
     )
 
     it('should resolve false for an order that does not exist', async () => {
-      expect(await repository.remove(999999)).toBe(false)
+      expect(await repository.remove(999999, nowInSeconds(), staff.id)).toBe(
+        false,
+      )
+    })
+
+    describe('from the balance', () => {
+      it('should refund the payment of an unfinished order and give its stock back', async () => {
+        const now = nowInSeconds()
+        const { id, user, colaId } = await placeBalanceOrder()
+
+        expect(await repository.remove(id, now, staff.id)).toBe(true)
+
+        expect(await repository.findOrder(id)).toBeNull()
+        // the transactions stay without the deleted order
+        expect(await balances.findTransactionsOf(user.id)).toEqual([
+          expect.objectContaining({ kind: BalanceTransactionKind.TOP_UP }),
+          expect.objectContaining({
+            amount: -600,
+            kind: BalanceTransactionKind.PAYMENT,
+            orderId: null,
+          }),
+          {
+            id: expect.any(Number),
+            userId: user.id,
+            amount: 600,
+            kind: BalanceTransactionKind.REFUND,
+            orderId: null,
+            createdByUserId: staff.id,
+            createdAt: now,
+          },
+        ])
+        expect(await balances.balanceOf(user.id)).toBe(1000)
+        expect(await catalog.findItemStock(colaId)).toBe(5)
+      })
+
+      // the order goes, so its charge goes with it, while the items were handed out
+      it('should refund the payment of a done order and leave the stock', async () => {
+        const { id, user, colaId } = await placeBalanceOrder()
+        await updateOrder(id, { status: OrderStatus.DONE })
+
+        expect(await repository.remove(id, nowInSeconds(), staff.id)).toBe(true)
+
+        expect(await refundsOf(user.id)).toEqual([
+          expect.objectContaining({ amount: 600 }),
+        ])
+        expect(await balances.balanceOf(user.id)).toBe(1000)
+        expect(await catalog.findItemStock(colaId)).toBe(3)
+      })
+
+      it('should book nothing when the order was refunded already', async () => {
+        const { id, user } = await placeBalanceOrder()
+        await repository.cancel(id, user.id, nowInSeconds())
+
+        expect(await repository.remove(id, nowInSeconds(), staff.id)).toBe(true)
+
+        expect(await refundsOf(user.id)).toHaveLength(1)
+        expect(await balances.balanceOf(user.id)).toBe(1000)
+      })
+    })
+  })
+
+  describe('sell', () => {
+    it('should store a done, paid and locked order without a user for a manual method without a card', async () => {
+      const now = nowInSeconds()
+      const paymentMethodId = await seedPaymentMethod()
+      const colaName = uniqueName('Cola')
+      const colaId = await seedItem({ name: colaName, price: 250, stock: 5 })
+
+      const { id, balance } = await sell(
+        staff.id,
+        { paymentMethodId, lines: [item(colaId, 2)] },
+        now,
+      )
+
+      expect(balance).toBeNull()
+      expect(await repository.findOrder(id)).toEqual({
+        id,
+        userId: null,
+        paymentMethodId,
+        status: OrderStatus.DONE,
+        isLocked: true,
+        isPaid: true,
+        note: '',
+        createdAt: now,
+        statusChangedAt: now,
+      })
+      expect(await repository.findLines(id)).toEqual([
+        {
+          id: expect.any(Number),
+          orderId: id,
+          itemId: colaId,
+          itemGroupId: null,
+          name: colaName,
+          price: 250,
+          quantity: 2,
+          contents: null,
+        },
+      ])
+      expect(await catalog.findItemStock(colaId)).toBe(3)
+    })
+
+    it("should store the order for the card's user with a manual method and give their balance untouched", async () => {
+      const user = await seedUser()
+      const uid = uniqueCardUid()
+      await balances.linkCard(user.id, uid, nowInSeconds())
+      await balances.seedTransaction(user.id, 700)
+      const paymentMethodId = await seedPaymentMethod()
+      const colaId = await seedItem({ price: 250 })
+
+      const { id, balance } = await sell(
+        staff.id,
+        {
+          paymentMethodId,
+          lines: [item(colaId, 1)],
+          cardUid: uid.toLowerCase(),
+        },
+        nowInSeconds(),
+      )
+
+      expect(balance).toBe(700)
+      expect(await repository.findOrder(id)).toMatchObject({
+        userId: user.id,
+        status: OrderStatus.DONE,
+        isPaid: true,
+      })
+      expect(await balances.findTransactionsOf(user.id)).toHaveLength(1)
+    })
+
+    it("should charge the card's user with a balance method, booked by the staff user", async () => {
+      const now = nowInSeconds()
+      const user = await seedUser()
+      const uid = uniqueCardUid()
+      await balances.linkCard(user.id, uid, now)
+      await balances.seedTransaction(user.id, 1000)
+      const paymentMethodId = await seedPaymentMethod({
+        kind: PaymentMethodKind.BALANCE,
+      })
+      const colaId = await seedItem({ price: 300, stock: 5 })
+
+      const { id, balance } = await sell(
+        staff.id,
+        { paymentMethodId, lines: [item(colaId, 2)], cardUid: uid },
+        now,
+      )
+
+      expect(balance).toBe(400)
+      expect(await repository.findOrder(id)).toMatchObject({
+        userId: user.id,
+        status: OrderStatus.DONE,
+        isLocked: true,
+        isPaid: true,
+      })
+      expect(await balances.findTransactionsOf(user.id)).toEqual([
+        expect.objectContaining({ kind: BalanceTransactionKind.TOP_UP }),
+        {
+          id: expect.any(Number),
+          userId: user.id,
+          amount: -600,
+          kind: BalanceTransactionKind.PAYMENT,
+          orderId: id,
+          createdByUserId: staff.id,
+          createdAt: now,
+        },
+      ])
+      expect(await balances.balanceOf(user.id)).toBe(400)
+      expect(await catalog.findItemStock(colaId)).toBe(3)
+    })
+
+    it.each([
+      ['a balance method without a card', PaymentMethodKind.BALANCE, undefined],
+      ['an unknown card', PaymentMethodKind.MANUAL, '0F0F0F0F0F0F'],
+      ['an invalid card', PaymentMethodKind.MANUAL, 'zz'],
+    ])('should refuse %s and change nothing', async (_name, kind, cardUid) => {
+      const paymentMethodId = await seedPaymentMethod({ kind })
+      const colaId = await seedItem({ stock: 5 })
+
+      await expectOrderError(
+        repository.sell(
+          staff.id,
+          { paymentMethodId, lines: [item(colaId, 1)], cardUid },
+          nowInSeconds(),
+        ),
+        ErrorCodes.orderCardUnknown,
+      )
+
+      expect(await ordersPaidWith(paymentMethodId)).toEqual([])
+      expect(await catalog.findItemStock(colaId)).toBe(5)
+    })
+
+    it('should refuse a sale above the balance and change nothing', async () => {
+      const user = await seedUser()
+      const uid = uniqueCardUid()
+      await balances.linkCard(user.id, uid, nowInSeconds())
+      await balances.seedTransaction(user.id, 500)
+      const paymentMethodId = await seedPaymentMethod({
+        kind: PaymentMethodKind.BALANCE,
+      })
+      const colaId = await seedItem({ price: 300, stock: 5 })
+
+      await expectOrderError(
+        repository.sell(
+          staff.id,
+          { paymentMethodId, lines: [item(colaId, 2)], cardUid: uid },
+          nowInSeconds(),
+        ),
+        ErrorCodes.orderBalanceInsufficient,
+      )
+
+      expect(await ordersPaidWith(paymentMethodId)).toEqual([])
+      expect(await catalog.findItemStock(colaId)).toBe(5)
+      expect(await balances.balanceOf(user.id)).toBe(500)
+    })
+
+    it('should refuse an inactive payment method', async () => {
+      const paymentMethodId = await seedPaymentMethod({ isActive: false })
+      const colaId = await seedItem({ stock: 5 })
+
+      await expectOrderError(
+        repository.sell(
+          staff.id,
+          { paymentMethodId, lines: [item(colaId, 1)] },
+          nowInSeconds(),
+        ),
+        ErrorCodes.orderPaymentMethodUnavailable,
+      )
+
+      expect(await catalog.findItemStock(colaId)).toBe(5)
     })
   })
 
@@ -1117,7 +1694,12 @@ describe('OrdersRepository', () => {
 
         const [cancel, ready] = await Promise.allSettled([
           poolRepository.cancel(id, user.id, nowInSeconds()),
-          poolRepository.updateStatus(id, OrderStatus.READY, nowInSeconds()),
+          poolRepository.updateStatus(
+            id,
+            OrderStatus.READY,
+            nowInSeconds(),
+            staff.id,
+          ),
         ])
 
         expect([
@@ -1177,6 +1759,152 @@ describe('OrdersRepository', () => {
           stock: await catalog.findItemStock(colaId),
         })
       }
+    })
+
+    // Review Focus 2: both lock the user's row before they read the balance, so the second one sees the payment of the
+    // first. The orders hold different items, so nothing but the user's row puts them one after the other.
+    it('should pay only one of two orders at once that the balance covers once, five times', async () => {
+      const paymentMethodId = await seedPaymentMethod({
+        kind: PaymentMethodKind.BALANCE,
+      })
+
+      for (let round = 0; round < 5; round++) {
+        const user = await seedUser()
+        await balances.seedTransaction(user.id, 1000)
+        const colaId = await seedItem({ price: 600 })
+        const pizzaId = await seedItem({ price: 600 })
+
+        const results = await Promise.allSettled(
+          [colaId, pizzaId].map((itemId) =>
+            poolRepository.place(
+              user.id,
+              { paymentMethodId, note: '', lines: [item(itemId, 1)] },
+              nowInSeconds(),
+            ),
+          ),
+        )
+
+        orderIds.push(
+          ...results.flatMap((result) =>
+            result.status === 'fulfilled' ? [result.value.id] : [],
+          ),
+        )
+        const outcomes = results.map((result) =>
+          result.status === 'fulfilled' ? 'placed' : reasonOf(result.reason),
+        )
+        expect(outcomes).toHaveLength(2)
+        expect(outcomes).toContain('placed')
+        expect(outcomes).toContain(ErrorCodes.orderBalanceInsufficient)
+        expect(await balances.balanceOf(user.id)).toBe(400)
+      }
+    })
+
+    // Ruling R27: a change that may refund locks the user's row before the order's and the items', as a place of the
+    // same user does before the items, so neither waits for the other in a circle. The place starts a little later in
+    // every round, so it meets the change at another step each time.
+    it.each([
+      [
+        'cancel',
+        (id: number, userId: number) =>
+          poolRepository.cancel(id, userId, nowInSeconds()),
+      ],
+      [
+        'reject',
+        (id: number) =>
+          poolRepository.updateStatus(
+            id,
+            OrderStatus.REJECTED,
+            nowInSeconds(),
+            staff.id,
+          ),
+      ],
+      [
+        'remove',
+        async (id: number) => {
+          await poolRepository.remove(id, nowInSeconds(), staff.id)
+        },
+      ],
+    ])(
+      'should %s a balance order while its user places another of the same item without a deadlock, ten times',
+      async (_change, change) => {
+        const paymentMethodId = await seedPaymentMethod({
+          kind: PaymentMethodKind.BALANCE,
+        })
+        const colaId = await seedItem({ price: 100, stock: 100 })
+        const user = await seedUser()
+        await balances.seedTransaction(user.id, 10_000)
+        const order = {
+          paymentMethodId,
+          note: '',
+          lines: [item(colaId, 1)],
+        }
+
+        for (let round = 0; round < 10; round++) {
+          const { id } = await place(user.id, order, nowInSeconds())
+
+          const [changed, placed] = await Promise.allSettled([
+            change(id, user.id),
+            new Promise((resolve) => setTimeout(resolve, round % 5)).then(() =>
+              poolRepository.place(user.id, order, nowInSeconds()),
+            ),
+          ])
+
+          if (placed.status === 'fulfilled') {
+            orderIds.push(placed.value.id)
+          }
+          expect({
+            changed: changed.status === 'fulfilled' || reasonOf(changed.reason),
+            placed: placed.status === 'fulfilled' || reasonOf(placed.reason),
+          }).toEqual({ changed: true, placed: true })
+        }
+
+        // each round charged 100 twice and refunded 100 once
+        expect(await balances.balanceOf(user.id)).toBe(10_000 - 10 * 100)
+        expect(await catalog.findItemStock(colaId)).toBe(100 - 10)
+      },
+    )
+
+    // Ruling R27: the order's user is read before their row is locked; a user deleted in between leaves the order
+    // without a user, so there is nobody to refund, and the rejection still goes through
+    it("should reject without a refund the order of a user deleted before the rejection locks the user's row", async () => {
+      const { id, user, colaId } = await placeBalanceOrder()
+      const transactions = await balances.findTransactionsOf(user.id)
+      transactionIds.push(...transactions.map((transaction) => transaction.id))
+      // deletes the user on a connection of its own, as the admin would, right before the lock
+      const poolUsers = new UsersTestRepository(drizzle({ client: pool }))
+      // the lock itself acts on the transaction it is given, whichever repository it is called on
+      const lockUser = BalanceRepository.prototype.lockUser.bind(balances)
+      const lockUserSpy = vi
+        .spyOn(BalanceRepository.prototype, 'lockUser')
+        .mockImplementationOnce(async (transaction, userId) => {
+          await poolUsers.deleteEntry(userId)
+          await lockUser(transaction, userId)
+        })
+
+      try {
+        await repository.updateStatus(
+          id,
+          OrderStatus.REJECTED,
+          nowInSeconds(),
+          staff.id,
+        )
+        expect(lockUserSpy).toHaveBeenCalledWith(expect.anything(), user.id)
+      } finally {
+        lockUserSpy.mockRestore()
+      }
+
+      expect(await repository.findOrder(id)).toMatchObject({
+        userId: null,
+        status: OrderStatus.REJECTED,
+      })
+      expect(await transactionsOfOrder(id)).toEqual([
+        expect.objectContaining({
+          userId: null,
+          amount: -600,
+          kind: BalanceTransactionKind.PAYMENT,
+        }),
+      ])
+      expect(await catalog.findItemStock(colaId)).toBe(5)
     })
   })
 })

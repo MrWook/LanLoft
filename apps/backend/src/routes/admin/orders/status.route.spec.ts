@@ -5,6 +5,7 @@ import OrdersRepository from '../../../db/repository/Orders'
 import { ErrorCodes } from '../../../fastify/errors/customErrors'
 import OrderError from '../../../services/orders/OrderError'
 import {
+  ATTENDEE,
   injectAs,
   routeConfigsOf,
 } from '../../../../tests/tournament/routeHarness'
@@ -34,7 +35,7 @@ describe('PUT /admin/orders/:id/status', () => {
     ])
   })
 
-  it('should move the order to the status', async () => {
+  it('should move the order to the status as the staff user who asks', async () => {
     const updateStatusMock = vi
       .spyOn(OrdersRepository.prototype, 'updateStatus')
       .mockResolvedValue()
@@ -46,6 +47,7 @@ describe('PUT /admin/orders/:id/status', () => {
       4,
       OrderStatus.READY,
       expect.any(Date),
+      ATTENDEE.userId,
     )
   })
 
@@ -94,6 +96,26 @@ describe('PUT /admin/orders/:id/status', () => {
     )
 
     expect(response.statusCode).toBe(400)
+    expect(updateStatusMock).not.toHaveBeenCalled()
+  })
+
+  it('should answer 401 without a user', async () => {
+    const updateStatusMock = vi.spyOn(
+      OrdersRepository.prototype,
+      'updateStatus',
+    )
+
+    const response = await injectAs(
+      statusRoute,
+      {
+        method: 'PUT',
+        url: '/tournaments/4/status',
+        payload: { status: OrderStatus.READY },
+      },
+      null,
+    )
+
+    expect(response.statusCode).toBe(401)
     expect(updateStatusMock).not.toHaveBeenCalled()
   })
 })

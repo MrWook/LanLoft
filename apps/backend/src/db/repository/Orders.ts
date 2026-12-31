@@ -17,7 +17,9 @@ import itemsTable from '../schema/orders/items'
 import itemGroupsTable from '../schema/orders/itemGroups'
 import itemGroupAssociationsTable from '../schema/orders/itemGroupAssociations'
 import paymentMethodsTable from '../schema/orders/paymentMethods'
+import balanceTransactionsTable from '../schema/orders/balanceTransactions'
 import usersTable from '../schema/users'
+import BalanceRepository from './Balance'
 import OrderError from '../../services/orders/OrderError'
 import {
   type CatalogBundleRow,
@@ -28,11 +30,13 @@ import {
 } from '../../services/orders/orderLines'
 import { ErrorCodes } from '../../fastify/errors/customErrors'
 import {
+  BalanceTransactionKind,
   CLOSED_ORDER_STATUSES,
   OPEN_ORDER_STATUSES,
   OrderLineKind,
   OrderScope,
   OrderStatus,
+  PaymentMethodKind,
   isOrderCancelable,
   isOrderFinal,
   isOrderStatusChangeAllowed,
@@ -57,8 +61,9 @@ class OrdersRepository {
   constructor(protected db: MySql2Database) {}
 
   // Places the order with the prices, names and bundle contents of the catalog at this moment, and takes the stock of
-  // its items. Locks the bundles' rows and then the items' rows in ascending id, the order the catalog's bundle changes
-  // lock them in, so orders at once can't take more than the stock, and a bundle can't change in between.
+  // its items. An order of a balance method is paid from the user's balance at once. Locks the user's row first, so two
+  // orders at once can't spend the same money, and so the order's foreign key doesn't lock it only after the items, the
+  // reverse of a refund; then the bundles and the items (insertPricedOrder).
   async place(
     userId: number,
     order: {
@@ -70,98 +75,102 @@ class OrdersRepository {
   ): Promise<{ id: number }> {
     return await this.db.transaction(
       async (transaction) => {
-        const paymentMethods = await transaction
-          .select({ id: paymentMethodsTable.id })
-          .from(paymentMethodsTable)
-          .where(
-            and(
-              eq(paymentMethodsTable.id, order.paymentMethodId),
-              eq(paymentMethodsTable.isActive, true),
-            ),
-          )
-          .execute()
-        if (!paymentMethods.length) {
-          throw new OrderError(ErrorCodes.orderPaymentMethodUnavailable)
-        }
-
-        const bundles = await this.lockBundles(
+        const kind = await this.findPaymentMethodKind(
           transaction,
-          uniqueAscending(
-            order.lines
-              .filter((line) => line.kind === OrderLineKind.BUNDLE)
-              .map((line) => line.id),
-          ),
+          order.paymentMethodId,
         )
-        const itemIds = uniqueAscending([
-          ...order.lines
-            .filter((line) => line.kind === OrderLineKind.ITEM)
-            .map((line) => line.id),
-          ...bundles.flatMap((bundle) =>
-            bundle.contents.map((content) => content.itemId),
-          ),
-        ])
-        const items = itemIds.length
-          ? await transaction
-              .select({
-                id: itemsTable.id,
-                name: itemsTable.name,
-                price: itemsTable.price,
-                stock: itemsTable.stock,
-                isActive: itemsTable.isActive,
-              })
-              .from(itemsTable)
-              .where(inArray(itemsTable.id, itemIds))
-              .orderBy(asc(itemsTable.id))
-              .for('update')
-              .execute()
-          : []
+        await new BalanceRepository(this.db).lockUser(transaction, userId)
 
-        const { lines, demand } = priceOrder(order.lines, items, bundles)
-
-        for (const { id, stock } of items) {
-          const quantity = demand.get(id)
-          if (stock === null || quantity === undefined) {
-            continue
-          }
-          const result = await transaction
-            .update(itemsTable)
-            .set({ stock: sql`${itemsTable.stock} - ${quantity}` })
-            .where(and(eq(itemsTable.id, id), gte(itemsTable.stock, quantity)))
-            .execute()
-          if (!result[0].affectedRows) {
-            throw new OrderError(ErrorCodes.orderOutOfStock)
-          }
-        }
-
-        const [{ id }] = await transaction
-          .insert(ordersTable)
-          .values({
+        const isCharged = kind === PaymentMethodKind.BALANCE
+        const { id, total } = await this.insertPricedOrder(
+          transaction,
+          {
             userId,
             paymentMethodId: order.paymentMethodId,
             status: OrderStatus.ORDERED,
             isLocked: false,
-            isPaid: false,
+            isPaid: isCharged,
             note: order.note,
-            createdAt: now,
-            statusChangedAt: now,
-          })
-          .$returningId()
-        // an item line names only its item, a bundle line only its bundle: the database has no check for it
-        await transaction
-          .insert(orderItemsTable)
-          .values(
-            lines.map((line) => ({
-              orderId: id,
-              itemId: line.itemId,
-              itemGroupId: line.itemGroupId,
-              name: line.name,
-              price: line.price,
-              quantity: line.quantity,
-              contents: line.contents,
-            })),
+            lines: order.lines,
+          },
+          now,
+        )
+        if (isCharged) {
+          await this.chargeBalance(
+            transaction,
+            { userId, orderId: id, amount: total, bookerId: userId },
+            now,
           )
-          .execute()
+        }
         return { id }
+      },
+      { isolationLevel: 'read committed' },
+    )
+  }
+
+  // A sale at the counter: an order that is done, paid and locked at once, of the card's user or of nobody. A balance
+  // method charges the card's user, booked by the staff user; a manual one is paid on the spot. Finds the card's user
+  // before the transaction, which then locks the user's row before the bundles and the items, as place does. Resolves
+  // the user's balance after the sale, null without a user.
+  async sell(
+    staffUserId: number,
+    sale: {
+      paymentMethodId: number
+      lines: RequestedOrderLine[]
+      cardUid?: string
+    },
+    now: Date,
+  ): Promise<{ id: number; balance: number | null }> {
+    const balances = new BalanceRepository(this.db)
+    const userId =
+      sale.cardUid === undefined
+        ? null
+        : await balances.findUserIdByCard(sale.cardUid)
+    if (sale.cardUid !== undefined && userId === null) {
+      throw new OrderError(ErrorCodes.orderCardUnknown)
+    }
+
+    return await this.db.transaction(
+      async (transaction) => {
+        const kind = await this.findPaymentMethodKind(
+          transaction,
+          sale.paymentMethodId,
+        )
+        const isCharged = kind === PaymentMethodKind.BALANCE
+        // a balance method charges the card's user
+        if (isCharged && userId === null) {
+          throw new OrderError(ErrorCodes.orderCardUnknown)
+        }
+        if (userId !== null) {
+          await balances.lockUser(transaction, userId)
+        }
+
+        const { id, total } = await this.insertPricedOrder(
+          transaction,
+          {
+            userId,
+            paymentMethodId: sale.paymentMethodId,
+            status: OrderStatus.DONE,
+            isLocked: true,
+            isPaid: true,
+            note: '',
+            lines: sale.lines,
+          },
+          now,
+        )
+        if (userId === null) {
+          return { id, balance: null }
+        }
+        return {
+          id,
+          balance: isCharged
+            ? await this.chargeBalance(
+                transaction,
+                { userId, orderId: id, amount: total, bookerId: staffUserId },
+                now,
+              )
+            : await balances.balanceOf(userId, transaction),
+        }
       },
       { isolationLevel: 'read committed' },
     )
@@ -175,12 +184,14 @@ class OrdersRepository {
     ])
   }
 
-  // The attendee cancels their own order while it is ordered and not locked, and its stock goes back. Locks the order's
-  // row, so a cancel and the counter's change of the same order happen one after the other. Another user's order is
-  // not found, so nobody learns which orders exist.
+  // The attendee cancels their own order while it is ordered and not locked, its stock goes back and a charge on the
+  // balance is refunded. Locks the user's row and then the order's, as every change that may refund does
+  // (lockOrderAndUser), so a cancel and the counter's change of the same order happen one after the other. Another
+  // user's order is not found, so nobody learns which orders exist.
   async cancel(id: number, userId: number, now: Date): Promise<void> {
     await this.db.transaction(
       async (transaction) => {
+        await new BalanceRepository(this.db).lockUser(transaction, userId)
         const order = await this.lockOrder(transaction, id)
         if (order?.userId !== userId) {
           throw new OrderError(ErrorCodes.notFound)
@@ -198,6 +209,7 @@ class OrdersRepository {
           transaction,
           await this.findStoredLines(transaction, id),
         )
+        await this.refundCharge(transaction, { id, userId }, userId, now)
       },
       { isolationLevel: 'read committed' },
     )
@@ -217,17 +229,22 @@ class OrdersRepository {
         )
   }
 
-  // The counter moves the order to a status isOrderStatusChangeAllowed permits; a rejected order gives its stock back.
-  // Locks the order's row before the items, as the cancel does, so the attendee's cancel and the counter's change of
-  // the same order happen one after the other.
+  // The counter moves the order to a status isOrderStatusChangeAllowed permits; a rejected order gives its stock back
+  // and its charge on the balance, booked by the staff user. Locks the order's row before the items, as the cancel
+  // does, so the attendee's cancel and the counter's change of the same order happen one after the other; a rejection
+  // may refund, so it locks the user's row before (lockOrderAndUser).
   async updateStatus(
     id: number,
     status: OrderStatus,
     now: Date,
+    staffUserId: number,
   ): Promise<void> {
     await this.db.transaction(
       async (transaction) => {
-        const order = await this.lockOrder(transaction, id)
+        const isFinal = isOrderFinal(status)
+        const order = isFinal
+          ? await this.lockOrderAndUser(transaction, id)
+          : await this.lockOrder(transaction, id)
         if (!order) {
           throw new OrderError(ErrorCodes.notFound)
         }
@@ -240,10 +257,16 @@ class OrdersRepository {
           .set({ status, statusChangedAt: now })
           .where(eq(ordersTable.id, id))
           .execute()
-        if (isOrderFinal(status)) {
+        if (isFinal) {
           await this.returnStock(
             transaction,
             await this.findStoredLines(transaction, id),
+          )
+          await this.refundCharge(
+            transaction,
+            { id, userId: order.userId },
+            staffUserId,
+            now,
           )
         }
       },
@@ -251,15 +274,29 @@ class OrdersRepository {
     )
   }
 
-  // Sets or clears the flag on an order of any status; false when there is no such order. The connection counts the
-  // rows found rather than the rows changed, so setting the flag an order has already is true too.
+  // Sets or clears the flag on an order of any status; false when there is no such order, true also for an order that
+  // has the flag already. An order charged on the balance keeps its flag, which only its refund clears; that goes by
+  // the order's own transactions, never by the kind its payment method has today. Locks the order's row, so the flag
+  // changes before or after a refund, never in between.
   async setPaid(id: number, isPaid: boolean): Promise<boolean> {
-    const result = await this.db
-      .update(ordersTable)
-      .set({ isPaid })
-      .where(eq(ordersTable.id, id))
-      .execute()
-    return result[0].affectedRows > 0
+    return await this.db.transaction(
+      async (transaction) => {
+        if (!(await this.lockOrder(transaction, id))) {
+          return false
+        }
+        if ((await this.netOfTransactions(transaction, id)) < 0) {
+          throw new OrderError(ErrorCodes.orderPaidByBalance)
+        }
+
+        await transaction
+          .update(ordersTable)
+          .set({ isPaid })
+          .where(eq(ordersTable.id, id))
+          .execute()
+        return true
+      },
+      { isolationLevel: 'read committed' },
+    )
   }
 
   // A locked order can't be canceled by the attendee; the counter still moves it through its statuses. The update
@@ -309,12 +346,14 @@ class OrdersRepository {
   }
 
   // Deletes the order with its lines. An order that is still ordered or ready gives its stock back; a done one was
-  // handed out, a rejected or canceled one gave its stock back when it got that status. Locks the order's row before
-  // the items, as a status change does. False when there is no such order.
-  async remove(id: number): Promise<boolean> {
+  // handed out, a rejected or canceled one gave its stock back when it got that status. A charge on the balance goes
+  // back whatever the status, booked by the staff user, as the order it paid for is gone; a rejected or canceled order
+  // was refunded already. Locks the user's row, the order's and then the items, as a rejection does. False when there
+  // is no such order.
+  async remove(id: number, now: Date, staffUserId: number): Promise<boolean> {
     return await this.db.transaction(
       async (transaction) => {
-        const order = await this.lockOrder(transaction, id)
+        const order = await this.lockOrderAndUser(transaction, id)
         if (!order) {
           return false
         }
@@ -325,6 +364,12 @@ class OrdersRepository {
             await this.findStoredLines(transaction, id),
           )
         }
+        await this.refundCharge(
+          transaction,
+          { id, userId: order.userId },
+          staffUserId,
+          now,
+        )
         await transaction
           .delete(ordersTable)
           .where(eq(ordersTable.id, id))
@@ -431,6 +476,247 @@ class OrdersRepository {
       .for('update')
       .execute()
     return orders.at(0)
+  }
+
+  // Locks the row of the order's user and then the order's row, as every change that may refund does: the refund's
+  // foreign key locks the user's row, which a place of the same user holds while it waits for the items this change
+  // holds. Reads the order's user without a lock first. An order's user only ever changes to null, when the user is
+  // deleted, so once the user's row is locked the order keeps that user; a user deleted before leaves the order without
+  // one, which gets no refund. Undefined when there is no such order.
+  private async lockOrderAndUser(transaction: Transaction, id: number) {
+    const orders = await transaction
+      .select({ userId: ordersTable.userId })
+      .from(ordersTable)
+      .where(eq(ordersTable.id, id))
+      .execute()
+    const userId = orders.at(0)?.userId ?? null
+
+    let lockedUserId: number | null = null
+    if (userId !== null) {
+      try {
+        await new BalanceRepository(this.db).lockUser(transaction, userId)
+        lockedUserId = userId
+      } catch (error) {
+        // deleted after the read
+        const isDeleted =
+          error instanceof OrderError && error.code === ErrorCodes.notFound
+        if (!isDeleted) {
+          throw error
+        }
+      }
+    }
+
+    const order = await this.lockOrder(transaction, id)
+    return (
+      order && {
+        ...order,
+        userId: order.userId === lockedUserId ? lockedUserId : null,
+      }
+    )
+  }
+
+  // The kind of the payment method, which must be on offer
+  private async findPaymentMethodKind(
+    transaction: Transaction,
+    paymentMethodId: number,
+  ): Promise<PaymentMethodKind> {
+    const paymentMethods = await transaction
+      .select({ kind: paymentMethodsTable.kind })
+      .from(paymentMethodsTable)
+      .where(
+        and(
+          eq(paymentMethodsTable.id, paymentMethodId),
+          eq(paymentMethodsTable.isActive, true),
+        ),
+      )
+      .execute()
+    if (!paymentMethods.length) {
+      throw new OrderError(ErrorCodes.orderPaymentMethodUnavailable)
+    }
+    return paymentMethods[0].kind
+  }
+
+  // Stores the order with its lines priced from the catalog of this moment and takes the stock of its items. Locks the
+  // bundles' rows and then the items' rows in ascending id, the order the catalog's bundle changes lock them in, so
+  // orders at once can't take more than the stock, and a bundle can't change in between. The caller locked the user's
+  // row before. Resolves the order's id and total.
+  private async insertPricedOrder(
+    transaction: Transaction,
+    order: {
+      userId: number | null
+      paymentMethodId: number
+      status: OrderStatus
+      isLocked: boolean
+      isPaid: boolean
+      note: string
+      lines: RequestedOrderLine[]
+    },
+    now: Date,
+  ): Promise<{ id: number; total: number }> {
+    const bundles = await this.lockBundles(
+      transaction,
+      uniqueAscending(
+        order.lines
+          .filter((line) => line.kind === OrderLineKind.BUNDLE)
+          .map((line) => line.id),
+      ),
+    )
+    const itemIds = uniqueAscending([
+      ...order.lines
+        .filter((line) => line.kind === OrderLineKind.ITEM)
+        .map((line) => line.id),
+      ...bundles.flatMap((bundle) =>
+        bundle.contents.map((content) => content.itemId),
+      ),
+    ])
+    const items = itemIds.length
+      ? await transaction
+          .select({
+            id: itemsTable.id,
+            name: itemsTable.name,
+            price: itemsTable.price,
+            stock: itemsTable.stock,
+            isActive: itemsTable.isActive,
+          })
+          .from(itemsTable)
+          .where(inArray(itemsTable.id, itemIds))
+          .orderBy(asc(itemsTable.id))
+          .for('update')
+          .execute()
+      : []
+
+    const { lines, demand } = priceOrder(order.lines, items, bundles)
+
+    for (const { id, stock } of items) {
+      const quantity = demand.get(id)
+      if (stock === null || quantity === undefined) {
+        continue
+      }
+      const result = await transaction
+        .update(itemsTable)
+        .set({ stock: sql`${itemsTable.stock} - ${quantity}` })
+        .where(and(eq(itemsTable.id, id), gte(itemsTable.stock, quantity)))
+        .execute()
+      if (!result[0].affectedRows) {
+        throw new OrderError(ErrorCodes.orderOutOfStock)
+      }
+    }
+
+    const [{ id }] = await transaction
+      .insert(ordersTable)
+      .values({
+        userId: order.userId,
+        paymentMethodId: order.paymentMethodId,
+        status: order.status,
+        isLocked: order.isLocked,
+        isPaid: order.isPaid,
+        note: order.note,
+        createdAt: now,
+        statusChangedAt: now,
+      })
+      .$returningId()
+    // an item line names only its item, a bundle line only its bundle: the database has no check for it
+    await transaction
+      .insert(orderItemsTable)
+      .values(
+        lines.map((line) => ({
+          orderId: id,
+          itemId: line.itemId,
+          itemGroupId: line.itemGroupId,
+          name: line.name,
+          price: line.price,
+          quantity: line.quantity,
+          contents: line.contents,
+        })),
+      )
+      .execute()
+    return { id, total: orderTotal(lines) }
+  }
+
+  // Pays the order from the user's balance with a payment the booker booked; refused when the balance is below the
+  // amount. The caller locked the user's row, so no other booking of the user changes the balance before this
+  // transaction ends. Resolves the balance after the payment.
+  private async chargeBalance(
+    transaction: Transaction,
+    payment: {
+      userId: number
+      orderId: number
+      amount: number
+      bookerId: number
+    },
+    now: Date,
+  ): Promise<number> {
+    const balance = await new BalanceRepository(this.db).balanceOf(
+      payment.userId,
+      transaction,
+    )
+    if (balance < payment.amount) {
+      throw new OrderError(ErrorCodes.orderBalanceInsufficient)
+    }
+
+    await transaction
+      .insert(balanceTransactionsTable)
+      .values({
+        userId: payment.userId,
+        amount: -payment.amount,
+        kind: BalanceTransactionKind.PAYMENT,
+        orderId: payment.orderId,
+        createdByUserId: payment.bookerId,
+        createdAt: now,
+      })
+      .execute()
+    return balance - payment.amount
+  }
+
+  // Gives the user what the order's transactions took from their balance, booked by the booker, and clears paid. Goes
+  // by the transactions, never by the kind the payment method has today, so an order is refunded what it was charged,
+  // and once: after the refund its transactions come to 0. An order without a user, whose user was deleted, gets
+  // nothing. The caller locked the user's row and then the order's (lockOrderAndUser).
+  private async refundCharge(
+    transaction: Transaction,
+    order: { id: number; userId: number | null },
+    bookerId: number,
+    now: Date,
+  ): Promise<void> {
+    const net = await this.netOfTransactions(transaction, order.id)
+    if (net >= 0 || order.userId === null) {
+      return
+    }
+
+    await transaction
+      .insert(balanceTransactionsTable)
+      .values({
+        userId: order.userId,
+        amount: -net,
+        kind: BalanceTransactionKind.REFUND,
+        orderId: order.id,
+        createdByUserId: bookerId,
+        createdAt: now,
+      })
+      .execute()
+    await transaction
+      .update(ordersTable)
+      .set({ isPaid: false })
+      .where(eq(ordersTable.id, order.id))
+      .execute()
+  }
+
+  // The sum of the order's payments and refunds: below 0 while it is charged on the balance, 0 otherwise. The database
+  // sums into a decimal, which the driver hands over as a string.
+  private async netOfTransactions(
+    transaction: Transaction,
+    orderId: number,
+  ): Promise<number> {
+    const [{ net }] = await transaction
+      .select({
+        net: sql<number>`coalesce(sum(${balanceTransactionsTable.amount}), 0)`.mapWith(
+          Number,
+        ),
+      })
+      .from(balanceTransactionsTable)
+      .where(eq(balanceTransactionsTable.orderId, orderId))
+      .execute()
+    return net
   }
 
   // The order's lines as returnStock needs them

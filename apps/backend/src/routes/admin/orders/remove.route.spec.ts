@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import OrdersRepository from '../../../db/repository/Orders'
 import {
+  ATTENDEE,
   injectAs,
   routeConfigsOf,
 } from '../../../../tests/tournament/routeHarness'
@@ -24,7 +25,7 @@ describe('DELETE /admin/orders/:id', () => {
     ])
   })
 
-  it('should remove the order', async () => {
+  it('should remove the order as the staff user who asks', async () => {
     const removeMock = vi
       .spyOn(OrdersRepository.prototype, 'remove')
       .mockResolvedValue(true)
@@ -32,7 +33,11 @@ describe('DELETE /admin/orders/:id', () => {
     const response = await remove()
 
     expect(response.statusCode).toBe(200)
-    expect(removeMock).toHaveBeenCalledExactlyOnceWith(4)
+    expect(removeMock).toHaveBeenCalledExactlyOnceWith(
+      4,
+      expect.any(Date),
+      ATTENDEE.userId,
+    )
   })
 
   it('should answer 404 for an unknown order', async () => {
@@ -49,6 +54,19 @@ describe('DELETE /admin/orders/:id', () => {
     const response = await remove('/tournaments/abc')
 
     expect(response.statusCode).toBe(400)
+    expect(removeMock).not.toHaveBeenCalled()
+  })
+
+  it('should answer 401 without a user', async () => {
+    const removeMock = vi.spyOn(OrdersRepository.prototype, 'remove')
+
+    const response = await injectAs(
+      removeRoute,
+      { method: 'DELETE', url: '/tournaments/4' },
+      null,
+    )
+
+    expect(response.statusCode).toBe(401)
     expect(removeMock).not.toHaveBeenCalled()
   })
 })

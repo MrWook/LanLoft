@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import OrdersRepository from '../../../db/repository/Orders'
+import { ErrorCodes } from '../../../fastify/errors/customErrors'
+import OrderError from '../../../services/orders/OrderError'
 import {
   injectAs,
   routeConfigsOf,
@@ -43,6 +45,17 @@ describe('PUT /admin/orders/:id/paid', () => {
     const response = await set()
 
     expect(response.statusCode).toBe(404)
+  })
+
+  it('should answer with the code of an order paid from the balance', async () => {
+    vi.spyOn(OrdersRepository.prototype, 'setPaid').mockRejectedValue(
+      new OrderError(ErrorCodes.orderPaidByBalance),
+    )
+
+    const response = await set({ isPaid: false })
+
+    expect(response.statusCode).toBe(400)
+    expect(response.json().code).toBe('orderPaidByBalance')
   })
 
   it.each([

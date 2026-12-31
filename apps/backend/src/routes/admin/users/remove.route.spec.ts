@@ -3,6 +3,7 @@ import { type RouteOptions } from 'fastify'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import { UserStatus } from '@repo/shared/src/api/typeList.schema'
 import UsersRepository from '../../../db/repository/Users'
+import BalanceRepository from '../../../db/repository/Balance'
 import setupFastify from '../../../../tests/setup/setupFastify'
 import removeUserRoute from './remove.route'
 
@@ -43,10 +44,13 @@ describe('DELETE /admin/users/remove/:id', () => {
     ])
   })
 
-  it('should remove a regular user', async () => {
+  it('should remove a regular user without a balance', async () => {
     vi.spyOn(UsersRepository.prototype, 'findById').mockResolvedValue(
       existingUser,
     )
+    const balanceOfMock = vi
+      .spyOn(BalanceRepository.prototype, 'balanceOf')
+      .mockResolvedValue(0)
     const removeMock = vi
       .spyOn(UsersRepository.prototype, 'remove')
       .mockResolvedValue(true)
@@ -59,7 +63,28 @@ describe('DELETE /admin/users/remove/:id', () => {
     })
 
     expect(response.statusCode).toBe(200)
+    expect(balanceOfMock).toHaveBeenCalledWith(3)
     expect(removeMock).toHaveBeenCalledWith(3)
+  })
+
+  // the money on it would belong to nobody, so it is paid out first
+  it('should not remove a user with a balance', async () => {
+    vi.spyOn(UsersRepository.prototype, 'findById').mockResolvedValue(
+      existingUser,
+    )
+    vi.spyOn(BalanceRepository.prototype, 'balanceOf').mockResolvedValue(500)
+    const removeMock = vi.spyOn(UsersRepository.prototype, 'remove')
+
+    const app = await setupFastify()
+    app.register(removeUserRoute, { prefix: '/remove' })
+    const response = await app.inject({
+      method: 'DELETE',
+      url: '/remove/3',
+    })
+
+    expect(response.statusCode).toBe(400)
+    expect(response.json().code).toBe('userHasBalance')
+    expect(removeMock).not.toHaveBeenCalled()
   })
 
   it('should not remove a super user', async () => {

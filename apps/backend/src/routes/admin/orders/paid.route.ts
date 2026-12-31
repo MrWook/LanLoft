@@ -4,6 +4,7 @@ import { emptyResponseTypebox } from '@repo/shared/src/api/emptyResponse.schema'
 import { updateOrderPaidBodySchema } from '@repo/shared/src/api/admin/orders/adminOrders.schema'
 import { orderParamsSchema } from '@repo/shared/src/api/general/orders/placeOrder.schema'
 import OrdersRepository from '../../../db/repository/Orders'
+import rethrowOrderError from '../../../services/orders/rethrowOrderError'
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   const schema = {
@@ -27,13 +28,17 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       },
     },
     async (request) => {
-      if (
-        !(await new OrdersRepository(fastify.db).setPaid(
-          request.params.id,
-          request.body.isPaid,
-        ))
-      ) {
-        throw fastify.customErrors.notFound({ origin: 'ordersAdminUpdate' })
+      try {
+        if (
+          !(await new OrdersRepository(fastify.db).setPaid(
+            request.params.id,
+            request.body.isPaid,
+          ))
+        ) {
+          throw fastify.customErrors.notFound({ origin: 'ordersAdminUpdate' })
+        }
+      } catch (error) {
+        rethrowOrderError(fastify, error, 'ordersAdminUpdate')
       }
     },
   )

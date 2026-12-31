@@ -5,6 +5,7 @@ import {
   removeUserPayloadSchema,
 } from '@repo/shared/src/api/admin/users/removeUser.schema'
 import UsersRepository from '../../../db/repository/Users'
+import BalanceRepository from '../../../db/repository/Balance'
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   const schema = {
@@ -25,8 +26,8 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         isPermissionNeeded: true,
         name: 'usersDelete',
         // what refers to the user is deleted with them: their game searches and memberships, tournament team
-        // memberships, seat, poll votes and their place among the recipients of targeted announcements; their
-        // orders stay, without a user
+        // memberships, seat, poll votes, their card and their place among the recipients of targeted announcements;
+        // their orders and balance transactions stay, without a user
         liveUpdateTopics: [
           LiveUpdateTopic.GAME_SEARCH,
           LiveUpdateTopic.TOURNAMENTS,
@@ -45,6 +46,15 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         throw fastify.customErrors.superUserDelete({
           origin: 'usersDelete',
         })
+      }
+
+      // the money on the balance would belong to nobody, so it is paid out first
+      if (
+        (await new BalanceRepository(fastify.db).balanceOf(
+          request.params.id,
+        )) !== 0
+      ) {
+        throw fastify.customErrors.userHasBalance({ origin: 'usersDelete' })
       }
 
       await usersRepository.remove(request.params.id)

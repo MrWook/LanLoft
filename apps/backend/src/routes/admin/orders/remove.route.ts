@@ -3,6 +3,7 @@ import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.sc
 import { emptyResponseTypebox } from '@repo/shared/src/api/emptyResponse.schema'
 import { orderParamsSchema } from '@repo/shared/src/api/general/orders/placeOrder.schema'
 import OrdersRepository from '../../../db/repository/Orders'
+import requireRequestUser from '../../gaming/tournaments/helper/requireRequestUser'
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   const schema = {
@@ -25,7 +26,16 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       },
     },
     async (request) => {
-      if (!(await new OrdersRepository(fastify.db).remove(request.params.id))) {
+      // the refund of a charge on the balance is booked by the staff user
+      const user = requireRequestUser(fastify, request, 'ordersAdminRemove')
+
+      if (
+        !(await new OrdersRepository(fastify.db).remove(
+          request.params.id,
+          new Date(),
+          user.userId,
+        ))
+      ) {
         throw fastify.customErrors.notFound({ origin: 'ordersAdminRemove' })
       }
     },
