@@ -2,7 +2,7 @@ import { type APIRequestContext, expect } from '@playwright/test'
 import { apiUrl } from './api'
 
 // The backend identifies a machine by a hash over its hardware fields, so a fixed id per test keeps reporting the
-// same machine and reruns update its playing record instead of adding new ones
+// same machine and reruns update its player and session instead of adding new ones
 export const etiMachine = (id: string) => ({
   macaddr1: `e2e-${id}`,
   board_manufacturer: 'e2e',

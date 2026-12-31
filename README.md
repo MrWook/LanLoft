@@ -86,6 +86,11 @@ it from https://www.eti-lan.xyz/ before the party and share it, e.g. on the down
 Games carries its ETI ID. ETI reports only when a game starts and closes, so a PC that crashed mid-game stays listed
 until an admin removes it with the close button on its chip.
 
+The newer ETI launcher reports to the ETI lan-server instead. LanLoft reads that server's `players.db` when both run on
+one machine: mount the lan-server's data folder into the backend in `docker-compose.yml` (the commented line under
+`volumes`, writable, as the database needs its `-shm` file) and set `LAN_SERVER_DB_PATH=/data/lan-server/players.db` in
+the `.env`. Both clients can run at the same time. Without the variable the sync stays off.
+
 ### Backup and restore
 
 The database is in the volume `mariadbdata`, the uploads (downloads, images of the catalog and the

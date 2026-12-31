@@ -4,8 +4,35 @@ paths:
   - "**/playing/**"
   - "**/eti.ts"
   - "**/eti/**"
+  - "**/*{l,L}anServer*"
+  - "**/*{p,P}layerLink*"
 ---
 
 # ETI player tracking
 
-The `/api/gaming/playing/eti` route (`isPermissionNeeded: false`) is hit by an external LAN-party client that reports hardware-fingerprint fields (mac address, board/BIOS/CPU identifiers, etc.); the backend SHA-1 hashes a fixed subset of those fields (see `generateHash` in `eti.route.ts`) to identify a machine and upserts a "currently playing" row keyed by that hash, with the connection's address (`request.ip`, never a forwarded header). `playingGamesList.route.ts` aggregates the open game sessions (`findOpenWithGameInfo`, joined against `games` by `etiGameId`) into the public "who's playing what" view, each player with their player id. ETI reports only when a game starts and when it is closed, so a row never expires on its own: someone playing one game all day reports once. A machine that crashed or was switched off during a game stays listed until an admin ends it with `deletePlayingMachine` (`DELETE /player/:id`, the close button on the player's chip); `deletePlaying` ends the sessions of every player of a game. As the route is public, a report of a machine not listed yet is refused once 1000 machines are (`MAX_PLAYING_MACHINES` in `services/Playing.ts`): it still answers 200, so the client doesn't retry, and logs a warning; a listed machine keeps reporting.
+The playing page ("who is playing what") reads two tables, `etiPlayers` (one row per player and source, with its hardware) and `etiGameSessions` (one row per game a player played: start, end, duration). Playing now means a session without an end. Two sources feed them, and a person who uses both clients is two players.
+
+- **The old ETI launcher** calls `GET /api/gaming/playing/eti` (`isPermissionNeeded: false`) through `services/Playing.ts` when a game starts and when it is closed. The player is the SHA-1 of a fixed subset of the hardware fields (`generateHash` in `eti.route.ts`), source `eti`, with the connection's address (`request.ip`, never a forwarded header). The same game as the open session does nothing, as the client repeats it on every poll; another game ends the open session and opens a new one; no game ends it. It publishes `PLAYING` only when what the page shows changed.
+- **The lan-server** (the current launcher's own server) keeps its data in a SQLite file, `players.db`. `helper/LanServerSync.ts` copies it every 5 s when `APP_LAN_SERVER_DB_PATH` is set, and does not start without it. `services/lanServer/readLanServerDb.ts` opens the file read-only and closes it after each tick, so a restarted lan-server is picked up and LanLoft never writes to it. Its schema is private: a missing file, a lock or a missing column is logged once at warn and once at info when it works again, and the next tick retries, so the backend and the ETI route never depend on it. A tick that starts while one runs is skipped. Its timestamps are Go's `time.String()` output (with a `m=` suffix) or plain `YYYY-MM-DD HH:MM:SS`, both UTC (`parseLanServerTime.ts`); an unparseable row is skipped and counted. Its game ids differ in case (`CSGO` against `games.etiId` `csgo`), and the join is case-insensitive through MariaDB's collation, so the id is stored as reported.
+
+ETI reports only when a game starts and ends, so a session never expires: a machine that crashed stays listed until an admin ends it with `deletePlayingMachine` (`DELETE /player/:id`, the close button on the player's chip); `deletePlaying` ends the sessions of every player of a game. Both only end sessions, and the permission names stayed so no grants changed.
+
+Rules the sync keeps, and why:
+
+- **A session ended in LanLoft is never reopened.** The upsert never sets an `endedAt` back to null, as the lan-server still has the session open after an admin closed it.
+- **A player has one open session.** The lan-server can leave an old one open next to the current one, so the sync ends each older one at the start of the player's next session. The ETI route does the same through its logic.
+- **The archive cutoff** is the newest `parties.createdAt`. The sync skips a session that ended before it and a player whose `last_seen` is before it, so an archived party doesn't come back. A session still open at the archive is copied with its real start, so whoever plays through it shows again with the next tick.
+- **A reset lan-server database** would start its session ids at 1, below the stored highest, so nothing would be copied. The sync warns once (archive, or restart with a cleared database) instead of failing silently. The archive is the reset point.
+- **`MAX_PLAYING_MACHINES` (1000) counts only `eti` players.** The cap guards the public route against spam; the lan-server is a source the admin configured, so its roster must not lock ETI machines out, and the sync has no cap. A listed machine keeps reporting, a new one beyond the cap answers 200 (so the client doesn't retry) and logs a warning.
+- **`PLAYING` is published only when the open sessions the page shows change** (player id, name or game), so neither the polling nor the sync's ticks flood the clients.
+
+`playingGamesList.route.ts` groups the open sessions into one card per game known to `games`, sorted by player count and then by name, each player identified by its `id`. The tables are party data and `wipeParty.ts` empties them.
+
+## Links to users
+
+Nothing the clients send tells LanLoft which user a player is, and neither the IP (players of an online server share one location) nor the name (in-game names differ from nicknames) is reliable, so a player is never matched automatically: a person links it. `etiPlayerLinks` (`source`, `sourceKey`, `userId`) is keyed like the player but is not party data, so `wipeParty.ts` leaves it alone and the same PC is linked again at the next party as soon as it reports. A user can hold several links.
+
+- The user claims a player with `playingClaim` (group `user`), "That's me" on an unlinked chip and "That's not me" on their own. Claiming a player someone else holds answers 409 `playerAlreadyLinked`.
+- An admin sets or clears any link with `playingLinkEdit` (`orga`, `admin`); the picker lists the active users through `GET /gaming/playing/link-candidates`, which shares that permission.
+- A linked chip shows the user's display name (the nickname, else the username); a user who is not active falls back to the in-game name. The attendee list joins the open sessions through the links.
+- Every link change publishes `PLAYING`, since the page's names change.
