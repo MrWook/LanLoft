@@ -28,6 +28,7 @@ const shift = (
   end,
   note: null,
   offered: false,
+  seriesId: null,
   ...overrides,
 })
 

@@ -47,6 +47,7 @@ import timetableRemindersTable from '~/src/db/schema/timetableReminders'
 import feedbackTable from '~/src/db/schema/independent/feedback'
 import boardPostsTable from '~/src/db/schema/boardPosts'
 import dutyShiftsTable from '~/src/db/schema/dutyShifts'
+import dutyShiftSeriesTable from '~/src/db/schema/dutyShiftSeries'
 import dutyAvailabilitiesTable from '~/src/db/schema/dutyAvailabilities'
 import dutyPreferencesTable from '~/src/db/schema/dutyPreferences'
 import { HelpDeskCategory } from '@repo/shared/src/api/general/helpDesk/helpDeskFields.schema'
@@ -133,6 +134,7 @@ const WIPED: Record<string, MySqlTable> = {
   feedback: feedbackTable,
   boardPosts: boardPostsTable,
   dutyShifts: dutyShiftsTable,
+  dutyShiftSeries: dutyShiftSeriesTable,
   dutyAvailabilities: dutyAvailabilitiesTable,
   dutyPreferences: dutyPreferencesTable,
   helpDeskTickets: helpDeskTicketsTable,
@@ -369,7 +371,20 @@ describe('wipeParty', () => {
       .execute()
     await new FeedbackTestRepository(db).seedEntry()
     await new BoardPostsTestRepository(db).seedEntry(userId)
-    await new DutyShiftsTestRepository(db).seedEntry({ userId })
+    const series = await db
+      .insert(dutyShiftSeriesTable)
+      .values({
+        title: 'someSeries',
+        firstStart: NOW,
+        lastStart: NOW,
+        durationMinutes: 60,
+        intervalMinutes: 60,
+      })
+      .execute()
+    await new DutyShiftsTestRepository(db).seedEntry({
+      userId,
+      seriesId: series[0].insertId,
+    })
     await db
       .insert(helpDeskTicketsTable)
       .values({
@@ -495,6 +510,10 @@ describe('wipeParty', () => {
       { paidAt: null, checkedInAt: null },
       { paidAt: null, checkedInAt: null },
     ])
+  })
+
+  it('deletes the series', async () => {
+    expect(await countRows(dutyShiftSeriesTable)).toBe(0)
   })
 
   it('deletes the availabilities and preferences', async () => {

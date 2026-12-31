@@ -11,6 +11,7 @@ describe('DutyShiftsRepository', () => {
   let permissionGroupId: number
   let userId: number
   let created: number[] = []
+  let createdSeries: number[] = []
   // far from the other specs' dates, as they share the table
   const at = (time: string) => new Date(`2031-06-15T${time}:00.000Z`)
 
@@ -44,6 +45,8 @@ describe('DutyShiftsRepository', () => {
   afterEach(async () => {
     await repository.deleteEntries(created)
     created = []
+    await repository.deleteSeries(createdSeries)
+    createdSeries = []
   })
 
   afterAll(async () => {
@@ -479,6 +482,144 @@ describe('DutyShiftsRepository', () => {
         userId: null,
         offeredAt: null,
       })
+    })
+  })
+  describe('series', () => {
+    const NOW = at('12:00')
+    const seriesFields = {
+      title: 'Desk',
+      note: null,
+      firstStart: at('08:00'),
+      lastStart: at('16:00'),
+      durationMinutes: 240,
+      intervalMinutes: 240,
+    }
+
+    // Four shifts at 04:00, 08:00, 12:00 and 16:00; at 12:00 sharp three of them have started. The ids go into the
+    // list of shifts to clean up, as the ones a delete keeps lose their series and are no longer found by it.
+    const makeSeries = async () => {
+      const seriesId = await repository.createSeries(seriesFields, [
+        { start: at('04:00'), end: at('08:00') },
+        { start: at('08:00'), end: at('12:00') },
+        { start: at('12:00'), end: at('16:00') },
+        { start: at('16:00'), end: at('20:00') },
+      ])
+      createdSeries.push(seriesId)
+      const shifts = await repository.findBySeries(seriesId)
+      created.push(...shifts.map((shift) => shift.id))
+      return { seriesId, shifts }
+    }
+
+    const assign = async (shift: { id: number; start: Date; end: Date }) =>
+      await repository.update(
+        shift.id,
+        {
+          title: 'Desk',
+          userId,
+          start: shift.start,
+          end: shift.end,
+          note: null,
+        },
+        null,
+      )
+
+    it('creates the shifts of a series in one transaction', async () => {
+      const { shifts } = await makeSeries()
+
+      expect(shifts.map((shift) => shift.start)).toEqual([
+        at('04:00'),
+        at('08:00'),
+        at('12:00'),
+        at('16:00'),
+      ])
+      expect(shifts[0]).toMatchObject({ title: 'Desk', userId: null })
+    })
+
+    it('creates no series row when a shift fails', async () => {
+      const before = (await repository.findAll()).length
+
+      await expect(
+        repository.createSeries(seriesFields, [
+          { start: at('04:00'), end: at('08:00') },
+          // an invalid date makes the insert fail after the series row went in
+          { start: new Date(NaN), end: at('08:00') },
+        ]),
+      ).rejects.toThrow()
+
+      expect((await repository.findAll()).length).toBe(before)
+    })
+
+    it('deletes the shifts that have not started', async () => {
+      const { seriesId, shifts } = await makeSeries()
+
+      const result = await repository.removeSeries(seriesId, NOW, false)
+
+      expect(result).toEqual({
+        status: 'deleted',
+        kept: 3,
+        removed: [{ title: 'Desk', start: at('16:00'), userId: null }],
+      })
+      expect(await repository.findById(shifts[3].id)).toBeNull()
+    })
+
+    it('keeps a started shift and clears its series', async () => {
+      const { seriesId, shifts } = await makeSeries()
+
+      await repository.removeSeries(seriesId, NOW, false)
+
+      expect(await repository.findById(shifts[2].id)).toMatchObject({
+        seriesId: null,
+      })
+      expect(await repository.findBySeries(seriesId)).toHaveLength(0)
+    })
+
+    it('answers an unknown series', async () => {
+      expect(await repository.removeSeries(0, NOW, false)).toEqual({
+        status: 'notFound',
+      })
+    })
+
+    it('asks before deleting held shifts', async () => {
+      const { seriesId, shifts } = await makeSeries()
+      await assign(shifts[3])
+
+      const result = await repository.removeSeries(seriesId, NOW, false)
+
+      expect(result).toEqual({
+        status: 'confirmNeeded',
+        held: [
+          {
+            id: shifts[3].id,
+            title: 'Desk',
+            start: at('16:00'),
+            holderName: 'Nick',
+          },
+        ],
+      })
+      expect(await repository.findBySeries(seriesId)).toHaveLength(4)
+    })
+
+    it('does not ask about a held shift that has started', async () => {
+      const { seriesId, shifts } = await makeSeries()
+      await assign(shifts[2])
+
+      const result = await repository.removeSeries(seriesId, NOW, false)
+
+      expect(result).toMatchObject({ status: 'deleted', kept: 3 })
+    })
+
+    it('deletes held shifts with confirmHeld and returns them to notify', async () => {
+      const { seriesId, shifts } = await makeSeries()
+      await assign(shifts[3])
+
+      const result = await repository.removeSeries(seriesId, NOW, true)
+
+      expect(result).toEqual({
+        status: 'deleted',
+        kept: 3,
+        removed: [{ title: 'Desk', start: at('16:00'), userId }],
+      })
+      expect(await repository.findById(shifts[3].id)).toBeNull()
     })
   })
 })

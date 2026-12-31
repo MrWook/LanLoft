@@ -24,6 +24,7 @@ const shift: DutyShiftEntry = {
   end: '2019-11-22T12:00:00.000Z',
   note: null,
   offered: false,
+  seriesId: null,
 }
 
 const setDate = async (label: string, value: string) => {

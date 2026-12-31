@@ -16,6 +16,8 @@ export const STAFF_GROUP_PERMISSIONS: Record<
     'timetableDelete',
     'dutyCreate',
     'dutyEdit',
+    'dutySeriesCreate',
+    'dutySeriesRemove',
     'dutyDelete',
     'announcementsAdminList',
     'announcementsCreate',

@@ -17,6 +17,8 @@ const dutyShiftEntry = Type.Object({
   note: Type.Union([Type.String(), Type.Null()]),
   // whether the holder put the shift up for another to take
   offered: Type.Boolean(),
+  // the series the shift was made with, null for a single shift
+  seriesId: Type.Union([Type.Number(), Type.Null()]),
 })
 export type DutyShiftEntry = Static<typeof dutyShiftEntry>
 

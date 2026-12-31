@@ -31,6 +31,7 @@ import timetableRemindersTable from '../../db/schema/timetableReminders'
 import feedbackTable from '../../db/schema/independent/feedback'
 import boardPostsTable from '../../db/schema/boardPosts'
 import dutyShiftsTable from '../../db/schema/dutyShifts'
+import dutyShiftSeriesTable from '../../db/schema/dutyShiftSeries'
 import dutyAvailabilitiesTable from '../../db/schema/dutyAvailabilities'
 import dutyPreferencesTable from '../../db/schema/dutyPreferences'
 import helpDeskTicketsTable from '../../db/schema/helpDeskTickets'
@@ -82,6 +83,7 @@ const WIPED_TABLES = [
   feedbackTable,
   boardPostsTable,
   dutyShiftsTable,
+  dutyShiftSeriesTable,
   dutyAvailabilitiesTable,
   dutyPreferencesTable,
   helpDeskTicketsTable,

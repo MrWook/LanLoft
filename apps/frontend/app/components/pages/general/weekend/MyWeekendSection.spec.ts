@@ -94,6 +94,7 @@ const shift: DutyShiftEntry = {
   end: '2026-06-05T22:00:00.000Z',
   note: null,
   offered: false,
+  seriesId: null,
 }
 
 const post: BoardPostEntry = {

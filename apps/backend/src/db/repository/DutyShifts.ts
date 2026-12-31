@@ -4,6 +4,7 @@ import {
   asc,
   eq,
   gt,
+  inArray,
   isNotNull,
   isNull,
   lte,
@@ -12,6 +13,7 @@ import {
   sql,
 } from 'drizzle-orm'
 import dutyShiftsTable, { type DutyShiftsTable } from '../schema/dutyShifts'
+import dutyShiftSeriesTable from '../schema/dutyShiftSeries'
 import usersTable from '../schema/users'
 import isMissingReference from '../isMissingReference'
 
@@ -33,6 +35,7 @@ export interface DutyShiftRow extends DutyShiftFields {
   userUsername: string | null
   userNickname: string | null
   offeredAt: Date | null
+  seriesId: number | null
 }
 
 const rowColumns = {
@@ -45,6 +48,7 @@ const rowColumns = {
   end: dutyShiftsTable.end,
   note: dutyShiftsTable.note,
   offeredAt: dutyShiftsTable.offeredAt,
+  seriesId: dutyShiftsTable.seriesId,
 }
 
 // A shift that starts within the lead time and has to be told about, with the holder the last reminder went to
@@ -56,6 +60,35 @@ export interface DueDutyShift {
   note: string | null
   remindedUserId: number | null
 }
+
+// How a series was made and the shifts it makes
+export interface DutySeriesFields {
+  title: string
+  note: string | null
+  firstStart: Date
+  lastStart: Date
+  durationMinutes: number
+  intervalMinutes: number
+}
+
+// A deleted shift with the holder to tell, null for a shift nobody held
+export interface RemovedSeriesShift {
+  title: string
+  start: Date
+  userId: number | null
+}
+
+export type RemoveSeriesResult =
+  | { status: 'notFound' }
+  | {
+      status: 'confirmNeeded'
+      held: { id: number; title: string; start: Date; holderName: string }[]
+    }
+  | {
+      status: 'deleted'
+      kept: number
+      removed: RemovedSeriesShift[]
+    }
 
 export type OfferResult = 'offered' | 'alreadyOffered' | 'notHeld'
 
@@ -115,6 +148,136 @@ class DutyShiftsRepository {
       .values(fields)
       .execute()
     return result[0].insertId
+  }
+
+  // The series row and all its shifts in one transaction, so a series is never half made. Resolves with the series' id.
+  async createSeries(
+    series: DutySeriesFields,
+    shifts: readonly { start: Date; end: Date }[],
+  ): Promise<number> {
+    return await this.db.transaction(async (tx) => {
+      const created = await tx
+        .insert(dutyShiftSeriesTable)
+        .values(series)
+        .execute()
+      const seriesId = created[0].insertId
+      await tx
+        .insert(dutyShiftsTable)
+        .values(
+          shifts.map((shift) => ({
+            title: series.title,
+            userId: null,
+            start: shift.start,
+            end: shift.end,
+            note: series.note,
+            seriesId,
+          })),
+        )
+        .execute()
+      return seriesId
+    })
+  }
+
+  // Deletes the shifts of a series that have not started and keeps the others, which lose their series. The shifts are
+  // locked first, so a take can't change a holder between the check and the delete; a delete confirmed against a list
+  // that changed meanwhile still deletes, as the holders get a notification. Without confirmHeld, held shifts among
+  // the deletable ones stop the delete before anything changed.
+  async removeSeries(
+    seriesId: number,
+    now: Date,
+    confirmHeld: boolean,
+  ): Promise<RemoveSeriesResult> {
+    return await this.db.transaction(async (tx) => {
+      const series = await tx
+        .select({ id: dutyShiftSeriesTable.id })
+        .from(dutyShiftSeriesTable)
+        .where(eq(dutyShiftSeriesTable.id, seriesId))
+        .execute()
+      if (!series[0]) {
+        return { status: 'notFound' }
+      }
+
+      const shifts = await tx
+        .select({
+          id: dutyShiftsTable.id,
+          title: dutyShiftsTable.title,
+          userId: dutyShiftsTable.userId,
+          start: dutyShiftsTable.start,
+        })
+        .from(dutyShiftsTable)
+        .where(eq(dutyShiftsTable.seriesId, seriesId))
+        .orderBy(asc(dutyShiftsTable.start), asc(dutyShiftsTable.id))
+        .for('update')
+        .execute()
+      const deletable = shifts.filter(
+        (shift) => shift.start.getTime() > now.getTime(),
+      )
+      const kept = shifts.filter(
+        (shift) => shift.start.getTime() <= now.getTime(),
+      )
+
+      const heldIds = deletable.flatMap((shift) =>
+        shift.userId === null ? [] : [shift.userId],
+      )
+      if (heldIds.length > 0 && !confirmHeld) {
+        const users = await tx
+          .select({
+            id: usersTable.id,
+            username: usersTable.username,
+            nickname: usersTable.nickname,
+          })
+          .from(usersTable)
+          .where(inArray(usersTable.id, heldIds))
+          .execute()
+        const held = deletable.flatMap((shift) => {
+          const user = users.find((entry) => entry.id === shift.userId)
+          return user
+            ? [
+                {
+                  id: shift.id,
+                  title: shift.title,
+                  start: shift.start,
+                  holderName: user.nickname ?? user.username,
+                },
+              ]
+            : []
+        })
+        return { status: 'confirmNeeded', held }
+      }
+
+      if (deletable.length > 0) {
+        await tx
+          .delete(dutyShiftsTable)
+          .where(
+            inArray(
+              dutyShiftsTable.id,
+              deletable.map((shift) => shift.id),
+            ),
+          )
+          .execute()
+      }
+      if (kept.length > 0) {
+        await tx
+          .update(dutyShiftsTable)
+          .set({ seriesId: null })
+          .where(
+            inArray(
+              dutyShiftsTable.id,
+              kept.map((shift) => shift.id),
+            ),
+          )
+          .execute()
+      }
+      return {
+        status: 'deleted',
+        kept: kept.length,
+        removed: deletable.map((shift) => ({
+          title: shift.title,
+          start: shift.start,
+          userId: shift.userId,
+        })),
+      }
+    })
   }
 
   // Not found when the shift is gone, e.g. removed after the route read it. The holder changed when it is no longer

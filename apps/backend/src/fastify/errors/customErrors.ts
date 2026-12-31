@@ -124,6 +124,7 @@ export enum ErrorCodes {
   dutyShiftTaken = 'dutyShiftTaken',
   dutyShiftHolderChanged = 'dutyShiftHolderChanged',
   dutyAvailabilityInvalid = 'dutyAvailabilityInvalid',
+  dutySeriesInvalid = 'dutySeriesInvalid',
   timetableEntryInvalid = 'timetableEntryInvalid',
   timetableEntryChanged = 'timetableEntryChanged',
   helpDeskTooManyOpen = 'helpDeskTooManyOpen',
@@ -580,6 +581,10 @@ export const errors: Record<ErrorCodes, ErrorDefinition> = {
   [ErrorCodes.dutyAvailabilityInvalid]: {
     message:
       'The availability ranges must be sorted, not overlap, start and end on the half hour with the end after the start, and lie inside the party',
+  },
+  [ErrorCodes.dutySeriesInvalid]: {
+    message:
+      'A series needs at least one and at most 100 shifts, the last start not before the first, and the last shift must end inside the party',
   },
   [ErrorCodes.timetableEntryInvalid]: {
     message: 'A timetable entry must end after it starts',

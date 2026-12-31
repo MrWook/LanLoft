@@ -68,6 +68,8 @@ const texts: Record<Language, Record<NotificationKey, string>> = {
       'Deine Schicht "{title}" beginnt um {time} Uhr. {note}',
     [NotificationKey.DUTY_SHIFT_UNHELD]:
       'Die Schicht "{title}" um {time} Uhr hat noch niemanden.',
+    [NotificationKey.DUTY_SHIFT_REMOVED]:
+      'Deine Schicht "{title}" um {time} Uhr wurde gestrichen.',
     [NotificationKey.STOCK_LOW]: '{name} geht zur Neige: noch {stock}.',
     [NotificationKey.CHAT_MESSAGE]: '{author} in {conversation}: {text}',
     [NotificationKey.CHAT_MENTION]:
@@ -133,6 +135,8 @@ const texts: Record<Language, Record<NotificationKey, string>> = {
       'Your shift "{title}" starts at {time}. {note}',
     [NotificationKey.DUTY_SHIFT_UNHELD]:
       'The shift "{title}" at {time} has nobody.',
+    [NotificationKey.DUTY_SHIFT_REMOVED]:
+      'Your shift "{title}" at {time} was removed.',
     [NotificationKey.STOCK_LOW]: '{name} is running low: {stock} left.',
     [NotificationKey.CHAT_MESSAGE]: '{author} in {conversation}: {text}',
     [NotificationKey.CHAT_MENTION]:

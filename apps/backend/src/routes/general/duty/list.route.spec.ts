@@ -26,6 +26,7 @@ describe('GET /general/duty', () => {
         userNickname: 'Nick',
         note: null,
         offeredAt: new Date('2026-11-20T10:00:00.000Z'),
+        seriesId: 7,
       }),
     ])
 
@@ -45,6 +46,7 @@ describe('GET /general/duty', () => {
           end: '2026-11-21T12:00:00.000Z',
           note: 'Bring the cash box',
           offered: false,
+          seriesId: null,
         },
         {
           id: 4,
@@ -54,6 +56,7 @@ describe('GET /general/duty', () => {
           end: '2026-11-21T12:00:00.000Z',
           note: null,
           offered: true,
+          seriesId: 7,
         },
       ],
     })

@@ -43,6 +43,7 @@ const shift = (
   end: at(end),
   note: null,
   offered: false,
+  seriesId: null,
 })
 
 const post = (
