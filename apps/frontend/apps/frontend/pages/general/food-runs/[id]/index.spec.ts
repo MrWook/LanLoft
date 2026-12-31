@@ -34,6 +34,7 @@ const {
   canJoin,
   apiBalance,
   canList,
+  canSaveRestaurant,
 } = vi.hoisted(() => ({
   get: vi.fn(),
   setStatus: vi.fn(),
@@ -45,6 +46,7 @@ const {
   canJoin: { value: true },
   apiBalance: vi.fn(),
   canList: { value: true },
+  canSaveRestaurant: { value: true },
 }))
 vi.mock('~/composables/pages/general/useFoodRuns', () => ({
   default: () => ({
@@ -59,6 +61,14 @@ vi.mock('~/composables/pages/general/useFoodRuns', () => ({
     create: vi.fn(),
     canJoin,
     canHost: { value: true },
+  }),
+}))
+vi.mock('~/composables/pages/general/useRestaurants', () => ({
+  default: () => ({
+    isAllowedToSave: canSaveRestaurant,
+    list: vi.fn().mockResolvedValue([]),
+    saveFromRun: vi.fn(),
+    saveBack: vi.fn(),
   }),
 }))
 vi.mock('~/composables/pages/general/useOrders', () => ({
@@ -127,6 +137,7 @@ const createRun = (
     { menuItemId: 12, name: 'Salami', quantity: 1, notes: [] },
   ],
   total: 2050,
+  restaurant: null,
   ...overrides,
 })
 
@@ -156,6 +167,7 @@ describe('food run page', () => {
       .mockResolvedValue({ balance: 500, hasCard: false, transactions: [] })
     canJoin.value = true
     canList.value = true
+    canSaveRestaurant.value = true
   })
 
   afterEach(() => {
@@ -364,6 +376,74 @@ describe('food run page', () => {
     expect(screen.queryByTestId('food-run-send')).toBeNull()
     await userEvent.click(screen.getByTestId('food-run-deliver'))
     expect(setStatus).toHaveBeenCalledWith(5, FoodRunStatus.DELIVERED)
+  })
+
+  describe('restaurant', () => {
+    const luigi = { id: 2, name: 'Luigi', phone: '0123 45' }
+
+    it('shows the restaurant with its phone as a call link and offers to save back', async () => {
+      get.mockResolvedValue(createRun({ canManage: true, restaurant: luigi }))
+      await renderPage()
+
+      expect(screen.getByTestId('food-run-restaurant')).toHaveTextContent(
+        'Luigi',
+      )
+      expect(screen.getByTestId('food-run-restaurant-phone')).toHaveAttribute(
+        'href',
+        'tel:0123 45',
+      )
+      expect(screen.getByTestId('food-run-restaurant-save-back')).toBeEnabled()
+      expect(screen.queryByTestId('food-run-restaurant-save')).toBeNull()
+    })
+
+    it('shows no phone link for a restaurant without a phone', async () => {
+      get.mockResolvedValue(
+        createRun({
+          canManage: true,
+          restaurant: { ...luigi, phone: null },
+        }),
+      )
+      await renderPage()
+
+      expect(screen.getByTestId('food-run-restaurant')).toBeInTheDocument()
+      expect(screen.queryByTestId('food-run-restaurant-phone')).toBeNull()
+    })
+
+    it('offers to save a run without a restaurant as one', async () => {
+      get.mockResolvedValue(createRun({ canManage: true }))
+      await renderPage()
+
+      expect(screen.getByTestId('food-run-restaurant-save')).toBeEnabled()
+      expect(screen.queryByTestId('food-run-restaurant')).toBeNull()
+      expect(screen.queryByTestId('food-run-restaurant-save-back')).toBeNull()
+    })
+
+    it('disables both saves for an empty menu', async () => {
+      get.mockResolvedValue(createRun({ canManage: true, menu: [] }))
+      const view = await renderPage()
+      expect(screen.getByTestId('food-run-restaurant-save')).toBeDisabled()
+      view.unmount()
+
+      get.mockResolvedValue(
+        createRun({ canManage: true, menu: [], restaurant: luigi }),
+      )
+      await renderPage()
+      expect(screen.getByTestId('food-run-restaurant-save-back')).toBeDisabled()
+    })
+
+    it('offers no save without foodRunsRestaurantSave or canManage', async () => {
+      canSaveRestaurant.value = false
+      get.mockResolvedValue(createRun({ canManage: true }))
+      const view = await renderPage()
+      expect(screen.queryByTestId('food-run-restaurant-save')).toBeNull()
+      expect(screen.queryByTestId('food-run-restaurant-save-back')).toBeNull()
+      view.unmount()
+
+      canSaveRestaurant.value = true
+      get.mockResolvedValue(createRun({ canManage: false }))
+      await renderPage()
+      expect(screen.queryByTestId('food-run-restaurant-save')).toBeNull()
+    })
   })
 
   it('offers cancel with a refund warning while open or ordered, never once delivered', async () => {

@@ -23,6 +23,26 @@
             >
               {{ $t('pages.foodRuns.detail.edit') }}
             </VBtn>
+            <template v-if="$restaurants.isAllowedToSave.value">
+              <VBtn
+                v-if="run.restaurant"
+                :prepend-icon="mdiContentSave"
+                :disabled="run.menu.length === 0"
+                data-testid="food-run-restaurant-save-back"
+                @click="isSaveBackOpen = true"
+              >
+                {{ $t('pages.restaurants.saveBack') }}
+              </VBtn>
+              <VBtn
+                v-else
+                :prepend-icon="mdiContentSave"
+                :disabled="run.menu.length === 0"
+                data-testid="food-run-restaurant-save"
+                @click="isSaveOpen = true"
+              >
+                {{ $t('pages.restaurants.save') }}
+              </VBtn>
+            </template>
             <VBtn
               v-if="canChangeTo(FoodRunStatus.ORDERED)"
               :prepend-icon="mdiSend"
@@ -92,6 +112,20 @@
               <dd data-testid="food-run-host">
                 {{ run.host?.displayName ?? $t('pages.foodRuns.deletedHost') }}
               </dd>
+              <template v-if="run.restaurant">
+                <dt>{{ $t('pages.restaurants.restaurant') }}</dt>
+                <dd data-testid="food-run-restaurant">
+                  {{ run.restaurant.name }}
+                  <a
+                    v-if="run.restaurant.phone"
+                    :href="`tel:${run.restaurant.phone}`"
+                    class="ml-2"
+                    data-testid="food-run-restaurant-phone"
+                  >
+                    {{ run.restaurant.phone }}
+                  </a>
+                </dd>
+              </template>
               <template v-if="run.description">
                 <dt>{{ $t('pages.foodRuns.detail.description') }}</dt>
                 <dd
@@ -300,6 +334,21 @@
         :data="run"
         @edit="refresh"
       />
+      <template v-if="run.canManage && $restaurants.isAllowedToSave.value">
+        <DialogRestaurantSave
+          v-model="isSaveOpen"
+          :run-id="run.id"
+          @save="refresh"
+        />
+        <DialogRestaurantSaveBack
+          v-if="run.restaurant"
+          v-model="isSaveBackOpen"
+          :run-id="run.id"
+          :restaurant-id="run.restaurant.id"
+          :run-menu="run.menu"
+          @save="refresh"
+        />
+      </template>
       <DialogConfirm
         v-if="run.canManage"
         v-model="isCancelOpen"
@@ -324,6 +373,7 @@ import {
   mdiArrowLeft,
   mdiCheck,
   mdiClose,
+  mdiContentSave,
   mdiDelete,
   mdiMinus,
   mdiPencil,
@@ -334,11 +384,14 @@ import {
 import DialogConfirm from '~/components/dialogs/DialogConfirm.vue'
 import DialogFoodRunMenuItem from '~/components/dialogs/pages/DialogFoodRunMenuItem.vue'
 import DialogFoodRun from '~/components/dialogs/pages/DialogFoodRun.vue'
+import DialogRestaurantSave from '~/components/dialogs/pages/DialogRestaurantSave.vue'
+import DialogRestaurantSaveBack from '~/components/dialogs/pages/DialogRestaurantSaveBack.vue'
 import LayoutWidgetPageHeader from '~/components/layout/Widget/LayoutWidgetPageHeader.vue'
 import FoodRunSummary from '~/components/pages/general/FoodRunSummary.vue'
 import useUser from '~/composables/useUser'
 import useFoodRuns from '~/composables/pages/general/useFoodRuns'
 import useOrders from '~/composables/pages/general/useOrders'
+import useRestaurants from '~/composables/pages/general/useRestaurants'
 import useLiveUpdates from '~/composables/utils/useLiveUpdates'
 import useNewestRequest from '~/composables/utils/useNewestRequest'
 import foodRunStatusColors from '~/utils/foodRunStatusColors'
@@ -370,6 +423,7 @@ interface JoinForm {
 const $i18n = useI18n()
 const $foodRuns = useFoodRuns()
 const $orders = useOrders()
+const $restaurants = useRestaurants()
 const { user } = useUser()
 
 const run = ref<GetFoodRunResponse | null>(null)
@@ -638,6 +692,8 @@ const removeMenuItem = async (itemId: number) => {
 
 const isEditOpen = ref(false)
 const isCancelOpen = ref(false)
+const isSaveOpen = ref(false)
+const isSaveBackOpen = ref(false)
 </script>
 
 <style lang="scss" scoped>

@@ -1635,7 +1635,9 @@
         "addItem": "Gericht hinzufügen",
         "removeItem": "Gericht entfernen",
         "priceInvalid": "Ein Preis von 0 bis 1000 € mit höchstens zwei Nachkommastellen, z. B. 9,50.",
-        "deadlineFuture": "Der Bestellschluss muss in der Zukunft liegen."
+        "deadlineFuture": "Der Bestellschluss muss in der Zukunft liegen.",
+        "restaurant": "Mit gespeichertem Restaurant starten",
+        "restaurantHint": "Füllt die Karte mit seinen Gerichten. Du kannst sie weiter ändern."
       },
       "menuItemDialog": {
         "header": "Gericht hinzufügen",
@@ -1745,6 +1747,42 @@
       "attendeeChip": "Teilnehmer",
       "reload": "Neu laden",
       "loadMore": "Mehr laden"
+    },
+    "restaurants": {
+      "restaurant": "Restaurant",
+      "name": "Name",
+      "phone": "Telefon",
+      "save": "Als Restaurant speichern",
+      "saveBack": "Zurückspeichern",
+      "saveDialog": {
+        "header": "Als Restaurant speichern",
+        "hint": "Die Gerichte dieser Essensrunde, auch die der Teilnehmer, werden zur Karte des Restaurants."
+      },
+      "saveBackDialog": {
+        "header": "Im Restaurant speichern",
+        "confirm": "Zurückspeichern",
+        "loading": "Restaurant wird geladen...",
+        "unavailable": "Das Restaurant konnte nicht geladen werden, die Karte lässt sich daher nicht vergleichen.",
+        "upToDate": "{name} ist aktuell, die Karte entspricht dieser Essensrunde.",
+        "text": "Die Karte von {name} wird durch die Gerichte dieser Essensrunde ersetzt. Das ändert sich:",
+        "added": "Hinzugefügt",
+        "changed": "Preis geändert",
+        "removed": "Entfernt"
+      },
+      "messages": {
+        "save": {
+          "success": "Das Restaurant ist gespeichert."
+        },
+        "saveBack": {
+          "success": "Das Restaurant ist aktualisiert."
+        },
+        "edit": {
+          "success": "Das Restaurant ist gespeichert."
+        },
+        "remove": {
+          "success": "Das Restaurant ist entfernt."
+        }
+      }
     }
   },
   "feedback": {
