@@ -17,6 +17,9 @@ import announcementUsersTable from '../schema/announcementUsers'
 import scheduledAnnouncementsTable from '../schema/scheduledAnnouncements'
 import usersTable from '../schema/users'
 import isMissingReference from '../isMissingReference'
+import lockUnchangedScheduledAnnouncement, {
+  type ScheduledAnnouncementClaim,
+} from './lockScheduledAnnouncement'
 
 export interface AnnouncementRow {
   id: number
@@ -154,17 +157,24 @@ class AnnouncementsRepository {
     entry: { message: string; createdAt: Date },
     userIds: number[] = [],
     silentUserIds: number[] = [],
-    scheduledId?: number,
+    scheduled?: ScheduledAnnouncementClaim,
   ): Promise<{ id: number } | null> {
     const recipientIds = [...new Set(userIds)]
     const silentIds = new Set(silentUserIds)
 
     try {
       return await this.db.transaction(async (transaction) => {
-        if (scheduledId !== undefined) {
+        if (scheduled !== undefined) {
+          const isUnchanged = await lockUnchangedScheduledAnnouncement(
+            transaction,
+            scheduled,
+          )
+          if (!isUnchanged) {
+            return null
+          }
           const deleted = await transaction
             .delete(scheduledAnnouncementsTable)
-            .where(eq(scheduledAnnouncementsTable.id, scheduledId))
+            .where(eq(scheduledAnnouncementsTable.id, scheduled.id))
             .execute()
           if (deleted[0].affectedRows === 0) {
             return null

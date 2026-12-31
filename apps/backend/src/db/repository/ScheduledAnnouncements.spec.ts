@@ -285,6 +285,63 @@ describe('ScheduledAnnouncementsRepository', () => {
     })
   })
 
+  describe('removeUnchanged', () => {
+    it('should remove an entry that is as it was read', async () => {
+      const { id } = await repository.seedEntry({ message: 'Doors' })
+
+      await expect(
+        repository.removeUnchanged({ id, message: 'Doors', targets: [] }),
+      ).resolves.toBe(true)
+
+      expect(await repository.findById(id)).toBeNull()
+    })
+
+    it('should keep an entry whose message was edited since', async () => {
+      const { id } = await repository.seedEntry({ message: 'Edited' })
+
+      await expect(
+        repository.removeUnchanged({ id, message: 'Doors', targets: [] }),
+      ).resolves.toBe(false)
+
+      expect(await repository.findById(id)).not.toBeNull()
+    })
+
+    it('should keep an entry whose targets were edited since', async () => {
+      const { id } = await repository.seedEntry()
+      await repository.update(
+        id,
+        { message: 'someScheduledAnnouncement', sendAt: new Date() },
+        [{ kind: PERMISSION_GROUP, id: groupId }],
+      )
+
+      await expect(
+        repository.removeUnchanged({
+          id,
+          message: 'someScheduledAnnouncement',
+          targets: [],
+        }),
+      ).resolves.toBe(false)
+
+      expect(await repository.findById(id)).not.toBeNull()
+    })
+
+    it('should keep an entry that is not due by the given time', async () => {
+      const { id } = await repository.seedEntry({
+        message: 'Doors',
+        sendAt: new Date('2099-01-01T00:00:00.000Z'),
+      })
+
+      await expect(
+        repository.removeUnchanged({
+          id,
+          message: 'Doors',
+          targets: [],
+          dueBy: new Date('2026-01-01T00:00:00.000Z'),
+        }),
+      ).resolves.toBe(false)
+    })
+  })
+
   describe('resolveRecipients', () => {
     it('should resolve the union of every kind, each user once', async () => {
       const member = await seedUser()

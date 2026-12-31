@@ -9,7 +9,7 @@ interface SendAnnouncementDependencies {
   notifier: Pick<Notifier, 'announceWithId'>
   scheduled: Pick<
     ScheduledAnnouncementsRepository,
-    'resolveRecipients' | 'remove'
+    'resolveRecipients' | 'removeUnchanged'
   >
   publish: (topics: LiveUpdateTopic[]) => void
   log: Pick<FastifyBaseLogger, 'warn'>
@@ -18,18 +18,25 @@ interface SendAnnouncementDependencies {
 // The one path of an announcement to its recipients, for the route of an immediate one and for the scheduler. The
 // recipients are resolved now, so a seat that changed since the entry was written counts. The outcome is `failed`
 // when the announcement could not be stored and `recipientGone` when a recipient was deleted meanwhile, both for a
-// caller that tries again later. It is `nobody` when the targets have no recipients, which is not an error.
+// caller that tries again later. An entry that was edited or moved into the future since the caller read it is not
+// sent: `create` locks it and compares, and what is stored goes out at the next run (outcome `sent`, no id). It is `nobody` when the targets have no recipients, which is not an error.
 export default async function sendAnnouncement(
   { notifier, scheduled, publish, log }: SendAnnouncementDependencies,
   entry: {
     message: string
     targets: AnnouncementTarget[]
     scheduledId?: number
+    // the time the scheduler ran at: an entry that is no longer due by then is left alone
+    dueBy?: Date
   },
 ): Promise<AnnouncementResult> {
-  const { message, targets, scheduledId } = entry
+  const { message, targets, scheduledId, dueBy } = entry
+  const scheduledEntry =
+    scheduledId === undefined
+      ? undefined
+      : { id: scheduledId, message, targets, dueBy }
   if (targets.length === 0) {
-    return await notifier.announceWithId(message, null, scheduledId)
+    return await notifier.announceWithId(message, null, scheduledEntry)
   }
 
   const recipients = await scheduled.resolveRecipients(targets)
@@ -39,13 +46,17 @@ export default async function sendAnnouncement(
       { targets, scheduledId },
       'The targets of the announcement have no recipients, it is sent to nobody',
     )
-    if (scheduledId !== undefined) {
-      await scheduled.remove(scheduledId)
+    if (scheduledEntry !== undefined) {
+      // Not removed when it was edited meanwhile: the edit may have given it recipients, and the next run sends it.
+      const isRemoved = await scheduled.removeUnchanged(scheduledEntry)
+      if (!isRemoved) {
+        return { outcome: 'sent', id: null }
+      }
       // The route of an immediate announcement publishes by itself, but nobody tells the admin page that the pending
       // entry is gone when the scheduler drops it.
       publish([LiveUpdateTopic.ANNOUNCEMENTS])
     }
     return { outcome: 'nobody', id: null }
   }
-  return await notifier.announceWithId(message, recipients, scheduledId)
+  return await notifier.announceWithId(message, recipients, scheduledEntry)
 }

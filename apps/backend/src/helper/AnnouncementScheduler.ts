@@ -11,6 +11,7 @@ interface AnnouncementSchedulerOptions {
     message: string
     targets: DueScheduledAnnouncement['targets']
     scheduledId: number
+    dueBy: Date
   }) => Promise<unknown>
   now?: () => Date
   intervalMs?: number
@@ -33,11 +34,13 @@ export default class AnnouncementScheduler {
       for (const entry of dueEntries) {
         try {
           // The entry is deleted with the announcement it becomes, so one that is not stored is simply due again at
-          // the next run; the notifier has logged why.
+          // the next run; the notifier has logged why. `dueBy` makes the send skip an entry that an edit moved into the
+          // future since the read above, and one whose message or targets changed goes out at the next run.
           await send({
             message: entry.message,
             targets: entry.targets,
             scheduledId: entry.id,
+            dueBy: now,
           })
         } catch (error) {
           // A failure of one entry must not keep the others from going out.

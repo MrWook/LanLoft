@@ -7,12 +7,15 @@ import {
   it,
   vi,
 } from 'vitest'
+import type { SelectedFields } from 'drizzle-orm/mysql-core'
 import { randomUUID } from 'node:crypto'
 import AnnouncementsTestRepository from '~/tests/db/repositories/AnnouncementsTest'
 import ScheduledAnnouncementsTestRepository from '~/tests/db/repositories/ScheduledAnnouncementsTest'
 import UsersTestRepository from '~/tests/db/repositories/UsersTest'
 import PermissionGroupsTestRepository from '~/tests/db/repositories/PermissionGroupsTest'
 import getDrizzleClient, { DrizzleSetup } from '~/tests/setup/getDrizzleClient'
+import type { ScheduledAnnouncementClaim } from './lockScheduledAnnouncement'
+import { AnnouncementTargetKind } from '@repo/shared/src/api/general/announcements/announcementTargets.schema'
 
 describe('AnnouncementsRepository', () => {
   let drizzleSetup: DrizzleSetup
@@ -238,16 +241,20 @@ describe('AnnouncementsRepository', () => {
             (tx) =>
               run(
                 Object.assign(Object.create(tx) as typeof tx, {
-                  select: () => ({
-                    from: () => ({
-                      where: () => ({
-                        execute: async () => [
-                          { id: recipient.id },
-                          { id: deleted.id },
-                        ],
-                      }),
-                    }),
-                  }),
+                  // only the read of the recipients lies, not the lock of the scheduled entry
+                  select: (fields: SelectedFields) =>
+                    'message' in fields
+                      ? tx.select(fields)
+                      : {
+                          from: () => ({
+                            where: () => ({
+                              execute: async () => [
+                                { id: recipient.id },
+                                { id: deleted.id },
+                              ],
+                            }),
+                          }),
+                        },
                 }),
               ),
             config,
@@ -269,6 +276,17 @@ describe('AnnouncementsRepository', () => {
     const pendingIds = async () =>
       (await scheduledRepository.findPending()).map(({ id }) => id)
 
+    // what the seeded entry stores, as a caller read it
+    const claimOf = (
+      id: number,
+      overwrite: Partial<ScheduledAnnouncementClaim> = {},
+    ): ScheduledAnnouncementClaim => ({
+      id,
+      message: 'someScheduledAnnouncement',
+      targets: [],
+      ...overwrite,
+    })
+
     it('should create one announcement however often it is sent', async () => {
       const recipient = await seedUser()
       const { id: scheduledId } = await scheduledRepository.seedEntry()
@@ -277,13 +295,13 @@ describe('AnnouncementsRepository', () => {
         { message: 'later', createdAt: new Date() },
         [recipient.id],
         [],
-        scheduledId,
+        claimOf(scheduledId),
       )
       const second = await repository.create(
         { message: 'later', createdAt: new Date() },
         [recipient.id],
         [],
-        scheduledId,
+        claimOf(scheduledId),
       )
 
       expect(first).not.toBeNull()
@@ -299,7 +317,7 @@ describe('AnnouncementsRepository', () => {
         { message: 'all', createdAt: new Date() },
         [],
         [],
-        scheduledId,
+        claimOf(scheduledId),
       )
 
       expect(created).not.toBeNull()
@@ -316,7 +334,7 @@ describe('AnnouncementsRepository', () => {
         { message: 'later', createdAt: new Date() },
         [recipient.id, deleted.id],
         [],
-        scheduledId,
+        claimOf(scheduledId),
       )
 
       expect(created).toBeNull()
@@ -337,16 +355,20 @@ describe('AnnouncementsRepository', () => {
             (tx) =>
               run(
                 Object.assign(Object.create(tx) as typeof tx, {
-                  select: () => ({
-                    from: () => ({
-                      where: () => ({
-                        execute: async () => [
-                          { id: recipient.id },
-                          { id: deleted.id },
-                        ],
-                      }),
-                    }),
-                  }),
+                  // only the read of the recipients lies, not the lock of the scheduled entry
+                  select: (fields: SelectedFields) =>
+                    'message' in fields
+                      ? tx.select(fields)
+                      : {
+                          from: () => ({
+                            where: () => ({
+                              execute: async () => [
+                                { id: recipient.id },
+                                { id: deleted.id },
+                              ],
+                            }),
+                          }),
+                        },
                 }),
               ),
             config,
@@ -357,12 +379,89 @@ describe('AnnouncementsRepository', () => {
         { message: 'later', createdAt: new Date() },
         [recipient.id, deleted.id],
         [],
-        scheduledId,
+        claimOf(scheduledId),
       )
 
       expect(created).toBeNull()
       expect(await repository.findNewestWithRecipients(10)).toEqual([])
       expect(await pendingIds()).toContain(scheduledId)
+    })
+
+    it('should send nothing and keep the entry when its message was edited after the read', async () => {
+      const { id: scheduledId } = await scheduledRepository.seedEntry()
+      await scheduledRepository.update(
+        scheduledId,
+        { message: 'edited', sendAt: new Date('2025-10-10T12:00:00.000Z') },
+        [],
+      )
+
+      const created = await repository.create(
+        { message: 'someScheduledAnnouncement', createdAt: new Date() },
+        [],
+        [],
+        claimOf(scheduledId),
+      )
+
+      expect(created).toBeNull()
+      expect(await repository.findNewestWithRecipients(10)).toEqual([])
+      expect(await pendingIds()).toContain(scheduledId)
+    })
+
+    it('should send nothing and keep the entry when its targets changed after the read', async () => {
+      const { id: scheduledId } = await scheduledRepository.seedEntry()
+      await scheduledRepository.update(
+        scheduledId,
+        {
+          message: 'someScheduledAnnouncement',
+          sendAt: new Date('2025-10-10T12:00:00.000Z'),
+        },
+        [
+          {
+            kind: AnnouncementTargetKind.PERMISSION_GROUP,
+            id: permissionGroupId,
+          },
+        ],
+      )
+
+      const created = await repository.create(
+        { message: 'someScheduledAnnouncement', createdAt: new Date() },
+        [],
+        [],
+        claimOf(scheduledId),
+      )
+
+      expect(created).toBeNull()
+      expect(await pendingIds()).toContain(scheduledId)
+    })
+
+    it('should send nothing and keep the entry when its time moved into the future after the read', async () => {
+      const { id: scheduledId } = await scheduledRepository.seedEntry({
+        sendAt: new Date('2099-01-01T12:00:00.000Z'),
+      })
+
+      const created = await repository.create(
+        { message: 'someScheduledAnnouncement', createdAt: new Date() },
+        [],
+        [],
+        claimOf(scheduledId, { dueBy: new Date('2025-10-10T12:00:00.000Z') }),
+      )
+
+      expect(created).toBeNull()
+      expect(await pendingIds()).toContain(scheduledId)
+    })
+
+    it('should send an entry that is due by the time given', async () => {
+      const { id: scheduledId } = await scheduledRepository.seedEntry()
+
+      const created = await repository.create(
+        { message: 'someScheduledAnnouncement', createdAt: new Date() },
+        [],
+        [],
+        claimOf(scheduledId, { dueBy: new Date('2025-10-10T12:00:00.000Z') }),
+      )
+
+      expect(created).not.toBeNull()
+      expect(await pendingIds()).not.toContain(scheduledId)
     })
   })
 

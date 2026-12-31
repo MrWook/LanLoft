@@ -55,7 +55,12 @@ describe('POST /admin/announcements/scheduled/:id/send', () => {
 
     expect(response.statusCode).toBe(200)
     expect(response.json()).toEqual({ id: 7 })
-    expect(announce).toHaveBeenCalledExactlyOnceWith('Doors open', null, 4)
+    expect(announce).toHaveBeenCalledExactlyOnceWith('Doors open', null, {
+      id: 4,
+      message: 'Doors open',
+      targets: [],
+      dueBy: undefined,
+    })
   })
 
   it('should send a targeted one to the recipients its targets have now', async () => {
@@ -70,7 +75,12 @@ describe('POST /admin/announcements/scheduled/:id/send', () => {
     expect(resolve).toHaveBeenCalledExactlyOnceWith([
       { kind: AnnouncementTargetKind.TOURNAMENT, id: 2 },
     ])
-    expect(announce).toHaveBeenCalledExactlyOnceWith('Doors open', [3, 5], 4)
+    expect(announce).toHaveBeenCalledExactlyOnceWith('Doors open', [3, 5], {
+      id: 4,
+      message: 'Doors open',
+      targets: [{ kind: AnnouncementTargetKind.TOURNAMENT, id: 2 }],
+      dueBy: undefined,
+    })
   })
 
   it('should answer without an id when the targets reach nobody', async () => {
@@ -80,7 +90,7 @@ describe('POST /admin/announcements/scheduled/:id/send', () => {
       'resolveRecipients',
     ).mockResolvedValue([])
     const remove = vi
-      .spyOn(ScheduledAnnouncementsRepository.prototype, 'remove')
+      .spyOn(ScheduledAnnouncementsRepository.prototype, 'removeUnchanged')
       .mockResolvedValue(true)
     const announce = mockSend()
 
@@ -88,7 +98,12 @@ describe('POST /admin/announcements/scheduled/:id/send', () => {
 
     expect(response.statusCode).toBe(200)
     expect(response.json()).toEqual({ id: null })
-    expect(remove).toHaveBeenCalledExactlyOnceWith(4)
+    expect(remove).toHaveBeenCalledExactlyOnceWith({
+      id: 4,
+      message: 'Doors open',
+      targets: [{ kind: AnnouncementTargetKind.TOURNAMENT, id: 2 }],
+      dueBy: undefined,
+    })
     expect(announce).not.toHaveBeenCalled()
   })
 

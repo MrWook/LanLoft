@@ -5,6 +5,7 @@ import {
   NotificationArea,
 } from '@repo/shared/src/api/notificationAreas'
 import type AnnouncementsRepository from '../../db/repository/Announcements'
+import type { ScheduledAnnouncementClaim } from '../../db/repository/lockScheduledAnnouncement'
 import type NotificationPreferencesRepository from '../../db/repository/NotificationPreferences'
 import type SettingsRepository from '../../db/repository/Settings'
 import { DEFAULT_TIME_ZONE } from '../../db/repository/Settings'
@@ -84,13 +85,13 @@ export default class Notifier {
   // active users. An empty list is nobody and never becomes public. Tells what became of it and the id of the
   // announcement it created, null when it created none: `nobody` when there was nobody to send to, `recipientGone`
   // when a recipient was deleted in the meantime, `failed` when storing went wrong, so the caller tries again later;
-  // never rejects. A `scheduledId` names the pending entry this announcement comes from, which `create` deletes with
-  // it: nothing stored then means another run sent it or a recipient is gone, and the entry that is left tells
-  // which, so that counts as `sent`, as there is nothing left to do.
+  // never rejects. A `scheduled` claim is the pending entry this announcement comes from, as the caller read it, which
+  // `create` deletes with it: nothing stored then means another run sent it, it was edited meanwhile or a recipient is
+  // gone, and the entry that is left is sent at its time, so that counts as `sent`, as there is nothing left to do.
   async announceWithId(
     message: string,
     userIds: number[] | null,
-    scheduledId?: number,
+    scheduled?: ScheduledAnnouncementClaim,
   ): Promise<AnnouncementResult> {
     try {
       const targets = userIds === null ? [] : [...new Set(userIds)]
@@ -106,7 +107,7 @@ export default class Notifier {
         '/',
         pushUserIds,
         targets,
-        scheduledId,
+        scheduled,
       )
     } catch (error) {
       this.dependencies.log.error(
@@ -125,7 +126,7 @@ export default class Notifier {
     path: string,
     audience: number[],
     stored: number[],
-    scheduledId?: number,
+    scheduled?: ScheduledAnnouncementClaim,
   ): Promise<AnnouncementResult> {
     const { announcements, publish, push, log } = this.dependencies
     const silentUserIds = await this.findSilentUserIds(audience, area)
@@ -134,13 +135,13 @@ export default class Notifier {
       stored,
       stored.filter((id) => silentUserIds.includes(id)),
       // no trailing undefined, so a call without a scheduled entry stays what it was
-      ...(scheduledId === undefined ? [] : [scheduledId]),
+      ...(scheduled === undefined ? [] : [scheduled]),
     )
     // The recipients were deleted in the meantime, or another run sent the scheduled one, so there is nothing to
     // show or push.
     if (!created) {
       return {
-        outcome: scheduledId === undefined ? 'recipientGone' : 'sent',
+        outcome: scheduled === undefined ? 'recipientGone' : 'sent',
         id: null,
       }
     }

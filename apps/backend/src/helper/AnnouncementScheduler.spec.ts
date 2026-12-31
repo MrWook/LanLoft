@@ -20,6 +20,7 @@ const send =
       message: string
       targets: DueScheduledAnnouncement['targets']
       scheduledId: number
+      dueBy: Date
     }) => Promise<boolean>
   >()
 const log = { error: vi.fn() }
@@ -65,11 +66,13 @@ describe('AnnouncementScheduler', () => {
       message: 'Doors close',
       targets: [],
       scheduledId: 1,
+      dueBy: now,
     })
     expect(send).toHaveBeenNthCalledWith(2, {
       message: 'Finals',
       targets,
       scheduledId: 2,
+      dueBy: now,
     })
   })
 

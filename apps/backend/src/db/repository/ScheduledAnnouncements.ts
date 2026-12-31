@@ -16,6 +16,9 @@ import seatingPlansTable from '../schema/seating/seatingPlans'
 import seatingElementsTable from '../schema/seating/seatingElements'
 import seatingSeatsTable from '../schema/seating/seatingSeats'
 import seatingOccupantsTable from '../schema/seating/seatingOccupants'
+import lockUnchangedScheduledAnnouncement, {
+  type ScheduledAnnouncementClaim,
+} from './lockScheduledAnnouncement'
 
 export interface DueScheduledAnnouncement {
   id: number
@@ -202,6 +205,25 @@ class ScheduledAnnouncementsRepository {
       .where(eq(scheduledAnnouncementsTable.id, id))
       .execute()
     return result[0].affectedRows > 0
+  }
+
+  // Deletes the entry only when it is still what the caller read (see `lockUnchangedScheduledAnnouncement`), so an edit
+  // saved meanwhile is not deleted with it. False when it was gone, changed or not due.
+  async removeUnchanged(claim: ScheduledAnnouncementClaim): Promise<boolean> {
+    return await this.db.transaction(async (transaction) => {
+      const isUnchanged = await lockUnchangedScheduledAnnouncement(
+        transaction,
+        claim,
+      )
+      if (!isUnchanged) {
+        return false
+      }
+      const result = await transaction
+        .delete(scheduledAnnouncementsTable)
+        .where(eq(scheduledAnnouncementsTable.id, claim.id))
+        .execute()
+      return result[0].affectedRows > 0
+    })
   }
 
   // The active users the targets name now, sorted and without duplicates: the members of the teams of a tournament,

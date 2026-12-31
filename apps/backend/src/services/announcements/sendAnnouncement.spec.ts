@@ -5,13 +5,13 @@ import sendAnnouncement from './sendAnnouncement'
 
 const announceWithId = vi.fn()
 const resolveRecipients = vi.fn()
-const remove = vi.fn()
+const removeUnchanged = vi.fn()
 const publish = vi.fn()
 const log = { warn: vi.fn() }
 
 const deps = () => ({
   notifier: { announceWithId },
-  scheduled: { resolveRecipients, remove },
+  scheduled: { resolveRecipients, removeUnchanged },
   publish,
   log,
 })
@@ -20,7 +20,7 @@ describe('sendAnnouncement', () => {
   beforeEach(() => {
     announceWithId.mockReset().mockResolvedValue({ outcome: 'sent', id: 1 })
     resolveRecipients.mockReset().mockResolvedValue([])
-    remove.mockReset().mockResolvedValue(true)
+    removeUnchanged.mockReset().mockResolvedValue(true)
     publish.mockReset()
     log.warn.mockReset()
   })
@@ -52,8 +52,13 @@ describe('sendAnnouncement', () => {
     ).resolves.toEqual({ outcome: 'failed', id: null })
 
     expect(resolveRecipients).toHaveBeenCalledExactlyOnceWith(targets)
-    expect(announceWithId).toHaveBeenCalledExactlyOnceWith('Finals', [4, 5], 7)
-    expect(remove).not.toHaveBeenCalled()
+    expect(announceWithId).toHaveBeenCalledExactlyOnceWith('Finals', [4, 5], {
+      id: 7,
+      message: 'Finals',
+      targets,
+      dueBy: undefined,
+    })
+    expect(removeUnchanged).not.toHaveBeenCalled()
   })
 
   it('should drop a scheduled entry whose targets resolve to nobody, and log it', async () => {
@@ -65,13 +70,33 @@ describe('sendAnnouncement', () => {
       }),
     ).resolves.toEqual({ outcome: 'nobody', id: null })
 
-    expect(remove).toHaveBeenCalledExactlyOnceWith(7)
+    expect(removeUnchanged).toHaveBeenCalledExactlyOnceWith({
+      id: 7,
+      message: 'Finals',
+      targets: [{ kind: AnnouncementTargetKind.PERMISSION_GROUP, id: 3 }],
+      dueBy: undefined,
+    })
     // the pending list of the admin page lost an entry
     expect(publish).toHaveBeenCalledExactlyOnceWith([
       LiveUpdateTopic.ANNOUNCEMENTS,
     ])
     expect(announceWithId).not.toHaveBeenCalled()
     expect(log.warn).toHaveBeenCalledOnce()
+  })
+
+  it('should keep an entry that was edited meanwhile when its old targets resolve to nobody', async () => {
+    removeUnchanged.mockResolvedValue(false)
+
+    await expect(
+      sendAnnouncement(deps(), {
+        message: 'Finals',
+        targets: [{ kind: AnnouncementTargetKind.PERMISSION_GROUP, id: 3 }],
+        scheduledId: 7,
+      }),
+    ).resolves.toEqual({ outcome: 'sent', id: null })
+
+    expect(publish).not.toHaveBeenCalled()
+    expect(announceWithId).not.toHaveBeenCalled()
   })
 
   it('should log and send nothing when an immediate announcement resolves to nobody', async () => {
@@ -82,7 +107,7 @@ describe('sendAnnouncement', () => {
       }),
     ).resolves.toEqual({ outcome: 'nobody', id: null })
 
-    expect(remove).not.toHaveBeenCalled()
+    expect(removeUnchanged).not.toHaveBeenCalled()
     expect(publish).not.toHaveBeenCalled()
     expect(announceWithId).not.toHaveBeenCalled()
     expect(log.warn).toHaveBeenCalledOnce()

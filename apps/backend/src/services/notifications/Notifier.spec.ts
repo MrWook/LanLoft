@@ -294,12 +294,20 @@ describe('Notifier', () => {
       expect(send).not.toHaveBeenCalled()
     })
 
-    it('passes the scheduled id on to create', async () => {
+    it('passes the scheduled entry on to create', async () => {
       const { notifier, create } = setup()
 
-      await notifier.announceWithId('x', [1], 7)
+      await notifier.announceWithId('x', [1], {
+        id: 7,
+        message: 'x',
+        targets: [],
+      })
 
-      expect(create).toHaveBeenCalledWith(expect.anything(), [1], [], 7)
+      expect(create).toHaveBeenCalledWith(expect.anything(), [1], [], {
+        id: 7,
+        message: 'x',
+        targets: [],
+      })
     })
 
     it('reports sent when a scheduled announcement was sent by another run or its recipients are gone', async () => {
@@ -307,7 +315,9 @@ describe('Notifier', () => {
       const { notifier, create, publish } = setup({ send })
       create.mockResolvedValue(null)
 
-      await expect(notifier.announceWithId('x', [1], 7)).resolves.toEqual({
+      await expect(
+        notifier.announceWithId('x', [1], { id: 7, message: 'x', targets: [] }),
+      ).resolves.toEqual({
         outcome: 'sent',
         id: null,
       })
