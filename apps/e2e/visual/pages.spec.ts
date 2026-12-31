@@ -68,6 +68,24 @@ test.beforeEach(async ({ page }) => {
   await page.clock.setFixedTime(visual.fixedTime)
 })
 
+// The drawer scrolls on its own, so whatever of the sidebar is below the viewport is missing from every screenshot
+test('the whole sidebar fits into the viewport', async ({ page }) => {
+  await page.goto('/')
+  await waitForHydration(page)
+
+  const menu = page
+    .getByTestId('layout-sidebar')
+    .locator('.v-navigation-drawer__content')
+  const { scrollHeight, clientHeight } = await menu.evaluate((element) => ({
+    scrollHeight: element.scrollHeight,
+    clientHeight: element.clientHeight,
+  }))
+  expect(
+    scrollHeight,
+    'the sidebar needs a taller viewport in playwright.visual.config.ts',
+  ).toBeLessThanOrEqual(clientHeight)
+})
+
 for (const { name, path, readyTestId } of pages) {
   test(`the ${name} page looks as before`, async ({ page }) => {
     await page.goto(path)
