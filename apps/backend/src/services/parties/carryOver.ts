@@ -5,6 +5,10 @@ import timetableTable, {
 import dutyShiftsTable, {
   type DutyShiftsTable,
 } from '../../db/schema/dutyShifts'
+import dutyShiftSeriesTable, {
+  type DutyShiftSeriesTable,
+} from '../../db/schema/dutyShiftSeries'
+import { buildSeriesShifts } from '@repo/shared/src/api/general/duty/dutySeries'
 import partyWindow from '../orders/partyWindow'
 import { moveToNextParty, partyMove } from './moveToNextParty'
 import type { Transaction } from './wipeParty'
@@ -12,6 +16,15 @@ import type { Transaction } from './wipeParty'
 export interface CarryOverSource {
   timetable: Pick<TimetableTable, 'title' | 'details' | 'start' | 'end'>[]
   dutyShifts: Pick<DutyShiftsTable, 'title' | 'note' | 'start' | 'end'>[]
+  dutySeries: Pick<
+    DutyShiftSeriesTable,
+    | 'title'
+    | 'note'
+    | 'firstStart'
+    | 'lastStart'
+    | 'durationMinutes'
+    | 'intervalMinutes'
+  >[]
 }
 
 export interface CarryOverLeftOut {
@@ -57,9 +70,21 @@ export const readCarryOver = async (
     .where(isNull(dutyShiftsTable.seriesId))
     .orderBy(asc(dutyShiftsTable.start), asc(dutyShiftsTable.id))
     .execute(),
+  dutySeries: await tx
+    .select({
+      title: dutyShiftSeriesTable.title,
+      note: dutyShiftSeriesTable.note,
+      firstStart: dutyShiftSeriesTable.firstStart,
+      lastStart: dutyShiftSeriesTable.lastStart,
+      durationMinutes: dutyShiftSeriesTable.durationMinutes,
+      intervalMinutes: dutyShiftSeriesTable.intervalMinutes,
+    })
+    .from(dutyShiftSeriesTable)
+    .orderBy(asc(dutyShiftSeriesTable.firstStart), asc(dutyShiftSeriesTable.id))
+    .execute(),
 })
 
-// Recreates the timetable entries and the single duty shifts for the next party, each moved by the calendar days
+// Recreates the timetable entries, the single duty shifts and the duty series for the next party, each moved by the calendar days
 // between the two starts, with the length kept. A shift comes without holder and offer. What would start at or after
 // the end of the next party is left out and listed, unless it already lay after the end of the old party: such an
 // entry, a teardown on the Monday say, moves like the rest.
@@ -140,18 +165,70 @@ export const writeCarryOver = async (
     }
   }
 
+  // A series is the template of its shifts, so it comes back whole, also with the shifts that were deleted by hand. The
+  // shifts that would end after the next party are cut and listed once per series; a series without a shift left is
+  // not created.
+  const seriesToCreate = []
+  for (const series of source.dutySeries) {
+    const moved = {
+      ...series,
+      firstStart: moveToNextParty(series.firstStart, move),
+      lastStart: moveToNextParty(series.lastStart, move),
+    }
+    const generated = buildSeriesShifts(moved, parties.timeZone)
+    const kept = generated.filter((shift) => shift.end <= nextWindow.end)
+    const cut = generated.slice(kept.length)
+    const firstCut = cut.at(0)
+    const lastKept = kept.at(-1)
+    if (firstCut !== undefined) {
+      leftOut.push({
+        kind: 'dutySeries',
+        title: series.title,
+        start: firstCut.start,
+        count: cut.length,
+      })
+    }
+    if (lastKept !== undefined) {
+      seriesToCreate.push({
+        series: { ...moved, lastStart: lastKept.start },
+        shifts: kept,
+      })
+    }
+  }
+
   if (timetable.length > 0) {
     await tx.insert(timetableTable).values(timetable).execute()
   }
   if (dutyShifts.length > 0) {
     await tx.insert(dutyShiftsTable).values(dutyShifts).execute()
   }
+  for (const { series, shifts } of seriesToCreate) {
+    const created = await tx
+      .insert(dutyShiftSeriesTable)
+      .values(series)
+      .execute()
+    const seriesId = created[0].insertId
+    await tx
+      .insert(dutyShiftsTable)
+      .values(
+        shifts.map((shift) => ({
+          title: series.title,
+          note: series.note,
+          start: shift.start,
+          end: shift.end,
+          userId: null,
+          offeredAt: null,
+          seriesId,
+        })),
+      )
+      .execute()
+  }
 
   return {
     carriedOver: {
       timetable: timetable.length,
       dutyShifts: dutyShifts.length,
-      dutySeries: 0,
+      dutySeries: seriesToCreate.length,
     },
     leftOut,
   }

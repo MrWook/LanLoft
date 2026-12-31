@@ -40,6 +40,7 @@ import TimetableTestRepository from '~/tests/db/repositories/TimetableTest'
 import DutyShiftsTestRepository from '~/tests/db/repositories/DutyShiftsTest'
 import timetableTable from '~/src/db/schema/independent/timetable'
 import dutyShiftsTable from '~/src/db/schema/dutyShifts'
+import dutyShiftSeriesTable from '~/src/db/schema/dutyShiftSeries'
 import { BoardPostKind } from '@repo/shared/src/api/general/board/boardFields.schema'
 import UsersTestRepository from '~/tests/db/repositories/UsersTest'
 import PermissionGroupsTestRepository from '~/tests/db/repositories/PermissionGroupsTest'
@@ -116,6 +117,7 @@ describe('archiveParty', () => {
       'timetableReminders',
       'timetable',
       'dutyShifts',
+      'dutyShiftSeries',
     ]) {
       await isolated.db.execute(sql.raw(`DELETE FROM \`${table}\``))
     }
@@ -641,6 +643,151 @@ describe('archiveParty', () => {
       // 18:00 in Berlin is 17:00 UTC before the change and 16:00 UTC after it
       expect(await readTimetable()).toMatchObject([
         { start: new Date('2027-04-03T16:00:00.000Z') },
+      ])
+    })
+
+    const seedSeries = async (
+      series: Partial<typeof dutyShiftSeriesTable.$inferInsert>,
+    ) => {
+      const created = await isolated.db
+        .insert(dutyShiftSeriesTable)
+        .values({
+          title: 'Bar',
+          note: null,
+          firstStart: new Date('2026-05-01T16:00:00.000Z'),
+          lastStart: new Date('2026-05-02T04:00:00.000Z'),
+          durationMinutes: 240,
+          intervalMinutes: 240,
+          ...series,
+        })
+        .execute()
+      return created[0].insertId
+    }
+
+    it('carries a series over as a series', async () => {
+      await startParty('2026-05-01', '2026-05-03')
+      // Four shifts every 4 hours from Friday 18:00: two held, one deleted by hand
+      const seriesId = await seedSeries({ note: 'Bring the key' })
+      await shifts().seedEntry({
+        title: 'Bar',
+        userId,
+        seriesId,
+        start: new Date('2026-05-01T16:00:00.000Z'),
+        end: new Date('2026-05-01T20:00:00.000Z'),
+      })
+      await shifts().seedEntry({
+        title: 'Bar',
+        userId,
+        seriesId,
+        offeredAt: new Date('2026-05-01T08:00:00.000Z'),
+        start: new Date('2026-05-01T20:00:00.000Z'),
+        end: new Date('2026-05-02T00:00:00.000Z'),
+      })
+      await shifts().seedEntry({
+        title: 'Bar',
+        seriesId,
+        start: new Date('2026-05-02T04:00:00.000Z'),
+        end: new Date('2026-05-02T08:00:00.000Z'),
+      })
+      await shifts().seedEntry({
+        title: 'Single',
+        start: new Date('2026-05-02T10:00:00.000Z'),
+        end: new Date('2026-05-02T12:00:00.000Z'),
+      })
+
+      const result = await archiveParty(isolated.db, {
+        ...NEXT_PARTY,
+        start: '2026-05-15',
+        end: '2026-05-17',
+      })
+
+      const allSeries = await isolated.db.select().from(dutyShiftSeriesTable)
+      expect(allSeries).toHaveLength(1)
+      expect(allSeries[0]).toMatchObject({
+        title: 'Bar',
+        note: 'Bring the key',
+        firstStart: new Date('2026-05-15T16:00:00.000Z'),
+        lastStart: new Date('2026-05-16T04:00:00.000Z'),
+        durationMinutes: 240,
+        intervalMinutes: 240,
+      })
+      const carried = (await readShifts()).filter(
+        (shift) => shift.seriesId !== null,
+      )
+      expect(carried.map((shift) => shift.start)).toEqual([
+        new Date('2026-05-15T16:00:00.000Z'),
+        new Date('2026-05-15T20:00:00.000Z'),
+        new Date('2026-05-16T00:00:00.000Z'),
+        new Date('2026-05-16T04:00:00.000Z'),
+      ])
+      expect(carried.map((shift) => shift.seriesId)).toEqual([
+        allSeries[0]?.id,
+        allSeries[0]?.id,
+        allSeries[0]?.id,
+        allSeries[0]?.id,
+      ])
+      expect(carried.map((shift) => shift.userId)).toEqual([
+        null,
+        null,
+        null,
+        null,
+      ])
+      expect(carried.map((shift) => shift.offeredAt)).toEqual([
+        null,
+        null,
+        null,
+        null,
+      ])
+      expect(result.carriedOver).toEqual({
+        timetable: 0,
+        dutyShifts: 1,
+        dutySeries: 1,
+      })
+      expect(result.leftOut).toEqual([])
+    })
+
+    it('cuts a series that runs past a shorter party', async () => {
+      // Friday to Sunday, followed by a party from Friday to Saturday
+      await startParty('2026-05-01', '2026-05-03')
+      // Five shifts every 12 hours from Friday 18:00, the last two end after Saturday
+      await seedSeries({
+        title: 'Long',
+        lastStart: new Date('2026-05-03T16:00:00.000Z'),
+        intervalMinutes: 720,
+      })
+      // A series that lies on Sunday alone has no shift left
+      await seedSeries({
+        title: 'Sunday',
+        firstStart: new Date('2026-05-03T08:00:00.000Z'),
+        lastStart: new Date('2026-05-03T12:00:00.000Z'),
+      })
+
+      const result = await archiveParty(isolated.db, {
+        ...NEXT_PARTY,
+        start: '2026-05-15',
+        end: '2026-05-16',
+      })
+
+      const allSeries = await isolated.db.select().from(dutyShiftSeriesTable)
+      expect(allSeries.map((series) => series.title)).toEqual(['Long'])
+      expect(allSeries[0]?.lastStart).toEqual(
+        new Date('2026-05-16T16:00:00.000Z'),
+      )
+      expect(await readShifts()).toHaveLength(3)
+      expect(result.carriedOver.dutySeries).toBe(1)
+      expect(result.leftOut).toEqual([
+        {
+          kind: 'dutySeries',
+          title: 'Long',
+          start: new Date('2026-05-17T04:00:00.000Z'),
+          count: 2,
+        },
+        {
+          kind: 'dutySeries',
+          title: 'Sunday',
+          start: new Date('2026-05-17T08:00:00.000Z'),
+          count: 2,
+        },
       ])
     })
 
