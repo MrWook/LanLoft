@@ -3,12 +3,35 @@
     <VCol cols="12">
       <LayoutWidgetPageHeader name="profile" />
     </VCol>
-    <!-- the server refuses everything but the password change while the password has to be changed, so the cards
-         that would offer more stay away until then -->
+    <!-- the server refuses everything but the password change while the password has to be changed, so the tabs and the
+         cards that would offer more stay away until then. The arrows reach the tabs a phone cuts off. -->
     <VCol v-if="!user.mustChangePassword" cols="12">
+      <VTabs
+        :model-value="activeTab"
+        mandatory="force"
+        show-arrows
+        data-testid="profile-tabs"
+        @update:model-value="selectTab"
+      >
+        <VTab
+          v-for="tab in tabs"
+          :key="tab"
+          :value="tab"
+          :data-testid="`profile-tab-${tab}`"
+        >
+          {{ $t(`pages.profile.tabs.${tab}`) }}
+        </VTab>
+      </VTabs>
+    </VCol>
+    <!-- The tabs stay rendered, so what was typed into a form survives a look at another tab. -->
+    <VCol
+      v-if="!user.mustChangePassword"
+      v-show="activeTab === 'profile'"
+      cols="12"
+    >
       <ProfileCard />
     </VCol>
-    <VCol cols="12">
+    <VCol v-show="isShown('account')" cols="12">
       <!-- remounted after a change, as emptying the fields would show them as invalid -->
       <LayoutWidgetForm
         :key="formKey"
@@ -84,17 +107,20 @@
       </LayoutWidgetForm>
     </VCol>
     <template v-if="!user.mustChangePassword">
-      <VCol cols="12">
+      <VCol v-show="activeTab === 'account'" cols="12">
+        <AccountCard />
+      </VCol>
+      <VCol v-show="activeTab === 'notifications'" cols="12">
         <NotificationCard />
       </VCol>
-      <VCol cols="12">
+      <VCol v-show="activeTab === 'notifications'" cols="12">
         <GameFollowsCard />
       </VCol>
-      <VCol cols="12">
-        <ChatBlocksCard />
+      <VCol v-show="activeTab === 'home'" cols="12">
+        <HomeLayoutCard />
       </VCol>
-      <VCol cols="12">
-        <AccountCard />
+      <VCol v-show="activeTab === 'chat'" cols="12">
+        <ChatBlocksCard />
       </VCol>
     </template>
   </VRow>
@@ -109,8 +135,11 @@ import ProfileCard from '~/components/pages/profile/ProfileCard.vue'
 import ChatBlocksCard from '~/components/pages/profile/ChatBlocksCard.vue'
 import GameFollowsCard from '~/components/pages/profile/GameFollowsCard.vue'
 import AccountCard from '~/components/pages/profile/AccountCard.vue'
+import HomeLayoutCard from '~/components/pages/profile/HomeLayoutCard.vue'
 import NotificationCard from '~/components/pages/profile/NotificationCard.vue'
 import useUser from '~/composables/useUser'
+import usePermissions from '~/composables/usePermissions'
+import useQueryTab from '~/composables/utils/useQueryTab'
 import {
   PASSWORD_MAX_LENGTH,
   PASSWORD_MIN_LENGTH,
@@ -124,6 +153,38 @@ useHead({
 })
 
 const { user, changePassword } = useUser()
+const { checkPermissionByRouteName } = usePermissions()
+
+// The topics of the profile, one tab each. The account tab holds the password, so it is there for everyone.
+const tabNames = [
+  'profile',
+  'account',
+  'notifications',
+  'home',
+  'chat',
+] as const
+type TabName = (typeof tabNames)[number]
+
+const isAllowed = (tab: TabName) => {
+  switch (tab) {
+    case 'profile':
+    case 'account':
+    case 'notifications':
+    case 'home':
+      return true
+    case 'chat':
+      return checkPermissionByRouteName('chatBlocks')
+    default: {
+      const unknownTab: never = tab
+      return unknownTab
+    }
+  }
+}
+const { tabs, activeTab, selectTab } = useQueryTab(tabNames, isAllowed)
+
+// The password form is the only card while the password has to be changed, whatever tab the address names.
+const isShown = (tab: TabName) =>
+  user.value.mustChangePassword || activeTab.value === tab
 
 const emptyModel = () => ({
   currentPassword: '',

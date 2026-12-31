@@ -1,3 +1,7 @@
+import {
+  resetHomeLayoutState,
+  useHomeLayoutState,
+} from '~/utils/homeLayoutState'
 import useApiCall from '~/composables/utils/useApiCall'
 import useLeaveRouteIfNotAllowed from '~/composables/utils/useLeaveRouteIfNotAllowed'
 import useToast from '~/composables/utils/useToast'
@@ -61,6 +65,15 @@ export default () => {
     }
   })
 
+  // these are captured here, since useState needs the Nuxt context, which is gone on the server after an await
+  const homeLayoutState = useHomeLayoutState()
+  const gameFollows = useState<readonly string[]>('gameFollows', () => [])
+  const gameFollowsLoadFailed = useState('gameFollowsLoadFailed', () => false)
+  const gameFollowsCatalog = useState<readonly unknown[]>(
+    'gameFollowsCatalog',
+    () => [],
+  )
+
   const resetState = () => {
     user.value.exp = null
     user.value.username = null
@@ -71,9 +84,10 @@ export default () => {
     user.value.viewAs = null
     user.value.permissions = []
     // The next user of the tab must not see the follows of this one, not even after a failed load.
-    useState<readonly string[]>('gameFollows', () => []).value = []
-    useState('gameFollowsLoadFailed', () => false).value = false
-    useState<readonly unknown[]>('gameFollowsCatalog', () => []).value = []
+    gameFollows.value = []
+    gameFollowsLoadFailed.value = false
+    gameFollowsCatalog.value = []
+    resetHomeLayoutState(homeLayoutState)
   }
 
   const checkExpiration = (date?: string | null) => {

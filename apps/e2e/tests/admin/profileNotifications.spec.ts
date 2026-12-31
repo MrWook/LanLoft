@@ -17,7 +17,7 @@ test('the notifications switch of the profile hydrates without a mismatch and st
       hydrationWarnings.push(message.text())
     }
   })
-  await page.goto('/profile')
+  await page.goto('/profile?tab=notifications')
   await waitForHydration(page)
   const card = page.getByTestId('profile-notifications')
   const notificationSwitch = card.getByRole('checkbox', {

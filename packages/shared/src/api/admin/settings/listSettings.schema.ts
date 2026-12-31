@@ -18,6 +18,7 @@ export const PUBLIC_SETTINGS = [
   'shopClosedReason',
   'shopReopensAt',
   'shopOpeningHours',
+  'homeSections',
 ]
 
 export const listSettingsPayloadSchema = Type.Object({

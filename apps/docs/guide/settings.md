@@ -55,6 +55,13 @@ past midnight (`22:00` to `02:00`), windows must not overlap, and without any wi
 times are in the time zone of the party. Closing the shop for a while is done at the counter, see
 [Closing the shop](./orders#closing-the-shop).
 
+## Home page
+
+**Home page** sets the default order of the sections on the home page, shown to everyone who has not chosen their own.
+Drag a section by its handle or move it with the arrows; **Reset to the shipped order** brings back the order LanLoft starts with. Players can
+change the order for themselves and hide sections in their profile, and what you set here stays the order of everyone
+who has not. A section whose page you switched off on the **Menu** tab is hidden for everyone, whatever the order says.
+
 ## Notifications
 
 **Quiet hours from** and **Quiet hours until** set the party's quiet hours, e.g. `02:00` to `09:00`. In that time nobody

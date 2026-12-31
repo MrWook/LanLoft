@@ -2,6 +2,7 @@ import { expect, type Page, test } from '@playwright/test'
 import { waitForHydration } from '../support/nuxt'
 import { offerCard, scanCard } from '../support/orders'
 import { visual } from './env'
+import en from './i18n'
 import { loadLazyImages } from './lazyImages'
 import { routeServerHistory } from './serverHistory'
 import { required } from '../support/required'
@@ -195,6 +196,16 @@ const pages: {
     },
   },
   { name: 'profile', path: '/profile', readyTestId: 'profile-card' },
+  {
+    name: 'profile-account',
+    path: '/profile?tab=account',
+    readyTestId: 'profile-password',
+  },
+  {
+    name: 'profile-notifications',
+    path: '/profile?tab=notifications',
+    readyTestId: 'profile-notifications',
+  },
   // the error page, shown for every page that does not exist
   { name: 'error-not-found', path: '/visual-unknown-page' },
 ]
@@ -252,6 +263,59 @@ for (const { name, path, readyTestId, prepare } of pages) {
     })
   })
 }
+
+// The card of the profile where a player orders and hides the sections of the home page
+test('the home layout card of the profile looks as before', async ({
+  page,
+}) => {
+  await page.goto('/profile?tab=home')
+  await waitForHydration(page)
+  const card = page.getByTestId('profile-home-layout')
+  await expect(card).toBeVisible()
+  await expect(card.getByTestId('home-section-faq-toggle')).toBeVisible()
+
+  await expect(card).toHaveScreenshot(['pages', 'profile-home-layout.png'])
+})
+
+// The group of the general settings where the organizers set the default order of the home sections: from its heading
+// to the reset button, cut out of the full page by the boxes of both
+test('the home sections group of the settings looks as before', async ({
+  page,
+}) => {
+  await page.goto('/admin/settings')
+  await waitForHydration(page)
+  const heading = page.getByTestId('settings-group-home')
+  await expect(heading).toBeVisible()
+  const reset = page.getByRole('button', {
+    name: en.pages.settings.homeSectionsReset,
+  })
+  await expect(reset).toBeVisible()
+  const clip = await page.evaluate(
+    ([headingTestId, resetLabel]) => {
+      const headingBox = document
+        .querySelector(`[data-testid="${headingTestId}"]`)
+        ?.getBoundingClientRect()
+      const resetBox = Array.from(document.querySelectorAll('button'))
+        .find((button) => button.textContent.trim() === resetLabel)
+        ?.getBoundingClientRect()
+      if (!headingBox || !resetBox) {
+        throw new Error('the group is not on the page')
+      }
+      return {
+        x: headingBox.left + window.scrollX,
+        y: headingBox.top + window.scrollY,
+        width: headingBox.width,
+        height: resetBox.bottom - headingBox.top,
+      }
+    },
+    ['settings-group-home', en.pages.settings.homeSectionsReset],
+  )
+
+  await expect(page).toHaveScreenshot(['pages', 'admin-settings-home.png'], {
+    fullPage: true,
+    clip,
+  })
+})
 
 // The public screen of the hall, on its now and next panel: the running and the next event of seedExampleData.ts. It
 // runs on a TV, so the desktop shot is a 1080p one rather than the tall admin viewport, which left it mostly empty; the

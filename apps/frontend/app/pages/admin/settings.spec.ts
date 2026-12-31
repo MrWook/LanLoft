@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { HOME_SECTIONS } from '@repo/shared/src/api/admin/settings/settingsTypes'
 import { describe, expect, it, vi } from 'vitest'
 import { fireEvent, screen, waitFor, within } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
@@ -44,6 +45,7 @@ const renderPage = async (
     screenInterval: 20,
     screenQrCorner: false,
     chatFeatureGroups: false,
+    homeSections: [...HOME_SECTIONS],
     quietHoursStart: '01:00',
     quietHoursEnd: '09:00',
     helpDeskReminderMinutes: 10,
@@ -218,6 +220,7 @@ describe('settings page', () => {
           screenInterval: '20',
           screenQrCorner: 'false',
           chatFeatureGroups: 'false',
+          homeSections: HOME_SECTIONS.join(','),
           quietHoursStart: '01:00',
           quietHoursEnd: '09:00',
           helpDeskReminderMinutes: '10',
@@ -263,6 +266,7 @@ describe('settings page', () => {
       screenInterval: '20',
       screenQrCorner: 'false',
       chatFeatureGroups: 'false',
+      homeSections: HOME_SECTIONS.join(','),
       quietHoursStart: '01:00',
       quietHoursEnd: '09:00',
       helpDeskReminderMinutes: '10',
@@ -759,10 +763,33 @@ describe('settings page', () => {
       'settings-group-accounts',
       'settings-group-screen',
       'settings-group-shop',
+      'settings-group-home',
       'settings-group-notifications',
       'settings-group-chat',
       'settings-group-integrations',
     ])
+  })
+
+  it('should save the default order of the home sections as moved', async () => {
+    await renderPage()
+
+    await userEvent.click(screen.getByTestId('home-section-weekend-up'))
+    await save()
+
+    expect(sentBody().settings.homeSections).toBe(
+      ['weekend', 'nowNext', ...HOME_SECTIONS.slice(2)].join(','),
+    )
+  })
+
+  it('should reset the default order to the shipped one', async () => {
+    await renderPage([], { homeSections: [...HOME_SECTIONS].reverse() })
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'pages.settings.homeSectionsReset' }),
+    )
+    await save()
+
+    expect(sentBody().settings.homeSections).toBe(HOME_SECTIONS.join(','))
   })
 
   it('should not save without a start of the party', async () => {

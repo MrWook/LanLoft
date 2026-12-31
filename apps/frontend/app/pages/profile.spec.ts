@@ -65,6 +65,8 @@ describe('profile page', () => {
     user.value.isLoggedIn = true
     user.value.username = 'gordon'
     user.value.mustChangePassword = false
+    // Most of the specs are about the password form, which sits on the account tab.
+    useRoute().query.tab = 'account'
   })
 
   it('should set the page title', () => {
@@ -112,14 +114,59 @@ describe('profile page', () => {
     },
   )
 
-  it('should render the profile card before the password card', () => {
+  it('should open the profile card without a tab in the address', () => {
+    useRoute().query = {}
+
     renderComponent(Profile)
 
-    const password = screen.getByTestId('profile-password')
-    expect(
-      screen.getByTestId('profile-card').compareDocumentPosition(password) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy()
+    expect(screen.getByTestId('profile-card')).toBeVisible()
+    expect(screen.getByTestId('profile-password')).not.toBeVisible()
+    expect(screen.getByTestId('profile-notifications')).not.toBeVisible()
+  })
+
+  it('should show the chat tab only to a user who may block in the chat', () => {
+    const tabNames = () =>
+      screen.queryAllByRole('tab').map((tab) => tab.textContent.trim())
+    const view = renderComponent(Profile)
+
+    expect(tabNames()).toEqual([
+      'pages.profile.tabs.profile',
+      'pages.profile.tabs.account',
+      'pages.profile.tabs.notifications',
+      'pages.profile.tabs.home',
+    ])
+
+    view.unmount()
+    grantPermissions('chatBlocks')
+    renderComponent(Profile)
+
+    expect(tabNames()).toContain('pages.profile.tabs.chat')
+  })
+
+  it('should keep the address on the tab that was picked', async () => {
+    useRoute().query = {}
+    renderComponent(Profile)
+
+    await userEvent.click(
+      screen.getByRole('tab', { name: 'pages.profile.tabs.notifications' }),
+    )
+
+    expect(navigateTo).toHaveBeenCalledWith(
+      { query: { tab: 'notifications' } },
+      { replace: true },
+    )
+    expect(screen.getByTestId('profile-notifications')).toBeVisible()
+    expect(screen.getByTestId('profile-card')).not.toBeVisible()
+  })
+
+  it('should show the password card on any tab while the password has to be changed', () => {
+    useUser().user.value.mustChangePassword = true
+    useRoute().query.tab = 'home'
+
+    renderComponent(Profile)
+
+    expect(screen.getByTestId('profile-password')).toBeVisible()
+    expect(screen.queryByTestId('profile-tabs')).not.toBeInTheDocument()
   })
 
   it('should show only the password card while the password has to be changed', () => {
@@ -298,6 +345,7 @@ describe('profile page', () => {
 
   it('should list the followed games', async () => {
     grantPermissions('gameFollow')
+    useRoute().query.tab = 'notifications'
     vi.mocked(useApiCall).mockResolvedValue(['Doom', 'Quake'])
     renderComponent(Profile)
 

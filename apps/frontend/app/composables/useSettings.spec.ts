@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+import { HOME_SECTIONS } from '@repo/shared/src/api/admin/settings/settingsTypes'
 import useApiCall from '~/composables/utils/useApiCall'
 import { Language } from '~/types'
 import useSettings, { type MenuRoutes } from './useSettings'
@@ -19,6 +20,7 @@ const settingsResponse = {
     screenInterval: '45',
     screenQrCorner: 'true',
     chatFeatureGroups: 'true',
+    homeSections: 'faq,nowNext',
   },
   menu: ['general', 'rules', 'downloads', 'admin', 'settings'],
 }
@@ -78,6 +80,19 @@ describe('useSettings', () => {
         screenInterval: 45,
         screenQrCorner: true,
         chatFeatureGroups: true,
+        // the sections the setting lacks follow the one before them in the default order
+        homeSections: [
+          'faq',
+          'server',
+          'gameInformation',
+          'rules',
+          'nowNext',
+          'weekend',
+          'firstSteps',
+          'gameSearch',
+          'tournaments',
+          'playing',
+        ],
         // the default night is no public setting, so a visitor's response has none
         quietHoursStart: '',
         quietHoursEnd: '',
@@ -99,6 +114,7 @@ describe('useSettings', () => {
       delete response.settings.screenPanels
       delete response.settings.screenInterval
       delete response.settings.screenQrCorner
+      delete response.settings.homeSections
       vi.mocked(useApiCall).mockResolvedValue(response)
       const { settings: state, getSettings } = useSettings()
 
@@ -108,6 +124,7 @@ describe('useSettings', () => {
         screenPanels: ['nowNext', 'announcement', 'tournaments', 'playing'],
         screenInterval: 20,
         screenQrCorner: false,
+        homeSections: HOME_SECTIONS,
       })
     })
 

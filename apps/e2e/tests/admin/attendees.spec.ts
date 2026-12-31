@@ -49,7 +49,6 @@ test('a profile an attendee saves shows on the attendee list of the others', asy
   await expect(card).toHaveCount(1)
   await expect(card.getByTestId('attendee-name')).toHaveText(username)
 
-  // The profile page has a second save button, the one of the password form.
   const profileCard = attendee.getByTestId('profile-card')
   await profileCard.getByLabel(de.pages.profile.fields.nickname).fill(nickname)
   await profileCard

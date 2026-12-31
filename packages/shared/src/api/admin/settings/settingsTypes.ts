@@ -76,3 +76,23 @@ export const openingHoursOverlap = (windows: readonly OpeningWindow[]) => {
     ),
   )
 }
+
+// The sections of the home page a player may move and hide, in the order of the seed and the shipped default. The
+// announcements stay first and the sponsors last, so neither is named here.
+export const HOME_SECTIONS = [
+  'nowNext',
+  'weekend',
+  'firstSteps',
+  'gameSearch',
+  'tournaments',
+  'playing',
+  'faq',
+  'server',
+  'gameInformation',
+  'rules',
+] as const
+
+export type HomeSection = (typeof HOME_SECTIONS)[number]
+
+export const isHomeSection = (value: string): value is HomeSection =>
+  HOME_SECTIONS.some((section) => section === value)

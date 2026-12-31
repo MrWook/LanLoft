@@ -54,4 +54,11 @@ describe('seedSettings', () => {
       shopOpenNotifiedAt: '',
     })
   })
+
+  it('should seed the default order of the home sections', async () => {
+    expect(await seededSettings()).toMatchObject({
+      homeSections:
+        'nowNext,weekend,firstSteps,gameSearch,tournaments,playing,faq,server,gameInformation,rules',
+    })
+  })
 })

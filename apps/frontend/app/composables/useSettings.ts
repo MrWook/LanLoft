@@ -2,6 +2,8 @@ import { addDays } from 'date-fns'
 import useApiCall from '~/composables/utils/useApiCall'
 import getMenu from '~/utils/getMenu'
 import { Language } from '~/types'
+import type { HomeSection } from '@repo/shared/src/api/admin/settings/settingsTypes'
+import { parseHomeSections } from '@repo/shared/src/homeSections/resolveHomeSections'
 import {
   parseScreenInterval,
   parseScreenPanels,
@@ -32,6 +34,8 @@ export interface Config {
   screenQrCorner: boolean
   // the teams of a tournament and the searches of a game open a chat group of their own
   chatFeatureGroups: boolean
+  // the party's order of the sections of the home page, the order of a player who set none
+  homeSections: HomeSection[]
   // the default night of the push notifications as HH:mm, both empty while there is none
   quietHoursStart: string
   quietHoursEnd: string
@@ -85,6 +89,7 @@ interface SettingsResponse {
     screenInterval?: string
     screenQrCorner?: string
     chatFeatureGroups?: string
+    homeSections?: string
     quietHoursStart?: string
     quietHoursEnd?: string
     helpDeskReminderMinutes?: string
@@ -116,6 +121,7 @@ export default () => {
         screenInterval: parseScreenInterval(undefined),
         screenQrCorner: false,
         chatFeatureGroups: false,
+        homeSections: parseHomeSections(undefined),
         quietHoursStart: '',
         quietHoursEnd: '',
         helpDeskReminderMinutes: DEFAULT_HELP_DESK_REMINDER_MINUTES,
@@ -199,6 +205,9 @@ export default () => {
         response.settings.screenQrCorner === 'true'
       settings.value.config.chatFeatureGroups =
         response.settings.chatFeatureGroups === 'true'
+      settings.value.config.homeSections = parseHomeSections(
+        response.settings.homeSections,
+      )
 
       settings.value.config.quietHoursStart =
         response.settings.quietHoursStart ?? ''

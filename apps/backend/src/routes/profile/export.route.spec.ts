@@ -44,6 +44,7 @@ const payload = {
   etiPlayerLinks: [],
   notificationMutes: [],
   gameFollows: [],
+  homeLayout: { order: null, hiddenSections: [] },
   auditEntries: [],
 }
 

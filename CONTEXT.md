@@ -67,6 +67,17 @@ _Avoid_: LFG, matchmaking
 An entry in the LAN party's schedule: a titled activity with a start and end time.
 _Avoid_: Schedule, agenda, event
 
+**Home section**:
+One movable block of the home page, such as now/next or the tournaments; the announcements always come first and the sponsors always last.
+_Avoid_: Widget, tile, card (the profile's cards)
+
+**Home layout**:
+A User's hidden Home sections and their own order of them.
+_Avoid_: Dashboard
+
+**Default order**:
+The order of the Home sections the admins set, which a User without an order of their own follows.
+
 **Seating plan**:
 A drawing of one hall: its tables, areas and walls (Elements) and the Seats along the tables.
 _Avoid_: Seat map, floor plan

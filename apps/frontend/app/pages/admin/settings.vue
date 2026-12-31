@@ -294,6 +294,27 @@
             </VBtn>
           </VCol>
           <VCol cols="12">
+            <h2 class="settings-group" data-testid="settings-group-home">
+              {{ $t('pages.settings.groups.home') }}
+            </h2>
+            <p class="settings-group-intro">
+              {{ $t('pages.settings.homeSectionsIntro') }}
+            </p>
+          </VCol>
+          <VCol cols="12" md="8">
+            <HomeSectionOrderList
+              :sections="form.homeSections"
+              :is-togglable="false"
+              @move="moveHomeSection"
+              @reorder="reorderHomeSections"
+            />
+          </VCol>
+          <VCol cols="12">
+            <VBtn variant="text" @click="resetHomeSections">
+              {{ $t('pages.settings.homeSectionsReset') }}
+            </VBtn>
+          </VCol>
+          <VCol cols="12">
             <h2
               class="settings-group"
               data-testid="settings-group-notifications"
@@ -541,9 +562,12 @@ import { findClipboard } from '~/composables/utils/useCopy'
 import { SCREEN_PANELS } from '~/composables/pages/general/useScreenRotation'
 import SimulationCard from '~/components/pages/admin/settings/SimulationCard.vue'
 import MaintenanceCard from '~/components/pages/admin/settings/MaintenanceCard.vue'
+import HomeSectionOrderList from '~/components/pages/profile/HomeSectionOrderList.vue'
 import SettingsStorage from '~/components/pages/admin/settings/SettingsStorage.vue'
 import TreeMenu from '~/components/pages/admin/settings/TreeMenu.vue'
 import {
+  HOME_SECTIONS,
+  type HomeSection,
   type OpeningWindow,
   openingHoursOverlap,
   parseOpeningHours,
@@ -687,6 +711,26 @@ const screenPanelItems = SCREEN_PANELS.map((panel) => ({
 const screenPanelsRule = (value: unknown[]) =>
   value.length > 0 || $i18n.t('pages.settings.screenPanelsRequired')
 
+const moveHomeSection = (section: HomeSection, direction: -1 | 1) => {
+  const sections = [...form.value.homeSections]
+  const from = sections.indexOf(section)
+  const to = from + direction
+  if (from === -1 || to < 0 || to >= sections.length) {
+    return
+  }
+  sections.splice(from, 1)
+  sections.splice(to, 0, section)
+  form.value.homeSections = sections
+}
+
+const reorderHomeSections = (sections: readonly HomeSection[]) => {
+  form.value.homeSections = [...sections]
+}
+
+const resetHomeSections = () => {
+  form.value.homeSections = [...HOME_SECTIONS]
+}
+
 const screenIntervalRule = (value: unknown) =>
   (Number.isInteger(value) && Number(value) >= 5 && Number(value) <= 300) ||
   $i18n.t('pages.settings.screenIntervalRange')
@@ -781,6 +825,7 @@ const copySettings = () => ({
   ...omitShopSwitch(settings.value.config),
   shopWindows: parseOpeningHours(settings.value.config.shopOpeningHours),
   screenPanels: [...settings.value.config.screenPanels],
+  homeSections: [...settings.value.config.homeSections],
   lanPartyStart: toPartyDay(settings.value.config.lanPartyStart),
   lanPartyEnd: toPartyDay(settings.value.config.lanPartyEnd),
 })
@@ -1041,6 +1086,7 @@ const save = async () => {
         screenInterval: String(form.value.screenInterval),
         screenQrCorner: String(form.value.screenQrCorner),
         chatFeatureGroups: String(form.value.chatFeatureGroups),
+        homeSections: form.value.homeSections.join(','),
         quietHoursStart: form.value.quietHoursStart,
         quietHoursEnd: form.value.quietHoursEnd,
         helpDeskReminderMinutes: String(form.value.helpDeskReminderMinutes),

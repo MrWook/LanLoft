@@ -14,6 +14,8 @@ import etiPlayerLinksTable from '~/src/db/schema/independent/etiPlayerLinks'
 import notificationMutesTable from '~/src/db/schema/notificationMutes'
 import gameFollowsTable from '~/src/db/schema/gameFollows'
 import GamesTestRepository from '~/tests/db/repositories/GamesTest'
+import { HOME_SECTIONS } from '@repo/shared/src/api/admin/settings/settingsTypes'
+import homeLayoutsTable from '~/src/db/schema/homeLayouts'
 import { EtiPlayerSource } from '~/src/db/schema/independent/etiPlayers'
 import { FoodRunStatus } from '@repo/shared/src/api/general/foodRuns/foodRunTypes'
 import ordersTable from '~/src/db/schema/orders/orders'
@@ -115,6 +117,11 @@ describe('exportUserData', () => {
     await db
       .insert(notificationMutesTable)
       .values({ userId, area: `${label}-area` })
+    await db.insert(homeLayoutsTable).values({
+      userId,
+      sectionOrder: [...HOME_SECTIONS].reverse().join(','),
+      hiddenSections: label === 'first' ? 'server' : 'weekend',
+    })
     const game = await new GamesTestRepository(db).seedEntry()
     await db
       .insert(gameFollowsTable)
@@ -166,6 +173,8 @@ describe('exportUserData', () => {
     ])
     expect(result!.notificationMutes).toEqual(['first-area'])
     expect(result!.gameFollows).toEqual([followedGame])
+    expect(result!.homeLayout.hiddenSections).toEqual(['server'])
+    expect(result!.homeLayout.order).toEqual([...HOME_SECTIONS].reverse())
     expect(JSON.stringify(result)).not.toContain('second')
   })
 
@@ -227,6 +236,7 @@ describe('exportUserData', () => {
       etiPlayerLinks: [],
       notificationMutes: [],
       gameFollows: [],
+      homeLayout: { order: null, hiddenSections: [] },
       auditEntries: [],
     })
     expect(new Date(result!.exportedAt).getTime()).not.toBeNaN()

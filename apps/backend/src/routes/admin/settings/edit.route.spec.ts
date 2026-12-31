@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { MySql2Database } from 'drizzle-orm/mysql2'
+import { HOME_SECTIONS } from '@repo/shared/src/api/admin/settings/settingsTypes'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import { PARTY_NAME_MAX_LENGTH } from '@repo/shared/src/api/admin/parties/archiveParty.schema'
 import { ErrorCodes } from '../../../fastify/errors/customErrors'
@@ -344,6 +345,37 @@ describe('PUT /admin/settings/edit', () => {
 
     expect(response.statusCode).toBe(200)
     expect(updateSettingMock).toHaveBeenCalled()
+  })
+
+  it('should save every home section once in another order', async () => {
+    const updateSettingMock = vi
+      .spyOn(SettingsRepository.prototype, 'update')
+      .mockResolvedValue(undefined)
+    vi.spyOn(MenuRepository.prototype, 'findAll').mockResolvedValue([])
+    const homeSections = [...HOME_SECTIONS].reverse().join(',')
+
+    const response = await edit({ name: 'LanLoft', homeSections })
+
+    expect(response.statusCode).toBe(200)
+    expect(updateSettingMock).toHaveBeenCalledWith('homeSections', homeSections)
+  })
+
+  it.each([
+    ['nine sections', HOME_SECTIONS.slice(1).join(',')],
+    [
+      'one section twice',
+      [...HOME_SECTIONS.slice(1), HOME_SECTIONS[1]].join(','),
+    ],
+  ])('should save nothing with %s', async (_name, homeSections) => {
+    const updateSettingMock = vi.spyOn(SettingsRepository.prototype, 'update')
+
+    const response = await edit({ name: 'LanLoft', homeSections })
+
+    expect(response.statusCode).toBe(400)
+    expect(response.json<ErrorBody>().code).toBe(
+      ErrorCodes.settingsHomeSectionsInvalid,
+    )
+    expect(updateSettingMock).not.toHaveBeenCalled()
   })
 
   it.each([

@@ -1,5 +1,5 @@
 <template>
-  <!-- a header like the other sections of the home page, so the steps don't read as a part of the announcements -->
+  <!-- A header like the other sections of the home page, so the steps don't read as a part of the announcements. -->
   <VRow v-if="isShown" data-testid="first-steps-section">
     <VCol cols="12">
       <LayoutWidgetPageHeader
@@ -9,11 +9,12 @@
       >
         <template #actions>
           <VBtn
+            v-if="canEdit"
             :icon="mdiClose"
             :aria-label="$t('pages.firstSteps.dismiss')"
             size="small"
             data-testid="first-steps-dismiss"
-            @click="isDismissed = true"
+            @click="hide('firstSteps', 'pages.firstSteps.hide')"
           />
         </template>
       </LayoutWidgetPageHeader>
@@ -48,15 +49,12 @@ import {
   mdiLifebuoy,
   mdiSeatOutline,
 } from '@mdi/js'
+import useHomeLayout from '~/composables/pages/general/useHomeLayout'
 import usePermissions from '~/composables/usePermissions'
 import useUser from '~/composables/useUser'
 import type { MenuRoutes } from '~/composables/useSettings'
 
-const DISMISSED_KEY = 'lanLoft-firstSteps-dismissed'
-// long enough for every party this browser comes to
-const DISMISSED_MAX_AGE = 60 * 60 * 24 * 365 * 5
-
-// The order a guest needs them in on arrival, not the order of the sidebar
+// The order a guest needs them in on arrival, not the order of the sidebar.
 const allSteps = [
   { key: 'seating', to: '/general/seating', icon: mdiSeatOutline },
   { key: 'rules', to: '/general/rules', icon: mdiGavel },
@@ -70,29 +68,27 @@ const allSteps = [
 ]
 
 const { user } = useUser()
-const { userMenu } = usePermissions()
-
-// Per browser, so a guest who hid the card on the laptop still sees it once on the phone. A cookie rather than the
-// local storage, so the server already knows and renders the card in place instead of it popping in after the load.
-const isDismissed = useCookie<boolean>(DISMISSED_KEY, {
-  default: () => false,
-  maxAge: DISMISSED_MAX_AGE,
-  sameSite: 'lax',
-})
+const { userMenu, checkPermissionByRouteName } = usePermissions()
+const canEdit = computed(() =>
+  checkPermissionByRouteName('profileHomeLayoutEdit'),
+)
 
 const flatten = (menu: MenuRoutes[]): MenuRoutes[] =>
   menu.flatMap((entry) => (entry.children ? flatten(entry.children) : [entry]))
 
-// Only the pages this user can open, so a disabled page or one behind a permission never shows up as a step
+// Only the pages this user can open, so a disabled page or one behind a permission never shows up as a step.
 const steps = computed(() => {
   const paths = new Set(flatten(userMenu.value).map((entry) => entry.props?.to))
   return allSteps.filter((step) => paths.has(step.to))
 })
 
+// A hidden card is not rendered by the page at all, so only the guest and the pages are checked here.
 const isShown = computed(
-  () =>
-    !isDismissed.value && Boolean(user.value.userId) && steps.value.length > 0,
+  () => Boolean(user.value.userId) && steps.value.length > 0,
 )
+
+// The page has loaded the layout already.
+const { hide } = await useHomeLayout()
 </script>
 
 <style lang="scss" scoped>
@@ -105,7 +101,7 @@ const isShown = computed(
   list-style: none;
 }
 
-// a link as a whole, so the keyboard reaches the row and one click opens its page
+// A link as a whole, so the keyboard reaches the row and one click opens its page.
 .first-steps__link {
   display: flex;
   align-items: center;

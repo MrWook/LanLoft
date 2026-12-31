@@ -79,7 +79,7 @@ hits, 20 at a time.
 An attendee blocks another one from the menu of one of their chat messages. In place of the blocked attendee's chat
 messages they then see only "Chat message of a blocked user", with **Show** to read one anyway. The blocked attendee in
 turn can neither write them a direct message nor add them to a chat group. The blocked
-attendee isn't told about it. **Profile → Blocked in the chat** lists the blocks and lifts them again.
+attendee isn't told about it. **Profile → Chat** lists the blocks and lifts them again.
 
 ## Moderation
 

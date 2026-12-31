@@ -23,7 +23,35 @@
       "unfollow": "{name} nicht mehr folgen",
       "error": "Das Folgen des Spiels konnte nicht geändert werden."
     },
+    "home": {
+      "layout": {
+        "title": "Startseite",
+        "hint": "Lege fest, in welcher Reihenfolge du die Bereiche der Startseite siehst, und blende aus, was du nicht brauchst.",
+        "reset": "Auf Standard zurücksetzen",
+        "fixed": "immer angezeigt",
+        "up": "{section} nach oben",
+        "down": "{section} nach unten",
+        "error": "Die Startseite konnte nicht gespeichert werden."
+      },
+      "sections": {
+        "announcements": "Ansagen",
+        "nowNext": "Jetzt und gleich",
+        "weekend": "Mein Wochenende",
+        "firstSteps": "Erste Schritte",
+        "gameSearch": "Mitspielersuche",
+        "tournaments": "Turniere",
+        "playing": "Wer spielt was",
+        "faq": "FAQ",
+        "server": "Server",
+        "gameInformation": "Spielinformationen",
+        "rules": "Regeln",
+        "sponsors": "Sponsoren"
+      }
+    },
     "firstSteps": {
+      "hide": {
+        "success": "Ausgeblendet. Unter Profil > Startseite kommen die ersten Schritte zurück."
+      },
       "title": "Erste Schritte",
       "dismiss": "Erste Schritte ausblenden",
       "steps": {
@@ -1066,11 +1094,14 @@
         "party": "Party",
         "accounts": "Konten",
         "screen": "Großbildschirm",
+        "home": "Startseite",
         "notifications": "Benachrichtigungen",
         "chat": "Chat",
         "integrations": "Integrationen",
         "shop": "Shop"
       },
+      "homeSectionsIntro": "Die Reihenfolge der Bereiche auf der Startseite für alle, die ihre eigene noch nicht gewählt haben. Spieler können sie in ihrem Profil ändern. Der Bereich einer abgeschalteten Seite fehlt für alle.",
+      "homeSectionsReset": "Auf die ausgelieferte Reihenfolge zurücksetzen",
       "lanPartyEndBeforeStart": "Das Ende darf nicht vor dem Beginn liegen.",
       "menuReset": "Änderungen verwerfen",
       "gameServerPollAgentTokenReplaceTitle": "Token ersetzen?",
@@ -1368,6 +1399,8 @@
         "profileEdit": "Das eigene Profil bearbeiten",
         "profileNotificationsDetail": "Die eigenen Benachrichtigungseinstellungen ansehen",
         "profileNotificationsEdit": "Die eigenen Benachrichtigungseinstellungen ändern",
+        "profileHomeLayoutDetail": "Die eigene Anordnung der Startseite ansehen",
+        "profileHomeLayoutEdit": "Die eigene Anordnung der Startseite ändern",
         "profileExport": "Die eigenen Daten exportieren",
         "profileDelete": "Den eigenen Account löschen",
         "attendeesList": "Die Teilnehmerliste ansehen",
@@ -2121,6 +2154,13 @@
           "password": "Dein Passwort",
           "submit": "Endgültig löschen"
         }
+      },
+      "tabs": {
+        "profile": "Profil",
+        "account": "Konto",
+        "notifications": "Benachrichtigungen",
+        "home": "Startseite",
+        "chat": "Chat"
       }
     },
     "screen": {
@@ -2894,6 +2934,7 @@
       "shopOpeningHoursOverlap": "Die Öffnungszeiten des Shops dürfen sich nicht überschneiden.",
       "shopClosed": "Der Shop ist geschlossen.",
       "shopReopensInPast": "Die Wiedereröffnung liegt in der Vergangenheit.",
+      "settingsHomeSectionsInvalid": "Die Standardreihenfolge muss jeden Bereich der Startseite genau einmal enthalten.",
       "orderItemUnavailable": "Etwas in deinem Warenkorb gibt es nicht mehr.",
       "orderOutOfStock": "Nicht mehr genug auf Lager.",
       "orderStockTooHigh": "Der Bestand würde sein Maximum von 100.000 überschreiten.",

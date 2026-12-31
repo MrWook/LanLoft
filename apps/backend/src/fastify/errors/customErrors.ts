@@ -80,6 +80,7 @@ export enum ErrorCodes {
   shopOpeningHoursOverlap = 'shopOpeningHoursOverlap',
   shopClosed = 'shopClosed',
   shopReopensInPast = 'shopReopensInPast',
+  settingsHomeSectionsInvalid = 'settingsHomeSectionsInvalid',
   orderItemUnavailable = 'orderItemUnavailable',
   orderOutOfStock = 'orderOutOfStock',
   orderStockTooHigh = 'orderStockTooHigh',
@@ -438,6 +439,9 @@ export const errors: Record<ErrorCodes, ErrorDefinition> = {
   },
   [ErrorCodes.shopReopensInPast]: {
     message: 'The shop would reopen in the past',
+  },
+  [ErrorCodes.settingsHomeSectionsInvalid]: {
+    message: 'The default order needs every home section exactly once',
   },
   [ErrorCodes.orderItemUnavailable]: {
     message: "An item or bundle of the order isn't available",

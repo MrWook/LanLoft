@@ -1,7 +1,7 @@
 <template>
-  <!-- separated by space only, each section starts with its own header -->
+  <!-- Separated by space only, each section starts with its own header. -->
   <div class="home-sections">
-    <!-- the sections head themselves, the page needs its own title for screen readers -->
+    <!-- The sections head themselves, the page needs its own title for screen readers. -->
     <h1 class="d-sr-only" data-testid="home-title">
       {{ $settings.settings.value.config.name }}
     </h1>
@@ -16,8 +16,11 @@
 </template>
 
 <script lang="ts" setup>
-import { defineAsyncComponent } from 'vue'
+import { defineAsyncComponent, type Component } from 'vue'
+import type { HomeSection } from '@repo/shared/src/api/admin/settings/settingsTypes'
+import useHomeLayout from '~/composables/pages/general/useHomeLayout'
 import useSettings from '~/composables/useSettings'
+import { homeSectionPages } from '~/utils/homeSectionPages'
 import AnnouncementsSection from '~/components/pages/general/AnnouncementsSection.vue'
 import FirstStepsSection from '~/components/pages/general/FirstStepsSection.vue'
 import MyWeekendSection from '~/components/pages/general/weekend/MyWeekendSection.vue'
@@ -57,126 +60,114 @@ const checkIsPageActive = (path: string) => {
   return $settings.isPageActive(path, $settings.menu.value)
 }
 
-// the announcements first, then what is happening right now, the question the home page answers
-const elements = [
-  {
-    name: 'announcements',
-    component: AnnouncementsSection,
-    props: {
-      maxEntries: 5,
-    },
-  },
-  // before the viewer's own sections, which would push it down by a screen and more on a phone
-  {
-    name: 'nowNext',
+interface HomeElement {
+  component: Component
+  props: Record<string, unknown>
+}
+
+// The viewer's order only moves these, the announcements and the sponsors keep their places.
+const movableElements: Record<HomeSection, HomeElement> = {
+  // This is what is happening right now, the question the home page answers.
+  nowNext: {
     component: TimetableNowNext,
     props: {
       showMoreLink: '/gaming/timetable',
       maxEntries: 3,
     },
   },
-  // the viewer's own part of the weekend, which hides itself without any, before the first steps as
-  // a match to play is more urgent
-  {
-    name: 'weekend',
+  // This is the viewer's own part of the weekend, which hides itself without any.
+  weekend: {
     component: MyWeekendSection,
     props: {},
   },
-  // where to start for a guest who just arrived, until they hide it
-  {
-    name: 'firstSteps',
+  // This is where to start for a guest who just arrived, until they hide it.
+  firstSteps: {
     component: FirstStepsSection,
     props: {},
   },
-  {
-    name: 'gameSearch',
+  gameSearch: {
     component: GameSearchSection,
     props: {
       showMoreLink: '/gaming/gameSearch',
       maxEntries: 4,
     },
   },
-  {
-    name: 'tournaments',
+  tournaments: {
     component: TournamentsSection,
     props: {
       showMoreLink: '/gaming/tournaments',
     },
   },
-  {
-    name: 'playing',
+  playing: {
     component: PlayingStats,
     props: {
       showMoreLink: '/gaming/playing',
       maxEntries: 4,
     },
   },
-  {
-    name: 'faq',
+  faq: {
     component: PageFaq,
-    path: '/general/faq',
     props: {
       showMoreLink: '/general/faq',
       isPreview: true,
       maxEntries: 5,
     },
   },
-  {
-    name: 'server',
+  server: {
     component: PageServer,
-    path: '/gaming/server',
     props: {
       showMoreLink: '/gaming/server',
       isPreview: true,
       maxEntries: 4,
     },
   },
-  {
-    name: 'gameInformation',
+  gameInformation: {
     component: PageGameInformation,
-    path: '/gaming/gameInformation',
     props: {
       showMoreLink: '/gaming/gameInformation',
       isPreview: true,
       maxEntries: 4,
     },
   },
-  {
-    name: 'rules',
+  rules: {
     component: PageRules,
-    path: '/general/rules',
     props: {
       showMoreLink: '/general/rules',
       isPreview: true,
       maxEntries: 3,
     },
   },
-  // the thank-you for the sponsors comes last, and hides itself without any
-  {
-    name: 'sponsors',
-    component: SponsorsSection,
-    props: {},
-  },
-]
+}
 
-// a section without a page behind it, the announcements, the weekend and the sponsors, is always active
-const activeElements = computed(() => {
-  return elements.filter(
-    (element) =>
-      !element.props.showMoreLink ||
-      checkIsPageActive(element.props.showMoreLink),
-  )
-})
+// Awaited so that the server renders the page in the viewer's layout.
+const { sections } = await useHomeLayout()
+
+// The announcements first and the thank-you for the sponsors last, which hides itself without any.
+const activeElements = computed(() => [
+  {
+    name: 'announcements',
+    component: AnnouncementsSection,
+    props: { maxEntries: 5 },
+  },
+  ...sections.value
+    .map((name) => ({ name, ...movableElements[name] }))
+    // A section whose page is switched off stays away whatever the layout says.
+    .filter((element) => {
+      const path = homeSectionPages[element.name]
+      return !path || checkIsPageActive(path)
+    }),
+  { name: 'sponsors', component: SponsorsSection, props: {} },
+])
 </script>
 
 <style lang="scss" scoped>
-// a gap instead of margins, which would collapse with the negative margins of the rows in the sections
+// A gap instead of margins, which would collapse with the negative margins of the rows in the sections.
 .home-sections {
   display: flex;
   flex-direction: column;
   gap: 32px;
 
-  // a section that renders nothing, e.g. the announcements without any, leaves no gap
+  // A section that renders nothing, e.g. the announcements without any, leaves no gap.
   > section:empty {
     display: none;
   }

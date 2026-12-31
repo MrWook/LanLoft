@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { HOME_SECTIONS } from '@repo/shared/src/api/admin/settings/settingsTypes'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { screen, waitFor, within } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
@@ -112,6 +113,7 @@ const renderDialog = async ({ withDates = true } = {}) => {
     screenInterval: 20,
     screenQrCorner: false,
     chatFeatureGroups: false,
+    homeSections: [...HOME_SECTIONS],
     quietHoursStart: '',
     quietHoursEnd: '',
     helpDeskReminderMinutes: 10,

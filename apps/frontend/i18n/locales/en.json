@@ -23,7 +23,35 @@
       "unfollow": "Unfollow {name}",
       "error": "The game could not be followed or unfollowed."
     },
+    "home": {
+      "layout": {
+        "title": "Home page",
+        "hint": "Choose the order of the sections on the home page and hide what you don't need.",
+        "reset": "Reset to default",
+        "fixed": "always shown",
+        "up": "Move {section} up",
+        "down": "Move {section} down",
+        "error": "The home page could not be saved."
+      },
+      "sections": {
+        "announcements": "Announcements",
+        "nowNext": "Now and next",
+        "weekend": "My weekend",
+        "firstSteps": "First steps",
+        "gameSearch": "Game search",
+        "tournaments": "Tournaments",
+        "playing": "Who is playing what",
+        "faq": "FAQ",
+        "server": "Servers",
+        "gameInformation": "Game information",
+        "rules": "Rules",
+        "sponsors": "Sponsors"
+      }
+    },
     "firstSteps": {
+      "hide": {
+        "success": "Hidden. You get the first steps back under Profile > Home page."
+      },
       "title": "First steps",
       "dismiss": "Hide the first steps",
       "steps": {
@@ -1134,11 +1162,14 @@
         "party": "Party",
         "accounts": "Accounts",
         "screen": "Big screen",
+        "home": "Home page",
         "notifications": "Notifications",
         "chat": "Chat",
         "integrations": "Integrations",
         "shop": "Shop"
       },
+      "homeSectionsIntro": "The order of the sections on the home page for everyone who has not chosen their own yet. Players can change it in their profile. The section of a page that is switched off is hidden for everyone.",
+      "homeSectionsReset": "Reset to the shipped order",
       "lanPartyEndBeforeStart": "The end must not be before the start.",
       "menuReset": "Discard changes",
       "gameServerPollAgentTokenReplaceTitle": "Replace the token?",
@@ -1436,6 +1467,8 @@
         "profileEdit": "Edit the own profile",
         "profileNotificationsDetail": "View the own notification preferences",
         "profileNotificationsEdit": "Change the own notification preferences",
+        "profileHomeLayoutDetail": "View the own home page layout",
+        "profileHomeLayoutEdit": "Change the own home page layout",
         "profileExport": "Export the own data",
         "profileDelete": "Delete the own account",
         "attendeesList": "View the attendee list",
@@ -2121,6 +2154,13 @@
           "password": "Your password",
           "submit": "Delete account for good"
         }
+      },
+      "tabs": {
+        "profile": "Profile",
+        "account": "Account",
+        "notifications": "Notifications",
+        "home": "Home page",
+        "chat": "Chat"
       }
     },
     "screen": {
@@ -2894,6 +2934,7 @@
       "shopOpeningHoursOverlap": "The opening hours of the shop can't overlap.",
       "shopClosed": "The shop is closed.",
       "shopReopensInPast": "The reopening time is in the past.",
+      "settingsHomeSectionsInvalid": "The default order must list every section of the home page exactly once.",
       "orderItemUnavailable": "Something in your cart is no longer available.",
       "orderOutOfStock": "Not enough left in stock.",
       "orderStockTooHigh": "The stock would exceed its maximum of 100,000.",

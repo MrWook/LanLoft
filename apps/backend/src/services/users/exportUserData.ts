@@ -32,6 +32,7 @@ import balanceCardsTable from '../../db/schema/orders/balanceCards'
 import etiPlayerLinksTable from '../../db/schema/independent/etiPlayerLinks'
 import notificationMutesTable from '../../db/schema/notificationMutes'
 import gameFollowsTable from '../../db/schema/gameFollows'
+import HomeLayoutsRepository from '../../db/repository/HomeLayouts'
 
 const toIso = (date: Date) => date.toISOString()
 const toNullableIso = (date: Date | null) => (date ? toIso(date) : null)
@@ -326,6 +327,7 @@ const exportUserData = async (
     .where(eq(gameFollowsTable.userId, userId))
     .orderBy(asc(gameFollowsTable.gameName))
     .execute()
+  const homeLayout = await new HomeLayoutsRepository(db).find(userId)
 
   return {
     exportedAt: toIso(new Date()),
@@ -418,6 +420,7 @@ const exportUserData = async (
     })),
     notificationMutes: notificationMutes.map((mute) => mute.area),
     gameFollows: gameFollows.map((follow) => follow.gameName),
+    homeLayout,
     auditEntries: auditEntries.map((entry) => ({
       createdAt: toIso(entry.createdAt),
       method: entry.method,

@@ -1,6 +1,7 @@
 import { MySql2Database } from 'drizzle-orm/mysql2'
 import settingsTable from '../schema/independent/settings'
 import { DEFAULT_TIME_ZONE } from '../repository/Settings'
+import { HOME_SECTIONS } from '@repo/shared/src/api/admin/settings/settingsTypes'
 
 export default async function seedSettings(db: MySql2Database) {
   await db
@@ -115,6 +116,11 @@ export default async function seedSettings(db: MySql2Database) {
         // the reopening the attendees were last told about, so a reopening is announced once
         name: 'shopOpenNotifiedAt',
         value: '',
+      },
+      {
+        // the default order of the movable sections of the home page; a player may use their own
+        name: 'homeSections',
+        value: HOME_SECTIONS.join(','),
       },
     ])
     .execute()
