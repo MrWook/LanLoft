@@ -25,9 +25,14 @@ interface Props {
   sponsors: SponsorEntry[]
   // the seconds a panel stays on show
   screenInterval: number
+  // The page remounts the panel every slot and keeps the position, so a slot starts with the sponsor after the last one
+  // shown. Else the sponsors beyond the first few never show when the panel's time is shorter than the list needs.
+  lastShownIndex?: number
 }
 
-const props = defineProps<Props>()
+const props = withDefaults(defineProps<Props>(), { lastShownIndex: -1 })
+
+const emit = defineEmits<{ shown: [index: number] }>()
 
 const MIN_SECONDS = 3
 
@@ -41,7 +46,14 @@ const switchMs = computed(
 )
 
 // An index instead of the sponsor itself: a list update that removes the shown one leaves the index on the next one.
-const index = ref(0)
+const index = ref(props.lastShownIndex + 1)
+watch(
+  index,
+  (value) => {
+    emit('shown', value)
+  },
+  { immediate: true },
+)
 const shown = computed<SponsorEntry | null>(() => {
   const { length } = props.sponsors
   return length ? props.sponsors[index.value % length] : null

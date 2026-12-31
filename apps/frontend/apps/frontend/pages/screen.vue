@@ -38,8 +38,10 @@
         />
         <ScreenSponsors
           v-else-if="current === 'sponsors'"
+          :last-shown-index="sponsorIndex"
           :sponsors="sponsors"
           :screen-interval="settings.config.screenInterval"
+          @shown="sponsorIndex = $event"
         />
         <ScreenLivestream
           v-else-if="current === 'livestream'"
@@ -227,6 +229,8 @@ watch(shownPoll, (picked) => {
   pollRefreshedAt = current
   void pollList.refresh()
 })
+// kept here as the panel is remounted every slot
+const sponsorIndex = ref(-1)
 // null without an active plan
 const seatingPlan = computed(() => seating.value?.plan ?? null)
 const dutyRunning = computed(() => duty.value?.running ?? [])
