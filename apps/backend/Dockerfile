@@ -12,7 +12,7 @@ COPY yarn.lock /app/
 COPY /apps/backend /app/apps/backend
 COPY /packages/shared /app/packages/shared
 WORKDIR /app
-RUN yarn --frozen-lockfile --production
+RUN yarn install --frozen-lockfile --no-cache --production  && yarn cache clean
 
 USER node
 

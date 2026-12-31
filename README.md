@@ -55,13 +55,3 @@ timeout: 3000,
 ]
 Dann kann man auf starten klicken und der navigiert solange hin und her bis es ein mausklick gibt
 das preview array wird im localstorage gespeichert
-
-
-## create db
-create DATABASE lanloft CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-create USER 'lanloft' IDENTIFIED BY 'sdfsdf';
-grant USAGE ON . TO 'lanloft'@localhost IDENTIFIED BY 'dsfsdf';
-grant all privileges on lanloft.* TO 'lanloft'@localhost;
-grant USAGE ON . TO 'lanloft'@127.0.0.1 IDENTIFIED BY 'sdfsdf';
-grant all privileges on lanloft.* TO 'lanloft'@'%';
-FLUSH PRIVILEGES;
