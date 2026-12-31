@@ -105,7 +105,7 @@ describe('toTournamentDetails', () => {
       teams,
       storedMatches(engine),
       null,
-      new Map([[101, 'A12']]),
+      new Map([[101, { id: 42, label: 'A12' }]]),
     )
 
     expect(details.tournament.gameEtiId).toBeNull()
@@ -115,7 +115,7 @@ describe('toTournamentDetails', () => {
         name: 'Team 101',
         seed: 1,
         status: TournamentTeamStatus.PLAYING,
-        captainSeatLabel: 'A12',
+        captainSeat: { id: 42, label: 'A12' },
         members: [
           {
             id: 1010,
@@ -138,7 +138,7 @@ describe('toTournamentDetails', () => {
         name: 'Team 102',
         seed: 2,
         status: TournamentTeamStatus.PLAYING,
-        captainSeatLabel: null,
+        captainSeat: null,
         members: [
           {
             id: 1020,

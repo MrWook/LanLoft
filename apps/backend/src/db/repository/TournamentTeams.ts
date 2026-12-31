@@ -147,13 +147,16 @@ class TournamentTeamsRepository {
     }))
   }
 
-  // The seat label of each team's captain on the active plan, one query for the tournament. A team whose captain is a
+  // The seat (id and label) of each team's captain on the active plan, one query for the tournament. A team whose captain is a
   // guest, has no seat, has no captain at all or sits on an inactive plan has no entry, so it never drops out of the
   // details
-  async captainSeatLabels(tournamentId: number): Promise<Map<number, string>> {
+  async captainSeats(
+    tournamentId: number,
+  ): Promise<Map<number, { id: number; label: string }>> {
     const rows = await this.db
       .select({
         teamId: tournamentTeamMembersTable.teamId,
+        seatId: seatingSeatsTable.id,
         label: seatingSeatsTable.label,
       })
       .from(tournamentTeamMembersTable)
@@ -184,7 +187,9 @@ class TournamentTeamsRepository {
       )
       .execute()
 
-    return new Map(rows.map((row) => [row.teamId, row.label]))
+    return new Map(
+      rows.map((row) => [row.teamId, { id: row.seatId, label: row.label }]),
+    )
   }
 
   async findMembership(

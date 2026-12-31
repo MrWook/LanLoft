@@ -173,7 +173,7 @@ describe('TournamentTeamsRepository', () => {
     })
   })
 
-  describe('captainSeatLabels', () => {
+  describe('captainSeats', () => {
     let seatingRepository: SeatingTestRepository
     let createdPlanIds: number[] = []
 
@@ -203,11 +203,12 @@ describe('TournamentTeamsRepository', () => {
       const team = await tournamentRepository.seedTeam(tournament.id, {}, [
         { userId: captain.id },
       ])
-      await seatingRepository.seatUser(await seedSeat(true, 'A12'), captain.id)
+      const seatId = await seedSeat(true, 'A12')
+      await seatingRepository.seatUser(seatId, captain.id)
 
-      const labels = await repository.captainSeatLabels(tournament.id)
+      const seats = await repository.captainSeats(tournament.id)
 
-      expect(labels.get(team.id)).toBe('A12')
+      expect(seats.get(team.id)).toEqual({ id: seatId, label: 'A12' })
     })
 
     it('returns a team with an unseated captain', async () => {
@@ -224,12 +225,13 @@ describe('TournamentTeamsRepository', () => {
         { name: 'seated' },
         [{ userId: seated.id }],
       )
-      await seatingRepository.seatUser(await seedSeat(true, '7'), seated.id)
+      const seatId = await seedSeat(true, '7')
+      await seatingRepository.seatUser(seatId, seated.id)
 
-      const labels = await repository.captainSeatLabels(tournament.id)
+      const seats = await repository.captainSeats(tournament.id)
 
-      expect(labels.has(unseatedTeam.id)).toBe(false)
-      expect(labels.get(seatedTeam.id)).toBe('7')
+      expect(seats.has(unseatedTeam.id)).toBe(false)
+      expect(seats.get(seatedTeam.id)).toEqual({ id: seatId, label: '7' })
       expect(
         (await repository.findByTournament(tournament.id)).map(
           (team) => team.id,
@@ -243,9 +245,9 @@ describe('TournamentTeamsRepository', () => {
         { guestName: 'someGuest' },
       ])
 
-      const labels = await repository.captainSeatLabels(tournament.id)
+      const seats = await repository.captainSeats(tournament.id)
 
-      expect(labels.get(team.id) ?? null).toBeNull()
+      expect(seats.has(team.id)).toBe(false)
     })
 
     it('returns null without an active plan', async () => {
@@ -255,9 +257,9 @@ describe('TournamentTeamsRepository', () => {
         { userId: captain.id },
       ])
 
-      const labels = await repository.captainSeatLabels(tournament.id)
+      const seats = await repository.captainSeats(tournament.id)
 
-      expect(labels.get(team.id) ?? null).toBeNull()
+      expect(seats.has(team.id)).toBe(false)
     })
 
     it('ignores a seat on an inactive plan', async () => {
@@ -268,9 +270,9 @@ describe('TournamentTeamsRepository', () => {
       ])
       await seatingRepository.seatUser(await seedSeat(false, 'B3'), captain.id)
 
-      const labels = await repository.captainSeatLabels(tournament.id)
+      const seats = await repository.captainSeats(tournament.id)
 
-      expect(labels.get(team.id) ?? null).toBeNull()
+      expect(seats.has(team.id)).toBe(false)
     })
 
     it('returns null for a team without a captain', async () => {
@@ -287,9 +289,9 @@ describe('TournamentTeamsRepository', () => {
         .where(eq(tournamentTeamMembersTable.teamId, team.id))
         .execute()
 
-      const labels = await repository.captainSeatLabels(tournament.id)
+      const seats = await repository.captainSeats(tournament.id)
 
-      expect(labels.get(team.id) ?? null).toBeNull()
+      expect(seats.has(team.id)).toBe(false)
     })
   })
 

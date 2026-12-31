@@ -56,8 +56,12 @@ const tournamentDetailsTeam = Type.Object({
   // 1 is the best, null until the team is seeded
   seed: Type.Union([Type.Number(), Type.Null()]),
   status: Type.Enum(TournamentTeamStatus),
-  // the seat of the captain on the active seating plan, null for a guest, a captain without a seat or no active plan
-  captainSeatLabel: Type.Union([Type.String(), Type.Null()]),
+  // the seat of the captain on the active seating plan (the id is what the plan's ?seat= takes), null for a guest, a
+  // captain without a seat or no active plan
+  captainSeat: Type.Union([
+    Type.Object({ id: Type.Number(), label: Type.String() }),
+    Type.Null(),
+  ]),
   members: Type.Array(tournamentDetailsMember),
 })
 export type TournamentDetailsTeam = Static<typeof tournamentDetailsTeam>

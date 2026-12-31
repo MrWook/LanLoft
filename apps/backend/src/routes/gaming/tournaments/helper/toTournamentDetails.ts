@@ -22,13 +22,13 @@ const toMatchId = (key: string | null): number | null =>
 
 const toDetailsTeam = (
   team: TournamentTeamWithMembers,
-  captainSeatLabels: ReadonlyMap<number, string>,
+  captainSeats: ReadonlyMap<number, { id: number; label: string }>,
 ): TournamentDetailsTeam => ({
   id: team.id,
   name: team.name,
   seed: team.seed,
   status: team.status,
-  captainSeatLabel: captainSeatLabels.get(team.id) ?? null,
+  captainSeat: captainSeats.get(team.id) ?? null,
   members: team.members.map((member) => ({
     id: member.id,
     userId: member.userId,
@@ -104,7 +104,7 @@ const toTournamentDetails = (
   teams: TournamentTeamWithMembers[],
   matches: StoredMatch[],
   userId: number | null,
-  captainSeatLabels: ReadonlyMap<number, string>,
+  captainSeats: ReadonlyMap<number, { id: number; label: string }>,
 ): TournamentDetails => {
   const engine = toEngineTournament(tournament, teams, matches)
   const ownTeam =
@@ -131,7 +131,7 @@ const toTournamentDetails = (
       settings: engine.settings,
       createdAt: tournament.createdAt.toISOString(),
     },
-    teams: teams.map((team) => toDetailsTeam(team, captainSeatLabels)),
+    teams: teams.map((team) => toDetailsTeam(team, captainSeats)),
     matches: matches.map(toDetailsMatch),
     standings: computeStandings(engine),
     groups:

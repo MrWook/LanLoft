@@ -58,7 +58,7 @@ const mockTournament = (
     .spyOn(TournamentMatchesRepository.prototype, 'findByTournament')
     .mockResolvedValue(storedMatches(played))
   const captainSeatsMock = vi
-    .spyOn(TournamentTeamsRepository.prototype, 'captainSeatLabels')
+    .spyOn(TournamentTeamsRepository.prototype, 'captainSeats')
     .mockResolvedValue(new Map())
 
   return { findByIdMock, findTeamsMock, findMatchesMock, captainSeatsMock }
@@ -227,9 +227,9 @@ describe('GET /gaming/tournaments/:id', () => {
     expect(details.ownTeamId).toBeNull()
   })
 
-  it('should send the seat label of the captain of each team and null for the others', async () => {
+  it('should send the seat of the captain of each team and null for the others', async () => {
     const { captainSeatsMock } = mockTournament()
-    captainSeatsMock.mockResolvedValue(new Map([[101, 'A12']]))
+    captainSeatsMock.mockResolvedValue(new Map([[101, { id: 42, label: '7' }]]))
     const app = await setupApp()
 
     const response = await app.inject({
@@ -240,8 +240,8 @@ describe('GET /gaming/tournaments/:id', () => {
     expect(response.statusCode).toBe(200)
     expect(captainSeatsMock).toHaveBeenCalledWith(3)
     const { teams } = response.json<TournamentDetails>()
-    expect(teams.map((team) => team.captainSeatLabel)).toEqual([
-      'A12',
+    expect(teams.map((team) => team.captainSeat)).toEqual([
+      { id: 42, label: '7' },
       null,
       null,
       null,
