@@ -171,8 +171,16 @@ export const editChatGroupBody = Type.Object(
 )
 export type EditChatGroupBody = Static<typeof editChatGroupBody>
 
+// The name is trimmed and counted by the route, since a padded name that fits once trimmed is valid. The schema only
+// keeps out a body of absurd size.
+export const CHAT_ROOM_NAME_BODY_MAX_LENGTH = 1000
 export const chatRoomBody = Type.Object(
-  { name: chatNameTypebox },
+  {
+    name: Type.String({
+      minLength: 1,
+      maxLength: CHAT_ROOM_NAME_BODY_MAX_LENGTH,
+    }),
+  },
   { additionalProperties: false },
 )
 export type ChatRoomBody = Static<typeof chatRoomBody>
@@ -205,3 +213,11 @@ export const chatUsersPayloadTypebox = Type.Object({
   users: Type.Array(chatUserTypebox),
 })
 export type ChatUsersPayload = Static<typeof chatUsersPayloadTypebox>
+
+export const chatBlockBody = Type.Object(
+  { userId: idTypebox },
+  { additionalProperties: false },
+)
+export type ChatBlockBody = Static<typeof chatBlockBody>
+
+export const chatBlockParamsTypebox = Type.Object({ userId: idTypebox })

@@ -41,6 +41,8 @@ const AUDIT_OPT_OUTS: string[] = [
   // private messages are no admin record
   'chatWrite',
   'chatList',
+  // who blocks whom is private
+  'chatBlocks',
 ]
 
 describe('server health', () => {
