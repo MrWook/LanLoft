@@ -17,7 +17,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     '/settings/export-database',
     {
       schema,
-      config: { isPermissionNeeded: false, name: 'settingsExportDatabase' },
+      config: { isPermissionNeeded: true, name: 'settingsExportDatabase' },
     },
     async (request, reply) => {
       const filePath = `dump-${randomUUID()}.sql`
