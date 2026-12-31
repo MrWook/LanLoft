@@ -19,6 +19,7 @@ const entries: ListScheduledAnnouncementsPayloadSchema = [
     message: 'Essen im Saal',
     sendAt: '2019-11-22T18:00:00.000Z',
     createdBy: 'anna',
+    isTargeted: true,
     targets: [
       { kind: AnnouncementTargetKind.SEATING_PLAN, id: 8, name: 'Main hall' },
       { kind: AnnouncementTargetKind.USER, id: 3, name: 'gordon' },
@@ -29,6 +30,15 @@ const entries: ListScheduledAnnouncementsPayloadSchema = [
     message: 'Finale gleich',
     sendAt: '2019-11-22T20:00:00.000Z',
     createdBy: null,
+    isTargeted: false,
+    targets: [],
+  },
+  {
+    id: 6,
+    message: 'Turnier vorbei',
+    sendAt: '2019-11-22T21:00:00.000Z',
+    createdBy: 'anna',
+    isTargeted: true,
     targets: [],
   },
 ]
@@ -72,6 +82,13 @@ describe('ScheduledAnnouncements', () => {
         'Finale gleich',
         'pages.announcementsAdmin.everyone',
         'pages.announcementsAdmin.deletedAuthor',
+      ],
+      [
+        'dateDayTime 2019-11-22T21:00:00.000Z',
+        'Turnier vorbei',
+        // targeted, but every target was deleted meanwhile, so it reaches nobody
+        'pages.announcementsAdmin.noRecipientsLeft',
+        'anna',
       ],
     ])
   })

@@ -23,9 +23,15 @@
         <span
           v-if="!item.targets.length"
           class="text-medium-emphasis"
-          data-testid="scheduled-everyone"
+          :data-testid="
+            item.isTargeted ? 'scheduled-nobody' : 'scheduled-everyone'
+          "
         >
-          {{ $t('pages.announcementsAdmin.everyone') }}
+          {{
+            item.isTargeted
+              ? $t('pages.announcementsAdmin.noRecipientsLeft')
+              : $t('pages.announcementsAdmin.everyone')
+          }}
         </span>
         <span v-else class="d-inline-flex flex-wrap ga-1">
           <VChip

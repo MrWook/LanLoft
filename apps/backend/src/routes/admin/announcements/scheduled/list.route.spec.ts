@@ -25,6 +25,7 @@ describe('GET /admin/announcements/scheduled', () => {
         message: 'Finale um 20 Uhr',
         sendAt: new Date('2019-11-22T19:00:00.000Z'),
         createdBy: 'anna',
+        isTargeted: true,
         targets: [
           { kind: AnnouncementTargetKind.TOURNAMENT, id: 2, name: 'CS2' },
         ],
@@ -45,6 +46,7 @@ describe('GET /admin/announcements/scheduled', () => {
         message: 'Finale um 20 Uhr',
         sendAt: '2019-11-22T19:00:00.000Z',
         createdBy: 'anna',
+        isTargeted: true,
         targets: [{ kind: 'tournament', id: 2, name: 'CS2' }],
       },
     ])

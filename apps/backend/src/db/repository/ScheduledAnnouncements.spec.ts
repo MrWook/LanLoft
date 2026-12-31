@@ -164,6 +164,8 @@ describe('ScheduledAnnouncementsRepository', () => {
       const pending = own(await repository.findPending(), [soon.id, later.id])
 
       expect(pending.map(({ id }) => id)).toEqual([soon.id, later.id])
+      expect(pending[0].isTargeted).toBe(true)
+      expect(pending[1].isTargeted).toBe(false)
       expect(pending[0].createdBy).toBe('creator')
       expect(pending[1].createdBy).toBeNull()
       expect(pending[0].targets).toHaveLength(4)
@@ -175,6 +177,35 @@ describe('ScheduledAnnouncementsRepository', () => {
           { kind: PERMISSION_GROUP, id: group.id, name: 'Crew' },
         ]),
       )
+    })
+  })
+
+  describe('findPending without any target left', () => {
+    it('should tell an entry whose targets are all gone from one for everyone', async () => {
+      const targeted = await repository.create(
+        {
+          message: 'gone',
+          sendAt: new Date('2025-10-10T12:00:00.000Z'),
+          createdAt: new Date('2025-10-10T10:00:00.000Z'),
+          createdBy: await seedUser(),
+        },
+        [{ kind: TOURNAMENT, id: 99999 }],
+      )
+      const everyone = await repository.seedEntry({
+        sendAt: new Date('2025-10-11T12:00:00.000Z'),
+      })
+
+      const pending = own(await repository.findPending(), [
+        targeted.id,
+        everyone.id,
+      ])
+
+      expect(
+        pending.map(({ isTargeted, targets }) => [isTargeted, targets]),
+      ).toEqual([
+        [true, []],
+        [false, []],
+      ])
     })
   })
 

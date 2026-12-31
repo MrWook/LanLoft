@@ -60,6 +60,7 @@ describe('useAnnouncements', () => {
         ...body,
         sendAt: '2019-11-22T18:00:00.000Z',
         createdBy: 'anna',
+        isTargeted: false,
         targets: [],
       },
     ]

@@ -8,7 +8,9 @@ const scheduledAnnouncementEntry = Type.Object({
   sendAt: Type.String({ format: 'date-time' }),
   // the username of the orga member who wrote it, null once that account is deleted
   createdBy: Type.Union([Type.String(), Type.Null()]),
-  // a target whose tournament, group, plan or user is deleted is left out; without any, it goes to everyone
+  // false: it goes to everyone. true with no targets listed: all of them were deleted, so it goes to nobody.
+  isTargeted: Type.Boolean(),
+  // a target whose tournament, group, plan or user is deleted is left out
   targets: Type.Array(
     Type.Object({
       kind: Type.Enum(AnnouncementTargetKind),

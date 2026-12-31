@@ -28,6 +28,8 @@ export interface PendingScheduledAnnouncement {
   message: string
   sendAt: Date
   createdBy: string | null
+  // whether the entry has targets at all, which tells everyone from targets that are all gone
+  isTargeted: boolean
   targets: { kind: AnnouncementTargetKind; id: number; name: string }[]
 }
 
@@ -117,6 +119,7 @@ class ScheduledAnnouncementsRepository {
     const targets = await this.findTargets(entries.map(({ id }) => id))
     return entries.map((entry) => ({
       ...entry,
+      isTargeted: (targets.get(entry.id) ?? []).length > 0,
       targets: (targets.get(entry.id) ?? []).flatMap((target) =>
         target.name === null
           ? []
@@ -331,8 +334,11 @@ class ScheduledAnnouncementsRepository {
       })
     }
 
-    for (const { kind, rows } of lookups) {
-      for (const row of await rows) {
+    // Awaited together, as the lookups are already running: one that fails while an earlier one is still pending
+    // would otherwise be an unhandled rejection.
+    const found = await Promise.all(lookups.map(({ rows }) => rows))
+    for (const [index, { kind }] of lookups.entries()) {
+      for (const row of found[index]) {
         names.set(`${kind}:${row.id}`, row.name)
       }
     }
