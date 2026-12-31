@@ -221,6 +221,19 @@ describe('useApiCall', () => {
     expect(useToast().message.value).toBe('fetch.errors.markupAlreadyExists')
   })
 
+  // the upload dialogs call through useApiCall, so a refused upload shows the text of its code
+  it('should show the storage full text for a refused upload', async () => {
+    const { $i18n } = useNuxtApp()
+    vi.spyOn($i18n, 'te').mockImplementation(
+      (key) => key === 'fetch.errors.storageFull',
+    )
+    fetchMock().mockRejectedValue(fetchError({ code: 'storageFull' }))
+
+    await useApiCall('/general/downloads', { method: 'post' })
+
+    expect(useToast().message.value).toBe('fetch.errors.storageFull')
+  })
+
   it('should hand the error code to the caller', async () => {
     fetchMock().mockRejectedValue(fetchError({ code: 'nicknameTaken' }))
     const onError = vi.fn()

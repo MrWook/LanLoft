@@ -1027,7 +1027,27 @@
       "lanPartyEndBeforeStart": "Das Ende darf nicht vor dem Beginn liegen.",
       "menuReset": "Änderungen verwerfen",
       "gameServerPollAgentTokenReplaceTitle": "Token ersetzen?",
-      "gameServerPollAgentTokenReplaceText": "Der Poll-Agent sendet noch das aktuelle Token. Sobald du das neue speicherst, lehnt der Server seine Meldungen ab, bis du das neue Token in die Konfiguration des Agenten einträgst."
+      "gameServerPollAgentTokenReplaceText": "Der Poll-Agent sendet noch das aktuelle Token. Sobald du das neue speicherst, lehnt der Server seine Meldungen ab, bis du das neue Token in die Konfiguration des Agenten einträgst.",
+      "storage": {
+        "header": "Speicherplatz",
+        "failed": "Die Speichernutzung konnte nicht geladen werden.",
+        "low": "Der freie Speicherplatz wird knapp. Uploads und Backups werden abgelehnt, sobald er aufgebraucht ist. Lösche Dateien, die du nicht mehr brauchst, oder schaffe Platz auf der Festplatte.",
+        "disk": "Festplatte",
+        "free": "{free} frei von {total}",
+        "uploads": "Uploads",
+        "database": "Datenbank",
+        "backupNeeds": "Ein vollständiges Backup braucht etwa {size} freien Platz, dazu eine Reserve.",
+        "largestFiles": "Größte Dateien",
+        "largestTables": "Größte Datenbanktabellen",
+        "use": {
+          "download": "Download",
+          "sponsorLogo": "Sponsorenlogo",
+          "itemImage": "Artikelbild",
+          "markup": "Seitentext",
+          "other": "Bild der Hilfe-Anfrage",
+          "unused": "Nirgends verwendet"
+        }
+      }
     },
     "users": {
       "filters": {

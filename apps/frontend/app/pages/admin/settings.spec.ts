@@ -1476,6 +1476,22 @@ describe('settings page', () => {
     expect(screen.getByLabelText('pages.settings.name')).toBeVisible()
   })
 
+  it('should show the storage card with the permission to see the storage', async () => {
+    useRoute().query.tab = 'maintenance'
+    grantPermissions('settingsEdit', 'settingsStorage')
+    await renderPage()
+
+    expect(screen.getByTestId('settings-storage')).toBeVisible()
+  })
+
+  it('should hide the storage card without settingsStorage', async () => {
+    useRoute().query.tab = 'maintenance'
+    grantPermissions('settingsEdit', 'settingsExportDatabase')
+    await renderPage()
+
+    expect(screen.queryByTestId('settings-storage')).not.toBeInTheDocument()
+  })
+
   // the export had a tab of its own before it moved into the maintenance tab
   it('should open the general settings for a link to the former database tab', async () => {
     useRoute().query.tab = 'database'

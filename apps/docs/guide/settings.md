@@ -72,6 +72,10 @@ Each has a tab of its own.
     it says that the newest version is unknown. See [Update](./update).
   - **Backup** downloads a full backup, and below it **Database only (SQL)** downloads only the database as an SQL
     file. That file holds no uploads and can't be restored in LanLoft. See [Backup and restore](./backup).
+  - **Storage space** shows how much of the disk is free, how much the uploads and the database use, the largest
+    files with a link to where each is used (a file nobody uses is marked as unused) and how much free space a full
+    backup needs. It warns once the free space runs low. Only admins see it. See
+    [The disk is full](./troubleshooting#the-disk-is-full).
   - **Restore**, for super users only, restores a full backup. Download a backup of the current data first.
 - **Archive party** archives the party after it ended. See [After the party](./after-the-party).
 

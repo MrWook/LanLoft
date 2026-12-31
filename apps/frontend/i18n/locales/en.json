@@ -1095,7 +1095,27 @@
       "lanPartyEndBeforeStart": "The end must not be before the start.",
       "menuReset": "Discard changes",
       "gameServerPollAgentTokenReplaceTitle": "Replace the token?",
-      "gameServerPollAgentTokenReplaceText": "The poll agent still sends the current token. Once you save the new one, the server refuses its reports until you put the new token into the configuration of the agent."
+      "gameServerPollAgentTokenReplaceText": "The poll agent still sends the current token. Once you save the new one, the server refuses its reports until you put the new token into the configuration of the agent.",
+      "storage": {
+        "header": "Storage space",
+        "failed": "The storage usage could not be loaded.",
+        "low": "The free storage space is running low. Uploads and backups are refused once it is used up. Delete files you no longer need or free up disk space.",
+        "disk": "Disk",
+        "free": "{free} free of {total}",
+        "uploads": "Uploads",
+        "database": "Database",
+        "backupNeeds": "A full backup needs about {size} of free space, plus a reserve.",
+        "largestFiles": "Largest files",
+        "largestTables": "Largest database tables",
+        "use": {
+          "download": "Download",
+          "sponsorLogo": "Sponsor logo",
+          "itemImage": "Item picture",
+          "markup": "Page text",
+          "other": "Help desk picture",
+          "unused": "Not used anywhere"
+        }
+      }
     },
     "users": {
       "filters": {

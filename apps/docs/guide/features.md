@@ -86,6 +86,8 @@ it. The **Menu** tab of the [settings](./settings#menu-selection) switches off e
 - **[Settings](./settings):** the party's name, dates, time zone and language, the menu, the quiet hours, the big
   screen and the integrations. Changes of another admin merge into yours.
 - **[Launcher](./eti#the-launcher-ini):** the `launcher.ini` the ETI clients read.
+- **[Storage space](./settings#maintenance-and-archive):** the free disk space, what uploads and the database use,
+  a warning for the admins when it runs low, and uploads and backups that would not fit are refused.
 - **[Audit log](./audit-log):** who changed what, kept for a year.
 - **[Backup and restore](./backup)** in the settings or with the setup script, and **[updates](./update)** with one
   command.

@@ -89,3 +89,23 @@ The chat's emoji picker stores its emojis in the browser and checks for a new ve
 file. Over plain `http` without that header the browser can't do the check, and the chat shows a short list of common
 emojis instead. The proxy of `docker-compose.yml` passes the header on; a proxy of your own in front of LanLoft has to
 keep it, or serve LanLoft over HTTPS.
+
+## The disk is full
+
+Uploads (downloads, sponsor logos, pictures) and the database share the disk of the server with a full backup that
+the admin area or `setup.sh backup` writes there. Old backups you keep on the server fill it fastest.
+
+LanLoft keeps a reserve free (the larger of 1 GiB and 5 % of the disk). Once the free space drops below 10 % of
+the disk or 5 GiB, every admin gets a notification, once, and the **Storage space** card in the settings (Maintenance
+tab) shows a warning. It sends the notification again only after the free space recovered and dropped again.
+
+Once an upload or a backup would eat into the reserve, LanLoft refuses it with "There is not enough free storage space
+for this", before anything is written. Nothing is deleted on its own.
+
+To free space:
+
+- Look at the **Storage space** card for the largest files and what uses them. A file marked as unused can go.
+- Delete downloads and sponsor logos you no longer need in their own pages.
+- Move old backups off the server, and don't keep them in the LanLoft folder.
+- Free space on the disk, for example with `docker system prune` for unused images after an update. Check what it
+  removes before you confirm.

@@ -376,7 +376,10 @@
     </VCol>
     <!-- the version, the full backup and the SQL export, the restore is for super users only -->
     <VCol v-if="activeTab === 'maintenance'" cols="12">
-      <MaintenanceCard :version="version" :reload-version="loadVersion" />
+      <div class="d-flex flex-column ga-4">
+        <MaintenanceCard :version="version" :reload-version="loadVersion" />
+        <SettingsStorage v-if="canSeeStorage" />
+      </div>
     </VCol>
     <!-- not a setting either: it empties the data of the party and starts the next one -->
     <VCol v-if="activeTab === 'archive'" cols="12">
@@ -448,6 +451,7 @@ import { findClipboard } from '~/composables/utils/useCopy'
 import { SCREEN_PANELS } from '~/composables/pages/general/useScreenRotation'
 import SimulationCard from '~/components/pages/admin/settings/SimulationCard.vue'
 import MaintenanceCard from '~/components/pages/admin/settings/MaintenanceCard.vue'
+import SettingsStorage from '~/components/pages/admin/settings/SettingsStorage.vue'
 import TreeMenu from '~/components/pages/admin/settings/TreeMenu.vue'
 import { QUIET_TIME_PATTERN } from '@repo/shared/src/api/notificationAreas'
 import { generateAgentToken } from '~/utils/generateAgentToken'
@@ -479,11 +483,15 @@ const { settings, menu, getSettings } = useSettings()
 const { checkPermissionByRouteName } = usePermissions()
 const { user } = useUser()
 const canArchive = computed(() => checkPermissionByRouteName('partiesArchive'))
-// The maintenance tab shows with any of its rights: the version, the backup and the SQL export each have their own
-// permission, the restore is for super users.
+const canSeeStorage = computed(() =>
+  checkPermissionByRouteName('settingsStorage'),
+)
+// The maintenance tab shows with any of its rights: the version, the backup, the SQL export and the storage each have
+// their own permission, the restore is for super users.
 const canMaintain = computed(
   () =>
     checkPermissionByRouteName('settingsVersion') ||
+    canSeeStorage.value ||
     checkPermissionByRouteName('settingsBackup') ||
     checkPermissionByRouteName('settingsExportDatabase') ||
     user.value.isSuper,
