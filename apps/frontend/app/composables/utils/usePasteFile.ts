@@ -18,16 +18,24 @@ interface FileLoopOptions {
   model: Ref<string>
 }
 
+// The <input> or <textarea> the paste landed in; its selection is null on an input type without one (e.g. number)
+interface TextField {
+  selectionStart: number | null
+  selectionEnd: number | null
+}
+
+const isTextField = (
+  element: EventTarget,
+): element is EventTarget & TextField => 'selectionStart' in element
+
 const usePasteFile = () => {
   const updateModel = ({ element, model, result }: UpdateModelOptions) => {
     // merged the newly pasted text with original text
-    if (!element) {
+    if (!element || !isTextField(element)) {
       return
     }
-    // @ts-expect-error
-    const cursorPosStart = element.selectionStart
-    // @ts-expect-error
-    const cursorPosEnd = element.selectionEnd
+    const cursorPosStart = element.selectionStart ?? 0
+    const cursorPosEnd = element.selectionEnd ?? 0
     const textBefore = model.value.substring(0, cursorPosStart)
     const textAfter = model.value.substring(cursorPosEnd, model.value.length)
     // insert text manually by updating model to trigger msd-elastic directive
@@ -35,11 +43,7 @@ const usePasteFile = () => {
     model.value = textBefore + result + textAfter
     // move cursor to correct position after paste
     setTimeout(() => {
-      // @ts-expect-error
-      // eslint-disable-next-line @typescript-eslint/restrict-plus-operands
       element.selectionStart = cursorPosStart + result.length
-      // @ts-expect-error
-      // eslint-disable-next-line @typescript-eslint/restrict-plus-operands
       element.selectionEnd = cursorPosStart + result.length
     })
   }

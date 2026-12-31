@@ -171,7 +171,7 @@ describe('push-sw', () => {
     // Safari and Firefox expect a shown notification for every push, so it is shown before it is closed
     expect(showNotification).toHaveBeenCalledWith(
       'LAN',
-      expect.objectContaining({ tag: expect.any(String) }),
+      expect.objectContaining({ tag: expect.any(String) as string }),
     )
     const [[, options]] = showNotification.mock.calls
     expect(matchAll).toHaveBeenCalledWith({

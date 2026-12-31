@@ -10,11 +10,12 @@ import {
 } from '@repo/shared/src/api/general/foodRuns/foodRunTypes'
 import type { Restaurant } from '@repo/shared/src/api/general/restaurants/restaurant.schema'
 import renderComponent from '~~/tests/utils/renderComponent'
+import type useFoodRuns from '~/composables/pages/general/useFoodRuns'
 import DialogFoodRun from './DialogFoodRun.vue'
 
 const { create, edit, list } = vi.hoisted(() => ({
-  create: vi.fn(),
-  edit: vi.fn(),
+  create: vi.fn<ReturnType<typeof useFoodRuns>['create']>(),
+  edit: vi.fn<ReturnType<typeof useFoodRuns>['edit']>(),
   list: vi.fn(),
 }))
 vi.mock('~/composables/pages/general/useFoodRuns', () => ({
@@ -485,12 +486,10 @@ describe('DialogFoodRun', () => {
 
   it('reloads the restaurants and keeps the dishes when the restaurant is gone', async () => {
     list.mockResolvedValueOnce([luigi]).mockResolvedValue([])
-    create.mockImplementation(
-      (_body: object, onError: (code: string) => boolean) => {
-        onError('restaurantUnknown')
-        return null
-      },
-    )
+    create.mockImplementation((_body, onError) => {
+      onError?.('restaurantUnknown')
+      return Promise.resolve(null)
+    })
     const view = renderComponent(DialogFoodRun, {
       props: { modelValue: true },
     })

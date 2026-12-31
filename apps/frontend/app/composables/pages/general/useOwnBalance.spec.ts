@@ -1,5 +1,4 @@
 // @vitest-environment jsdom
-/* eslint-disable vue/one-component-per-file -- test stubs */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, ref } from 'vue'
 import { flushPromises } from '@vue/test-utils'
@@ -239,11 +238,11 @@ describe('useOwnBalance', () => {
   it('should end with a balance read after the last orders live update', async () => {
     const own = await mount()
     const answers: ((value: OwnBalancePayload) => void)[] = []
-    vi.mocked(useApiCall).mockImplementation((() => {
+    vi.mocked(useApiCall).mockImplementation(() => {
       return new Promise<OwnBalancePayload>((resolve) => {
         answers.push(resolve)
       })
-    }) as typeof useApiCall)
+    })
 
     publishLiveUpdate(LiveUpdateTopic.ORDERS)
     await flushPromises()

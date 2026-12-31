@@ -4,7 +4,7 @@ import { FetchError } from 'ofetch'
 
 const useApiCall = async <Response>(
   url: string,
-  options: NitroFetchOptions<any>,
+  options: NitroFetchOptions<string>,
   messagePath?: string,
   // Lets a form show the error code under its field. It returns true when the field shows the error, so a second
   // message in a toast would only repeat it.
@@ -70,8 +70,9 @@ const useApiCall = async <Response>(
     })
     .catch((error: unknown) => {
       if (error instanceof FetchError) {
-        if (!onError?.(error.data?.code)) {
-          toast.error(getErrorMessage(error.data?.code))
+        const { code } = (error.data ?? {}) as { code?: unknown }
+        if (!onError?.(code)) {
+          toast.error(getErrorMessage(code))
         }
       }
       return null

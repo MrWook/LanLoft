@@ -1,13 +1,12 @@
 import { getCurrentInstance } from 'vue'
-import type { LooseObject } from '~/types'
 
 export default function useModelWrapper<ModelType>(
-  props: LooseObject,
+  props: object,
   name = 'modelValue',
 ) {
   const instance = getCurrentInstance()
   return computed<ModelType>({
-    get: () => props[name],
+    get: () => (props as Record<string, ModelType>)[name],
     set: (value) => {
       instance!.emit(`update:${name}`, value)
     },

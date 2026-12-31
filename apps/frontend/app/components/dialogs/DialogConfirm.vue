@@ -28,7 +28,7 @@ import useModelWrapper from '~/composables/utils/useModelWrapper'
 
 // Asks before deleting unless other texts are given
 interface Props {
-  data: any
+  data: unknown
   modelValue: boolean
   // names the entry that is deleted, e.g. the name of the game
   itemName?: string

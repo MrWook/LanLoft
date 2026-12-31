@@ -1,4 +1,4 @@
-export type LooseObject = Record<string, any>
+import type { DataTableHeader as VuetifyDataTableHeader } from 'vuetify'
 
 export enum Language {
   DE = 'de',
@@ -20,23 +20,8 @@ export interface VFormRef {
   errorMessages: string[]
 }
 
-type DataTableCompareFunction<T = any> = (a: T, b: T) => number
-type SelectItemKey =
-  | boolean
-  | string
-  | (string | number)[]
-  | ((item: Record<string, any>, fallback?: any) => any)
-export interface DataTableHeader {
+// Vuetify's header with the key and title every table of ours sets, as DataTableCards reads both
+export type DataTableHeader = VuetifyDataTableHeader & {
   key: string
-  value?: SelectItemKey
   title: string
-  colspan?: number
-  rowspan?: number
-  fixed?: boolean
-  align?: 'start' | 'end' | 'center'
-  width?: number | string
-  minWidth?: string
-  maxWidth?: string
-  sortable?: boolean
-  sort?: DataTableCompareFunction
 }

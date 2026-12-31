@@ -114,6 +114,7 @@ import {
   type CreateGameServerBodySchema,
 } from '@repo/shared/src/api/gaming/gameServer/createGameServer.schema'
 import type { ListGameServerEntry } from '@repo/shared/src/api/gaming/gameServer/listGameServer.schema'
+import type { VFormRef } from '~/types'
 
 export interface Props extends LayoutWidgetFormProps {
   modelValue: boolean
@@ -128,7 +129,7 @@ const $gameServers = useGameServers()
 const $games = useGames()
 const $i18n = useI18n()
 
-const formRef = ref()
+const formRef = ref<VFormRef | null>(null)
 const isFormValid = ref(false)
 
 const isEdit = computed(() => Boolean(props.data))

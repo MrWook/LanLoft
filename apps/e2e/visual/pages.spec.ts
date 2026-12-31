@@ -4,6 +4,7 @@ import { offerCard, scanCard } from '../support/orders'
 import { visual } from './env'
 import { loadLazyImages } from './lazyImages'
 import { routeServerHistory } from './serverHistory'
+import { required } from '../support/required'
 
 // the strips of the polled game servers 1 to 3, which load in the browser
 const waitForServerHistory = async (page: Page) => {
@@ -246,7 +247,10 @@ test('the home page for the README looks as before', async ({
   viewport,
 }) => {
   test.skip(isMobile, 'the README shows the desktop')
-  await page.setViewportSize({ width: viewport!.width, height: 1070 })
+  await page.setViewportSize({
+    width: required(viewport, 'the viewport').width,
+    height: 1070,
+  })
   await page.goto('/')
   await waitForHydration(page)
   await waitForServerHistory(page)
@@ -261,7 +265,10 @@ test('the check-in desk keeps its count and search in view while scrolling', asy
   page,
   viewport,
 }) => {
-  await page.setViewportSize({ width: viewport!.width, height: 420 })
+  await page.setViewportSize({
+    width: required(viewport, 'the viewport').width,
+    height: 420,
+  })
   await page.goto('/admin/check-in')
   await waitForHydration(page)
   await expect(page.getByTestId('check-in-entry')).toHaveCount(3)

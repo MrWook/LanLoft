@@ -139,7 +139,11 @@ const maxSelection = 2
 // Dialog state
 const isUpdateDataDialogOpen = ref(false)
 const isMergeDialogOpen = ref(false)
-const mergeDialogData = ref<any>(null)
+const mergeDialogData = ref<{
+  title: string
+  message: string
+  games: ListGamesPayloadSchema
+} | null>(null)
 const filter = ref({ search: '', onlyUnmerged: false })
 
 // Table headers

@@ -11,11 +11,12 @@ import {
   TournamentStatus,
 } from '@repo/shared/src/api/gaming/tournaments/tournamentTypes'
 import renderComponent from '~~/tests/utils/renderComponent'
+import type useTournaments from '~/composables/pages/gaming/useTournaments'
 import DialogTournament from './DialogTournament.vue'
 
 const { apiCreate, apiUpdate, apiListGames } = vi.hoisted(() => ({
-  apiCreate: vi.fn(),
-  apiUpdate: vi.fn(),
+  apiCreate: vi.fn<ReturnType<typeof useTournaments>['apiCreate']>(),
+  apiUpdate: vi.fn<ReturnType<typeof useTournaments>['apiUpdate']>(),
   apiListGames: vi.fn(),
 }))
 vi.mock('~/composables/pages/gaming/useTournaments', () => ({

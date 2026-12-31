@@ -4,6 +4,7 @@ import { removeLeftovers, uniqueName } from '../../support/api'
 import de from '../../support/i18n'
 import { waitForHydration } from '../../support/nuxt'
 import { widgetByTitle } from '../../support/vuetify'
+import { required } from '../../support/required'
 
 interface DownloadEntry {
   id: number
@@ -78,7 +79,10 @@ test('admin uploads a download that can be fetched and deletes it again', async 
   await expect(
     download.getByTestId('download-checksum').locator('code'),
   ).toHaveText(createHash('sha256').update(fileContent).digest('hex'))
-  const fileUrl = (await link.getAttribute('href'))!
+  const fileUrl = required(
+    await link.getAttribute('href'),
+    'the link of the file',
+  )
   const file = await request.get(fileUrl)
   expect(await file.text()).toBe(fileContent)
 

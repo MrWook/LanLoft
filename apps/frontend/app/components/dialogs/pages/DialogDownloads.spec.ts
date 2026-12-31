@@ -5,14 +5,23 @@ import userEvent from '@testing-library/user-event'
 import renderComponent from '~~/tests/utils/renderComponent'
 import DialogDownloads from './DialogDownloads.vue'
 import type { ListDownloadsEntry } from '@repo/shared/src/api/general/downloads/listDownloads.schema'
+import type useDownloads from '~/composables/pages/general/useDownloads'
 
 const { apiCreate, apiEdit } = vi.hoisted(() => ({
-  apiCreate: vi.fn(),
-  apiEdit: vi.fn(),
+  apiCreate: vi.fn<ReturnType<typeof useDownloads>['apiCreate']>(),
+  apiEdit: vi.fn<ReturnType<typeof useDownloads>['apiEdit']>(),
 }))
 vi.mock('~/composables/pages/general/useDownloads', () => ({
   default: () => ({ apiCreate, apiEdit }),
 }))
+
+// The answer of the create route; the dialog only reads its id
+const created = (id: number) => ({
+  id,
+  name: 'Game patch',
+  filename: null,
+  imageName: '',
+})
 
 const file = new File(['setup'], 'setup.zip', { type: 'application/zip' })
 const image = new File(['image'], 'cover.png', { type: 'image/png' })
@@ -136,7 +145,7 @@ describe('DialogDownloads', () => {
   })
 
   it('should create the download, emit it and close', async () => {
-    apiCreate.mockResolvedValue({ id: 6 })
+    apiCreate.mockResolvedValue(created(6))
     const view = renderComponent(DialogDownloads, {
       props: { modelValue: true },
     })
@@ -160,7 +169,7 @@ describe('DialogDownloads', () => {
   })
 
   it('should create the download with the optional description and reset it', async () => {
-    apiCreate.mockResolvedValue({ id: 6 })
+    apiCreate.mockResolvedValue(created(6))
     renderComponent(DialogDownloads, { props: { modelValue: true } })
     await screen.findByText('pages.downloads.dialog.header')
 
@@ -215,7 +224,7 @@ describe('DialogDownloads', () => {
   })
 
   it('should create a link download without a file', async () => {
-    apiCreate.mockResolvedValue({ id: 7 })
+    apiCreate.mockResolvedValue(created(7))
     renderComponent(DialogDownloads, { props: { modelValue: true } })
     await switchToLink()
 
@@ -241,7 +250,7 @@ describe('DialogDownloads', () => {
   })
 
   it('should send no file after switching from an upload to a link', async () => {
-    apiCreate.mockResolvedValue({ id: 7 })
+    apiCreate.mockResolvedValue(created(7))
     renderComponent(DialogDownloads, { props: { modelValue: true } })
     await screen.findByText('pages.downloads.dialog.header')
     await userEvent.upload(
@@ -264,7 +273,7 @@ describe('DialogDownloads', () => {
   })
 
   it('should send no link after switching back to an upload', async () => {
-    apiCreate.mockResolvedValue({ id: 6 })
+    apiCreate.mockResolvedValue(created(6))
     renderComponent(DialogDownloads, { props: { modelValue: true } })
     await switchToLink()
     await userEvent.type(
@@ -287,7 +296,7 @@ describe('DialogDownloads', () => {
   })
 
   it('should accept a UNC path and leave size and checksum empty', async () => {
-    apiCreate.mockResolvedValue({ id: 7 })
+    apiCreate.mockResolvedValue(created(7))
     renderComponent(DialogDownloads, { props: { modelValue: true } })
     await switchToLink()
 
@@ -317,7 +326,7 @@ describe('DialogDownloads', () => {
     ['refuse', 2049],
     ['accept', 2048],
   ])('should %s a link of %i characters', async (outcome, length) => {
-    apiCreate.mockResolvedValue({ id: 7 })
+    apiCreate.mockResolvedValue(created(7))
     renderComponent(DialogDownloads, { props: { modelValue: true } })
     await switchToLink()
     const prefix = 'https://example.com/'

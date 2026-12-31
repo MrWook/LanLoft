@@ -34,7 +34,7 @@ export const routeServerHistory = async (page: Page) => {
         )?.[1] ?? ''
       await route.fulfill({
         response,
-        json: histories[id] ?? (await response.json()),
+        json: histories[id] ?? ((await response.json()) as unknown),
       })
     },
   )

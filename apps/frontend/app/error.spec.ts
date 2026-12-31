@@ -5,6 +5,7 @@ import { createMemoryHistory, createRouter } from 'vue-router'
 import { screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import renderComponent from '~~/tests/utils/renderComponent'
+import type { NuxtError } from '#app'
 import ErrorPage from './error.vue'
 
 // Renders the page without the layout around it
@@ -15,14 +16,15 @@ const NuxtLayout = defineComponent({
       h('div', slots.default?.()),
 })
 
-const renderPage = (error: { statusCode?: number }) => {
+const renderPage = (error: { status?: number }) => {
   // the home button is a link only with a router
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [{ path: '/:path(.*)*', component: { render: () => null } }],
   })
   return renderComponent(ErrorPage, {
-    props: { error },
+    // only the status of the error matters to the page
+    props: { error: error as NuxtError },
     global: {
       plugins: [router],
       stubs: { NuxtLayout },
@@ -42,7 +44,7 @@ describe('error page', () => {
     [500, 'errorPage.serverError.title'],
     [502, 'errorPage.serverError.title'],
   ])('should name the error of the status code %s', (statusCode, title) => {
-    renderPage({ statusCode })
+    renderPage({ status: statusCode })
 
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(title)
   })
@@ -52,13 +54,13 @@ describe('error page', () => {
     [404, 'errorPage.notFound.text'],
     [500, 'errorPage.serverError.text'],
   ])('should explain what to do for the status code %s', (statusCode, text) => {
-    renderPage({ statusCode })
+    renderPage({ status: statusCode })
 
     expect(screen.getByText(text)).toBeInTheDocument()
   })
 
   it('should show the status code', () => {
-    renderPage({ statusCode: 404 })
+    renderPage({ status: 404 })
 
     expect(screen.getByTestId('error-page-status')).toHaveTextContent(
       'errorPage.status {"code":404}',
@@ -81,7 +83,7 @@ describe('error page', () => {
     [404, 'errorPage.notFound.title'],
     [500, 'errorPage.serverError.title'],
   ])('should name the page after the status code %s', (statusCode, title) => {
-    renderPage({ statusCode })
+    renderPage({ status: statusCode })
 
     const head = vi.mocked(useHead).mock.lastCall![0] as {
       title: MaybeRefOrGetter<string>
@@ -92,7 +94,7 @@ describe('error page', () => {
   it.each([403, 404, 500])(
     'should link to the home page for the status code %s',
     (statusCode) => {
-      renderPage({ statusCode })
+      renderPage({ status: statusCode })
 
       expect(
         screen.getByRole('link', { name: 'errorPage.toHome' }),
@@ -102,7 +104,7 @@ describe('error page', () => {
 
   it('should load the page again on retry after a server error', async () => {
     useRoute().fullPath = '/gaming/server?game=cs'
-    renderPage({ statusCode: 500 })
+    renderPage({ status: 500 })
 
     await userEvent.click(
       screen.getByRole('button', { name: 'errorPage.retry' }),
@@ -117,7 +119,7 @@ describe('error page', () => {
   it.each([403, 404])(
     'should not offer a retry for the status code %s',
     (statusCode) => {
-      renderPage({ statusCode })
+      renderPage({ status: statusCode })
 
       expect(screen.queryByTestId('error-page-retry')).not.toBeInTheDocument()
     },

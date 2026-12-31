@@ -14,6 +14,7 @@ import { loginAsAttendee } from '../../support/attendee'
 import de from '../../support/i18n'
 import { waitForHydration, waitForLiveUpdates } from '../../support/nuxt'
 import { pollCard } from '../../support/poll'
+import { required } from '../../support/required'
 
 interface PollEntry {
   id: number
@@ -52,11 +53,17 @@ const createPoll = async () => {
 
   const listResponse = await adminRequest.get(apiUrl('/general/poll'))
   const { polls } = (await listResponse.json()) as PollList
-  return polls.find((poll) => poll.id === id)!
+  return required(
+    polls.find((poll) => poll.id === id),
+    'the created poll',
+  )
 }
 
 const voteAsAdmin = async (poll: PollEntry, itemName: string) => {
-  const item = poll.items.find((entry) => entry.name === itemName)!
+  const item = required(
+    poll.items.find((entry) => entry.name === itemName),
+    `the item ${itemName}`,
+  )
   const response = await adminRequest.post(
     apiUrl(`/general/poll/${poll.id}/vote`),
     { data: { itemIds: [item.id] } },

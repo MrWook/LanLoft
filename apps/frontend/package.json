@@ -13,7 +13,7 @@
     "postinstall": "nuxt prepare",
     "lint": "eslint --ext .js,.ts,.vue --fix --cache .",
     "lint:check": "eslint --ext .js,.ts,.vue --cache .",
-    "typecheck": "nuxi typecheck",
+    "typecheck": "nuxi typecheck && tsc -p tsconfig.serviceWorker.json",
     "analyze": "nuxi analyze",
     "test": "vitest run --watch false",
     "test:coverage": "vitest run --coverage --watch false"

@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test'
 import { apiUrl } from '../../support/api'
 import de from '../../support/i18n'
 import { waitForHydration } from '../../support/nuxt'
+import { required } from '../../support/required'
 
 interface RuleEntry {
   text: string
@@ -89,7 +90,10 @@ test('the home page lists the FAQ questions and links to their answers', async (
   await waitForHydration(page)
   const preview = page.getByTestId('home-faq')
   const question = preview.getByTestId('faq-question').first()
-  const questionText = (await question.textContent())!.trim()
+  const questionText = required(
+    await question.textContent(),
+    'the question text',
+  ).trim()
   // only the questions, the answers are on the FAQ page
   await expect(preview.getByTestId('markdown-view')).toBeHidden()
 

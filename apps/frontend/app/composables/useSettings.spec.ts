@@ -138,7 +138,7 @@ describe('useSettings', () => {
 
       // the state goes into the payload of every page, the menu with its icons and titles is built from the keys
       expect(settings.value).toEqual({
-        config: expect.any(Object),
+        config: expect.any(Object) as unknown,
         activeMenuKeys: ['general', 'rules', 'downloads', 'admin', 'settings'],
       })
     })

@@ -69,7 +69,7 @@ describe('FormTextArea', () => {
     })
     expect(useApiCall).toHaveBeenCalledWith('/markup/file', {
       method: 'post',
-      body: expect.any(FormData),
+      body: expect.any(FormData) as FormData,
     })
     const { body } = vi.mocked(useApiCall).mock.calls[0][1]
     expect((body as FormData).get('file')).toBe(image)

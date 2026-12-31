@@ -42,15 +42,15 @@
 
 <script lang="ts" setup>
 import { mdiHome, mdiRefresh } from '@mdi/js'
-import type { LooseObject } from '~/types'
+import type { NuxtError } from '#app'
 
 interface Props {
-  error: LooseObject
+  error: NuxtError
 }
 
 const props = defineProps<Props>()
 
-const statusCode = computed(() => props.error.statusCode ?? 500)
+const statusCode = computed(() => props.error.status ?? 500)
 
 const type = computed(() => {
   switch (statusCode.value) {

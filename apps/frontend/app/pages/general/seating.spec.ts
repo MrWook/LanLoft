@@ -1,5 +1,4 @@
 // @vitest-environment jsdom
-/* eslint-disable vue/one-component-per-file -- test stubs */
 import { describe, expect, it, vi } from 'vitest'
 import { computed, defineComponent, h, nextTick, type PropType } from 'vue'
 import { screen } from '@testing-library/vue'

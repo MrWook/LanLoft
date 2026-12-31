@@ -121,7 +121,7 @@ const isAllowed = (tab: TabName) => {
 const tabs = computed(() => tabNames.filter(isAllowed))
 
 const toTabName = (value: unknown): TabName | null => {
-  const text = Array.isArray(value) ? value[0] : value
+  const text: unknown = Array.isArray(value) ? value[0] : value
   return tabNames.find((name) => name === text) ?? null
 }
 

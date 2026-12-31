@@ -14,8 +14,11 @@ setup('authenticate as admin', async ({ request }) => {
   })
   expect(response.status()).toBe(200)
   // a flagged admin gets passwordChangeRequired from every admin route, so the suite would fail all over
+  const { mustChangePassword } = (await response.json()) as {
+    mustChangePassword: boolean
+  }
   expect(
-    (await response.json()).mustChangePassword,
+    mustChangePassword,
     'the admin still has to change the seeded password, change it on /profile and update E2E_ADMIN_PASSWORD',
   ).toBe(false)
 

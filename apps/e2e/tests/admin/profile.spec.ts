@@ -15,6 +15,7 @@ import {
 import de from '../../support/i18n'
 import { submitLogin } from '../../support/login'
 import { waitForHydration } from '../../support/nuxt'
+import { required } from '../../support/required'
 
 interface UserEntry {
   id: number
@@ -38,12 +39,15 @@ const loginAsNewUser = async (
 ) => {
   const typesResponse = await adminRequest.get(apiUrl('/types'))
   const { permissionGroups } = (await typesResponse.json()) as TypeList
-  const userGroup = permissionGroups.find((group) => group.name === 'user')
+  const userGroup = required(
+    permissionGroups.find((group) => group.name === 'user'),
+    'the user group',
+  )
   const response = await adminRequest.post(apiUrl('/admin/users'), {
     data: {
       username,
       password,
-      permissionGroupId: userGroup!.id,
+      permissionGroupId: userGroup.id,
       status: 'active',
       mustChangePassword,
     },
@@ -137,7 +141,8 @@ test('a user whose password the admin chose has to change it before anything els
   // the backend refuses as well, whatever the page does
   const refused = await user.request.get(apiUrl('/admin/users'))
   expect(refused.status()).toBe(403)
-  expect((await refused.json()).code).toBe('passwordChangeRequired')
+  const { code } = (await refused.json()) as { code: string }
+  expect(code).toBe('passwordChangeRequired')
 
   await changePassword(user, password, newPassword)
 
@@ -238,9 +243,10 @@ test('a password an admin sets ends the sessions of the user', async ({
   const typesResponse = await adminRequest.get(apiUrl('/types'))
   const { permissionGroups } = (await typesResponse.json()) as TypeList
 
-  const userGroupId = permissionGroups.find(
-    (group) => group.name === 'user',
-  )!.id
+  const userGroupId = required(
+    permissionGroups.find((group) => group.name === 'user'),
+    'the user group',
+  ).id
 
   const response = await adminRequest.put(apiUrl(`/admin/users/${userId}`), {
     data: {

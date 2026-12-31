@@ -1,5 +1,4 @@
 // @vitest-environment jsdom
-/* eslint-disable vue/one-component-per-file -- test stubs */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { computed, defineComponent, h, type PropType } from 'vue'
 import { screen, within } from '@testing-library/vue'
@@ -97,7 +96,7 @@ const PollCard = defineComponent({
 const DialogPoll = defineComponent({
   props: {
     modelValue: { type: Boolean, default: false },
-    data: { type: Object, default: undefined },
+    data: { type: Object as PropType<PollEntry>, default: undefined },
   },
   emits: ['save', 'edit'],
   setup: (props, { emit }) => {

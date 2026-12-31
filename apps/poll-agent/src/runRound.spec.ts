@@ -44,7 +44,7 @@ describe('runRound', () => {
       'https://lan.example/api/gaming/game-server/agent/servers',
       {
         headers: { Authorization: 'Bearer secret-token' },
-        signal: expect.any(AbortSignal),
+        signal: expect.any(AbortSignal) as AbortSignal,
       },
     )
     expect(fetchMock).toHaveBeenNthCalledWith(
@@ -72,7 +72,7 @@ describe('runRound', () => {
             },
           ],
         }),
-        signal: expect.any(AbortSignal),
+        signal: expect.any(AbortSignal) as AbortSignal,
       },
     )
     expect(log).toHaveBeenCalledWith('1/2 servers answer')

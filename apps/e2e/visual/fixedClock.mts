@@ -21,7 +21,7 @@ globalThis.Date = new Proxy(RealDate, {
   get: (target, property, receiver) =>
     property === 'now'
       ? () => fixedTime
-      : Reflect.get(target, property, receiver),
+      : (Reflect.get(target, property, receiver) as unknown),
 })
 
 export {}

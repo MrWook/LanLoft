@@ -1,4 +1,4 @@
-import { Marked } from 'marked'
+import { Marked, type Tokens } from 'marked'
 import xss from 'xss'
 import {
   createHeadingIdCounter,
@@ -59,8 +59,10 @@ export default function markdownFactory(api: string) {
         const customId = HEADING_CUSTOM_ID_REGEX.exec(text)
         if (customId && last?.type === 'text') {
           id = customId[1]
-          last.text = last.text.replace(HEADING_CUSTOM_ID_REGEX, '')
-          last.raw = last.text
+          // the generic token of the extensions has a type too, so the check alone doesn't narrow to a text token
+          const textToken = last as Tokens.Text
+          textToken.text = textToken.text.replace(HEADING_CUSTOM_ID_REGEX, '')
+          textToken.raw = textToken.text
         }
         const content = this.parser.parseInline(tokens)
         return `<h${depth} id="${uniqueHeadingId(id)}">${content}</h${depth}>\n`
@@ -90,8 +92,10 @@ export default function markdownFactory(api: string) {
             ? { type: 'wwwLink', raw: match[0], text: match[1] }
             : undefined
         },
-        renderer: ({ text }) =>
-          `<a href="http://${escapeHtml(text)}">${escapeHtml(text)}</a>`,
+        renderer: (token) => {
+          const text = escapeHtml(String(token.text))
+          return `<a href="http://${text}">${text}</a>`
+        },
       },
     ],
   })

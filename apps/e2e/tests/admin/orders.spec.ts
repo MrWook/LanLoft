@@ -26,6 +26,7 @@ import {
   removeOrderLeftovers,
 } from '../../support/orders'
 import { showAllRows } from '../../support/vuetify'
+import { required } from '../../support/required'
 
 interface UserEntry {
   id: number
@@ -316,7 +317,7 @@ test('the admin adds a sold out item with an image, which the shop shows, and de
     'src',
     new RegExp(`/${imageName.replace(/\.png$/, '')}-[0-9a-f]+\\.png$`),
   )
-  const imageUrl = (await image.getAttribute('src'))!
+  const imageUrl = required(await image.getAttribute('src'), 'the image source')
   expect((await request.get(imageUrl)).status()).toBe(200)
 
   await page.goto(`${ordersAdminPath}?tab=items`)

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { defineComponent, h, ref } from 'vue'
+import { defineComponent, h, ref, type PropType } from 'vue'
 import { describe, expect, it, vi } from 'vitest'
 import { screen, within } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
@@ -13,7 +13,12 @@ vi.mock('~/utils/getMenu')
 // Feeds the emitted selection back like `v-model` in the settings page does,
 // and reports every emitted selection to onChange
 const TreeMenuWithModel = defineComponent({
-  props: { onChange: { type: Function, required: true } },
+  props: {
+    onChange: {
+      type: Function as PropType<(value: string[]) => void>,
+      required: true,
+    },
+  },
   setup: (props) => {
     const model = ref<string[]>([])
     return () =>

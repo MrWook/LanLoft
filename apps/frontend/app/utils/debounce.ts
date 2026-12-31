@@ -1,4 +1,4 @@
-export type Procedure = (...args: any[]) => void
+export type Procedure = (...args: never[]) => void
 
 export default <F extends Procedure>(
   func: F,

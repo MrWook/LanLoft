@@ -13,6 +13,7 @@ import {
 import { attendeePassword, loginAsAttendee } from '../../support/attendee'
 import de from '../../support/i18n'
 import { waitForHydration, waitForLiveUpdates } from '../../support/nuxt'
+import { required } from '../../support/required'
 
 interface UserEntry {
   id: number
@@ -31,13 +32,16 @@ const createUser = async (status: 'registered' | 'active') => {
   usernames.push(username)
   const typesResponse = await adminRequest.get(apiUrl('/types'))
   const { permissionGroups } = (await typesResponse.json()) as TypeList
-  const userGroup = permissionGroups.find((group) => group.name === 'user')
+  const userGroup = required(
+    permissionGroups.find((group) => group.name === 'user'),
+    'the user group',
+  )
 
   const response = await adminRequest.post(apiUrl('/admin/users'), {
     data: {
       username,
       password: attendeePassword,
-      permissionGroupId: userGroup!.id,
+      permissionGroupId: userGroup.id,
       status,
       mustChangePassword: false,
     },

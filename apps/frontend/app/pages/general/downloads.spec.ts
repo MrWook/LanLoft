@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { computed, defineComponent, h } from 'vue'
+import { computed, defineComponent, h, type PropType } from 'vue'
 import { screen, within } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import type { ListDownloadsEntry } from '@repo/shared/src/api/general/downloads/listDownloads.schema'
@@ -53,7 +53,7 @@ const downloads: ListDownloadsEntry[] = [
 const DialogDownloads = defineComponent({
   props: {
     modelValue: { type: Boolean, default: false },
-    data: { type: Object, default: undefined },
+    data: { type: Object as PropType<ListDownloadsEntry>, default: undefined },
   },
   emits: ['save', 'edit'],
   setup: (props, { emit }) => {

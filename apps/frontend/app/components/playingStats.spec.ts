@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { computed, defineComponent, h } from 'vue'
+import { computed, defineComponent, h, type Ref } from 'vue'
 import { screen } from '@testing-library/vue'
 import type { GamesListPayloadSchema } from '@repo/shared/src/api/gaming/playing/gamesList.schema'
 import { renderAsyncComponent } from '~~/tests/utils/renderComponent'
@@ -125,7 +125,7 @@ describe('playingStats', () => {
 
     const call = vi.mocked(useAsyncData).mock
     expect(call.calls[0][0]).toBe('playing-stats')
-    const { data } = await call.results[0].value
+    const { data } = (await call.results[0].value) as { data: Ref<unknown> }
     expect(data.value).toEqual({
       games: [
         { gameName: 'Counter-Strike 2', etiGameId: 'cs2', playerAmount: 3 },

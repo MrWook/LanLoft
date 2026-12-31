@@ -59,6 +59,19 @@ export default defineConfig([
     rules: { 'vue/multi-word-component-names': 'off' },
   },
   {
+    // The service worker script has globals of its own, see tsconfig.serviceWorker.json
+    files: ['public/push-sw.js'],
+    languageOptions: {
+      globals: { ...globals.serviceworker },
+      parserOptions: { project: './tsconfig.serviceWorker.json' },
+    },
+  },
+  {
+    // A spec defines its stubs and hosts next to each other, the rule is meant for .vue files
+    files: ['**/*.spec.ts'],
+    rules: { 'vue/one-component-per-file': 'off' },
+  },
+  {
     files: ['**/*.vue'],
     rules: {
       '@typescript-eslint/no-unused-vars': 'off',

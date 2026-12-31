@@ -29,7 +29,7 @@ describe('pickScreenPoll', () => {
     )
 
     expect(picked).toEqual({
-      poll: expect.objectContaining({ id: 2 }),
+      poll: expect.objectContaining({ id: 2 }) as unknown,
       isClosed: false,
     })
   })
@@ -41,7 +41,7 @@ describe('pickScreenPoll', () => {
     )
 
     expect(picked).toEqual({
-      poll: expect.objectContaining({ id: 2 }),
+      poll: expect.objectContaining({ id: 2 }) as unknown,
       isClosed: false,
     })
   })
@@ -53,7 +53,7 @@ describe('pickScreenPoll', () => {
     )
 
     expect(picked).toEqual({
-      poll: expect.objectContaining({ id: 2 }),
+      poll: expect.objectContaining({ id: 2 }) as unknown,
       isClosed: true,
     })
   })
@@ -62,7 +62,7 @@ describe('pickScreenPoll', () => {
     const picked = pickScreenPoll([poll(1, minutesAgo(59))], now)
 
     expect(picked).toEqual({
-      poll: expect.objectContaining({ id: 1 }),
+      poll: expect.objectContaining({ id: 1 }) as unknown,
       isClosed: true,
     })
   })
@@ -79,7 +79,7 @@ describe('pickScreenPoll', () => {
     const picked = pickScreenPoll([poll(1, now.toISOString())], now)
 
     expect(picked).toEqual({
-      poll: expect.objectContaining({ id: 1 }),
+      poll: expect.objectContaining({ id: 1 }) as unknown,
       isClosed: true,
     })
   })

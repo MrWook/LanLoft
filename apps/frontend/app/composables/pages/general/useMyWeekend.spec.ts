@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
-/* eslint-disable vue/one-component-per-file -- test stubs */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { defineComponent, h, Suspense } from 'vue'
+import { defineComponent, h, Suspense, type Ref } from 'vue'
 import { flushPromises } from '@vue/test-utils'
 import { render } from '@testing-library/vue'
 import type { TimetableEntry } from '@repo/shared/src/api/gaming/timetable/listTimetable.schema'
@@ -142,9 +141,9 @@ const responses = (): Record<string, unknown> => ({
 })
 
 const respond = (answers: Record<string, unknown>) => {
-  vi.mocked(useApiCall).mockImplementation((async (url: string) => {
+  vi.mocked(useApiCall).mockImplementation(async (url: string) => {
     return url in answers ? answers[url] : null
-  }) as typeof useApiCall)
+  })
 }
 
 const requested = () => vi.mocked(useApiCall).mock.calls.map(([url]) => url)
@@ -237,7 +236,7 @@ describe('useMyWeekend', () => {
 
     const call = vi.mocked(useAsyncData).mock
     const index = call.calls.findIndex(([key]) => key === 'weekend-seat')
-    const { data } = await call.results[index].value
+    const { data } = (await call.results[index].value) as { data: Ref<unknown> }
     expect(data.value).toEqual({
       seat: { seatLabel: 'A1', elementLabel: 'Table A' },
     })
@@ -308,13 +307,13 @@ describe('useMyWeekend', () => {
         shifts: [{ ...shift, user: { id: next, displayName: 'next' } }],
       },
     }
-    vi.mocked(useApiCall).mockImplementation(((url: string) => {
+    vi.mocked(useApiCall).mockImplementation((url: string) => {
       return new Promise<unknown>((resolve) => {
         answers.push(() => {
           resolve(nextAnswers[url] ?? null)
         })
       })
-    }) as typeof useApiCall)
+    })
 
     useUser().user.value.userId = next
     await flushPromises()
