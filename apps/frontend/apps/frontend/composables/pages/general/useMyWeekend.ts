@@ -56,11 +56,15 @@ export default async function useMyWeekend() {
   const remindersAvailable = () => {
     return isAvailable('/gaming/timetable', 'timetableReminders')
   }
+  const matchesAvailable = () => isAvailable('/gaming/tournaments')
+  const dutyAvailable = () => isAvailable('/general/duty', 'dutyList')
+  const boardAvailable = () => isAvailable('/general/board', 'boardList')
+  const seatingAvailable = () => isAvailable('/general/seating')
 
   // Each source starts its request at once and is awaited together at the end. Everything that registers on the
   // component (live updates, watches, onMounted) happens before that await, which would lose the component.
   const matchesLoad = useAsyncData('weekend-matches', async () => {
-    if (!isAvailable('/gaming/tournaments')) {
+    if (!matchesAvailable()) {
       return []
     }
     const payload = await $tournaments.apiCurrent()
@@ -85,21 +89,21 @@ export default async function useMyWeekend() {
     return orders
   })
   const dutyLoad = useAsyncData('weekend-duty', async () => {
-    if (!isAvailable('/general/duty', 'dutyList')) {
+    if (!dutyAvailable()) {
       return []
     }
     const payload = await $duty.apiList()
     return payload?.shifts
   })
   const boardLoad = useAsyncData('weekend-board', async () => {
-    if (!isAvailable('/general/board', 'boardList')) {
+    if (!boardAvailable()) {
       return []
     }
     const payload = await $board.apiList()
     return payload?.posts
   })
   const seatingLoad = useAsyncData('weekend-seating', async () => {
-    if (!isAvailable('/general/seating')) {
+    if (!seatingAvailable()) {
       return { plan: null }
     }
     return await $seating.apiList()
@@ -128,9 +132,17 @@ export default async function useMyWeekend() {
   useLiveUpdates(LiveUpdateTopic.DUTY, dutyLoad.refresh)
   useLiveUpdates(LiveUpdateTopic.BOARD, boardLoad.refresh)
   useLiveUpdates(LiveUpdateTopic.SEATING, seatingLoad.refresh)
-  // Reminders publish no topic, so the block reloads them whenever it is shown again, e.g. after the timetable page.
+  // Reminders are the viewer's own and publish no topic, which would make every attendee refetch theirs. The block
+  // reloads them whenever it is shown again instead: after the timetable page, and when the tab comes back after one
+  // was set in another tab or on another device.
   onMounted(() => {
     void remindersLoad.refresh()
+  })
+  const visibility = useDocumentVisibility()
+  watch(visibility, (state) => {
+    if (state === 'visible') {
+      void remindersLoad.refresh()
+    }
   })
 
   // Logging in and out happens without a reload: the rows of the previous viewer go at once, in case loading the
@@ -143,7 +155,7 @@ export default async function useMyWeekend() {
     data.value = undefined
     shown.value = empty
   }
-  watch([() => user.value.userId, () => user.value.mustChangePassword], () => {
+  const reloadForViewer = () => {
     clear(matchesLoad.data, matchesData, [])
     clear(remindersLoad.data, reminderIds, [])
     clear(timetableLoad.data, timetable, [])
@@ -158,7 +170,36 @@ export default async function useMyWeekend() {
     void dutyLoad.refresh()
     void boardLoad.refresh()
     void seatingLoad.refresh()
-  })
+  }
+  // A granted or revoked permission and a page switched on or off open or close a source without a reload, which
+  // reloads only that source then. A change of the viewer reloads everything, and its gates change along with it.
+  const gates = [
+    [matchesAvailable, matchesLoad],
+    [remindersAvailable, remindersLoad],
+    [remindersAvailable, timetableLoad],
+    [() => ownBalance.isAvailable.value, ordersLoad],
+    [dutyAvailable, dutyLoad],
+    [boardAvailable, boardLoad],
+    [seatingAvailable, seatingLoad],
+  ] as const
+  watch(
+    () => [
+      user.value.userId,
+      user.value.mustChangePassword,
+      ...gates.map(([isOpen]) => isOpen()),
+    ],
+    (next, previous) => {
+      if (next[0] === previous[0] && next[1] === previous[1]) {
+        gates.forEach(([, load], index) => {
+          if (next[index + 2] !== previous[index + 2]) {
+            void load.refresh()
+          }
+        })
+        return
+      }
+      reloadForViewer()
+    },
+  )
 
   // An ended shift or entry leaves the block on the clock, without a refetch.
   const now = useNow({

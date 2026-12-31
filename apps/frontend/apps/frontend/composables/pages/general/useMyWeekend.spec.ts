@@ -372,6 +372,54 @@ describe('useMyWeekend', () => {
     ])
   })
 
+  it('should load only a source a granted permission opens', async () => {
+    grantPermissions('timetableReminders', 'ordersList', 'boardList')
+    const weekend = await mount()
+    vi.mocked(useApiCall).mockClear()
+
+    grantPermissions(
+      'timetableReminders',
+      'ordersList',
+      'boardList',
+      'dutyList',
+    )
+    await flushPromises()
+
+    expect(requested()).toEqual(['/general/duty'])
+    expect(weekend.shift.value).toEqual(shift)
+  })
+
+  it('should drop a source whose page is switched off', async () => {
+    const weekend = await mount()
+    vi.mocked(useApiCall).mockClear()
+
+    useSettings().settings.value.menu[5].isActive = false
+    await flushPromises()
+
+    expect(useApiCall).not.toHaveBeenCalled()
+    expect(weekend.seat.value).toBeNull()
+    expect(weekend.matches.value).toEqual([match])
+  })
+
+  it('should reload the reminders when the tab is shown again', async () => {
+    const weekend = await mount()
+    vi.mocked(useApiCall).mockClear()
+    respond({ ...responses(), '/gaming/timetable/reminders': [] })
+
+    let visibility: DocumentVisibilityState = 'hidden'
+    vi.spyOn(document, 'visibilityState', 'get').mockImplementation(
+      () => visibility,
+    )
+    document.dispatchEvent(new Event('visibilitychange'))
+    await flushPromises()
+    visibility = 'visible'
+    document.dispatchEvent(new Event('visibilitychange'))
+    await flushPromises()
+
+    expect(requested()).toEqual(['/gaming/timetable/reminders'])
+    expect(weekend.reminders.value).toEqual([])
+  })
+
   it('should be empty when every source is empty', async () => {
     respond({
       '/gaming/tournaments/current': { ownMatches: [], liveMatches: [] },
