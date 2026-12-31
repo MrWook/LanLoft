@@ -111,19 +111,31 @@ describe('TimetableRemindersRepository', () => {
     const entry = await seedEntry(minutesFromNow(5))
     await repository.set(entry.id, user.id, true)
 
-    await repository.markSent(entry.id, entry.start)
+    await repository.markSent(entry.id, entry.start, [user.id])
 
     expect(await dueOf(entry.id)).toBeUndefined()
-    // switching it off and on again must not make it fire a second time
+    // setting the reminder again must keep its sentFor, so it doesn't fire a second time
     await repository.set(entry.id, user.id, true)
     expect(await dueOf(entry.id)).toBeUndefined()
+  })
+
+  it('should still find a reminder that was set after the others were marked', async () => {
+    const first = await seedUser()
+    const second = await seedUser()
+    const entry = await seedEntry(minutesFromNow(5))
+    await repository.set(entry.id, first.id, true)
+
+    await repository.markSent(entry.id, entry.start, [first.id])
+    await repository.set(entry.id, second.id, true)
+
+    expect((await dueOf(entry.id))?.userIds).toEqual([second.id])
   })
 
   it('should fire again after the start moved', async () => {
     const user = await seedUser()
     const entry = await seedEntry(minutesFromNow(5))
     await repository.set(entry.id, user.id, true)
-    await repository.markSent(entry.id, minutesFromNow(-50))
+    await repository.markSent(entry.id, minutesFromNow(-50), [user.id])
 
     expect(await dueOf(entry.id)).toBeDefined()
   })

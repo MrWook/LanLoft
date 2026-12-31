@@ -8,6 +8,8 @@ import usersTable from './db/schema/users'
 import GameSearchRepository from './db/repository/GameSearch'
 import GamedigGameServerPoll from './helper/GamedigGameServerPoll'
 import GameSearchCloser from './helper/GameSearchCloser'
+import TimetableReminder from './helper/TimetableReminder'
+import TimetableRemindersRepository from './db/repository/TimetableReminders'
 import { UserStatus } from '@repo/shared/src/api/typeList.schema'
 import { BoardPostKind } from '@repo/shared/src/api/general/board/boardFields.schema'
 import Notifier from './services/notifications/Notifier'
@@ -654,5 +656,113 @@ describe('closing stale game searches', () => {
 
     expect(closer.closeNow).not.toHaveBeenCalled()
     expect(closer.start).not.toHaveBeenCalled()
+  })
+})
+
+describe('reminding about timetable entries', () => {
+  const mockReminder = () => ({
+    runNow: vi
+      .spyOn(TimetableReminder.prototype, 'runNow')
+      .mockResolvedValue(undefined),
+    start: vi
+      .spyOn(TimetableReminder.prototype, 'start')
+      .mockReturnValue(undefined),
+    stop: vi
+      .spyOn(TimetableReminder.prototype, 'stop')
+      .mockResolvedValue(undefined),
+  })
+
+  it('should remind right away and regularly once listening', async () => {
+    const reminder = mockReminder()
+    const app = await createServer({ remindTimetable: true })
+
+    await app.listen({ port: 0 })
+
+    await vi.waitFor(() => {
+      expect(reminder.start).toHaveBeenCalledOnce()
+    })
+    expect(reminder.runNow).toHaveBeenCalledOnce()
+    expect(reminder.stop).not.toHaveBeenCalled()
+
+    await app.close()
+
+    expect(reminder.stop).toHaveBeenCalledOnce()
+  })
+
+  it('should notify the users of a due entry once listening', async () => {
+    vi.spyOn(
+      TimetableRemindersRepository.prototype,
+      'findDue',
+    ).mockResolvedValue([
+      {
+        timetableId: 1,
+        title: 'Opening',
+        start: new Date(Date.now() + 5 * 60_000),
+        userIds: [3, 4],
+      },
+    ])
+    const markSent = vi
+      .spyOn(TimetableRemindersRepository.prototype, 'markSent')
+      .mockResolvedValue()
+    const notifyMock = vi
+      .spyOn(Notifier.prototype, 'notify')
+      .mockResolvedValue()
+    const app = await createServer({ remindTimetable: true })
+    try {
+      await app.listen({ port: 0 })
+
+      await vi.waitFor(() => {
+        expect(markSent).toHaveBeenCalledOnce()
+      })
+      expect(notifyMock).toHaveBeenCalledExactlyOnceWith(
+        [3, 4],
+        NotificationKey.TIMETABLE_REMINDER,
+        { title: 'Opening', time: expect.any(String) },
+      )
+    } finally {
+      await app.close()
+    }
+  })
+
+  it('should finish a running poll before closing the database', async () => {
+    let finishPoll: ((due: []) => void) | undefined
+    const findDue = vi
+      .spyOn(TimetableRemindersRepository.prototype, 'findDue')
+      .mockReturnValue(
+        new Promise<[]>((resolve) => {
+          finishPoll = resolve
+        }),
+      )
+    const app = await createServer({ remindTimetable: true })
+    await app.listen({ port: 0 })
+    await vi.waitFor(() => {
+      expect(findDue).toHaveBeenCalledOnce()
+    })
+
+    let isClosed = false
+    const closing = app.close().then(() => {
+      isClosed = true
+    })
+    await new Promise((resolve) => {
+      setTimeout(resolve, 50)
+    })
+    expect(isClosed).toBe(false)
+
+    finishPoll?.([])
+    await closing
+    expect(isClosed).toBe(true)
+  })
+
+  it('should not remind unless asked to', async () => {
+    const reminder = mockReminder()
+    const findDue = vi.spyOn(TimetableRemindersRepository.prototype, 'findDue')
+    const app = await createServer()
+
+    await app.listen({ port: 0 })
+    await app.close()
+
+    expect(reminder.runNow).not.toHaveBeenCalled()
+    expect(reminder.start).not.toHaveBeenCalled()
+    expect(findDue).not.toHaveBeenCalled()
   })
 })

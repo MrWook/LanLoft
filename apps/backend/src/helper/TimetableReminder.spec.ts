@@ -16,7 +16,10 @@ const due = (
 
 const findDue =
   vi.fn<(now: Date, lead: number) => Promise<DueTimetableReminder[]>>()
-const markSent = vi.fn<(timetableId: number, start: Date) => Promise<void>>()
+const markSent =
+  vi.fn<
+    (timetableId: number, start: Date, userIds: number[]) => Promise<void>
+  >()
 const notify = vi.fn()
 const log = { error: vi.fn() }
 
@@ -73,8 +76,12 @@ describe('TimetableReminder', () => {
       NotificationKey.TIMETABLE_REMINDER,
       { title: 'Finals', time: '13:09' },
     )
-    expect(markSent).toHaveBeenCalledWith(1, new Date('2026-11-20T12:05:00Z'))
-    expect(markSent).toHaveBeenCalledWith(2, second.start)
+    expect(markSent).toHaveBeenCalledWith(
+      1,
+      new Date('2026-11-20T12:05:00Z'),
+      [5, 6],
+    )
+    expect(markSent).toHaveBeenCalledWith(2, second.start, [7])
   })
 
   it('should log and continue when notify fails', async () => {
@@ -85,7 +92,11 @@ describe('TimetableReminder', () => {
 
     expect(log.error).toHaveBeenCalledOnce()
     expect(notify).toHaveBeenCalledTimes(2)
-    expect(markSent).toHaveBeenCalledExactlyOnceWith(2, expect.any(Date))
+    expect(markSent).toHaveBeenCalledExactlyOnceWith(
+      2,
+      expect.any(Date),
+      expect.any(Array),
+    )
   })
 
   it('should log when the lookup fails', async () => {

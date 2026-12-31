@@ -36,6 +36,10 @@ describe('toICalendar', () => {
     expect(build('a, b; c\nd')).toContain('SUMMARY:a\\, b\\; c\\nd\r\n')
   })
 
+  it('escapes a backslash and every kind of line break', () => {
+    expect(build('a\\b\r\nc\rd')).toContain('SUMMARY:a\\\\b\\nc\\nd\r\n')
+  })
+
   it('omits DESCRIPTION without details', () => {
     expect(build('x')).not.toContain('DESCRIPTION')
     expect(build('x', 'Bring a pen')).toContain('DESCRIPTION:Bring a pen\r\n')

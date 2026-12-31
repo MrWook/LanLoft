@@ -40,7 +40,11 @@ export default class TimetableReminder {
             { title: entry.title, time: formatTime(entry.start, timeZone) },
           )
           // marked only after the notification, so a failed one is tried again at the next poll
-          await repository.markSent(entry.timetableId, entry.start)
+          await repository.markSent(
+            entry.timetableId,
+            entry.start,
+            entry.userIds,
+          )
         } catch (error) {
           log?.error(
             { err: error, timetableId: entry.timetableId },

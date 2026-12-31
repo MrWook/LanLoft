@@ -1,5 +1,5 @@
 import type { MySql2Database } from 'drizzle-orm/mysql2'
-import { and, eq, gt, isNull, lte, ne, or } from 'drizzle-orm'
+import { and, eq, gt, inArray, isNull, lte, ne, or } from 'drizzle-orm'
 import timetableRemindersTable from '../schema/timetableReminders'
 import timetableTable from '../schema/independent/timetable'
 
@@ -90,12 +90,21 @@ class TimetableRemindersRepository {
     return [...byEntry.values()]
   }
 
-  // Stores the start as sentFor of every reminder of the entry, so the next poll finds nothing due until the entry moves.
-  async markSent(timetableId: number, start: Date) {
+  // Stores the start as sentFor of the reminders of the notified users, so the next poll finds nothing due for them until
+  // the entry moves. A reminder set while the notification was going out is left alone and is sent at the next poll.
+  async markSent(timetableId: number, start: Date, userIds: number[]) {
+    if (userIds.length === 0) {
+      return
+    }
     await this.db
       .update(timetableRemindersTable)
       .set({ sentFor: start })
-      .where(eq(timetableRemindersTable.timetableId, timetableId))
+      .where(
+        and(
+          eq(timetableRemindersTable.timetableId, timetableId),
+          inArray(timetableRemindersTable.userId, userIds),
+        ),
+      )
   }
 }
 
