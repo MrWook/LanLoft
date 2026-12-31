@@ -1,22 +1,29 @@
 # LanLoft
 
-LanLoft is a companion web app for running LAN parties: it catalogs games and server status, schedules the event, shows attendees who's playing what, runs polls, tournaments and seating, and manages concessions orders, all gated behind a permission-group access model.
+LanLoft is a companion web app for running LAN parties: it catalogs games and server status, schedules the event, shows attendees who's playing what, runs polls, tournaments, seating, a board, a help desk and a duty rota, sells at the counter and organizes food runs, and archives each party with its recap, all gated behind a permission-group access model.
 
 ## Language
 
 ### Playing / ETI Tracker
 
 **ETI**:
-The external LAN-party client application installed on attendees' machines that periodically reports a hardware fingerprint to the backend so it can be matched to whatever game is running.
-_Avoid_: Client, agent
+The LAN-party launcher on the attendees' machines that tells LanLoft which game a machine plays. Two sources feed the Playing page: the old ETI launcher, which calls LanLoft itself, and the lan-server of the current launcher, whose database LanLoft copies.
+_Avoid_: Client, agent (the Poll agent)
 
-**Playing record**:
-A record stating that a specific machine is currently playing a specific game, upserted each time its ETI client checks in.
-_Avoid_: Session, activity
+**Player**:
+One machine or account of one source, keyed by a hardware Hash (old launcher) or the lan-server's uid. A person who uses both sources is two Players.
+_Avoid_: Machine, attendee
 
 **Hash**:
-The anonymous, stable identifier for a machine, derived from a fixed set of its hardware fields; it doubles as the Playing record's key.
+The anonymous, stable identifier of a machine of the old launcher, the SHA-1 of a fixed set of its hardware fields.
 _Avoid_: Machine ID, fingerprint
+
+**Game session**:
+One game a Player played, from its start to its end; a session without an end is what the Player is playing now. It is ended, never reopened, by the next game, the launcher or an admin.
+_Avoid_: Playing record, activity
+
+**Player link**:
+The claim of a User that a Player is theirs ("That's me"); a Player is never matched to a User automatically.
 
 ### Game Catalog
 
@@ -35,6 +42,13 @@ _Avoid_: Server
 The live, polled status snapshot of a Game server — current map, connected players and bots, capacity.
 _Avoid_: Server status
 
+**Custom server**:
+A Game server that is shown as entered and never polled, so its status is always unknown.
+
+**Poll agent**:
+A small Node script on a machine in the LAN that polls the Game servers for a LanLoft hosted online and reports the results to it, authenticated by the agent token of the settings.
+_Avoid_: ETI, client
+
 **Game search**:
 An open "looking for group" request for a Game that other attendees can join, tracked through a status of open, running, or done.
 _Avoid_: LFG, matchmaking
@@ -45,9 +59,13 @@ _Avoid_: LFG, matchmaking
 An entry in the LAN party's schedule: a titled activity with a start and end time.
 _Avoid_: Schedule, agenda, event
 
-**Seating**:
-A single seat in the venue's seating chart, positioned on a grid and optionally claimed by a User.
-_Avoid_: Seat plan
+**Seating plan**:
+A drawing of one hall: its tables, areas and walls (Elements) and the Seats along the tables.
+_Avoid_: Seat map, floor plan
+
+**Seat**:
+One place at a table of a Seating plan, on one side of it, which a User occupies (an Occupant).
+_Avoid_: Spot, place (a position in the Standings)
 
 **List**:
 A typed, language-tagged collection of text entries; currently powers the public rules page.
@@ -65,6 +83,47 @@ A named, public download entry pointing to a stored file and an optional thumbna
 
 **Feedback**:
 A free-text message submitted by an attendee, tied to the IP and username they submitted it under.
+
+**Sponsor**:
+A sponsor of the party with a logo and an optional link, shown in its set position.
+
+**Big screen**:
+The chromeless public page `/screen` for a TV or projector in the hall; it shows only what a guest may see.
+_Avoid_: Beamer, TV page
+
+### Party life
+
+**Party**:
+An archived LAN party: archiving stores its name, dates and Recap and wipes the party data, so the next one starts empty.
+_Avoid_: Event, season
+
+**Recap**:
+The numbers and highlights of an archived Party, stored with it; the money figures are shown only to who may see them.
+_Avoid_: Statistics, summary
+
+**Announcement**:
+A message the orga sends to everyone or to chosen Users, Tournaments, Permission groups or Seating plans, as a push and in the app; a Scheduled announcement goes out at a set time.
+_Avoid_: Broadcast, news
+
+**Notification area**:
+One of the topics a push belongs to (orders, tournaments, game search, seating, board, game servers, timetable, help desk, food runs, duty, account, announcements), which a User can mute; their Quiet hours hold back pushes at night.
+_Avoid_: Channel, category
+
+**Board post**:
+A note on the attendees' board: lost, found, offer, wanted or lend. A lend post can be borrowed by another User until it is given back.
+_Avoid_: Listing, ad
+
+**Help desk ticket**:
+A request for help (hardware, network, supplies, other) that a helper claims and closes.
+_Avoid_: Issue, support case
+
+**Duty shift**:
+A task of the duty rota with a start and an end, assigned to a User, who can offer it so another one takes it.
+_Avoid_: Job, slot
+
+**Party simulation**:
+A mode a super user starts to try LanLoft out, in which fake attendees check in, take seats, play, order and so on.
+_Avoid_: Demo, load test
 
 ### Poll
 
@@ -131,21 +190,45 @@ A single sellable product with a price and description.
 _Avoid_: Product
 
 **Item group**:
-A bundle of Items sold together as one purchasable unit.
-_Avoid_: Bundle, package
+Several Items sold together as one purchasable unit; "bundle" in the UI and the docs, Item group in the code (`itemGroups`).
+_Avoid_: Package, combo
 
 **Order**:
 An attendee's purchase of Items and/or Item groups, tracked through a status lifecycle (ordered, ready, done, rejected, canceled) plus locked/paid flags.
 
 **Order item**:
-A single line (an Item or Item group, with quantity and price) within an Order.
+A single line (an Item or Item group, with quantity and price) within an Order; a snapshot that keeps its name, price and contents when the catalog changes.
+
+**Payment method**:
+How an Order is paid: manual (cash or whatever the counter takes) or balance.
+
+**Balance**:
+A User's prepaid money, the sum of their balance transactions: top-ups and payouts at the counter, payments and refunds of Orders, and the bookings of Food runs.
+_Avoid_: Credit, wallet
+
+**Card**:
+The NFC card linked to a User, one to one, with which the counter finds them to sell on their Balance.
+_Avoid_: Badge, chip
+
+### Food runs
+
+**Food run**:
+A shared order from one restaurant that a host starts with a menu, often from a saved Restaurant, and a deadline; attendees add their lines and pay from their Balance or in cash, and the host orders and hands out the food.
+_Avoid_: Group order, delivery
+
+**Restaurant**:
+A saved restaurant with its menu that a host starts a Food run from; unlike the runs, it survives the archive of a Party.
 
 ### Access Control
 
 **Permission group**:
-The named role every User belongs to exactly one of; it determines which admin routes they may call.
+The named role every User belongs to exactly one of; it determines which protected routes they may call, the attendees' ones as well as the admin ones. Every group also holds what the `user` group holds.
 _Avoid_: Role
 
 **Super user**:
 A User flagged to bypass all permission checks entirely, regardless of permission group.
 _Avoid_: Admin, superadmin
+
+**Audit log**:
+The record of who changed what through a protected route, with secrets redacted, kept for a year and not wiped with a Party.
+_Avoid_: History, activity log

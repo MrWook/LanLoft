@@ -65,4 +65,11 @@ The guides for each area live in `.claude/rules/` and load on their own once Cla
 - `live-updates.md`: the websocket topics, `useLiveUpdates`, pages that follow a clock
 - `e2e.md`, `visual.md`: the Playwright suites
 - `eti.md`, `tournaments.md`, `game-search.md`, `orders.md`, `food-runs.md`: the domains
+- `game-servers.md`: the GameDig poll, outages and the poll agent (`apps/poll-agent`)
+- `content.md`: markup and FAQ versions, game texts, editing downloads, handled feedback
+- `parties.md`: archiving and wiping a party, backup and restore, the party simulation
+- `notifications.md`: `Notifier`, notification areas, quiet hours, announcements and their scheduler
+- `duty.md`: the duty roster's shift swaps
 - `deployment.md`: compose setup, images and release
+
+The domain terms (and the words to avoid for them) are defined in `CONTEXT.md` at the root; use them in code, UI texts and docs, and add a term there when a new domain brings one.
