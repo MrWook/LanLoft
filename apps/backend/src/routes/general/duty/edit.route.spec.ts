@@ -1,8 +1,14 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
+import { NotificationKey } from '@repo/shared/src/api/notificationPaths'
 import { ErrorCodes } from '../../../fastify/errors/customErrors'
-import DutyShiftsRepository from '../../../db/repository/DutyShifts'
+import DutyShiftsRepository, {
+  type ShiftBeforeUpdate,
+  type UpdateResult,
+} from '../../../db/repository/DutyShifts'
+import SettingsRepository from '../../../db/repository/Settings'
 import UsersRepository from '../../../db/repository/Users'
+import Notifier from '../../../services/notifications/Notifier'
 import {
   injectAs,
   routeConfigsOf,
@@ -29,6 +35,18 @@ const validBody = {
   expectedUserId: null,
 }
 
+// The shift as the update found it: held by nobody, at the times of validBody
+const updated = (previous: Partial<ShiftBeforeUpdate> = {}): UpdateResult => ({
+  status: 'updated',
+  previous: {
+    userId: null,
+    title: 'Bar',
+    start: new Date('2026-11-21T22:00:00.000Z'),
+    end: new Date('2026-11-22T02:00:00.000Z'),
+    ...previous,
+  },
+})
+
 const put = (payload: object, id = 3) =>
   injectAs(editDutyRoute, {
     method: 'PUT',
@@ -36,10 +54,14 @@ const put = (payload: object, id = 3) =>
     payload,
   })
 
+let notifyMock: MockInstance<Notifier['notify']>
+
 beforeEach(() => {
   vi.spyOn(UsersRepository.prototype, 'findById').mockResolvedValue(
     storedUser(),
   )
+  notifyMock = vi.spyOn(Notifier.prototype, 'notify').mockResolvedValue(true)
+  vi.spyOn(SettingsRepository.prototype, 'findValue').mockResolvedValue('UTC')
 })
 
 describe('PUT /general/duty/:id', () => {
@@ -59,7 +81,7 @@ describe('PUT /general/duty/:id', () => {
   it('should update the shift', async () => {
     const updateMock = vi
       .spyOn(DutyShiftsRepository.prototype, 'update')
-      .mockResolvedValue('updated')
+      .mockResolvedValue(updated())
 
     const response = await put(validBody)
 
@@ -78,9 +100,9 @@ describe('PUT /general/duty/:id', () => {
   })
 
   it('should answer 409 when the shift changed hands since the form loaded', async () => {
-    vi.spyOn(DutyShiftsRepository.prototype, 'update').mockResolvedValue(
-      'holderChanged',
-    )
+    vi.spyOn(DutyShiftsRepository.prototype, 'update').mockResolvedValue({
+      status: 'holderChanged',
+    })
 
     const response = await put({ ...validBody, expectedUserId: 4 })
 
@@ -115,9 +137,9 @@ describe('PUT /general/duty/:id', () => {
   })
 
   it('should answer 404 for an unknown shift', async () => {
-    vi.spyOn(DutyShiftsRepository.prototype, 'update').mockResolvedValue(
-      'notFound',
-    )
+    vi.spyOn(DutyShiftsRepository.prototype, 'update').mockResolvedValue({
+      status: 'notFound',
+    })
 
     const response = await put(validBody, 99)
 
@@ -146,5 +168,120 @@ describe('PUT /general/duty/:id', () => {
 
     expect(response.statusCode).toBe(400)
     expect(updateMock).not.toHaveBeenCalled()
+  })
+
+  describe('notifications', () => {
+    // the editor of injectAs is user 5
+    it('should tell the previous holder and the new one when the shift changes hands', async () => {
+      vi.spyOn(DutyShiftsRepository.prototype, 'update').mockResolvedValue(
+        updated({
+          userId: 8,
+          title: 'Old bar',
+          end: new Date('2026-11-22T01:00:00.000Z'),
+        }),
+      )
+
+      await put({ ...validBody, userId: 9, expectedUserId: 8 })
+
+      expect(notifyMock).toHaveBeenCalledTimes(2)
+      expect(notifyMock).toHaveBeenCalledWith(
+        [8],
+        NotificationKey.DUTY_SHIFT_UNASSIGNED,
+        { title: 'Old bar', start: '22:00', end: '01:00' },
+        5,
+      )
+      expect(notifyMock).toHaveBeenCalledWith(
+        [9],
+        NotificationKey.DUTY_SHIFT_ASSIGNED,
+        { title: 'Bar', start: '22:00', end: '02:00' },
+        5,
+      )
+    })
+
+    it('should tell only the new holder of a shift nobody held', async () => {
+      vi.spyOn(DutyShiftsRepository.prototype, 'update').mockResolvedValue(
+        updated(),
+      )
+
+      await put({ ...validBody, userId: 9 })
+
+      expect(notifyMock).toHaveBeenCalledExactlyOnceWith(
+        [9],
+        NotificationKey.DUTY_SHIFT_ASSIGNED,
+        { title: 'Bar', start: '22:00', end: '02:00' },
+        5,
+      )
+    })
+
+    it('should tell the previous holder when the shift is unassigned', async () => {
+      vi.spyOn(DutyShiftsRepository.prototype, 'update').mockResolvedValue(
+        updated({ userId: 8 }),
+      )
+
+      await put({ ...validBody, expectedUserId: 8 })
+
+      expect(notifyMock).toHaveBeenCalledExactlyOnceWith(
+        [8],
+        NotificationKey.DUTY_SHIFT_UNASSIGNED,
+        { title: 'Bar', start: '22:00', end: '02:00' },
+        5,
+      )
+    })
+
+    it.each([
+      ['start', { start: new Date('2026-11-21T23:00:00.000Z') }],
+      ['end', { end: new Date('2026-11-22T03:00:00.000Z') }],
+    ])(
+      'should tell a kept holder that the %s moved',
+      async (_moved, previous) => {
+        vi.spyOn(DutyShiftsRepository.prototype, 'update').mockResolvedValue(
+          updated({ userId: 8, ...previous }),
+        )
+
+        await put({ ...validBody, userId: 8, expectedUserId: 8 })
+
+        expect(notifyMock).toHaveBeenCalledExactlyOnceWith(
+          [8],
+          NotificationKey.DUTY_SHIFT_MOVED,
+          { title: 'Bar', start: '22:00', end: '02:00' },
+          5,
+        )
+      },
+    )
+
+    it('should tell nobody when only the title or the note changed', async () => {
+      vi.spyOn(DutyShiftsRepository.prototype, 'update').mockResolvedValue(
+        updated({ userId: 8, title: 'Old bar' }),
+      )
+
+      await put({ ...validBody, userId: 8, expectedUserId: 8, note: 'Cash' })
+
+      expect(notifyMock).not.toHaveBeenCalled()
+    })
+
+    it('should still answer 200 when a notification fails', async () => {
+      vi.spyOn(DutyShiftsRepository.prototype, 'update').mockResolvedValue(
+        updated({ userId: 8 }),
+      )
+      notifyMock.mockRejectedValue(new Error('push down'))
+
+      const response = await put({ ...validBody, userId: 9, expectedUserId: 8 })
+
+      expect(response.statusCode).toBe(200)
+      expect(notifyMock).toHaveBeenCalledTimes(2)
+    })
+
+    it.each(['notFound', 'holderChanged'] as const)(
+      'should tell nobody when the update answers %s',
+      async (status) => {
+        vi.spyOn(DutyShiftsRepository.prototype, 'update').mockResolvedValue({
+          status,
+        })
+
+        await put({ ...validBody, userId: 9, expectedUserId: 8 })
+
+        expect(notifyMock).not.toHaveBeenCalled()
+      },
+    )
   })
 })

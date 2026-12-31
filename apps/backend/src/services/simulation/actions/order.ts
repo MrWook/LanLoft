@@ -4,6 +4,7 @@ import {
 } from '@repo/shared/src/api/general/orders/orderTypes'
 import type { OrderCatalogPayload } from '@repo/shared/src/api/general/orders/orderCatalog.schema'
 import { expectedPriceKey } from '@repo/shared/src/api/general/orders/placeOrder.schema'
+import OrdersRepository from '../../../db/repository/Orders'
 import {
   pick,
   presentAttendees,
@@ -11,14 +12,26 @@ import {
   read,
   send,
   shuffle,
+  simUserIds,
 } from './helpers'
 import type { SimulationAction } from './types'
+
+// The open orders the simulated users may hold at once. The counter of handleOrder catches up with them, but the items
+// without a stock never run out, so without a cap a slow counter would let them pile up in the real counter's queue
+// and hold back the archive (partyOpenMoney).
+export const SIM_OPEN_ORDERS_MAX = 10
 
 // An attendee orders one to three items of the catalog, paid by hand at the counter: a balance would need a top-up first
 const order: SimulationAction = {
   name: 'order',
   weight: 5,
   async run(context) {
+    const open = await new OrdersRepository(context.fastify.db).findOpenOfUsers(
+      [...simUserIds(context)],
+    )
+    if (open.length >= SIM_OPEN_ORDERS_MAX) {
+      return 'skipped'
+    }
     const buyer = pick(context.random, await presentAttendees(context))
     if (!buyer) {
       return 'skipped'

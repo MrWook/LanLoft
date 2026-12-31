@@ -20,11 +20,21 @@ describe('settingsAndPermissions plugin', () => {
   const checkIfRouteIsAllowed = vi.fn(() => true)
   const user = ref({ isLoggedIn: true, mustChangePassword: false })
   const listeners = new Map<LiveUpdateTopic, () => void>()
+  const sessionEndedListeners = new Set<() => void>()
+  const endSession = () => {
+    sessionEndedListeners.forEach((listener) => {
+      listener()
+    })
+  }
   const nuxtApp = {
     $i18n: { t: (key: string) => key },
     $liveUpdates: {
       subscribe: (topic: LiveUpdateTopic, listener: () => void) => {
         listeners.set(topic, listener)
+        return () => undefined
+      },
+      onSessionEnded: (listener: () => void) => {
+        sessionEndedListeners.add(listener)
         return () => undefined
       },
     },
@@ -33,6 +43,7 @@ describe('settingsAndPermissions plugin', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     listeners.clear()
+    sessionEndedListeners.clear()
     user.value.isLoggedIn = true
     user.value.mustChangePassword = false
     vi.mocked(useSettings).mockReturnValue({
@@ -144,5 +155,40 @@ describe('settingsAndPermissions plugin', () => {
     await flushPromises()
 
     expect(navigateTo).not.toHaveBeenCalled()
+  })
+
+  describe('session ended in another tab', () => {
+    it.each([true, false])(
+      'should check the user again when logged in is %s, as the cookie changed',
+      (isLoggedIn) => {
+        user.value.isLoggedIn = isLoggedIn
+
+        endSession()
+
+        expect(checkUser).toHaveBeenCalledOnce()
+        expect(getSettings).not.toHaveBeenCalled()
+      },
+    )
+
+    it('should send the viewer home once the open page is no longer allowed for the new user', async () => {
+      checkIfRouteIsAllowed.mockReturnValue(false)
+
+      endSession()
+      await flushPromises()
+
+      expect(navigateTo).toHaveBeenCalledWith('/')
+    })
+
+    it('should send the user to the profile when the new session must change its password', async () => {
+      checkUser.mockImplementation(() => {
+        user.value.mustChangePassword = true
+        return Promise.resolve(true)
+      })
+
+      endSession()
+      await flushPromises()
+
+      expect(navigateTo).toHaveBeenCalledExactlyOnceWith('/profile')
+    })
   })
 })

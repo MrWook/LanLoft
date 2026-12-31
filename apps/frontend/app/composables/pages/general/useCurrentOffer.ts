@@ -1,7 +1,9 @@
 import type { ComputedRef, Ref } from 'vue'
 import useTimeZone from '~/composables/useTimeZone'
 import { withCurrentPrices } from '~/utils/orderDiscounts'
-import pollInterval from '~/utils/pollInterval'
+import useServerClock, {
+  type ServerClock,
+} from '~/composables/utils/useServerClock'
 import type { OrderCatalogPayload } from '@repo/shared/src/api/general/orders/orderCatalog.schema'
 
 // The loaded offer at the prices of the current moment, checked again every few seconds: a discount's window starts
@@ -9,29 +11,21 @@ import type { OrderCatalogPayload } from '@repo/shared/src/api/general/orders/or
 // every tick
 export default function useCurrentOffer(
   catalog: Readonly<Ref<OrderCatalogPayload>>,
+  // The page's clock, which the shop status shares, so both follow the server's time the offer carries
+  clock: ServerClock = useServerClock(),
 ): ComputedRef<OrderCatalogPayload> {
   const { timeZone } = useTimeZone()
-  const now = useNow({
-    scheduler: (callback) => useIntervalFn(callback, pollInterval),
-  })
-  // The server's clock minus the device's, taken when an offer arrives. Attendee PCs often have a wrong clock, and the
-  // server checks an order against its own, so a device that is behind would show a discount that has already ended.
-  // The watch is synchronous, so the offset is taken the moment the offer arrives, not when the page renders it. An
-  // offer that never arrived carries no moment and leaves the device's clock.
-  const clockOffset = ref(0)
+  // Attendee PCs often have a wrong clock, and the server checks an order against its own, so a device that is behind
+  // would show a discount that has already ended. The watch is synchronous, so the offset is taken the moment the offer
+  // arrives, not when the page renders it. An offer that never arrived carries no moment and leaves the device's clock.
   watch(
     () => catalog.value.serverNow,
     (serverNow) => {
-      const serverTime = Date.parse(serverNow)
-      clockOffset.value = Number.isNaN(serverTime) ? 0 : serverTime - Date.now()
+      clock.sync(serverNow)
     },
     { immediate: true, flush: 'sync' },
   )
   return computed(() =>
-    withCurrentPrices(
-      catalog.value,
-      new Date(now.value.getTime() + clockOffset.value),
-      timeZone.value,
-    ),
+    withCurrentPrices(catalog.value, clock.now.value, timeZone.value),
   )
 }

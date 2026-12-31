@@ -84,6 +84,12 @@ const texts: Record<Language, Record<NotificationKey, string>> = {
       'Die Schicht "{title}" um {time} Uhr hat noch niemanden.',
     [NotificationKey.DUTY_SHIFT_REMOVED]:
       'Deine Schicht "{title}" um {time} Uhr wurde gestrichen.',
+    [NotificationKey.DUTY_SHIFT_ASSIGNED]:
+      '"{title}" {start}–{end} ist jetzt deine Schicht.',
+    [NotificationKey.DUTY_SHIFT_UNASSIGNED]:
+      'Die Schicht "{title}" {start}–{end} ist nicht mehr deine.',
+    [NotificationKey.DUTY_SHIFT_MOVED]:
+      'Deine Schicht "{title}" wurde auf {start}–{end} verlegt.',
     [NotificationKey.STOCK_LOW]: '{name} geht zur Neige: noch {stock}.',
     [NotificationKey.CHAT_MESSAGE]: '{author} in {conversation}: {text}',
     [NotificationKey.CHAT_MENTION]:
@@ -165,6 +171,12 @@ const texts: Record<Language, Record<NotificationKey, string>> = {
       'The shift "{title}" at {time} has nobody.',
     [NotificationKey.DUTY_SHIFT_REMOVED]:
       'Your shift "{title}" at {time} was removed.',
+    [NotificationKey.DUTY_SHIFT_ASSIGNED]:
+      '"{title}" {start}–{end} is your shift now.',
+    [NotificationKey.DUTY_SHIFT_UNASSIGNED]:
+      'The shift "{title}" {start}–{end} is no longer yours.',
+    [NotificationKey.DUTY_SHIFT_MOVED]:
+      'Your shift "{title}" was moved to {start}–{end}.',
     [NotificationKey.STOCK_LOW]: '{name} is running low: {stock} left.',
     [NotificationKey.CHAT_MESSAGE]: '{author} in {conversation}: {text}',
     [NotificationKey.CHAT_MENTION]:

@@ -180,6 +180,24 @@ export const placementPlaces = (
   return { from: group, to: group + teamIds.size - 1 }
 }
 
+// A finished match whose teams all share the first place is a draw, which nobody won: every team placed first, or,
+// without places, every team on the same score. Some of the teams of a heat sharing it is not: they all moved on.
+export const isDrawnMatch = (
+  match: Pick<TournamentDetailsMatch, 'status' | 'teams'>,
+): boolean => {
+  if (match.status !== TournamentMatchStatus.DONE || match.teams.length < 2) {
+    return false
+  }
+  const firstScore = match.teams.at(0)?.score ?? null
+  return (
+    match.teams.every(({ rank }) => rank === 1) ||
+    (firstScore !== null &&
+      match.teams.every(
+        ({ rank, score }) => rank === null && score === firstScore,
+      ))
+  )
+}
+
 // Only a double elimination has one
 export const hasGrandFinal = (matches: TournamentDetailsMatch[]): boolean =>
   matches.some(({ stage }) => stage === TournamentMatchStage.GRAND_FINAL)

@@ -513,6 +513,47 @@ describe('createLiveUpdates', () => {
       expect(onReconnect).toHaveBeenCalledOnce()
     })
 
+    it('should call the session ended listeners once the socket opened again after a close with 4001', () => {
+      const liveUpdates = create()
+      const onSessionEnded = vi.fn()
+      liveUpdates.onSessionEnded(onSessionEnded)
+      latestSocket().open()
+
+      latestSocket().drop(4001)
+      expect(onSessionEnded).not.toHaveBeenCalled()
+      latestSocket().open()
+
+      expect(onSessionEnded).toHaveBeenCalledOnce()
+    })
+
+    it('should not call the session ended listeners after a connection that merely dropped', async () => {
+      const liveUpdates = create()
+      const onSessionEnded = vi.fn()
+      liveUpdates.onSessionEnded(onSessionEnded)
+      latestSocket().open()
+
+      latestSocket().drop(4001)
+      latestSocket().open()
+      latestSocket().drop()
+      await vi.advanceTimersByTimeAsync(1000)
+      latestSocket().open()
+
+      expect(onSessionEnded).toHaveBeenCalledOnce()
+    })
+
+    it('should no longer call an unsubscribed session ended listener', () => {
+      const liveUpdates = create()
+      const onSessionEnded = vi.fn()
+      const unsubscribe = liveUpdates.onSessionEnded(onSessionEnded)
+      latestSocket().open()
+
+      unsubscribe()
+      latestSocket().drop(4001)
+      latestSocket().open()
+
+      expect(onSessionEnded).not.toHaveBeenCalled()
+    })
+
     it('should open a new socket on reconnect() and close the old one', async () => {
       const liveUpdates = create()
       const onReconnect = vi.fn()

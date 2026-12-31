@@ -75,4 +75,47 @@ describe('OverlayMatch', () => {
       'pages.overlay.waitingForMatch',
     )
   })
+
+  it.each([
+    ['tied scores', { score: 1, rank: null }, { score: 1, rank: null }],
+    ['both placed first', { score: 1, rank: 1 }, { score: 1, rank: 1 }],
+  ])('marks no team of a draw by %s', (_, first, second) => {
+    renderComponent(OverlayMatch, {
+      props: {
+        details: createDetails({
+          teams,
+          matches: [
+            createMatch(5, {
+              status: TournamentMatchStatus.DONE,
+              teams: [
+                createMatchTeam(1, 0, first),
+                createMatchTeam(2, 1, second),
+              ],
+            }),
+          ],
+          streamMatchId: 5,
+        }),
+      },
+    })
+
+    for (const row of screen.getAllByTestId('overlay-match-team')) {
+      expect(row).not.toHaveClass('overlay-match__team--winner')
+    }
+  })
+
+  it('marks the winner of a decided match', () => {
+    renderComponent(OverlayMatch, {
+      props: {
+        details: createDetails({
+          teams,
+          matches: [played(5, TournamentMatchStatus.DONE)],
+          streamMatchId: 5,
+        }),
+      },
+    })
+
+    const rows = screen.getAllByTestId('overlay-match-team')
+    expect(rows[0]).toHaveClass('overlay-match__team--winner')
+    expect(rows[1]).not.toHaveClass('overlay-match__team--winner')
+  })
 })

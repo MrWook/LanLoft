@@ -11,6 +11,7 @@ interface FakeLiveUpdates extends LiveUpdates {
   publish: (...topics: LiveUpdateTopic[]) => void
   publishChat: (event: ChatEvent) => void
   publishReconnect: () => void
+  publishSessionEnded: () => void
   reconnect: Mock<() => void>
   sendPresence: Mock<LiveUpdates['sendPresence']>
 }
@@ -19,6 +20,7 @@ export const createFakeLiveUpdates = (): FakeLiveUpdates => {
   const listeners = new Map<LiveUpdateTopic, Set<() => void>>()
   const chatListeners = new Set<(event: ChatEvent) => void>()
   const reconnectListeners = new Set<() => void>()
+  const sessionEndedListeners = new Set<() => void>()
 
   return {
     isConnected: ref(false),
@@ -43,6 +45,12 @@ export const createFakeLiveUpdates = (): FakeLiveUpdates => {
         reconnectListeners.delete(listener)
       }
     },
+    onSessionEnded(listener) {
+      sessionEndedListeners.add(listener)
+      return () => {
+        sessionEndedListeners.delete(listener)
+      }
+    },
     reconnect: vi.fn(),
     sendPresence: vi.fn(),
     publishChat(event) {
@@ -52,6 +60,11 @@ export const createFakeLiveUpdates = (): FakeLiveUpdates => {
     },
     publishReconnect() {
       reconnectListeners.forEach((listener) => {
+        listener()
+      })
+    },
+    publishSessionEnded() {
+      sessionEndedListeners.forEach((listener) => {
         listener()
       })
     },
@@ -91,6 +104,11 @@ export const publishChatEvent = (event: ChatEvent) => {
 // As if the socket opened again after it dropped
 export const publishLiveUpdatesReconnect = () => {
   getFake().publishReconnect()
+}
+
+// As if the socket opened again after the backend closed it because the session changed in another tab
+export const publishLiveUpdatesSessionEnded = () => {
+  getFake().publishSessionEnded()
 }
 
 // The socket the fake stands for, to see that a login or a logout renewed it

@@ -30,14 +30,22 @@ export default defineNuxtPlugin((nuxtApp) => {
   nuxtApp.$liveUpdates.subscribe(LiveUpdateTopic.SETTINGS, () => {
     void getSettings().then(leaveRouteIfNotAllowed)
   })
+  const reloadUser = () => {
+    void checkUser().then(() => {
+      if (!leaveForPasswordChange()) {
+        leaveRouteIfNotAllowed()
+      }
+    })
+  }
+
   nuxtApp.$liveUpdates.subscribe(LiveUpdateTopic.PERMISSIONS, () => {
     // a guest holds no permissions (`/authenticate/me` answers none), so there is nothing of theirs to reload
     if (user.value.isLoggedIn) {
-      void checkUser().then(() => {
-        if (!leaveForPasswordChange()) {
-          leaveRouteIfNotAllowed()
-        }
-      })
+      reloadUser()
     }
   })
+  // A logout, a password change or a view-as in another tab changes the cookie this tab sends too, and the backend
+  // closes its socket then. The menu, the badges and the banner still show the old user until checkUser loads the new
+  // one. Unlike on PERMISSIONS it runs whatever this tab holds, as the tab's own state is what may be out of date.
+  nuxtApp.$liveUpdates.onSessionEnded(reloadUser)
 })

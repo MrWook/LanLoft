@@ -579,6 +579,16 @@ describe('AdminOrderCounter', () => {
         ).not.toBeInTheDocument()
       })
 
+      // a payout of a debt has no amount the dialog could accept
+      it('should offer no payout for an account in debt', async () => {
+        apiAccount.mockResolvedValue({ ...anna, balance: -500 })
+        await renderCounter()
+
+        await scan('A1B2C3D4')
+
+        expect(account().getByTestId('counter-payout')).toBeDisabled()
+      })
+
       it('should top up 20 € and show the account again', async () => {
         await renderCounter()
         await scan('A1B2C3D4')

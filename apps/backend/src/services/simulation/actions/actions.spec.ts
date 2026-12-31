@@ -21,6 +21,8 @@ import gameServer from './gameServer'
 import poll from './poll'
 import timetable, { SIM_TIMETABLE_TITLES } from './timetable'
 import foodRun from './foodRun'
+import handleOrder from './handleOrder'
+import order, { SIM_OPEN_ORDERS_MAX } from './order'
 import tournament, { SIM_TOURNAMENT_PREFIX } from './tournament'
 import type { ActionContext, ActionResult } from './types'
 import createServer from '~/src/createServer'
@@ -28,6 +30,7 @@ import BoardPostsRepository from '~/src/db/repository/BoardPosts'
 import DutyShiftsRepository from '~/src/db/repository/DutyShifts'
 import FeedbackRepository from '~/src/db/repository/Feedback'
 import MenuRepository from '~/src/db/repository/Menu'
+import OrdersRepository from '~/src/db/repository/Orders'
 import PollRepository from '~/src/db/repository/Poll'
 import TimetableRepository from '~/src/db/repository/Timetable'
 import UsersRepository from '~/src/db/repository/Users'
@@ -154,6 +157,27 @@ describe('simulation actions', () => {
         userId: dish.addedByUserId,
       }),
     )
+  }, 120_000)
+
+  it('the order action stops at the cap of open orders, and handleOrder finishes them', async () => {
+    const orders = new OrdersRepository(fastify.db)
+    const ids = users.map((user) => user.id)
+    const ownContext = { ...context, random: seededRandom(11) }
+    for (let call = 0; call < 3 * SIM_OPEN_ORDERS_MAX; call++) {
+      const result = await order.run(ownContext)
+      expect(isServerError(result)).toBe(false)
+    }
+
+    const open = await orders.findOpenOfUsers(ids)
+    expect(open.length).toBeGreaterThan(0)
+    expect(open.length).toBeLessThanOrEqual(SIM_OPEN_ORDERS_MAX)
+
+    // every run moves one order a step on, and an order takes three: ready, paid, handed over
+    for (let call = 0; call < 3 * SIM_OPEN_ORDERS_MAX; call++) {
+      const result = await handleOrder.run(ownContext)
+      expect(isServerError(result)).toBe(false)
+    }
+    expect(await orders.findOpenOfUsers(ids)).toEqual([])
   }, 120_000)
 
   it('the poll action leaves a real poll with the title of its own alone', async () => {

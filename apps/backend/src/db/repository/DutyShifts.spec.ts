@@ -152,9 +152,26 @@ describe('DutyShiftsRepository', () => {
       end: at('13:00'),
       note: 'Cash only',
     }
-    expect(await repository.update(id, shift, userId)).toBe('updated')
+    // the previous values are the ones the update found under its lock
+    expect(await repository.update(id, shift, userId)).toEqual({
+      status: 'updated',
+      previous: {
+        userId,
+        title: 'Entrance desk',
+        start: expect.any(Date) as Date,
+        end: expect.any(Date) as Date,
+      },
+    })
     // saving the same values again still finds the shift
-    expect(await repository.update(id, shift, null)).toBe('updated')
+    expect(await repository.update(id, shift, null)).toEqual({
+      status: 'updated',
+      previous: {
+        userId: null,
+        title: 'Bar',
+        start: at('11:00'),
+        end: at('13:00'),
+      },
+    })
     expect(await repository.findById(id)).toMatchObject({
       title: 'Bar',
       userId: null,
@@ -165,7 +182,9 @@ describe('DutyShiftsRepository', () => {
 
     expect(await repository.remove(id)).toBe(true)
     expect(await repository.remove(id)).toBe(false)
-    expect(await repository.update(id, shift, null)).toBe('notFound')
+    expect(await repository.update(id, shift, null)).toEqual({
+      status: 'notFound',
+    })
   })
 
   describe('swaps', () => {
@@ -456,7 +475,7 @@ describe('DutyShiftsRepository', () => {
           },
           userId,
         ),
-      ).toBe('holderChanged')
+      ).toEqual({ status: 'holderChanged' })
       expect(await repository.findById(shift.id)).toMatchObject({
         title: shift.title,
         userId: otherId,

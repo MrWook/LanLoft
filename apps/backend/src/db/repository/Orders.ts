@@ -282,6 +282,32 @@ class OrdersRepository {
     )
   }
 
+  // The open orders of the given users, oldest first as the counter works on them, with what the next step needs. The
+  // simulation tends only the orders of its own users, which the counter's first page may not hold once real ones
+  // fill it.
+  async findOpenOfUsers(
+    userIds: readonly number[],
+  ): Promise<{ id: number; status: OrderStatus; isPaid: boolean }[]> {
+    if (!userIds.length) {
+      return []
+    }
+    return await this.db
+      .select({
+        id: ordersTable.id,
+        status: ordersTable.status,
+        isPaid: ordersTable.isPaid,
+      })
+      .from(ordersTable)
+      .where(
+        and(
+          inArray(ordersTable.userId, [...userIds]),
+          inArray(ordersTable.status, OPEN_ORDER_STATUSES),
+        ),
+      )
+      .orderBy(asc(ordersTable.createdAt), asc(ordersTable.id))
+      .execute()
+  }
+
   // A page of the counter's queue: the open orders oldest first, as they are to be prepared; the closed ones newest
   // status change first. A status narrows the scope, one outside of it finds nothing. The lockable orders are counted
   // over every page and status, since the lock catches all of them. A search narrows both further.

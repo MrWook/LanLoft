@@ -61,6 +61,9 @@ Helpers enter when they can help, so the holder of a shift is easier to find.
   until someone clicks **Take** or it starts. **Withdraw** takes the offer back.
 - The running shifts are marked **Running now**, the ones that are over **Ended**.
 - When someone takes a shift, the previous holder and the `orga` group get a notification.
+- When an organizer edits a shift, the helpers it concerns get a notification: the new holder that the shift is
+  theirs now, the previous holder that it is not any more, and a holder who keeps it when its start or end moved. A
+  change of the title or the note alone tells nobody, and neither is the organizer who edits it.
 - The [big screen](./announcements-screen#the-big-screen) can show who is on duty now and next.
 
 ## Reminders

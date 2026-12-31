@@ -121,7 +121,7 @@
           <VBtn
             variant="tonal"
             :prepend-icon="mdiCashMinus"
-            :disabled="account.balance === 0"
+            :disabled="account.balance <= 0"
             data-testid="counter-payout"
             @click="openBooking('payout')"
           >

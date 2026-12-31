@@ -1412,6 +1412,43 @@ describe('OrdersRepository', () => {
     })
   })
 
+  describe('findOpenOfUsers', () => {
+    it('should list the open orders of the given users oldest first, not the closed ones or those of others', async () => {
+      const older = await placeOpenOrder(new Date('2026-01-01T10:00:00.000Z'))
+      const newer = await placeOpenOrder(new Date('2026-01-01T11:00:00.000Z'))
+      const done = await placeOpenOrder()
+      const other = await placeOpenOrder()
+      await drizzleSetup.db
+        .update(ordersTable)
+        .set({ status: OrderStatus.READY, isPaid: true })
+        .where(eq(ordersTable.id, older.id))
+      await drizzleSetup.db
+        .update(ordersTable)
+        .set({ isPaid: false })
+        .where(eq(ordersTable.id, newer.id))
+      await drizzleSetup.db
+        .update(ordersTable)
+        .set({ status: OrderStatus.DONE })
+        .where(eq(ordersTable.id, done.id))
+
+      const open = await repository.findOpenOfUsers([
+        newer.user.id,
+        older.user.id,
+        done.user.id,
+      ])
+
+      expect(open).toEqual([
+        { id: older.id, status: OrderStatus.READY, isPaid: true },
+        { id: newer.id, status: OrderStatus.ORDERED, isPaid: false },
+      ])
+      expect(open.map((order) => order.id)).not.toContain(other.id)
+    })
+
+    it('should resolve an empty list for no users', async () => {
+      expect(await repository.findOpenOfUsers([])).toEqual([])
+    })
+  })
+
   describe('findOwner', () => {
     it('should resolve the user who placed the order', async () => {
       const { id, user } = await placeOpenOrder()

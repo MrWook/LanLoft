@@ -154,6 +154,17 @@ const retry = () => {
   attempt.value++
 }
 
+// A new url in the settings starts a loaded or failed player over on the new stream, which the big screen has no retry
+// button for. A player nobody pressed play on yet reads the new url once they do.
+watch(
+  () => props.url,
+  () => {
+    if (isSupported.value && (flvPlayer !== null || error.value)) {
+      retry()
+    }
+  },
+)
+
 // a player that started over plays right away, the viewer pressed play before, and so does one that autoplays
 const onLoaded = () => {
   if (props.autoplay || attempt.value > 0) {

@@ -207,6 +207,40 @@ describe('LivestreamPlayer', () => {
     })
   })
 
+  it.each([
+    ['a playing stream', async () => undefined],
+    ['a failed stream', failToLoad],
+  ])(
+    'should start %s over on the new url when the setting changes',
+    async (_, before) => {
+      const view = renderPlayer()
+      await pressPlay()
+      await before()
+      const newUrl = 'http://stream.lan/live/other.flv'
+
+      await view.rerender({ url: newUrl })
+
+      await waitFor(() => {
+        expect(createPlayer).toHaveBeenCalledTimes(2)
+      })
+      expect(createPlayer).toHaveBeenLastCalledWith(
+        { type: 'flv', isLive: true, url: newUrl },
+        { enableStashBuffer: false, autoCleanupSourceBuffer: true },
+      )
+      expect(screen.queryByText('pages.livestream.offline')).toBeNull()
+    },
+  )
+
+  it('should load nothing on a new url before the viewer presses play', async () => {
+    const view = renderPlayer()
+
+    await view.rerender({ url: 'http://stream.lan/live/other.flv' })
+    await vi.dynamicImportSettled()
+
+    expect(createPlayer).not.toHaveBeenCalled()
+    expect(document.querySelector('video')).toBeNull()
+  })
+
   it('should tell the viewer when the browser cannot play the stream', async () => {
     getFeatureList.mockReturnValueOnce({ mseLiveFlvPlayback: false })
     renderPlayer()

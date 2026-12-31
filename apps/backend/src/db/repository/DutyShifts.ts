@@ -94,7 +94,18 @@ export type OfferResult = 'offered' | 'alreadyOffered' | 'notHeld'
 
 export type TakeResult = { previousUserId: number | null } | null
 
-export type UpdateResult = 'updated' | 'notFound' | 'holderChanged'
+// The shift as the update found it under its lock, which the route compares with the new fields to tell the holders
+export interface ShiftBeforeUpdate {
+  userId: number | null
+  title: string
+  start: Date
+  end: Date
+}
+
+export type UpdateResult =
+  | { status: 'updated'; previous: ShiftBeforeUpdate }
+  | { status: 'notFound' }
+  | { status: 'holderChanged' }
 
 class DutyShiftsRepository {
   constructor(protected db: MySql2Database) {
@@ -300,17 +311,20 @@ class DutyShiftsRepository {
       const locked = await tx
         .select({
           userId: dutyShiftsTable.userId,
+          title: dutyShiftsTable.title,
           start: dutyShiftsTable.start,
+          end: dutyShiftsTable.end,
         })
         .from(dutyShiftsTable)
         .where(eq(dutyShiftsTable.id, id))
         .for('update')
         .execute()
-      if (!locked[0]) {
-        return 'notFound'
+      const previous = locked.at(0)
+      if (!previous) {
+        return { status: 'notFound' }
       }
-      if (locked[0].userId !== expectedUserId) {
-        return 'holderChanged'
+      if (previous.userId !== expectedUserId) {
+        return { status: 'holderChanged' }
       }
 
       await tx
@@ -325,7 +339,7 @@ class DutyShiftsRepository {
         .execute()
       // A start moved later gives the reminder and the notice about a missing holder their chance again, as both were
       // sent for the earlier start. An earlier start keeps them, the notification was as early or earlier already.
-      const isMovedLater = fields.start.getTime() > locked[0].start.getTime()
+      const isMovedLater = fields.start.getTime() > previous.start.getTime()
       await tx
         .update(dutyShiftsTable)
         .set(
@@ -335,7 +349,7 @@ class DutyShiftsRepository {
         )
         .where(eq(dutyShiftsTable.id, id))
         .execute()
-      return 'updated'
+      return { status: 'updated', previous }
     })
   }
 

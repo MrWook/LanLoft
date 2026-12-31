@@ -167,4 +167,37 @@ describe('overlay tournament page', () => {
     expect(api.apiDetails).not.toHaveBeenCalled()
     expect(screen.getByTestId('overlay-tournament')).toBeEmptyDOMElement()
   })
+
+  it('empties the scene once the tournament is gone', async () => {
+    api.apiDetails.mockResolvedValue(
+      createDetails({ ...running, matches: [matchWith(1, [0, 0])] }),
+    )
+    await renderPage()
+    expect(screen.getByTestId('overlay-match')).toBeInTheDocument()
+
+    api.apiDetails.mockImplementation((_id: number, onNotFound: () => void) => {
+      onNotFound()
+      return Promise.resolve(null)
+    })
+    publishLiveUpdate(LiveUpdateTopic.TOURNAMENTS)
+
+    await waitFor(() => {
+      expect(screen.getByTestId('overlay-tournament')).toBeEmptyDOMElement()
+    })
+  })
+
+  it('keeps the last view when a reload fails', async () => {
+    api.apiDetails.mockResolvedValue(
+      createDetails({ ...running, matches: [matchWith(1, [0, 0])] }),
+    )
+    await renderPage()
+
+    api.apiDetails.mockResolvedValue(null)
+    publishLiveUpdate(LiveUpdateTopic.TOURNAMENTS)
+    await waitFor(() => {
+      expect(api.apiDetails).toHaveBeenCalledTimes(2)
+    })
+
+    expect(screen.getByTestId('overlay-match')).toBeInTheDocument()
+  })
 })

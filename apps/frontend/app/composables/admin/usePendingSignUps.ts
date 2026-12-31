@@ -12,7 +12,10 @@ export default function usePendingSignUps() {
   const count = ref(0)
 
   const refresh = async () => {
+    // A lost permission (a view-as, another user) drops the count, as the badge would show a number the viewer
+    // may no longer see.
     if (!$permissions.checkPermissionByRouteName('usersPendingCount')) {
+      count.value = 0
       return
     }
     const response = await useApiCall<PendingCountPayloadSchema>(

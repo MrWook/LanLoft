@@ -11,6 +11,7 @@ describe('liveUpdates plugin', () => {
       subscribe: vi.fn(),
       onChat: vi.fn(),
       onReconnect: vi.fn(),
+      onSessionEnded: vi.fn(),
       reconnect: vi.fn(),
       sendPresence: vi.fn(),
     }

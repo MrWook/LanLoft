@@ -172,6 +172,7 @@ import useLastLoaded from '~/composables/utils/useLastLoaded'
 import useLiveUpdates from '~/composables/utils/useLiveUpdates'
 import useLoadFailed from '~/composables/utils/useLoadFailed'
 import useShopStatus from '~/composables/pages/general/useShopStatus'
+import useServerClock from '~/composables/utils/useServerClock'
 import useUser from '~/composables/useUser'
 import {
   EMPTY_TAG_FILTER,
@@ -208,6 +209,8 @@ useHead({
 })
 
 const $orders = useOrders()
+// The server's time, which the catalog carries: the prices and the opening hours both go by it
+const serverClock = useServerClock()
 const {
   isClosed: isShopClosed,
   reason: shopReason,
@@ -215,7 +218,7 @@ const {
   nextOpening: shopNextOpening,
   markRefused,
   clearRefused,
-} = useShopStatus()
+} = useShopStatus(serverClock)
 const { user } = useUser()
 const canOrder = computed(() => $orders.isAllowedToOrder.value)
 
@@ -272,7 +275,7 @@ const loadedCatalog = useLastLoaded<OrderCatalogPayload>(catalogData, {
 })
 // The prices of the current moment, checked every few seconds, so a discount starts and ends on the cards and in the
 // cart without a reload
-const catalog = useCurrentOffer(loadedCatalog)
+const catalog = useCurrentOffer(loadedCatalog, serverClock)
 // the newest first
 const ownOrders = useLastLoaded<OrderListPayload>(ownData, [])
 // The open orders are what the attendee waits for, so they come before the offer; the done, rejected and canceled ones
