@@ -42,10 +42,13 @@ export default function useOwnBalance() {
   const { settings, isPageActive } = useSettings()
   const state = useState<OwnBalanceState | null>('ownBalance', () => null)
 
-  // Like the orders page: nothing is requested while the viewer may not list orders or an admin switched the page off
+  // Like the orders page: nothing is requested while the viewer may not list orders or an admin switched the page off.
+  // Nor while the viewer has to change the password: the backend refuses everything but that change until then, and
+  // the toast of that refusal would cover the one of the login.
   const isAvailable = computed(() => {
     return (
       Boolean(user.value.userId) &&
+      !user.value.mustChangePassword &&
       isAllowedToListOwn.value &&
       isPageActive(ORDERS_PATH, settings.value.menu)
     )

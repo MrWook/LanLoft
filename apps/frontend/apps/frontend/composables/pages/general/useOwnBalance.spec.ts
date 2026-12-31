@@ -95,6 +95,25 @@ describe('useOwnBalance', () => {
     expect(own.isShown.value).toBe(false)
   })
 
+  it('should request nothing while the password has to be changed', async () => {
+    useUser().user.value.mustChangePassword = true
+    const own = await mount()
+
+    expect(useApiCall).not.toHaveBeenCalled()
+    expect(own.isShown.value).toBe(false)
+  })
+
+  it('should load once the password is changed', async () => {
+    useUser().user.value.mustChangePassword = true
+    const own = await mount()
+
+    useUser().user.value.mustChangePassword = false
+    await flushPromises()
+
+    expect(useApiCall).toHaveBeenCalledOnce()
+    expect(own.balance.value).toBe(1550)
+  })
+
   it('should reset the balance on logout', async () => {
     const own = await mount()
     vi.mocked(useApiCall).mockClear()

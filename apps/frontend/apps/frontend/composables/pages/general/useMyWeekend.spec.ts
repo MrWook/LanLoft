@@ -240,6 +240,29 @@ describe('useMyWeekend', () => {
     expect(weekend.isEmpty.value).toBe(true)
   })
 
+  it('should load nothing while the password has to be changed', async () => {
+    useUser().user.value.mustChangePassword = true
+    const weekend = await mount()
+
+    expect(useApiCall).not.toHaveBeenCalled()
+    expect(weekend.isEmpty.value).toBe(true)
+  })
+
+  it('should load every source once the password is changed', async () => {
+    useUser().user.value.mustChangePassword = true
+    const weekend = await mount()
+
+    useUser().user.value.mustChangePassword = false
+    await flushPromises()
+
+    expect(requested()).toContain('/general/orders/balance')
+    expect(requested()).toContain('/general/duty')
+    expect(weekend.matches.value).toEqual([match])
+    expect(weekend.orders.value).toEqual([order])
+    expect(weekend.balance.value).toBe(1550)
+    expect(weekend.isEmpty.value).toBe(false)
+  })
+
   it('should drop the data of the previous viewer', async () => {
     const weekend = await mount()
     vi.mocked(useApiCall).mockClear()

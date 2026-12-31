@@ -41,10 +41,13 @@ export default async function useMyWeekend() {
   const $seating = useSeating()
   const ownBalance = useOwnBalance()
 
-  // A source the viewer may not see counts as empty and is not requested, like on the orders page
+  // A source the viewer may not see counts as empty and is not requested, like on the orders page. Every source counts
+  // as empty while the viewer has to change the password: the backend refuses everything but that change until then,
+  // and the toast of that refusal would cover the one of the login.
   const isAvailable = (path: string, routeName?: string) => {
     return (
       Boolean(user.value.userId) &&
+      !user.value.mustChangePassword &&
       (routeName === undefined ||
         $permissions.checkPermissionByRouteName(routeName)) &&
       isPageActive(path, settings.value.menu)
@@ -129,7 +132,7 @@ export default async function useMyWeekend() {
   })
 
   // Logging in and out happens without a reload: the rows of the previous viewer go at once, in case loading the
-  // next viewer's fails
+  // next viewer's fails. Changing the password clears the flag without a reload either, and the sources load then.
   const clear = <Data>(
     data: Ref<Data | null | undefined>,
     shown: Ref<Data>,
@@ -138,25 +141,22 @@ export default async function useMyWeekend() {
     data.value = undefined
     shown.value = empty
   }
-  watch(
-    () => user.value.userId,
-    () => {
-      clear(matchesLoad.data, matchesData, [])
-      clear(remindersLoad.data, reminderIds, [])
-      clear(timetableLoad.data, timetable, [])
-      clear(ordersLoad.data, ordersData, [])
-      clear(dutyLoad.data, shifts, [])
-      clear(boardLoad.data, posts, [])
-      clear(seatingLoad.data, seating, { plan: null })
-      void matchesLoad.refresh()
-      void remindersLoad.refresh()
-      void timetableLoad.refresh()
-      void ordersLoad.refresh()
-      void dutyLoad.refresh()
-      void boardLoad.refresh()
-      void seatingLoad.refresh()
-    },
-  )
+  watch([() => user.value.userId, () => user.value.mustChangePassword], () => {
+    clear(matchesLoad.data, matchesData, [])
+    clear(remindersLoad.data, reminderIds, [])
+    clear(timetableLoad.data, timetable, [])
+    clear(ordersLoad.data, ordersData, [])
+    clear(dutyLoad.data, shifts, [])
+    clear(boardLoad.data, posts, [])
+    clear(seatingLoad.data, seating, { plan: null })
+    void matchesLoad.refresh()
+    void remindersLoad.refresh()
+    void timetableLoad.refresh()
+    void ordersLoad.refresh()
+    void dutyLoad.refresh()
+    void boardLoad.refresh()
+    void seatingLoad.refresh()
+  })
 
   // An ended shift or entry leaves the block on the clock, without a refetch
   const now = useNow({
