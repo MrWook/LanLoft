@@ -42,6 +42,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
           LiveUpdateTopic.FEEDBACK,
           LiveUpdateTopic.BOARD,
           LiveUpdateTopic.DUTY,
+          LiveUpdateTopic.HELP_DESK,
           LiveUpdateTopic.GAME_SERVERS,
           LiveUpdateTopic.USERS,
           LiveUpdateTopic.ATTENDEES,

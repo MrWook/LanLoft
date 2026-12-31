@@ -22,6 +22,7 @@ import timetableTable from '../../db/schema/independent/timetable'
 import feedbackTable from '../../db/schema/independent/feedback'
 import boardPostsTable from '../../db/schema/boardPosts'
 import dutyShiftsTable from '../../db/schema/dutyShifts'
+import helpDeskTicketsTable from '../../db/schema/helpDeskTickets'
 import gameServerStatusEventsTable from '../../db/schema/gameServerStatusEvents'
 
 export type Transaction = Parameters<
@@ -51,6 +52,7 @@ const WIPED_TABLES = [
   feedbackTable,
   boardPostsTable,
   dutyShiftsTable,
+  helpDeskTicketsTable,
   gameServerStatusEventsTable,
 ]
 

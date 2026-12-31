@@ -86,6 +86,9 @@ export enum ErrorCodes {
   boardLendInvalid = 'boardLendInvalid',
   boardLoanActive = 'boardLoanActive',
   dutyShiftInvalid = 'dutyShiftInvalid',
+  helpDeskTooManyOpen = 'helpDeskTooManyOpen',
+  helpDeskTicketTaken = 'helpDeskTicketTaken',
+  helpDeskTicketClosed = 'helpDeskTicketClosed',
   partyJustArchived = 'partyJustArchived',
   partyOpenMoney = 'partyOpenMoney',
 }
@@ -361,6 +364,15 @@ export const errors: Record<ErrorCodes, ErrorDefinition> = {
   },
   [ErrorCodes.dutyShiftInvalid]: {
     message: 'A duty shift must end after it starts',
+  },
+  [ErrorCodes.helpDeskTooManyOpen]: {
+    message: 'There are already too many help desk tickets open',
+  },
+  [ErrorCodes.helpDeskTicketTaken]: {
+    message: 'Another orga member already takes care of this help desk ticket',
+  },
+  [ErrorCodes.helpDeskTicketClosed]: {
+    message: 'The help desk ticket is already closed',
   },
   [ErrorCodes.partyJustArchived]: {
     message: 'A party was archived less than a minute ago',

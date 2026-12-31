@@ -54,6 +54,7 @@ describe('notificationText', () => {
         seat: 'A1',
         title: 'Cable',
         time: '20:00',
+        text: 'need a cable',
         displayName: 'Alice',
         name: 'Quake (10.0.0.1:27960)',
       }
@@ -74,4 +75,48 @@ describe('notificationText', () => {
       )
     }
   })
+
+  it.each([
+    [
+      'de',
+      'Anna braucht Hilfe am Platz A3: Kabel',
+      'Anna braucht Hilfe: Kabel',
+      'Anna kümmert sich um deine Anfrage.',
+      'Deine Anfrage an den Helpdesk wurde geschlossen.',
+      'Anna hat die Anfrage zurückgezogen.',
+    ],
+    [
+      'en',
+      'Anna needs help at seat A3: Kabel',
+      'Anna needs help: Kabel',
+      'Anna is taking care of your request.',
+      'Your help desk request was closed.',
+      'Anna withdrew their request.',
+    ],
+  ])(
+    'fills the help desk texts in %s',
+    (language, request, noSeat, claimed, closed, withdrawn) => {
+      const params = { displayName: 'Anna', seat: 'A3', text: 'Kabel' }
+
+      expect(
+        notificationText(language, NotificationKey.HELP_DESK_REQUEST, params),
+      ).toBe(request)
+      expect(
+        notificationText(
+          language,
+          NotificationKey.HELP_DESK_REQUEST_NO_SEAT,
+          params,
+        ),
+      ).toBe(noSeat)
+      expect(
+        notificationText(language, NotificationKey.HELP_DESK_CLAIMED, params),
+      ).toBe(claimed)
+      expect(
+        notificationText(language, NotificationKey.HELP_DESK_CLOSED, params),
+      ).toBe(closed)
+      expect(
+        notificationText(language, NotificationKey.HELP_DESK_WITHDRAWN, params),
+      ).toBe(withdrawn)
+    },
+  )
 })

@@ -12,6 +12,11 @@ export enum NotificationKey {
   SERVER_DOWN = 'serverDown',
   SIGN_UP_APPROVED = 'signUpApproved',
   TIMETABLE_REMINDER = 'timetableReminder',
+  HELP_DESK_REQUEST = 'helpDeskRequest',
+  HELP_DESK_REQUEST_NO_SEAT = 'helpDeskRequestNoSeat',
+  HELP_DESK_CLAIMED = 'helpDeskClaimed',
+  HELP_DESK_CLOSED = 'helpDeskClosed',
+  HELP_DESK_WITHDRAWN = 'helpDeskWithdrawn',
 }
 
 type Language = 'de' | 'en'
@@ -36,6 +41,16 @@ const texts: Record<Language, Record<NotificationKey, string>> = {
       'Der Gameserver {name} antwortet nicht mehr.',
     [NotificationKey.SIGN_UP_APPROVED]: 'Deine Anmeldung wurde freigegeben.',
     [NotificationKey.TIMETABLE_REMINDER]: '"{title}" beginnt um {time} Uhr.',
+    [NotificationKey.HELP_DESK_REQUEST]:
+      '{displayName} braucht Hilfe am Platz {seat}: {text}',
+    [NotificationKey.HELP_DESK_REQUEST_NO_SEAT]:
+      '{displayName} braucht Hilfe: {text}',
+    [NotificationKey.HELP_DESK_CLAIMED]:
+      '{displayName} kümmert sich um deine Anfrage.',
+    [NotificationKey.HELP_DESK_CLOSED]:
+      'Deine Anfrage an den Helpdesk wurde geschlossen.',
+    [NotificationKey.HELP_DESK_WITHDRAWN]:
+      '{displayName} hat die Anfrage zurückgezogen.',
   },
   en: {
     [NotificationKey.ORDER_READY]: 'Your order #{order} is ready for pickup.',
@@ -53,6 +68,15 @@ const texts: Record<Language, Record<NotificationKey, string>> = {
     [NotificationKey.SERVER_DOWN]: 'The game server {name} no longer answers.',
     [NotificationKey.SIGN_UP_APPROVED]: 'Your sign-up has been approved.',
     [NotificationKey.TIMETABLE_REMINDER]: '"{title}" starts at {time}.',
+    [NotificationKey.HELP_DESK_REQUEST]:
+      '{displayName} needs help at seat {seat}: {text}',
+    [NotificationKey.HELP_DESK_REQUEST_NO_SEAT]:
+      '{displayName} needs help: {text}',
+    [NotificationKey.HELP_DESK_CLAIMED]:
+      '{displayName} is taking care of your request.',
+    [NotificationKey.HELP_DESK_CLOSED]: 'Your help desk request was closed.',
+    [NotificationKey.HELP_DESK_WITHDRAWN]:
+      '{displayName} withdrew their request.',
   },
 }
 

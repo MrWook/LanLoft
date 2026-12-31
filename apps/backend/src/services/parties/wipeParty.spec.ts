@@ -34,6 +34,8 @@ import timetableTable from '~/src/db/schema/independent/timetable'
 import feedbackTable from '~/src/db/schema/independent/feedback'
 import boardPostsTable from '~/src/db/schema/boardPosts'
 import dutyShiftsTable from '~/src/db/schema/dutyShifts'
+import { HelpDeskCategory } from '@repo/shared/src/api/general/helpDesk/helpDeskFields.schema'
+import helpDeskTicketsTable from '~/src/db/schema/helpDeskTickets'
 import gameServerStatusEventsTable from '~/src/db/schema/gameServerStatusEvents'
 import UsersTestRepository from '~/tests/db/repositories/UsersTest'
 import PermissionGroupsTestRepository from '~/tests/db/repositories/PermissionGroupsTest'
@@ -84,6 +86,7 @@ const WIPED: Record<string, MySqlTable> = {
   feedback: feedbackTable,
   boardPosts: boardPostsTable,
   dutyShifts: dutyShiftsTable,
+  helpDeskTickets: helpDeskTicketsTable,
   gameServerStatusEvents: gameServerStatusEventsTable,
 }
 
@@ -178,6 +181,16 @@ describe('wipeParty', () => {
     await new FeedbackTestRepository(db).seedEntry()
     await new BoardPostsTestRepository(db).seedEntry(userId)
     await new DutyShiftsTestRepository(db).seedEntry({ userId })
+    await db
+      .insert(helpDeskTicketsTable)
+      .values({
+        userId,
+        category: HelpDeskCategory.OTHER,
+        text: 'need a cable',
+        seatLabel: 'A1',
+        createdAt: NOW,
+      })
+      .execute()
     const server = await new GameServersTestRepository(db).seedEntry()
     await db
       .insert(gameServerStatusEventsTable)

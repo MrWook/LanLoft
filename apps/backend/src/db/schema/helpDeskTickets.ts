@@ -6,7 +6,10 @@ import {
   mysqlEnum,
   index,
 } from 'drizzle-orm/mysql-core'
-import { HelpDeskCategory } from '@repo/shared/src/api/general/helpDesk/helpDeskFields.schema'
+import {
+  HELP_DESK_TEXT_MAX_LENGTH,
+  HelpDeskCategory,
+} from '@repo/shared/src/api/general/helpDesk/helpDeskFields.schema'
 import usersTable from './users'
 
 // The help requests of the attendees. A ticket is open until an orga claims it and closed once it is solved; its status
@@ -23,7 +26,7 @@ const helpDeskTicketsTable = mysqlTable(
         onUpdate: 'restrict',
       }),
     category: mysqlEnum('category', HelpDeskCategory).notNull(),
-    text: varchar('text', { length: 500 }).notNull(),
+    text: varchar('text', { length: HELP_DESK_TEXT_MAX_LENGTH }).notNull(),
     // the seat of the asker when they filed the ticket, null without one
     seatLabel: varchar('seatLabel', { length: 16 }),
     createdAt: datetime('createdAt', { mode: 'date' }).notNull(),
