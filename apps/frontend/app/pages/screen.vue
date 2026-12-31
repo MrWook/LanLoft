@@ -106,7 +106,10 @@
 import { mdiCloudOffOutline, mdiVolumeOff } from '@mdi/js'
 import { format } from 'date-fns'
 import { TournamentMatchStatus } from '@repo/shared/src/api/gaming/tournaments/tournamentTypes'
-import type { AnnouncementEntry } from '@repo/shared/src/api/general/announcements/listAnnouncements.schema'
+import type {
+  AnnouncementEntry,
+  ListAnnouncementsPayloadSchema,
+} from '@repo/shared/src/api/general/announcements/listAnnouncements.schema'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import ScreenAnnouncement from '~/components/pages/screen/ScreenAnnouncement.vue'
 import ScreenAnnouncementTakeover from '~/components/pages/screen/ScreenAnnouncementTakeover.vue'
@@ -382,8 +385,50 @@ type RunningTakeover = AnnouncementEntry & { takeoverUntil: string }
 const clockOffset = ref(0)
 const takeover = ref<RunningTakeover | null>(null)
 // The newest announcement whose takeover has not ended holds the screen, also one that began before this load, which
-// then holds for the remaining time only. A newer one replaces a running one at once, and when the newest ends early
-// (or is deleted) an older one that still runs takes over again.
+// then holds for the remaining time only. A newer one replaces a running one at once. When the held one runs out,
+// ends early or is deleted, the screen picks again, so an older one that still runs takes over, as on a screen that
+// loads now.
+const selectTakeover = (
+  list: ListAnnouncementsPayloadSchema,
+  isQuiet: boolean,
+) => {
+  const ongoing =
+    list.announcements.find(
+      (entry): entry is RunningTakeover =>
+        entry.takeoverUntil !== null &&
+        Date.parse(entry.takeoverUntil) - clockOffset.value > Date.now(),
+    ) ?? null
+  if (ongoing === null) {
+    if (takeover.value !== null) {
+      takeover.value = null
+      release()
+    }
+    return
+  }
+  if (
+    takeover.value?.id === ongoing.id &&
+    takeover.value.takeoverUntil === ongoing.takeoverUntil
+  ) {
+    return
+  }
+  const isNewTakeover = takeover.value?.id !== ongoing.id
+  takeover.value = ongoing
+  hold(
+    'announcement',
+    new Date(Date.parse(ongoing.takeoverUntil) - clockOffset.value),
+    onTakeoverExpired,
+  )
+  // an older one that comes back is no news, so it has no chime
+  if (isNewTakeover && !isQuiet) {
+    playChime()
+  }
+}
+function onTakeoverExpired() {
+  takeover.value = null
+  if (announcementList.value) {
+    selectTakeover(announcementList.value, true)
+  }
+}
 watch(
   announcementList,
   (list) => {
@@ -391,34 +436,7 @@ watch(
       return
     }
     clockOffset.value = Date.parse(list.serverTime) - Date.now()
-    const ongoing =
-      list.announcements.find(
-        (entry): entry is RunningTakeover =>
-          entry.takeoverUntil !== null &&
-          Date.parse(entry.takeoverUntil) - clockOffset.value > Date.now(),
-      ) ?? null
-    if (ongoing === null) {
-      if (takeover.value !== null) {
-        takeover.value = null
-        release()
-      }
-      return
-    }
-    if (
-      takeover.value?.id === ongoing.id &&
-      takeover.value.takeoverUntil === ongoing.takeoverUntil
-    ) {
-      return
-    }
-    const isNewTakeover = takeover.value?.id !== ongoing.id
-    takeover.value = ongoing
-    hold(
-      'announcement',
-      new Date(Date.parse(ongoing.takeoverUntil) - clockOffset.value),
-    )
-    if (isNewTakeover) {
-      playChime()
-    }
+    selectTakeover(list, false)
   },
   { immediate: true },
 )

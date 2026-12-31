@@ -126,7 +126,8 @@ export const useScreenRotation = (
     releaseTimer = undefined
   }
 
-  // Ends a hold and goes on with the panel after the held one, so the rotation does not start over from the first one. Does nothing without a hold.
+  // Ends a hold and goes on with the panel after the held one, so the rotation does not start over from the first
+  // one. Does nothing without a hold.
   const release = () => {
     clearReleaseTimer()
     if (!isHeld.value) {
@@ -137,8 +138,8 @@ export const useScreenRotation = (
   }
 
   // Holds the panel until the time, whatever the list and the emptiness say (a takeover may name a panel the party left
-  // out). A second hold replaces the first, its time wins.
-  const hold = (panel: ScreenPanel, until: Date) => {
+  // out). A second hold replaces the first, its time wins. `onExpire` runs when the time ran out, not on a release.
+  const hold = (panel: ScreenPanel, until: Date, onExpire?: () => void) => {
     clearReleaseTimer()
     if (!isHeld.value) {
       pause()
@@ -150,8 +151,16 @@ export const useScreenRotation = (
     if (index !== -1) {
       position = index
     }
+    // The server renders the page once and never disposes its scope, so a timer there would only leak. The rendered
+    // HTML still has the hold.
+    if (import.meta.server) {
+      return
+    }
     releaseTimer = setTimeout(
-      release,
+      () => {
+        release()
+        onExpire?.()
+      },
       Math.max(0, until.getTime() - Date.now()),
     )
   }

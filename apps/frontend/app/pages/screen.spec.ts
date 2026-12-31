@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { screen, waitFor } from '@testing-library/vue'
+import { fireEvent, screen, waitFor } from '@testing-library/vue'
 import { defineComponent } from 'vue'
 import type { TimetableEntry } from '@repo/shared/src/api/gaming/timetable/listTimetable.schema'
 import type { AnnouncementEntry } from '@repo/shared/src/api/general/announcements/listAnnouncements.schema'
@@ -28,9 +28,15 @@ import { renderAsyncComponent } from '~~/tests/utils/renderComponent'
 import { publishLiveUpdate } from '~~/tests/utils/liveUpdates'
 import useSettings from '~/composables/useSettings'
 import useApiCall from '~/composables/utils/useApiCall'
+import playChime from '~/utils/playChime'
 import ScreenPage from './screen.vue'
 
 vi.mock('~/composables/utils/useApiCall')
+// jsdom has no Web Audio, the sound has its own spec
+vi.mock('~/utils/playChime', () => ({
+  default: vi.fn(),
+  getAudioContext: () => ({ resume: () => Promise.resolve() }),
+}))
 
 const now = new Date('2019-11-22T13:00:00.000Z')
 
@@ -143,7 +149,7 @@ const mockApi = () => {
     const responses: Record<string, unknown> = {
       '/gaming/timetable': data.timetable,
       '/general/announcements': {
-        serverTime: new Date(now.getTime() + serverClockOffset).toISOString(),
+        serverTime: new Date(Date.now() + serverClockOffset).toISOString(),
         announcements: data.announcements,
         quiet: false,
       },
@@ -987,8 +993,71 @@ describe('screen page', () => {
     it('asks for a click to enable the sound until it happened', async () => {
       configure(['nowNext'])
       data.timetable = [running]
+      data.announcements = []
+      vi.mocked(playChime).mockClear()
       await renderPage()
       expect(screen.getByTestId('screen-enable-sound')).toBeInTheDocument()
+
+      data.announcements = [takeoverIn(1, 'Before the click', 300)]
+      publishLiveUpdate(LiveUpdateTopic.ANNOUNCEMENTS)
+      await waitFor(() => {
+        expect(message()).toHaveTextContent('Before the click')
+      })
+      expect(playChime).not.toHaveBeenCalled()
+
+      await fireEvent.click(
+        screen.getByTestId('screen-enable-sound').closest('.screen-page') ??
+          document.body,
+      )
+      await waitFor(() => {
+        expect(
+          screen.queryByTestId('screen-enable-sound'),
+        ).not.toBeInTheDocument()
+      })
+      data.announcements = [
+        takeoverIn(2, 'After the click', 300),
+        takeoverIn(1, 'Before the click', 300),
+      ]
+      publishLiveUpdate(LiveUpdateTopic.ANNOUNCEMENTS)
+      await waitFor(() => {
+        expect(message()).toHaveTextContent('After the click')
+      })
+      expect(playChime).toHaveBeenCalledOnce()
+    })
+
+    it('goes back to an older takeover that still runs when the newer one ran out, and not again on a later refresh', async () => {
+      configure(['nowNext', 'announcement'])
+      data.timetable = [running]
+      data.announcements = [takeoverIn(1, 'Long one', 600)]
+      await renderPage()
+      await fireEvent.click(
+        screen.getByTestId('screen-enable-sound').closest('.screen-page') ??
+          document.body,
+      )
+      data.announcements = [
+        takeoverIn(2, 'Food is here', 30),
+        takeoverIn(1, 'Long one', 600),
+      ]
+      publishLiveUpdate(LiveUpdateTopic.ANNOUNCEMENTS)
+      await waitFor(() => {
+        expect(message()).toHaveTextContent('Food is here')
+      })
+      vi.mocked(playChime).mockClear()
+
+      // the newer one runs out, the older one still runs, as it does for a screen that loads now
+      await vi.advanceTimersByTimeAsync(31_000)
+      expect(message()).toHaveTextContent('Long one')
+
+      // an ordinary announcement then changes nothing about what is on show, and has no chime of the older one
+      data.announcements = [
+        announcement(3, 'Ordinary'),
+        takeoverIn(2, 'Food is here', 30),
+        takeoverIn(1, 'Long one', 600),
+      ]
+      publishLiveUpdate(LiveUpdateTopic.ANNOUNCEMENTS)
+      await vi.advanceTimersByTimeAsync(1000)
+      expect(message()).toHaveTextContent('Long one')
+      expect(playChime).not.toHaveBeenCalled()
     })
   })
 })
