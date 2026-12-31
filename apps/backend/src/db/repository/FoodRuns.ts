@@ -21,6 +21,7 @@ import {
   sortPeople,
 } from '../../services/foodRuns/foodRunMoney'
 import {
+  FOOD_RUN_MENU_MAX_ITEMS,
   FoodRunPayment,
   FoodRunStatus,
   isFoodRunAcceptingLines,
@@ -28,6 +29,7 @@ import {
 } from '@repo/shared/src/api/general/foodRuns/foodRunTypes'
 import { BalanceTransactionKind } from '@repo/shared/src/api/general/orders/orderTypes'
 import type { CreateFoodRunBody } from '@repo/shared/src/api/general/foodRuns/createFoodRun.schema'
+import type { MenuItemFoodRunBody } from '@repo/shared/src/api/general/foodRuns/menuItemFoodRun.schema'
 import type { EditFoodRunBody } from '@repo/shared/src/api/general/foodRuns/editFoodRun.schema'
 import type { LinesFoodRunBody } from '@repo/shared/src/api/general/foodRuns/linesFoodRun.schema'
 import type { GetFoodRunResponse } from '@repo/shared/src/api/general/foodRuns/getFoodRun.schema'
@@ -40,6 +42,12 @@ export type FoodRunBooking = AuditBalanceBooking
 
 // What a run looks like without canManage, which depends on who asks and is the route's to decide
 export type FoodRun = Omit<GetFoodRunResponse, 'canManage'>
+
+// Who changes a dish: a manager may touch any dish, everyone else only their own
+export interface MenuItemActor {
+  userId: number
+  isManager: boolean
+}
 
 // How often send and cancel start over when users joined the run between the read of who to lock and the lock of the run
 const MAX_ATTEMPTS = 3
@@ -374,35 +382,11 @@ class FoodRunRepository {
             ? [item.id]
             : [],
         )
-        let repricedUserIds: number[] = []
-        if (repricedIds.length) {
-          repricedUserIds = uniqueAscending(
-            (
-              await transaction
-                .select({ userId: foodRunLinesTable.userId })
-                .from(foodRunLinesTable)
-                .where(
-                  and(
-                    eq(foodRunLinesTable.foodRunId, id),
-                    inArray(foodRunLinesTable.menuItemId, repricedIds),
-                  ),
-                )
-                .execute()
-            ).map((line) => line.userId),
-          )
-        }
-        if (repricedUserIds.length) {
-          await transaction
-            .update(foodRunParticipantsTable)
-            .set({ paidAt: null })
-            .where(
-              and(
-                eq(foodRunParticipantsTable.foodRunId, id),
-                inArray(foodRunParticipantsTable.userId, repricedUserIds),
-              ),
-            )
-            .execute()
-        }
+        const repricedUserIds = await this.clearPaidOfRepriced(
+          transaction,
+          id,
+          repricedIds,
+        )
         const added = body.menu.filter((item) => item.id === undefined)
         if (added.length) {
           await transaction
@@ -417,6 +401,111 @@ class FoodRunRepository {
             .execute()
         }
         return repricedUserIds
+      },
+      { isolationLevel: 'read committed' },
+    )
+  }
+
+  // Adds a dish for a participant while the run accepts lines and the menu has room. The count runs under the run's
+  // lock, so two adds at once cannot both take the last place. Resolves the id of the new dish.
+  async addMenuItem(
+    id: number,
+    userId: number,
+    item: MenuItemFoodRunBody,
+    now: Date,
+  ): Promise<number> {
+    return await this.db.transaction(
+      async (transaction) => {
+        const run = await this.lockRun(transaction, id)
+        if (!this.isAcceptingLines(run, now)) {
+          throw new FoodRunError(ErrorCodes.foodRunNotOpen)
+        }
+        const [menuSize] = await transaction
+          .select({ count: count() })
+          .from(foodRunMenuItemsTable)
+          .where(eq(foodRunMenuItemsTable.foodRunId, id))
+          .execute()
+        if ((menuSize?.count ?? 0) >= FOOD_RUN_MENU_MAX_ITEMS) {
+          throw new FoodRunError(ErrorCodes.foodRunMenuFull)
+        }
+        const [inserted] = await transaction
+          .insert(foodRunMenuItemsTable)
+          .values({
+            foodRunId: id,
+            name: item.name,
+            price: item.price,
+            addedByUserId: userId,
+          })
+          .$returningId()
+        return inserted.id
+      },
+      { isolationLevel: 'read committed' },
+    )
+  }
+
+  // Changes the name and the price of a dish. A new price clears the paid mark of whoever ordered it; resolves those
+  // users, for the route to tell them, and whether the dish was the actor's own, for the audit log.
+  async changeMenuItem(
+    id: number,
+    itemId: number,
+    actor: MenuItemActor,
+    item: MenuItemFoodRunBody,
+    now: Date,
+  ): Promise<{ isOwn: boolean; repricedUserIds: number[] }> {
+    return await this.db.transaction(
+      async (transaction) => {
+        const { dish, isOwn } = await this.authorizeMenuItem(
+          transaction,
+          id,
+          itemId,
+          actor,
+          now,
+        )
+        await transaction
+          .update(foodRunMenuItemsTable)
+          .set({ name: item.name, price: item.price })
+          .where(eq(foodRunMenuItemsTable.id, itemId))
+          .execute()
+        const repricedUserIds = await this.clearPaidOfRepriced(
+          transaction,
+          id,
+          dish.price === item.price ? [] : [itemId],
+        )
+        return { isOwn, repricedUserIds }
+      },
+      { isolationLevel: 'read committed' },
+    )
+  }
+
+  // Removes a dish nobody ordered; resolves whether it was the actor's own, for the audit log.
+  async removeMenuItem(
+    id: number,
+    itemId: number,
+    actor: MenuItemActor,
+    now: Date,
+  ): Promise<{ isOwn: boolean }> {
+    return await this.db.transaction(
+      async (transaction) => {
+        const { isOwn } = await this.authorizeMenuItem(
+          transaction,
+          id,
+          itemId,
+          actor,
+          now,
+        )
+        // The lines restrict the delete; the run's lock keeps anyone from adding a line in the meantime
+        try {
+          await transaction
+            .delete(foodRunMenuItemsTable)
+            .where(eq(foodRunMenuItemsTable.id, itemId))
+            .execute()
+        } catch (error) {
+          if (isReferencedRow(error)) {
+            throw new FoodRunError(ErrorCodes.foodRunMenuItemInUse)
+          }
+          throw error
+        }
+        return { isOwn }
       },
       { isolationLevel: 'read committed' },
     )
@@ -854,6 +943,94 @@ class FoodRunRepository {
         throw error
       }
     }
+  }
+
+  private isAcceptingLines(
+    run: { status: FoodRunStatus; deadline: Date },
+    now: Date,
+  ) {
+    return isFoodRunAcceptingLines(
+      { status: run.status, deadline: run.deadline.toISOString() },
+      now,
+    )
+  }
+
+  // Locks the run and checks that the actor may change the dish: the adder while the run accepts lines, a manager
+  // while it is open, even after the deadline, as edit allows.
+  private async authorizeMenuItem(
+    transaction: Transaction,
+    id: number,
+    itemId: number,
+    actor: MenuItemActor,
+    now: Date,
+  ) {
+    const run = await this.lockRun(transaction, id)
+    const [dish] = await transaction
+      .select({
+        price: foodRunMenuItemsTable.price,
+        addedByUserId: foodRunMenuItemsTable.addedByUserId,
+      })
+      .from(foodRunMenuItemsTable)
+      .where(
+        and(
+          eq(foodRunMenuItemsTable.id, itemId),
+          eq(foodRunMenuItemsTable.foodRunId, id),
+        ),
+      )
+      .execute()
+    if (!dish) {
+      throw new FoodRunError(ErrorCodes.foodRunMenuItemUnknown)
+    }
+    // A dish whose adder is gone is nobody's own
+    const isOwn = dish.addedByUserId === actor.userId
+    if (!isOwn && !actor.isManager) {
+      throw new FoodRunError(ErrorCodes.accessDenied)
+    }
+    const isAllowed = actor.isManager
+      ? run.status === FoodRunStatus.OPEN
+      : this.isAcceptingLines(run, now)
+    if (!isAllowed) {
+      throw new FoodRunError(ErrorCodes.foodRunNotOpen)
+    }
+    return { dish, isOwn }
+  }
+
+  // A new price changes the share of whoever ordered the dish, so their paid mark goes; resolves those users
+  private async clearPaidOfRepriced(
+    transaction: Transaction,
+    id: number,
+    itemIds: number[],
+  ): Promise<number[]> {
+    if (!itemIds.length) {
+      return []
+    }
+    const userIds = uniqueAscending(
+      (
+        await transaction
+          .select({ userId: foodRunLinesTable.userId })
+          .from(foodRunLinesTable)
+          .where(
+            and(
+              eq(foodRunLinesTable.foodRunId, id),
+              inArray(foodRunLinesTable.menuItemId, itemIds),
+            ),
+          )
+          .execute()
+      ).map((line) => line.userId),
+    )
+    if (userIds.length) {
+      await transaction
+        .update(foodRunParticipantsTable)
+        .set({ paidAt: null })
+        .where(
+          and(
+            eq(foodRunParticipantsTable.foodRunId, id),
+            inArray(foodRunParticipantsTable.userId, userIds),
+          ),
+        )
+        .execute()
+    }
+    return userIds
   }
 
   // Undefined fields of a missing run never reach the caller: it is refused here

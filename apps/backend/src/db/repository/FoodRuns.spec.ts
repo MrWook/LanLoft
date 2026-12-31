@@ -1037,4 +1037,241 @@ describe('FoodRunRepository', () => {
       (await repository.list(host.id)).find((run) => run.id === id),
     ).toMatchObject({ participantCount: 0, total: 0, ownShare: 0 })
   })
+
+  describe('menu items', () => {
+    const CALZONE = { name: 'Calzone', price: 1050 }
+    const PLAYER = (userId: number) => ({ userId, isManager: false })
+    const MANAGER = (userId: number) => ({ userId, isManager: true })
+
+    it('should add a dish with the adder', async () => {
+      const host = await seedUser()
+      const attendee = await seedUser()
+      const { id } = await seedRun(host.id)
+
+      const itemId = await repository.addMenuItem(id, attendee.id, CALZONE, NOW)
+
+      const added = (await repository.findMenu(id)).find(
+        (item) => item.id === itemId,
+      )
+      expect(added).toMatchObject({ ...CALZONE, addedByUserId: attendee.id })
+    })
+
+    it('should refuse to add after the deadline', async () => {
+      const host = await seedUser()
+      const attendee = await seedUser()
+      const { id } = await seedRun(host.id)
+
+      await expectFoodRunError(
+        repository.addMenuItem(id, attendee.id, CALZONE, AFTER_DEADLINE),
+        ErrorCodes.foodRunNotOpen,
+      )
+    })
+
+    it('should refuse the 51st dish', async () => {
+      const host = await seedUser()
+      const attendee = await seedUser()
+      const menu = Array.from({ length: 50 }, (_, index) => ({
+        name: `Dish ${index}`,
+        price: 100,
+      }))
+      const { id } = await seedRun(host.id, menu)
+
+      await expectFoodRunError(
+        repository.addMenuItem(id, attendee.id, CALZONE, NOW),
+        ErrorCodes.foodRunMenuFull,
+      )
+      expect(await repository.findMenu(id)).toHaveLength(50)
+    })
+
+    it('should let the adder change their dish and report isOwn', async () => {
+      const host = await seedUser()
+      const attendee = await seedUser()
+      const { id } = await seedRun(host.id)
+      const itemId = await repository.addMenuItem(id, attendee.id, CALZONE, NOW)
+
+      const result = await repository.changeMenuItem(
+        id,
+        itemId,
+        PLAYER(attendee.id),
+        { name: 'Calzone XL', price: 1250 },
+        NOW,
+      )
+
+      expect(result).toEqual({ isOwn: true, repricedUserIds: [] })
+      const changed = (await repository.findMenu(id)).find(
+        (item) => item.id === itemId,
+      )
+      expect(changed).toMatchObject({ name: 'Calzone XL', price: 1250 })
+    })
+
+    it("should refuse someone else's dish to a non-manager", async () => {
+      const host = await seedUser()
+      const attendee = await seedUser()
+      const other = await seedUser()
+      const { id, items } = await seedRun(host.id)
+      const itemId = await repository.addMenuItem(id, attendee.id, CALZONE, NOW)
+      const [hostDish] = items
+
+      await expectFoodRunError(
+        repository.changeMenuItem(id, itemId, PLAYER(other.id), COLA, NOW),
+        ErrorCodes.accessDenied,
+      )
+      // A dish without an adder is nobody's own
+      await expectFoodRunError(
+        repository.changeMenuItem(
+          id,
+          hostDish.id,
+          PLAYER(attendee.id),
+          COLA,
+          NOW,
+        ),
+        ErrorCodes.accessDenied,
+      )
+      await expectFoodRunError(
+        repository.removeMenuItem(id, hostDish.id, PLAYER(attendee.id), NOW),
+        ErrorCodes.accessDenied,
+      )
+      const menu = await repository.findMenu(id)
+      expect(menu.find((item) => item.id === itemId)).toMatchObject(CALZONE)
+      expect(menu.find((item) => item.id === hostDish.id)).toMatchObject(PIZZA)
+    })
+
+    it('should let a manager change any dish after the deadline while open', async () => {
+      const host = await seedUser()
+      const attendee = await seedUser()
+      const { id } = await seedRun(host.id)
+      const itemId = await repository.addMenuItem(id, attendee.id, CALZONE, NOW)
+
+      await expect(
+        repository.changeMenuItem(
+          id,
+          itemId,
+          MANAGER(host.id),
+          { name: 'Calzone', price: 1100 },
+          AFTER_DEADLINE,
+        ),
+      ).resolves.toEqual({ isOwn: false, repricedUserIds: [] })
+    })
+
+    it('should refuse an adder after the deadline', async () => {
+      const host = await seedUser()
+      const attendee = await seedUser()
+      const { id } = await seedRun(host.id)
+      const itemId = await repository.addMenuItem(id, attendee.id, CALZONE, NOW)
+
+      await expectFoodRunError(
+        repository.changeMenuItem(
+          id,
+          itemId,
+          PLAYER(attendee.id),
+          COLA,
+          AFTER_DEADLINE,
+        ),
+        ErrorCodes.foodRunNotOpen,
+      )
+    })
+
+    it('should clear the paid mark and return whoever ordered a repriced dish', async () => {
+      const host = await seedUser()
+      const attendee = await seedUser()
+      const participant = await seedUser()
+      const { id } = await seedRun(host.id)
+      const itemId = await repository.addMenuItem(id, attendee.id, CALZONE, NOW)
+      await repository.setOwnLines(
+        id,
+        participant.id,
+        { payment: FoodRunPayment.CASH, lines: lines([itemId, 1]) },
+        NOW,
+      )
+      await repository.setPaid(id, participant.id, true, LATER)
+
+      const result = await repository.changeMenuItem(
+        id,
+        itemId,
+        PLAYER(attendee.id),
+        { name: 'Calzone', price: 1100 },
+        NOW,
+      )
+
+      expect(result).toEqual({
+        isOwn: true,
+        repricedUserIds: [participant.id],
+      })
+      const [row] = await repository.findParticipants(id)
+      expect(row.paidAt).toBeNull()
+    })
+
+    it('should refuse a dish of another run', async () => {
+      const host = await seedUser()
+      const attendee = await seedUser()
+      const { id } = await seedRun(host.id)
+      const other = await seedRun(host.id)
+      const otherItemId = await repository.addMenuItem(
+        other.id,
+        attendee.id,
+        CALZONE,
+        NOW,
+      )
+
+      await expectFoodRunError(
+        repository.changeMenuItem(id, otherItemId, MANAGER(host.id), COLA, NOW),
+        ErrorCodes.foodRunMenuItemUnknown,
+      )
+      await expectFoodRunError(
+        repository.removeMenuItem(id, otherItemId, MANAGER(host.id), NOW),
+        ErrorCodes.foodRunMenuItemUnknown,
+      )
+      expect(await repository.findMenu(other.id)).toHaveLength(4)
+    })
+
+    it('should refuse to remove an ordered dish', async () => {
+      const host = await seedUser()
+      const attendee = await seedUser()
+      const participant = await seedUser()
+      const { id } = await seedRun(host.id)
+      const ordered = await repository.addMenuItem(
+        id,
+        attendee.id,
+        CALZONE,
+        NOW,
+      )
+      const free = await repository.addMenuItem(id, attendee.id, COLA, NOW)
+      await repository.setOwnLines(
+        id,
+        participant.id,
+        { payment: FoodRunPayment.CASH, lines: lines([ordered, 1]) },
+        NOW,
+      )
+
+      await expectFoodRunError(
+        repository.removeMenuItem(id, ordered, PLAYER(attendee.id), NOW),
+        ErrorCodes.foodRunMenuItemInUse,
+      )
+      await expect(
+        repository.removeMenuItem(id, free, PLAYER(attendee.id), NOW),
+      ).resolves.toEqual({ isOwn: true })
+      const ids = (await repository.findMenu(id)).map((item) => item.id)
+      expect(ids).toContain(ordered)
+      expect(ids).not.toContain(free)
+    })
+
+    it('should keep addedByUserId when the host edits the menu', async () => {
+      const host = await seedUser()
+      const attendee = await seedUser()
+      const { id, items } = await seedRun(host.id)
+      const itemId = await repository.addMenuItem(id, attendee.id, CALZONE, NOW)
+
+      await repository.edit(id, {
+        title: 'Pizza night',
+        description: '',
+        deadline: DEADLINE,
+        menu: [...items, { id: itemId, ...CALZONE }],
+      })
+
+      const kept = (await repository.findMenu(id)).find(
+        (item) => item.id === itemId,
+      )
+      expect(kept?.addedByUserId).toBe(attendee.id)
+    })
+  })
 })
