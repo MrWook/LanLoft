@@ -334,8 +334,8 @@ describe('priceOrder', () => {
     ])
   })
 
-  it('matches a bundle by the tags of its items', () => {
-    const priced = priceOrder([bundle(10, 1)], items, bundles, {
+  it('leaves a bundle holding a tagged item at its list price under a tag discount', () => {
+    const priced = priceOrder([item(1, 1), bundle(10, 1)], items, bundles, {
       ...listPrices,
       discounts: [
         discount({
@@ -344,7 +344,12 @@ describe('priceOrder', () => {
       ],
     })
 
-    expect(priced.lines[0]).toMatchObject({ price: 800, discountId: 7 })
+    expect(priced.lines[0]).toMatchObject({ price: 200, discountId: 7 })
+    expect(priced.lines[1]).toMatchObject({
+      price: 1000,
+      listPrice: 1000,
+      discountId: null,
+    })
   })
 
   it('applies no discount outside its time', () => {

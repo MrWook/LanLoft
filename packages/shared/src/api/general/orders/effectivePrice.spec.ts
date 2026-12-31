@@ -92,39 +92,59 @@ describe('effectivePrice', () => {
     expect(effectivePrice(item(), NOW, [twin, fixed], ZONE).discountId).toBe(2)
   })
 
-  it('applies a tag discount to an item and a bundle with that tag', () => {
+  it('applies a tag discount to an item with that tag', () => {
     const caffeine = discount({
       id: 5,
       value: 50,
       targets: [{ kind: DiscountTargetKind.ITEM_TAG, targetId: 3 }],
     })
-    const bundle = { kind: 'itemGroup' as const, id: 7, listPrice: 400 }
 
     expect(effectivePrice(item(250, [3]), NOW, [caffeine], ZONE)).toEqual({
       price: 125,
       discountId: 5,
     })
-    expect(
-      effectivePrice({ ...bundle, tagIds: [1, 3] }, NOW, [caffeine], ZONE),
-    ).toEqual({ price: 200, discountId: 5 })
     expect(effectivePrice(item(250, [1]), NOW, [caffeine], ZONE)).toEqual({
       price: 250,
       discountId: null,
     })
-    // An item target never matches a bundle of the same id, and a bundle target never an item
-    expect(
-      effectivePrice({ ...bundle, tagIds: [] }, NOW, [discount()], ZONE)
-        .discountId,
-    ).toBeNull()
+  })
+
+  it('leaves a bundle that holds a tagged item at its list price', () => {
+    const caffeine = discount({
+      id: 5,
+      value: 50,
+      targets: [{ kind: DiscountTargetKind.ITEM_TAG, targetId: 3 }],
+    })
+    // The bundle's tags are those of its items, as the catalog shows them
+    const bundle = {
+      kind: 'itemGroup' as const,
+      id: 7,
+      listPrice: 400,
+      tagIds: [1, 3],
+    }
+
+    expect(effectivePrice(bundle, NOW, [caffeine], ZONE)).toEqual({
+      price: 400,
+      discountId: null,
+    })
+  })
+
+  it('matches an item target to items and a bundle target to bundles only', () => {
+    const bundle = { kind: 'itemGroup' as const, id: 7, listPrice: 400 }
     const bundleTarget = discount({
       targets: [{ kind: DiscountTargetKind.ITEM_GROUP, targetId: 7 }],
     })
+
+    expect(
+      effectivePrice(bundle, NOW, [discount()], ZONE).discountId,
+    ).toBeNull()
     expect(effectivePrice(item(), NOW, [bundleTarget], ZONE).discountId).toBe(
       null,
     )
-    expect(
-      effectivePrice({ ...bundle, tagIds: [] }, NOW, [bundleTarget], ZONE),
-    ).toEqual({ price: 320, discountId: 1 })
+    expect(effectivePrice(bundle, NOW, [bundleTarget], ZONE)).toEqual({
+      price: 320,
+      discountId: 1,
+    })
   })
 
   it('ignores an ended window', () => {
@@ -178,6 +198,40 @@ describe('effectivePrice', () => {
     expect(runsAt(happyHour, '2026-12-04T00:30:00Z')).toBe(false)
     // 01:30 of Monday lies after the end
     expect(runsAt(happyHour, '2026-12-07T00:30:00Z')).toBe(false)
+  })
+
+  it('starts a wrapping daily window at a start in the middle of the day', () => {
+    // Every night from 22:00 to 02:00, from Friday 4 December 15:00 to Monday 7 December 00:00 in Berlin
+    const happyHour = discount({
+      startsAt: new Date('2026-12-04T14:00:00Z'),
+      endsAt: new Date('2026-12-06T23:00:00Z'),
+      dailyFrom: '22:00',
+      dailyUntil: '02:00',
+    })
+
+    // 01:30 of Friday: the window of Thursday night lies before the start
+    expect(runsAt(happyHour, '2026-12-04T00:30:00Z')).toBe(false)
+    // 16:00 of Friday is after the start but outside the window
+    expect(runsAt(happyHour, '2026-12-04T15:00:00Z')).toBe(false)
+    // 22:00 of Friday opens the first night, which runs on past midnight into Saturday
+    expect(runsAt(happyHour, '2026-12-04T21:00:00Z')).toBe(true)
+    expect(runsAt(happyHour, '2026-12-05T00:30:00Z')).toBe(true)
+    expect(runsAt(happyHour, '2026-12-05T01:00:00Z')).toBe(false)
+  })
+
+  it('opens a wrapping daily window at a start inside it', () => {
+    // From Friday 4 December 23:30 in Berlin, inside the window of 22:00 to 02:00
+    const happyHour = discount({
+      startsAt: new Date('2026-12-04T22:30:00Z'),
+      endsAt: new Date('2026-12-06T23:00:00Z'),
+      dailyFrom: '22:00',
+      dailyUntil: '02:00',
+    })
+
+    expect(runsAt(happyHour, '2026-12-04T22:00:00Z')).toBe(false)
+    expect(runsAt(happyHour, '2026-12-04T22:30:00Z')).toBe(true)
+    // 01:30 of Saturday belongs to the Friday night the discount started in
+    expect(runsAt(happyHour, '2026-12-05T00:30:00Z')).toBe(true)
   })
 
   it('keeps the daily window across the DST change', () => {

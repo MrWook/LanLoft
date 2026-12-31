@@ -1733,6 +1733,7 @@
         "items": "Items",
         "bundles": "Bundles",
         "tags": "Tags",
+        "tagsHint": "Lowers the items with the tag, not the bundles that hold them",
         "isActive": "Active",
         "active": "Active",
         "inactive": "Inactive",

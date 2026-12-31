@@ -7,7 +7,7 @@ export enum DiscountKind {
   FIXED_PRICE = 'fixedPrice',
 }
 
-// What a discount applies to: one item, one bundle, or every item and bundle with an item tag
+// What a discount applies to: one item, one bundle, or every item with an item tag (a bundle never by its tags)
 export enum DiscountTargetKind {
   ITEM = 'item',
   ITEM_GROUP = 'itemGroup',

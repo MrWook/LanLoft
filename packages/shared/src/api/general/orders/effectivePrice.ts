@@ -16,13 +16,12 @@ export type ActiveDiscount = Pick<
   targets: readonly DiscountTarget[]
 }
 
-// An item or a bundle of the catalog at its list price; a bundle's tags are the ones `bundleTags` works out.
-export interface PricedEntry {
-  kind: 'item' | 'itemGroup'
-  id: number
-  listPrice: number
-  tagIds: readonly number[]
-}
+// An item or a bundle of the catalog at its list price. Only an item carries tags for the discounts: a tag discount
+// prices the items that carry the tag, never a bundle that holds one, so a bundle keeps the price it was put together
+// for.
+export type PricedEntry =
+  | { kind: 'item'; id: number; listPrice: number; tagIds: readonly number[] }
+  | { kind: 'itemGroup'; id: number; listPrice: number }
 
 export interface EffectivePrice {
   price: number
@@ -93,18 +92,18 @@ export const isDiscountRunning = (
   )
 }
 
-// A bundle is matched by its own targets only, never by the items it holds; a tag matches items and bundles alike.
-const isTargeted = (
+// A bundle is matched by its own targets only, never by the items it holds or their tags; a tag matches items only.
+export const isTargeted = (
   target: Readonly<DiscountTarget>,
   entry: Readonly<PricedEntry>,
-) => {
+): boolean => {
   switch (target.kind) {
     case DiscountTargetKind.ITEM:
       return entry.kind === 'item' && entry.id === target.targetId
     case DiscountTargetKind.ITEM_GROUP:
       return entry.kind === 'itemGroup' && entry.id === target.targetId
     case DiscountTargetKind.ITEM_TAG:
-      return entry.tagIds.includes(target.targetId)
+      return entry.kind === 'item' && entry.tagIds.includes(target.targetId)
     default: {
       const unknownKind: never = target.kind
       return unknownKind

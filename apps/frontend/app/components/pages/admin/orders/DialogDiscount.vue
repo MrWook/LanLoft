@@ -109,8 +109,10 @@
             v-model="model.tagIds"
             name="tagIds"
             :label="$t('pages.ordersAdmin.discounts.tags')"
+            :hint="$t('pages.ordersAdmin.discounts.tagsHint')"
             :items="tagItems"
             :rules="[ruleTargets]"
+            persistent-hint
             multiple
             chips
             closable-chips

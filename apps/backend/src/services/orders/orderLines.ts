@@ -180,11 +180,6 @@ export const priceOrder = (
         kind: 'itemGroup',
         id: bundle.id,
         listPrice: bundle.price,
-        tagIds: bundleTags(
-          bundle.contents.map(
-            ({ itemId }) => itemsById.get(itemId)?.tagIds ?? [],
-          ),
-        ),
       })
 
       priced.push({

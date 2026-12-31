@@ -15,9 +15,9 @@ import {
 import { ErrorCodes } from '../../fastify/errors/customErrors'
 import DiscountsRepository, { type CurrentDiscount } from './Discounts'
 import effectivePrice, {
+  isTargeted,
   type PricedEntry,
 } from '@repo/shared/src/api/general/orders/effectivePrice'
-import { DiscountTargetKind } from '@repo/shared/src/api/admin/orders/discounts.schema'
 import type {
   OrderCatalogPayload,
   OrderLineContent,
@@ -46,26 +46,13 @@ type BundleContent = OrderLineContent & { stock: number | null }
 
 const catalogTables = { items: itemsTable, bundles: itemGroupsTable }
 
-// Whether the discount names an entry of the offer: an item or a bundle by its id, or one of their tags
+// Whether the discount names an entry of the offer, by the same match the prices use
 const targetsAnyOf = (
   discount: CurrentDiscount,
   entries: readonly PricedEntry[],
 ): boolean =>
-  discount.targets.some(({ kind, targetId }) =>
-    entries.some((entry) => {
-      switch (kind) {
-        case DiscountTargetKind.ITEM:
-          return entry.kind === 'item' && entry.id === targetId
-        case DiscountTargetKind.ITEM_GROUP:
-          return entry.kind === 'itemGroup' && entry.id === targetId
-        case DiscountTargetKind.ITEM_TAG:
-          return entry.tagIds.includes(targetId)
-        default: {
-          const unknownKind: never = kind
-          return unknownKind
-        }
-      }
-    }),
+  discount.targets.some((target) =>
+    entries.some((entry) => isTargeted(target, entry)),
   )
 
 const itemColumns = {
@@ -198,7 +185,6 @@ class OrderCatalogRepository {
           kind: 'itemGroup',
           id: bundle.id,
           listPrice: bundle.price,
-          tagIds,
         }),
         available: bundleAvailability(bundleContents),
         contents: bundleContents.map(toLineContent),

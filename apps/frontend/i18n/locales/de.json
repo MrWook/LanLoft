@@ -1665,6 +1665,7 @@
         "items": "Artikel",
         "bundles": "Pakete",
         "tags": "Tags",
+        "tagsHint": "Senkt die Artikel mit dem Tag, nicht die Pakete, die sie enthalten",
         "isActive": "Aktiv",
         "active": "Aktiv",
         "inactive": "Inaktiv",
