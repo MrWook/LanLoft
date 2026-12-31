@@ -85,7 +85,7 @@ watch(
 }
 
 .screen-qr__code {
-  // the code's own quiet zone is white, so it scans on any theme
+  // no line box below the SVG; the code's own quiet zone is white, so it scans on any theme
   line-height: 0;
 
   :deep(svg) {
@@ -122,8 +122,8 @@ watch(
 
 // a white tile, so the code scans on the dark theme as well
 .screen-qr--corner {
-  width: 20vh;
-  height: 20vh;
+  width: var(--qr-corner);
+  height: var(--qr-corner);
   padding: 1vh;
   background: #fff;
   border-radius: 1vh;

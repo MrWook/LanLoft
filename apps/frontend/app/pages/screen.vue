@@ -130,8 +130,8 @@ import ScreenDuty from '~/components/pages/screen/ScreenDuty.vue'
 import ScreenLivestream from '~/components/pages/screen/ScreenLivestream.vue'
 import ScreenNowNext from '~/components/pages/screen/ScreenNowNext.vue'
 import ScreenPlaying from '~/components/pages/screen/ScreenPlaying.vue'
-import ScreenQrCode from '~/components/pages/screen/ScreenQrCode.vue'
 import ScreenPoll from '~/components/pages/screen/ScreenPoll.vue'
+import ScreenQrCode from '~/components/pages/screen/ScreenQrCode.vue'
 import ScreenSeating from '~/components/pages/screen/ScreenSeating.vue'
 import ScreenSponsors from '~/components/pages/screen/ScreenSponsors.vue'
 import ScreenTournaments from '~/components/pages/screen/ScreenTournaments.vue'
@@ -388,9 +388,13 @@ const { current, isHeld, show, hold, release } = useScreenRotation(
   isEmpty,
 )
 
-// The qrCode panel shows the same code large, so the corner leaves it out.
+// The qrCode panel shows the same code large, and the corner would cover the livestream's layer, like the clock, so
+// the corner leaves both out.
 const isCornerShown = computed(
-  () => settings.value.config.screenQrCorner && current.value !== 'qrCode',
+  () =>
+    settings.value.config.screenQrCorner &&
+    current.value !== 'qrCode' &&
+    current.value !== 'livestream',
 )
 
 const { isUnlocked, unlock, play: playChime } = useScreenChime()
@@ -484,6 +488,9 @@ watch(
 
 <style lang="scss" scoped>
 .screen-page {
+  // a portrait screen gets a smaller tile, so the panel keeps its width
+  --qr-corner: min(20vh, 28vw);
+
   position: relative;
   height: 100%;
   padding: 3vh 3vw;
@@ -501,7 +508,7 @@ watch(
 
 // The corner code sits on its own layer, so the panel leaves its room at the right and the content is not hidden by it.
 .screen-page__panel--corner {
-  padding-right: calc(20vh + 2vw);
+  padding-right: calc(var(--qr-corner) + 2vw);
 }
 
 .screen-page__qr {
