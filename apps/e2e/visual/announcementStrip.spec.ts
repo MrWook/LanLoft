@@ -10,7 +10,7 @@ import { visual } from './env'
 const posted = new Date(visual.fixedTime).toISOString()
 const announcement = {
   id: 1000,
-  message: 'Die Pizza ist da! Abholung am Orga-Tisch.',
+  message: 'The pizza is here! Pick it up at the orga table.',
   createdAt: posted,
 }
 

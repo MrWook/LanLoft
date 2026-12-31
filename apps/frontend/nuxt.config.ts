@@ -37,22 +37,18 @@ export default defineNuxtConfig({
     public: 'apps/public',
   },
 
-  modules: [
-    '@vueuse/nuxt',
-    [
-      '@nuxtjs/i18n',
-      {
-        restructureDir: 'apps/i18n',
-        // this is needed for the server side for some reason
-        locales: [
-          { code: 'de', iso: 'de-DE', file: './de.json' },
-          { code: 'en', iso: 'en-US', file: './en.json' },
-        ],
-        defaultLocale: 'de',
-      },
+  modules: ['@vueuse/nuxt', '@nuxtjs/i18n', '@vite-pwa/nuxt'],
+
+  // A top-level key rather than the module's inline options, which would win over the `$env` override below
+  i18n: {
+    restructureDir: 'apps/i18n',
+    // this is needed for the server side for some reason
+    locales: [
+      { code: 'de', iso: 'de-DE', file: './de.json' },
+      { code: 'en', iso: 'en-US', file: './en.json' },
     ],
-    '@vite-pwa/nuxt',
-  ],
+    defaultLocale: 'de',
+  },
 
   // set from the LAN_LOFT_* variables by apps/server/plugins/config.ts
   runtimeConfig: {
@@ -91,6 +87,9 @@ export default defineNuxtConfig({
   $env: {
     visual: {
       buildDir: '.nuxt/visual',
+      // The screenshots are in English, so the organizers' documentation that shows them reads in one language.
+      // The default locale keeps every path unprefixed, as in a German build.
+      i18n: { defaultLocale: 'en' },
       nitro: {
         output: { dir: '.output/visual' },
       },

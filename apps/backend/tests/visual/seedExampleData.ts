@@ -126,6 +126,13 @@ export default async function seedExampleData(
     .where(eq(settingsTable.name, 'simulationAvailable'))
     .execute()
 
+  // the screenshots go into the English docs, so the rules, the FAQ and the game guides show their English rows
+  await db
+    .update(settingsTable)
+    .set({ value: 'en' })
+    .where(eq(settingsTable.name, 'language'))
+    .execute()
+
   await db
     .insert(usersTable)
     .values([
@@ -177,7 +184,7 @@ export default async function seedExampleData(
   // It holds the whole first area of its dialog and part of the second, shown checked and partly checked.
   await db
     .insert(permissionGroupsTable)
-    .values({ id: 9, name: 'Helfer' })
+    .values({ id: 9, name: 'Helpers' })
     .execute()
   await db
     .insert(permissionsTable)
@@ -197,31 +204,31 @@ export default async function seedExampleData(
     .insert(timetableTable)
     .values([
       {
-        title: 'Einlass & Aufbau',
-        details: 'Plätze suchen, Rechner aufbauen, Netzwerk testen',
+        title: 'Doors & setup',
+        details: 'Find your seat, set up your PC, test the network',
         start: new Date('2019-11-21T15:00:00Z'),
         end: new Date('2019-11-21T18:00:00Z'),
       },
       {
-        title: 'Counter-Strike: Source Turnier',
-        details: '5on5, Anmeldung bis 13 Uhr bei der Orga',
+        title: 'Counter-Strike: Source Tournament',
+        details: '5on5, sign up with the orga by 1 pm',
         start: new Date('2019-11-22T12:00:00Z'),
         end: new Date('2019-11-22T16:00:00Z'),
       },
       {
-        title: 'Trackmania Zeitjagd',
-        details: 'Die schnellste Runde auf der Turnierstrecke gewinnt',
+        title: 'Trackmania Time Attack',
+        details: 'The fastest lap on the tournament track wins',
         start: new Date('2019-11-22T18:00:00Z'),
         end: new Date('2019-11-22T20:00:00Z'),
       },
       {
-        title: 'Warcraft 3 Turnier',
+        title: 'Warcraft 3 Tournament',
         details: '1on1, Best of 3',
         start: new Date('2019-11-23T10:00:00Z'),
         end: new Date('2019-11-23T14:00:00Z'),
       },
       {
-        title: 'Siegerehrung',
+        title: 'Award ceremony',
         details: '',
         start: new Date('2019-11-24T10:00:00Z'),
         end: new Date('2019-11-24T11:00:00Z'),
@@ -261,30 +268,29 @@ export default async function seedExampleData(
     .insert(downloadsTable)
     .values([
       {
-        name: 'Counter-Strike: Source LAN-Patch',
+        name: 'Counter-Strike: Source LAN patch',
         description:
-          'Pflicht für das Turnier: zeigt unsere Server im LAN-Browser an. Vor dem ersten Match installieren.',
+          'Required for the tournament: shows our servers in the LAN browser. Install it before your first match.',
         fileId: 1,
         imageId: 2,
       },
       {
         name: 'Trackmania Nations Forever',
-        description:
-          'Kostenlose Vollversion. Installieren und im LAN-Modus starten.',
+        description: 'Free full version. Install it and start it in LAN mode.',
         fileId: 3,
         imageId: 4,
       },
       {
-        name: 'Warcraft 3 Turnier-Maps',
+        name: 'Warcraft 3 tournament maps',
         description:
-          'Alle Maps des Turniers. In den Ordner Maps/Download des Spiels entpacken.',
+          "All maps of the tournament. Unpack them into the game's Maps/Download folder.",
         fileId: 5,
         imageId: 6,
       },
       // a link with the size and checksum typed for it, which the card shows without a file
       {
         name: 'Minecraft Modpack',
-        description: 'Der Modpack des Servers, direkt vom Anbieter.',
+        description: "The server's modpack, straight from the provider.",
         fileId: null,
         imageId: 7,
         url: 'https://example.com/lanloft-modpack.zip',
@@ -295,7 +301,7 @@ export default async function seedExampleData(
       // a network share, which a browser cannot open, so the card shows its path to copy
       {
         name: 'Age of Empires II',
-        description: 'Zu groß für den Upload, liegt auf dem NAS.',
+        description: 'Too big to upload, it is on the NAS.',
         fileId: null,
         imageId: 8,
         url: '\\\\lan-nas\\games\\aoe2',
@@ -430,14 +436,14 @@ export default async function seedExampleData(
       {
         ip: '192.168.3.101',
         username: 'anna',
-        feedback: 'Die Getränkeflat ist super, gerne wieder!',
+        feedback: 'The drinks flat rate is great, please do it again!',
         createdAt: new Date('2019-11-21T20:15:00Z'),
       },
       {
         ip: '192.168.3.102',
-        username: 'Anonym',
+        username: 'Anonymous',
         feedback:
-          'Das Internet war gestern Abend sehr langsam. Könnte man Downloads nachts begrenzen?',
+          'The internet was very slow last night. Could downloads be capped at night?',
         createdAt: new Date('2019-11-22T08:40:00Z'),
       },
     ])
@@ -449,19 +455,20 @@ export default async function seedExampleData(
     .insert(announcementsTable)
     .values([
       {
-        message: 'Willkommen zur LAN! Das WLAN-Passwort hängt am Eingang.',
+        message:
+          'Welcome to the LAN! The Wi-Fi password is posted at the entrance.',
         createdAt: new Date('2019-11-21T18:00:00Z'),
       },
       {
-        message: 'Bitte ab Mitternacht Headsets benutzen.',
+        message: 'Please use headsets from midnight on.',
         createdAt: new Date('2019-11-21T21:30:00Z'),
       },
       {
-        message: 'Die Pizza ist da! Abholung am Orga-Tisch.',
+        message: 'The pizza is here! Pick it up at the orga table.',
         createdAt: new Date('2019-11-22T11:47:00Z'),
       },
       {
-        message: 'Das Counter-Strike: Source Turnier startet in 10 Minuten.',
+        message: 'The Counter-Strike: Source tournament starts in 10 minutes.',
         createdAt: new Date('2019-11-22T12:50:00Z'),
       },
     ])
@@ -485,19 +492,19 @@ export default async function seedExampleData(
       {
         id: 5,
         message:
-          'Deine Pizza Margherita ist fertig. Bitte am Orga-Tisch abholen.',
+          'Your Pizza Margherita is ready. Please pick it up at the orga table.',
         createdAt: new Date('2019-11-22T12:05:00Z'),
         isTargeted: true,
       },
       {
         id: 6,
-        message: 'Euer Match auf Server 2 beginnt in 5 Minuten.',
+        message: 'Your match on server 2 starts in 5 minutes.',
         createdAt: new Date('2019-11-22T12:40:00Z'),
         isTargeted: true,
       },
       {
         id: 7,
-        message: 'Dein Ticket liegt am Einlass bereit.',
+        message: 'Your ticket is waiting at the entrance.',
         createdAt: new Date('2019-11-21T19:00:00Z'),
         isTargeted: true,
       },
@@ -517,25 +524,24 @@ export default async function seedExampleData(
     .values([
       {
         id: 1,
-        title: 'Wann soll das Counter-Strike: Source Turnier starten?',
-        description:
-          'Die Uhrzeit mit den meisten Stimmen kommt in den Zeitplan.',
+        title: 'When should the Counter-Strike: Source tournament start?',
+        description: 'The time with the most votes goes into the timetable.',
         expires: new Date('2019-11-22T09:00:00Z'),
         createdAt: new Date('2019-11-21T19:00:00Z'),
         multiSelect: false,
       },
       {
         id: 2,
-        title: 'Was gibt es morgen zum Frühstück?',
+        title: 'What should we have for breakfast tomorrow?',
         description:
-          'Mehrere Antworten möglich, die Orga kauft heute Abend ein.',
+          'Pick as many as you like, the orga goes shopping tonight.',
         expires: new Date('2019-11-22T19:00:00Z'),
         createdAt: new Date('2019-11-22T08:00:00Z'),
         multiSelect: true,
       },
       {
         id: 3,
-        title: 'Welches Spiel spielen wir heute Nacht?',
+        title: 'Which game do we play tonight?',
         description: '',
         expires: new Date('2019-11-23T00:00:00Z'),
         createdAt: new Date('2019-11-22T11:00:00Z'),
@@ -547,12 +553,12 @@ export default async function seedExampleData(
   await db
     .insert(pollItemsTable)
     .values([
-      { id: 1, pollId: 1, name: '12:00 Uhr' },
-      { id: 2, pollId: 1, name: '13:00 Uhr' },
-      { id: 3, pollId: 1, name: '15:00 Uhr' },
-      { id: 4, pollId: 2, name: 'Brötchen' },
-      { id: 5, pollId: 2, name: 'Rührei' },
-      { id: 6, pollId: 2, name: 'Müsli' },
+      { id: 1, pollId: 1, name: '12:00' },
+      { id: 2, pollId: 1, name: '13:00' },
+      { id: 3, pollId: 1, name: '15:00' },
+      { id: 4, pollId: 2, name: 'Bread rolls' },
+      { id: 5, pollId: 2, name: 'Scrambled eggs' },
+      { id: 6, pollId: 2, name: 'Muesli' },
       { id: 7, pollId: 2, name: 'Pancakes' },
       { id: 8, pollId: 3, name: 'Counter-Strike: Source' },
       { id: 9, pollId: 3, name: 'Trackmania Nations Forever' },
@@ -743,7 +749,8 @@ const exampleTournaments: (TournamentsTableNew & {
     minTeamSize: 2,
     maxTeams: 8,
     startsAt: new Date('2019-11-22T10:00:00Z'),
-    description: 'Zu zweit auf aim_map und fy_iceworld, bis 16 Runden.',
+    description:
+      'Two against two on aim_map and fy_iceworld, first to 16 rounds.',
     rules: '',
     settings: {},
     createdAt: new Date('2019-11-20T18:00:00Z'),
@@ -751,12 +758,12 @@ const exampleTournaments: (TournamentsTableNew & {
     teams: exampleTeams(101, [
       ['Headshot Hamster', [{ username: 'anna' }, 'Kalle']],
       ['Mate & Moral', ['Jonas', 'Mika']],
-      ['Die Unaufhaltsamen Wochenendkrieger', ['Ole', 'Fiete']],
+      ['The Unstoppable Weekend Warriors', ['Ole', 'Fiete']],
       ['Lag Legends', ['Lena', 'Marie']],
-      ['Kellerkinder', [{ username: 'admin' }, 'Jojo']],
+      ['Basement Dwellers', [{ username: 'admin' }, 'Jojo']],
       ['Pizza Pending', ['Tim', 'Lars']],
-      ['Camper Kollektiv', ['Svenja', 'Pia']],
-      ['Noscope Nachbarn', ['Basti', 'Flo']],
+      ['Camper Collective', ['Svenja', 'Pia']],
+      ['Noscope Neighbours', ['Basti', 'Flo']],
     ]),
   },
   {
@@ -768,7 +775,7 @@ const exampleTournaments: (TournamentsTableNew & {
     minTeamSize: 1,
     maxTeams: null,
     startsAt: new Date('2019-11-22T11:00:00Z'),
-    description: 'Eins gegen eins auf q3dm17, 20 Frags oder 10 Minuten.',
+    description: 'One against one on q3dm17, 20 frags or 10 minutes.',
     rules: '',
     settings: {},
     createdAt: new Date('2019-11-20T18:10:00Z'),
@@ -790,32 +797,31 @@ const exampleTournaments: (TournamentsTableNew & {
     minTeamSize: 2,
     maxTeams: 8,
     startsAt: new Date('2019-11-21T19:00:00Z'),
-    description:
-      'Zwei Gruppen, die besten zwei jeder Gruppe spielen um den Pokal.',
+    description: 'Two groups, the best two of each group play for the cup.',
     rules: '',
     settings: { groupCount: 2, advancePerGroup: 2, thirdPlaceMatch: true },
     createdAt: new Date('2019-11-20T18:20:00Z'),
     teams: exampleTeams(301, [
       ['Dust2 Dudes', ['Nico', 'Paul']],
-      ['Flashbang Familie', ['Emma', 'Lotta']],
+      ['Flashbang Family', ['Emma', 'Lotta']],
       ['Defuse Kit Deluxe', ['Hannes', 'Malte']],
       ['Smoke Signals', ['Jule', 'Merle']],
       ['Eco Round Heroes', ['Timo', 'Kevin']],
-      ['Bombenstimmung', ['Sarah', 'Nele']],
-      ['Leise Sohlen', ['Moritz', 'Jan']],
-      ['Kurz vor Knapp', ['Lisa', 'Tobi']],
+      ['Bomb Squad', ['Sarah', 'Nele']],
+      ['Silent Steps', ['Moritz', 'Jan']],
+      ['Last Second', ['Lisa', 'Tobi']],
     ]),
   },
   {
     id: 4,
-    name: 'Blobby Volley 2 Liga',
+    name: 'Blobby Volley 2 League',
     gameName: 'Blobby Volley 2',
     mode: TournamentMode.ROUND_ROBIN,
     teamSize: 1,
     minTeamSize: 1,
     maxTeams: null,
     startsAt: new Date('2019-11-22T09:00:00Z'),
-    description: 'Jeder gegen jeden, ein Satz bis 15 Punkte.',
+    description: 'Everyone plays everyone, one set to 15 points.',
     rules: '',
     settings: {},
     createdAt: new Date('2019-11-20T18:30:00Z'),
@@ -824,13 +830,13 @@ const exampleTournaments: (TournamentsTableNew & {
       ['anna', [{ username: 'anna' }]],
       ['Blobby Boris', ['Blobby Boris']],
       ['orga', [{ username: 'orga' }]],
-      ['Pritsche Paula', ['Pritsche Paula']],
-      ['Schmetter Sepp', ['Schmetter Sepp']],
+      ['Setter Sally', ['Setter Sally']],
+      ['Spike Sam', ['Spike Sam']],
     ]),
   },
   {
     id: 5,
-    name: 'FlatOut 2 Rennserie',
+    name: 'FlatOut 2 Race Series',
     gameName: 'FlatOut 2',
     mode: TournamentMode.FFA_RANK_POINTS,
     teamSize: 1,
@@ -838,17 +844,17 @@ const exampleTournaments: (TournamentsTableNew & {
     maxTeams: 12,
     startsAt: new Date('2019-11-22T12:00:00Z'),
     description:
-      'Drei Rennen in Dreiergruppen, die Punkte aller Rennen zählen.',
+      'Three races in groups of three, the points of all races count.',
     rules: '',
     settings: { rounds: 3, matchSize: 3 },
     createdAt: new Date('2019-11-20T18:40:00Z'),
     teams: soloTeams(501, [
       'Nitro Nina',
-      'Vollgas Vroni',
+      'Full Throttle Fran',
       'Crashtest Carsten',
-      'Drift Dörte',
-      'Rammbock Ralf',
-      'Schrottplatz Schorsch',
+      'Drift Dora',
+      'Ramming Ralph',
+      'Scrapyard Steve',
     ]),
   },
   {
@@ -861,17 +867,17 @@ const exampleTournaments: (TournamentsTableNew & {
     maxTeams: 8,
     startsAt: new Date('2019-11-23T14:00:00Z'),
     description:
-      'Zwei gegen zwei auf den Klassikern **CTF-Face**, **CTF-BridgeOfFate** und **CTF-Maul**. ' +
-      'Meldet euch als Team an oder tretet einem Team bei, dem noch ein Spieler fehlt.',
+      'Two against two on the classics **CTF-Face**, **CTF-BridgeOfFate** and **CTF-Maul**. ' +
+      'Sign up as a team or join a team that is still one player short.',
     rules:
-      '## Ablauf\n\n' +
-      '- Best of 3, die Maps wählt ihr abwechselnd\n' +
-      '- 15 Minuten Zeitlimit, drei Flaggen gewinnen\n' +
-      '- Das Spiel um Platz 3 läuft parallel zum Finale\n\n' +
-      '## Erlaubt\n\n' +
-      '- Alle Waffen des Standard-Servers\n' +
+      '## How it works\n\n' +
+      '- Best of 3, you take turns picking the maps\n' +
+      '- 15 minute time limit, three flags win\n' +
+      '- The match for third place runs alongside the final\n\n' +
+      '## Allowed\n\n' +
+      '- All weapons of the standard server\n' +
       '- Translocator\n\n' +
-      'Ein Spieler meldet das Ergebnis, das andere Team bestätigt es.',
+      'One player reports the result, the other team confirms it.',
     settings: { bestOf: 3, thirdPlaceMatch: true },
     createdAt: new Date('2019-11-21T20:00:00Z'),
     // three seeded teams, anna next to a guest and a team that misses its second player
@@ -879,11 +885,11 @@ const exampleTournaments: (TournamentsTableNew & {
       601,
       [
         ['Flak Cannon Fanclub', ['Mausi', 'Toni']],
-        ['Redeemer Rentner', ['Opa Herbert', 'Opa Klaus']],
+        ['Redeemer Retirees', ['Grandpa Herbert', 'Grandpa Klaus']],
         ['Shock Combo Crew', ['Nils', 'Henrik']],
         ['Ananas Express', [{ username: 'anna' }, 'Lukas']],
-        ['Einzelkämpfer', ['Paule']],
-        ['Translocator Touristen', ['Fritzi', 'Ida']],
+        ['Lone Wolves', ['Paule']],
+        ['Translocator Tourists', ['Fritzi', 'Ida']],
       ],
       3,
     ),
@@ -897,7 +903,7 @@ const exampleTournaments: (TournamentsTableNew & {
     minTeamSize: 1,
     maxTeams: 8,
     startsAt: new Date('2019-11-21T18:00:00Z'),
-    description: 'Arabia, Best of 3. Jeder spielt seinen Platz aus.',
+    description: 'Arabia, best of 3. Every place is played out.',
     rules: '',
     settings: { bestOf: 3 },
     createdAt: new Date('2019-11-20T19:00:00Z'),
@@ -978,18 +984,21 @@ const seedTournaments = async (
   const singleElimination = play(1, '2019-11-22T12:30:00Z')
   await singleElimination.start()
   await singleElimination.setScores([
-    ['Headshot Hamster', 16, 9, 'Noscope Nachbarn'],
-    ['Lag Legends', 14, 16, 'Kellerkinder'],
-    ['Mate & Moral', 16, 12, 'Camper Kollektiv'],
-    ['Die Unaufhaltsamen Wochenendkrieger', 16, 14, 'Pizza Pending'],
+    ['Headshot Hamster', 16, 9, 'Noscope Neighbours'],
+    ['Lag Legends', 14, 16, 'Basement Dwellers'],
+    ['Mate & Moral', 16, 12, 'Camper Collective'],
+    ['The Unstoppable Weekend Warriors', 16, 14, 'Pizza Pending'],
   ])
   await singleElimination.report('anna', [
     'Headshot Hamster',
     16,
     11,
-    'Kellerkinder',
+    'Basement Dwellers',
   ])
-  await singleElimination.setServer(['Headshot Hamster', 'Kellerkinder'], 1)
+  await singleElimination.setServer(
+    ['Headshot Hamster', 'Basement Dwellers'],
+    1,
+  )
 
   // The first two rounds of the winners bracket and a match of the losers bracket are played
   const doubleElimination = play(2, '2019-11-22T12:40:00Z')
@@ -1006,18 +1015,18 @@ const seedTournaments = async (
   const groupsPlayoffs = play(3, '2019-11-22T12:50:00Z')
   await groupsPlayoffs.start()
   await groupsPlayoffs.setScores([
-    ['Dust2 Dudes', 9, 4, 'Kurz vor Knapp'],
+    ['Dust2 Dudes', 9, 4, 'Last Second'],
     ['Smoke Signals', 8, 8, 'Eco Round Heroes'],
     ['Dust2 Dudes', 9, 6, 'Eco Round Heroes'],
-    ['Kurz vor Knapp', 9, 7, 'Smoke Signals'],
+    ['Last Second', 9, 7, 'Smoke Signals'],
     ['Dust2 Dudes', 9, 7, 'Smoke Signals'],
-    ['Eco Round Heroes', 9, 3, 'Kurz vor Knapp'],
-    ['Flashbang Familie', 9, 2, 'Leise Sohlen'],
-    ['Defuse Kit Deluxe', 9, 7, 'Bombenstimmung'],
-    ['Flashbang Familie', 7, 9, 'Bombenstimmung'],
-    ['Leise Sohlen', 3, 9, 'Defuse Kit Deluxe'],
-    ['Flashbang Familie', 9, 5, 'Defuse Kit Deluxe'],
-    ['Bombenstimmung', 8, 8, 'Leise Sohlen'],
+    ['Eco Round Heroes', 9, 3, 'Last Second'],
+    ['Flashbang Family', 9, 2, 'Silent Steps'],
+    ['Defuse Kit Deluxe', 9, 7, 'Bomb Squad'],
+    ['Flashbang Family', 7, 9, 'Bomb Squad'],
+    ['Silent Steps', 3, 9, 'Defuse Kit Deluxe'],
+    ['Flashbang Family', 9, 5, 'Defuse Kit Deluxe'],
+    ['Bomb Squad', 8, 8, 'Silent Steps'],
     ['Dust2 Dudes', 9, 6, 'Defuse Kit Deluxe'],
   ])
 
@@ -1025,12 +1034,12 @@ const seedTournaments = async (
   const roundRobin = play(4, '2019-11-22T12:20:00Z')
   await roundRobin.start()
   await roundRobin.setScores([
-    ['Blobby Boris', 15, 11, 'Schmetter Sepp'],
-    ['orga', 15, 13, 'Pritsche Paula'],
-    ['anna', 15, 8, 'Schmetter Sepp'],
+    ['Blobby Boris', 15, 11, 'Spike Sam'],
+    ['orga', 15, 13, 'Setter Sally'],
+    ['anna', 15, 8, 'Spike Sam'],
     ['Blobby Boris', 12, 15, 'orga'],
-    ['anna', 15, 10, 'Pritsche Paula'],
-    ['Schmetter Sepp', 15, 9, 'orga'],
+    ['anna', 15, 10, 'Setter Sally'],
+    ['Spike Sam', 15, 9, 'orga'],
   ])
   await roundRobin.report('anna', ['anna', 15, 13, 'orga'])
   await roundRobin.dispute('orga', ['anna', 'orga'])
@@ -1040,19 +1049,19 @@ const seedTournaments = async (
   await ffa.start()
   await ffa.rankRound(1, [
     'Nitro Nina',
-    'Vollgas Vroni',
+    'Full Throttle Fran',
     'Crashtest Carsten',
-    'Drift Dörte',
-    'Rammbock Ralf',
-    'Schrottplatz Schorsch',
+    'Drift Dora',
+    'Ramming Ralph',
+    'Scrapyard Steve',
   ])
   await ffa.rankRound(2, [
-    'Vollgas Vroni',
-    'Rammbock Ralf',
+    'Full Throttle Fran',
+    'Ramming Ralph',
     'Nitro Nina',
     'Crashtest Carsten',
-    'Schrottplatz Schorsch',
-    'Drift Dörte',
+    'Scrapyard Steve',
+    'Drift Dora',
   ])
 
   // Played to the end: the losers of each round play for the places behind the winners
@@ -1098,7 +1107,7 @@ const squareTable = { widthCm: 140, depthCm: 120 }
 const exampleVenue: ExampleElement[] = [
   {
     kind: SeatingElementKind.AREA,
-    label: 'Bühne',
+    label: 'Stage',
     x: 0,
     y: 0,
     widthCm: 1200,
@@ -1135,10 +1144,10 @@ const seedSeating = async (
   await db
     .insert(seatingPlansTable)
     .values([
-      { id: 1, name: 'Halle', widthCm: 1200, depthCm: 1960, isActive: true },
+      { id: 1, name: 'Hall', widthCm: 1200, depthCm: 1960, isActive: true },
       {
         id: 2,
-        name: 'Turnhalle',
+        name: 'Gym',
         widthCm: 2000,
         depthCm: 3000,
         isActive: false,
@@ -1146,8 +1155,10 @@ const seedSeating = async (
     ])
     .execute()
 
-  // ids and labels count up in the order of the venue, the seats of a side from its start
+  // ids and labels count up in the order of the venue, the seats of a side from its start; the tables are named, so
+  // the home page says at which one a seat is
   let seatId = 0
+  let tableNumber = 0
   const seats: (typeof seatingSeatsTable.$inferInsert)[] = []
   const elements = exampleVenue.map(
     ({ seats: seatCounts, ...element }, index) => {
@@ -1164,7 +1175,11 @@ const seedSeating = async (
           })
         }
       }
-      return { id: elementId, planId: 1, label: '', ...element }
+      const label =
+        element.kind === SeatingElementKind.TABLE
+          ? `Table ${(tableNumber += 1)}`
+          : ''
+      return { id: elementId, planId: 1, label, ...element }
     },
   )
   await db.insert(seatingElementsTable).values(elements).execute()
@@ -1193,7 +1208,7 @@ const seedGameSearches = async (
     {
       id: 1,
       gameName: 'Counter-Strike 2',
-      note: 'Wingman auf de_dust2, Treffpunkt Tisch C',
+      note: 'Wingman on de_dust2, meet at table C',
       maxPlayers: 4,
       status: GameSearchStatus.OPEN,
       creator: 'orga',
@@ -1221,7 +1236,7 @@ const seedGameSearches = async (
     {
       id: 3,
       gameName: 'Trackmania 2020',
-      note: 'Kampagne',
+      note: 'Campaign',
       maxPlayers: 4,
       status: GameSearchStatus.RUNNING,
       creator: 'anna',
@@ -1279,7 +1294,7 @@ const snackPackContents: OrderLineContent[] = [
   { itemId: 1, name: 'Club-Mate', quantity: 1 },
 ]
 
-// The shop with a sold out item (Cola, which also sells out the Pizza-Menü), a few left (Chips) and unlimited ones, a
+// The shop with a sold out item (Cola, which also sells out the Pizza Combo), a few left (Chips) and unlimited ones, a
 // payment method switched off since it was used, one paid from the balance (see seedBalance), and orders of the admin
 // and the attendees in every status before the fixed clock of the screenshots (14:00 Europe/Berlin, the instants are
 // UTC): three open ones for the counter's queue, one of them locked, and the admin's own on the shop page. The stock is
@@ -1291,11 +1306,11 @@ const seedOrders = async (
   await db
     .insert(paymentMethodsTable)
     .values([
-      { id: 1, name: 'Bar', isActive: true },
+      { id: 1, name: 'Cash', isActive: true },
       { id: 2, name: 'PayPal', isActive: false },
       {
         id: 3,
-        name: 'Guthaben',
+        name: 'Balance',
         isActive: true,
         kind: PaymentMethodKind.BALANCE,
       },
@@ -1308,15 +1323,15 @@ const seedOrders = async (
       {
         id: 1,
         name: 'Club-Mate',
-        description: '0,5 l, gekühlt',
+        description: '0.5 l, chilled',
         price: 200,
         stock: 12,
       },
-      { id: 2, name: 'Cola', description: '0,33 l Dose', price: 150, stock: 0 },
+      { id: 2, name: 'Cola', description: '0.33 l can', price: 150, stock: 0 },
       {
         id: 3,
-        name: 'Wasser',
-        description: '0,5 l, still',
+        name: 'Water',
+        description: '0.5 l, still',
         price: 100,
         stock: null,
       },
@@ -1330,14 +1345,14 @@ const seedOrders = async (
       {
         id: 5,
         name: 'Pizza Margherita',
-        description: 'Tomaten, Mozzarella, Basilikum',
+        description: 'Tomato, mozzarella, basil',
         price: 700,
         stock: null,
       },
       {
         id: 6,
         name: 'Pizza Salami',
-        description: 'Tomaten, Mozzarella, Salami',
+        description: 'Tomato, mozzarella, salami',
         price: 800,
         stock: null,
       },
@@ -1349,14 +1364,14 @@ const seedOrders = async (
     .values([
       {
         id: 1,
-        name: 'Pizza-Menü',
-        description: 'Eine Pizza Margherita und eine Cola',
+        name: 'Pizza Combo',
+        description: 'A Pizza Margherita and a Cola',
         price: 800,
       },
       {
         id: 2,
-        name: 'Snack-Paket',
-        description: 'Für die lange Nacht',
+        name: 'Snack Pack',
+        description: 'For the long night',
         price: 450,
       },
     ])
@@ -1396,7 +1411,7 @@ const seedOrders = async (
       lines: [
         {
           itemGroupId: 1,
-          name: 'Pizza-Menü',
+          name: 'Pizza Combo',
           price: 800,
           quantity: 1,
           contents: pizzaMenuContents,
@@ -1424,7 +1439,7 @@ const seedOrders = async (
       status: OrderStatus.REJECTED,
       isLocked: false,
       isPaid: false,
-      note: 'Mit extra Käse',
+      note: 'Extra cheese',
       createdAt: new Date('2019-11-22T11:45:00Z'),
       statusChangedAt: new Date('2019-11-22T12:00:00Z'),
       lines: [{ itemId: 6, name: 'Pizza Salami', price: 800, quantity: 2 }],
@@ -1467,7 +1482,7 @@ const seedOrders = async (
       lines: [
         {
           itemGroupId: 2,
-          name: 'Snack-Paket',
+          name: 'Snack Pack',
           price: 450,
           quantity: 1,
           contents: snackPackContents,
@@ -1482,7 +1497,7 @@ const seedOrders = async (
       status: OrderStatus.ORDERED,
       isLocked: true,
       isPaid: false,
-      note: 'Ohne Basilikum',
+      note: 'No basil',
       createdAt: new Date('2019-11-22T12:40:00Z'),
       statusChangedAt: new Date('2019-11-22T12:40:00Z'),
       lines: [{ itemId: 5, name: 'Pizza Margherita', price: 700, quantity: 2 }],
@@ -1495,11 +1510,11 @@ const seedOrders = async (
       status: OrderStatus.ORDERED,
       isLocked: false,
       isPaid: true,
-      note: 'Hole ich an der Theke ab',
+      note: "I'll pick it up at the counter",
       createdAt: new Date('2019-11-22T12:55:00Z'),
       statusChangedAt: new Date('2019-11-22T12:55:00Z'),
       lines: [
-        { itemId: 3, name: 'Wasser', price: 100, quantity: 1 },
+        { itemId: 3, name: 'Water', price: 100, quantity: 1 },
         { itemId: 4, name: 'Chips', price: 150, quantity: 1 },
       ],
     },
@@ -1538,10 +1553,10 @@ const seedOrders = async (
 // The admin's card, which the counter's screenshots scan
 const exampleCardUid = '04A22B1C'
 
-// The admin's balance, which pays for the orders of Guthaben: their card, a top-up of 20 € at the counter, #8 paid from
+// The admin's balance, which pays for the orders of Balance: their card, a top-up of €20 at the counter, #8 paid from
 // it when it was placed, #9 paid and canceled, which refunded it, and #10, a sale of the counter to the card. The
 // repositories book them as the routes do, at fixed times before the clock of the screenshots, with items of unlimited
-// stock; #8 is inserted with the other orders, so its payment is inserted as place books it. 15,50 € are left.
+// stock; #8 is inserted with the other orders, so its payment is inserted as place books it. €15.50 are left.
 const seedBalance = async (
   db: MySql2Database,
   userId: (username: string) => number,
@@ -1565,7 +1580,7 @@ const seedBalance = async (
     .insert(balanceTransactionsTable)
     .values({
       userId: admin,
-      // the total of #8, a Wasser and a Chips
+      // the total of #8, a Water and a Chips
       amount: -250,
       kind: BalanceTransactionKind.PAYMENT,
       orderId: 8,
@@ -1585,7 +1600,7 @@ const seedBalance = async (
     new Date('2019-11-22T12:15:00Z'),
   )
   await orders.cancel(canceledId, admin, new Date('2019-11-22T12:18:00Z'))
-  // #10, two Wasser
+  // #10, two Water
   await orders.sell(
     orga,
     {
@@ -1609,23 +1624,23 @@ const seedBoard = async (
       id: 1,
       author: 'anna',
       kind: BoardPostKind.LOST,
-      title: 'Schwarzer Rucksack',
-      body: 'Mit einem LanLoft-Aufnäher, zuletzt an Tisch B gesehen.\nBitte bei mir abgeben!',
+      title: 'Black backpack',
+      body: 'With a LanLoft patch, last seen at table B.\nPlease bring it to me!',
       createdAt: new Date('2019-11-22T07:40:00Z'),
     },
     {
       id: 2,
       author: 'orga',
       kind: BoardPostKind.FOUND,
-      title: 'USB-Stick (32 GB)',
-      body: 'Lag neben der Kaffeemaschine, liegt jetzt am Einlass.',
+      title: 'USB stick (32 GB)',
+      body: 'Was next to the coffee machine, now at the entrance.',
       createdAt: new Date('2019-11-22T08:15:00Z'),
     },
     {
       id: 3,
       author: 'ben',
       kind: BoardPostKind.OFFER,
-      title: 'Mehrfachsteckdose übrig',
+      title: 'Spare power strip',
       body: null,
       createdAt: new Date('2019-11-22T09:05:00Z'),
     },
@@ -1633,8 +1648,8 @@ const seedBoard = async (
       id: 4,
       author: 'admin',
       kind: BoardPostKind.WANTED,
-      title: 'Netzwerkkabel 10 m',
-      body: 'Für den Stream-PC, gerne nur bis Sonntag.',
+      title: 'Network cable 10 m',
+      body: 'For the stream PC, only until Sunday is fine.',
       createdAt: new Date('2019-11-22T10:30:00Z'),
     },
     {
@@ -1642,7 +1657,7 @@ const seedBoard = async (
       author: 'admin',
       kind: BoardPostKind.LEND,
       title: 'Xbox-Controller',
-      body: 'Mit Kabel, für Rocket League.',
+      body: 'Wired, for Rocket League.',
       createdAt: new Date('2019-11-21T18:00:00Z'),
       borrower: 'anna',
       lentAt: new Date('2019-11-22T11:30:00Z'),
@@ -1651,7 +1666,7 @@ const seedBoard = async (
       id: 6,
       author: 'anna',
       kind: BoardPostKind.LEND,
-      title: 'Lötkolben',
+      title: 'Soldering iron',
       body: null,
       createdAt: new Date('2019-11-21T19:20:00Z'),
       borrower: 'admin',
@@ -1661,8 +1676,8 @@ const seedBoard = async (
       id: 7,
       author: 'orga',
       kind: BoardPostKind.LEND,
-      title: 'Ersatzmaus',
-      body: 'Kabelgebunden, falls deine schlapp macht.',
+      title: 'Spare mouse',
+      body: 'Wired, in case yours gives up.',
       createdAt: new Date('2019-11-21T17:00:00Z'),
     },
   ]
@@ -1687,7 +1702,7 @@ const seedDuty = async (
   const shifts = [
     {
       id: 1,
-      title: 'Einlass',
+      title: 'Entrance',
       user: 'orga',
       start: new Date('2019-11-22T07:00:00Z'),
       end: new Date('2019-11-22T11:00:00Z'),
@@ -1699,11 +1714,11 @@ const seedDuty = async (
       user: 'anna',
       start: new Date('2019-11-22T11:00:00Z'),
       end: new Date('2019-11-22T15:00:00Z'),
-      note: 'Die Kasse steht im Schrank hinter der Theke.',
+      note: 'The cash box is in the cupboard behind the counter.',
     },
     {
       id: 3,
-      title: 'Technik-Bereitschaft',
+      title: 'Tech on call',
       user: 'admin',
       start: new Date('2019-11-22T12:00:00Z'),
       end: new Date('2019-11-22T18:00:00Z'),
@@ -1711,7 +1726,7 @@ const seedDuty = async (
     },
     {
       id: 4,
-      title: 'Einlass',
+      title: 'Entrance',
       user: 'ben',
       start: new Date('2019-11-22T15:00:00Z'),
       end: new Date('2019-11-22T19:00:00Z'),
@@ -1720,15 +1735,15 @@ const seedDuty = async (
     },
     {
       id: 5,
-      title: 'Nachtschicht',
+      title: 'Night shift',
       user: null,
       start: new Date('2019-11-22T23:00:00Z'),
       end: new Date('2019-11-23T03:00:00Z'),
-      note: 'Runde durch die Halle, Licht im Flur an lassen.',
+      note: 'Walk through the hall, leave the light in the corridor on.',
     },
     {
       id: 6,
-      title: 'Frühstück',
+      title: 'Breakfast',
       user: 'orga',
       start: new Date('2019-11-23T07:00:00Z'),
       end: new Date('2019-11-23T09:00:00Z'),
@@ -1760,7 +1775,7 @@ const seedHelpDesk = async (
         id: 1,
         userId: userId('anna'),
         category: HelpDeskCategory.NETWORK,
-        text: 'Mein Netzwerkkabel hat keinen Empfang, der Switch blinkt nicht.',
+        text: "My network cable gets no link, the switch doesn't blink.",
         seatLabel: '24',
         createdAt: new Date('2019-11-22T12:40:00Z'),
       },
@@ -1768,7 +1783,7 @@ const seedHelpDesk = async (
         id: 2,
         userId: userId('ben'),
         category: HelpDeskCategory.SUPPLIES,
-        text: 'Uns gehen die Steckdosenleisten aus.',
+        text: 'We are running out of power strips.',
         seatLabel: null,
         createdAt: new Date('2019-11-22T12:15:00Z'),
         claimedByUserId: userId('orga'),
@@ -1778,7 +1793,7 @@ const seedHelpDesk = async (
         id: 3,
         userId: userId('admin'),
         category: HelpDeskCategory.OTHER,
-        text: 'Wo finde ich den Schlüssel für den Lagerraum?',
+        text: 'Where do I find the key to the storeroom?',
         seatLabel: '1',
         createdAt: new Date('2019-11-22T12:50:00Z'),
       },
@@ -1786,7 +1801,7 @@ const seedHelpDesk = async (
         id: 4,
         userId: userId('admin'),
         category: HelpDeskCategory.HARDWARE,
-        text: 'Die Maus an meinem Platz springt über den Bildschirm.',
+        text: 'The mouse at my seat jumps across the screen.',
         seatLabel: '1',
         createdAt: new Date('2019-11-22T10:00:00Z'),
         claimedByUserId: userId('orga'),
@@ -1809,8 +1824,8 @@ const seedFoodRuns = async (
     .insert(foodRunsTable)
     .values({
       id: runId,
-      title: 'Pizza bei Luigi',
-      description: 'Abholung gegen 19 Uhr, bitte passend zahlen.',
+      title: "Pizza at Luigi's",
+      description: 'Pickup around 7 pm, please pay the exact amount.',
       hostUserId: userId('orga'),
       deadline: new Date('2099-11-22T17:00:00Z'),
       status: FoodRunStatus.OPEN,
@@ -1860,7 +1875,7 @@ const seedFoodRuns = async (
         userId: userId('anna'),
         menuItemId: 9001,
         quantity: 2,
-        note: 'eine ohne Basilikum',
+        note: 'one without basil',
       },
     ])
     .execute()
@@ -1914,7 +1929,7 @@ const seedParties = async (db: MySql2Database) => {
         ],
         polls: [
           {
-            question: 'Pizza oder Burger?',
+            question: 'Pizza or burgers?',
             options: [
               { label: 'Pizza', votes: 11 },
               { label: 'Burger', votes: 7 },
@@ -1981,7 +1996,7 @@ const seedAuditLog = async (
       url: '/api/general/board',
       scope: 'attendee' as const,
       targetId: 2,
-      change: '{"kind":"lost","title":"Schlüsselbund"}',
+      change: '{"kind":"lost","title":"Bunch of keys"}',
     },
   ]
   await db

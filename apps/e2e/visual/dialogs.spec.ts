@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import de from '../support/i18n'
+import en from './i18n'
 import { waitForHydration } from '../support/nuxt'
 import { widgetByTitle } from '../support/vuetify'
 import { visual } from './env'
@@ -24,31 +24,28 @@ interface Dialog {
 // a game information, a game server and an event of the seed and seedExampleData.ts
 const gameInformation = 'Battlefield 1942'
 const serverGame = 'Counter-Strike: Source'
-const timetableEvent = 'Counter-Strike: Source Turnier'
+const timetableEvent = 'Counter-Strike: Source Tournament'
 // two seeded games that can be merged: one has only a GameDig id, the other only an ETI id
 const mergeableGames = ['Abiotic Factor', '8-Bit Armies']
 // The tournaments of seedExampleData.ts: the first one runs, the admin plays the semi-final anna reported and is no
 // member of the other one, which waits for its result. The sixth one takes sign-ups.
 const runningTournament = '/gaming/tournaments/1'
-const reportedMatch = ['Headshot Hamster', 'Kellerkinder'] as const
-const readyMatch = [
-  'Mate & Moral',
-  'Die Unaufhaltsamen Wochenendkrieger',
-] as const
+const reportedMatch = ['Headshot Hamster', 'Basement Dwellers'] as const
+const readyMatch = ['Mate & Moral', 'The Unstoppable Weekend Warriors'] as const
 const openTournament = '/gaming/tournaments/6'
 // a game search of seedExampleData.ts, the full one of ben and troll
 const removedGameSearch = 'Rocket League'
 const openTournamentName = 'Unreal Tournament 2004 – Capture the Flag 2on2'
 // the shop of seedExampleData.ts: an item and a bundle of the catalog, and anna's open order in the counter's queue
 const orderItem = 'Club-Mate'
-const orderBundle = 'Pizza-Menü'
-const rejectedOrderNote = 'Ohne Basilikum'
+const orderBundle = 'Pizza Combo'
+const rejectedOrderNote = 'No basil'
 // the payment method of seedExampleData.ts that pays from the balance, and a card nobody holds
-const balanceMethod = 'Guthaben'
+const balanceMethod = 'Balance'
 const unknownCardUid = '04B33C2D'
 // the admin's own post, which they can edit, and orga's free thing to lend, of the board of seedExampleData.ts
-const ownBoardPost = 'Netzwerkkabel 10 m'
-const lendableBoardPost = 'Ersatzmaus'
+const ownBoardPost = 'Network cable 10 m'
+const lendableBoardPost = 'Spare mouse'
 // a running shift of the rota of seedExampleData.ts, with a note
 const dutyShift = 'Bar'
 
@@ -154,7 +151,7 @@ const dialogs: Dialog[] = [
         page,
         page
           .getByTestId('layout-header')
-          .getByRole('button', { name: de.feedback.feedback }),
+          .getByRole('button', { name: en.feedback.feedback }),
       ),
   },
   {
@@ -182,7 +179,7 @@ const dialogs: Dialog[] = [
       }
       return openDialog(
         page,
-        page.getByRole('button', { name: de.pages.gamesAdmin.merge.action }),
+        page.getByRole('button', { name: en.pages.gamesAdmin.merge.action }),
       )
     },
   },
@@ -218,7 +215,7 @@ const dialogs: Dialog[] = [
           .getByTestId('button-edit'),
       )
       // the name is loaded with the details of the game information
-      await expect(dialog.getByLabel(de.pages.games.dialog.name)).toHaveValue(
+      await expect(dialog.getByLabel(en.pages.games.dialog.name)).toHaveValue(
         gameInformation,
       )
       return dialog
@@ -309,7 +306,7 @@ const dialogs: Dialog[] = [
         page.getByTestId('tournament-edit'),
       )
       await expect(
-        dialog.getByLabel(de.pages.tournaments.dialog.name),
+        dialog.getByLabel(en.pages.tournaments.dialog.name),
       ).toHaveValue(openTournamentName)
       return dialog
     },
@@ -349,7 +346,7 @@ const dialogs: Dialog[] = [
       const dialog = await openDialog(page, page.getByTestId('dialog-open-add'))
       await dialog.getByTestId('source-link').click()
       await expect(
-        dialog.getByLabel(de.pages.downloads.dialog.checksum),
+        dialog.getByLabel(en.pages.downloads.dialog.checksum),
       ).toBeVisible()
       return dialog
     },
@@ -368,7 +365,7 @@ const dialogs: Dialog[] = [
         page,
         pollCard(page, votedPoll).getByTestId('button-edit'),
       )
-      await expect(dialog.getByLabel(de.pages.poll.dialog.title)).toHaveValue(
+      await expect(dialog.getByLabel(en.pages.poll.dialog.title)).toHaveValue(
         votedPoll,
       )
       return dialog
@@ -414,7 +411,7 @@ const dialogs: Dialog[] = [
         rowWithCell(page, orderItem).getByTestId('button-edit'),
       )
       await expect(
-        dialog.getByLabel(de.pages.ordersAdmin.items.name, { exact: true }),
+        dialog.getByLabel(en.pages.ordersAdmin.items.name, { exact: true }),
       ).toHaveValue(orderItem)
       return dialog
     },
@@ -428,7 +425,7 @@ const dialogs: Dialog[] = [
         rowWithCell(page, orderBundle).getByTestId('button-edit'),
       )
       await expect(
-        dialog.getByLabel(de.pages.ordersAdmin.bundles.name, { exact: true }),
+        dialog.getByLabel(en.pages.ordersAdmin.bundles.name, { exact: true }),
       ).toHaveValue(orderBundle)
       return dialog
     },
@@ -446,7 +443,7 @@ const dialogs: Dialog[] = [
       openDialog(
         page,
         queueOrder(page, rejectedOrderNote).getByRole('button', {
-          name: de.pages.ordersAdmin.queue.to.rejected,
+          name: en.pages.ordersAdmin.queue.to.rejected,
           exact: true,
         }),
       ),
@@ -469,7 +466,7 @@ const dialogs: Dialog[] = [
       const dialog = await openDialog(page, page.getByTestId('counter-link'))
       await expect(
         dialog.getByRole('combobox', {
-          name: de.pages.ordersAdmin.counter.user,
+          name: en.pages.ordersAdmin.counter.user,
         }),
       ).toBeFocused()
       return dialog
@@ -497,8 +494,8 @@ const dialogs: Dialog[] = [
     open: (page) =>
       openDialog(
         page,
-        rowWithCell(page, 'Turnhalle').getByRole('button', {
-          name: de.pages.seatingAdmin.activate,
+        rowWithCell(page, 'Gym').getByRole('button', {
+          name: en.pages.seatingAdmin.activate,
         }),
       ),
   },
@@ -508,7 +505,7 @@ const dialogs: Dialog[] = [
     open: (page) =>
       openDialog(
         page,
-        page.getByRole('button', { name: de.pages.seatingAdmin.clearAll }),
+        page.getByRole('button', { name: en.pages.seatingAdmin.clearAll }),
       ),
   },
   {
@@ -532,7 +529,7 @@ const dialogs: Dialog[] = [
     name: 'permission-group-edit',
     path: '/admin/permissionGroups',
     open: (page) =>
-      openDialog(page, rowWithCell(page, 'Helfer').getByTestId('button-edit')),
+      openDialog(page, rowWithCell(page, 'Helpers').getByTestId('button-edit')),
   },
   {
     name: 'board-add',
@@ -607,7 +604,7 @@ const dialogs: Dialog[] = [
         page,
         page
           .getByTestId('settings-archive-party')
-          .getByRole('button', { name: de.pages.settings.archiveParty }),
+          .getByRole('button', { name: en.pages.settings.archiveParty }),
         '/api/admin/parties/open-loans',
       )
       await expect(dialog.getByTestId('archive-open-loans')).toBeVisible()
@@ -644,7 +641,7 @@ test.describe('logged out', () => {
       page,
       page
         .getByTestId('layout-header')
-        .getByRole('button', { name: de.login.login }),
+        .getByRole('button', { name: en.login.login }),
     )
 
     await expect(dialog).toHaveScreenshot('dialog-login.png', dialogOnly)
@@ -658,7 +655,7 @@ test.describe('logged out', () => {
       page,
       page
         .getByTestId('layout-header')
-        .getByRole('button', { name: de.login.login }),
+        .getByRole('button', { name: en.login.login }),
     )
 
     await page.getByTestId('register-link').click()
@@ -667,10 +664,10 @@ test.describe('logged out', () => {
     const dialog = page
       .getByRole('dialog')
       .locator('.v-overlay__content')
-      .filter({ has: page.getByLabel(de.register.confirmPassword) })
+      .filter({ has: page.getByLabel(en.register.confirmPassword) })
     await expect(dialog).toBeVisible()
     await waitForOpenAnimation(dialog)
-    await expect(page.getByText(de.login.title, { exact: true })).toBeHidden()
+    await expect(page.getByText(en.login.title, { exact: true })).toBeHidden()
 
     await expect(dialog).toHaveScreenshot('dialog-register.png', dialogOnly)
   })

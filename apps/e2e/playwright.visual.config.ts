@@ -21,7 +21,7 @@ export default defineConfig({
   },
   use: {
     baseURL: visual.baseUrl,
-    locale: 'de-DE',
+    locale: 'en-US',
     timezoneId: visual.timezone,
     // the PWA's service worker would answer from its cache
     serviceWorkers: 'block',

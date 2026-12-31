@@ -1,5 +1,5 @@
 import { expect, type Page } from '@playwright/test'
-import de from '../support/i18n'
+import en from './i18n'
 import { visual } from './env'
 
 interface PollEntry {
@@ -14,8 +14,8 @@ interface PollList {
 }
 
 // the polls of seedExampleData.ts: an open one the admin has not voted on and an open one the admin voted on
-export const unvotedPoll = 'Welches Spiel spielen wir heute Nacht?'
-export const votedPoll = 'Was gibt es morgen zum Frühstück?'
+export const unvotedPoll = 'Which game do we play tonight?'
+export const votedPoll = 'What should we have for breakfast tomorrow?'
 
 // Opens the poll page from the hydrated page the browser is on. The backend runs on the real clock, by which every
 // seeded poll has ended, so it sends all results. The browser gets the list as a backend at the fixed clock would
@@ -51,7 +51,7 @@ export const openPollPage = async (page: Page) => {
     await page.getByTestId('drawer-icon').click()
     await expect(sidebar).toBeInViewport()
   }
-  await sidebar.getByText(de.menu.party.poll, { exact: true }).click()
+  await sidebar.getByText(en.menu.party.poll, { exact: true }).click()
   await expect(page).toHaveURL('/general/poll')
   // the drawer slides shut after the navigation, and would show behind a dialog's corners
   if (isDrawer) {
