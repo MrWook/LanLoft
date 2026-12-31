@@ -370,7 +370,11 @@ describe('routes', () => {
       })
 
       expect(response.statusCode).toBe(200)
-      expect(Object.keys(response.json())).toEqual(['running', 'next'])
+      expect(Object.keys(response.json())).toEqual([
+        'running',
+        'next',
+        'openTickets',
+      ])
     })
   })
 
