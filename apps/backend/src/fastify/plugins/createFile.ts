@@ -59,6 +59,17 @@ const cutFilename = (filename: string, maxLength: number) => {
   return `${base}${extension}`
 }
 
+// How often an image tries another suffix, a clash of 8 random hex characters is already unlikely
+const IMAGE_NAME_ATTEMPTS = 5
+
+// The name with a random suffix before its extension, cut so that the suffix fits
+const withRandomSuffix = (filename: string, maxLength: number) => {
+  const suffix = `-${randomUUID().slice(0, 8)}`
+  const cut = cutFilename(filename, maxLength - suffix.length)
+  const extension = path.extname(cut)
+  return `${cut.slice(0, cut.length - extension.length)}${suffix}${extension}`
+}
+
 const createFilePlugin: FastifyPluginAsync = async (fastify) => {
   const { uploadPaths } = fastify.config.APP_STATIC
   await fs.promises.mkdir(uploadPaths.filesPath, { recursive: true })
@@ -146,44 +157,67 @@ const createFilePlugin: FastifyPluginAsync = async (fastify) => {
       FILE_PATH_MAX_LENGTH - folder.length,
     )
     // a name of symbols slugifies to "" and a name of dots stays one, both would point at the folder or its parent
-    const filename = /^\.*$/.test(slug) ? randomUUID() : slug
-    const filePath = path.join(usedPath, filename)
-    const storedPath = `${folder}${filename}`
-    const fileAlreadyExists = () =>
-      fastify.customErrors.fileAlreadyExists({
+    const uploadedName = /^\.*$/.test(slug) ? randomUUID() : slug
+
+    // Claims the name on disk and in the files table, null when either holds it already. The empty file claims the
+    // name in one step, so two uploads of the same name can't overwrite each other, and the row comes before the
+    // received file is moved, so a taken name leaves the upload where it is for the next name
+    const claimName = async (filename: string) => {
+      const storedPath = `${folder}${filename}`
+      try {
+        await fs.promises.writeFile(path.join(usedPath, filename), '', {
+          flag: 'wx',
+        })
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code === 'EEXIST') {
+          return null
+        }
+        throw error
+      }
+      try {
+        const { id } = await filesRepository.create({
+          name: filename,
+          filePath: storedPath,
+        })
+        return { id, filename, filePath: storedPath }
+      } catch (error) {
+        await removeFile(storedPath)
+        // the name is unique across both folders, so a file can't take the name of an image
+        if (isDuplicateEntry(error, FILES_NAME_INDEX)) {
+          return null
+        }
+        throw error
+      }
+    }
+
+    // The name of a download file is what attendees download, so a taken one is refused. An image's name is never
+    // shown, so a taken one gets a random suffix, e.g. a sponsor's new logo.png while the old one is still stored
+    let claimed = await claimName(uploadedName)
+    for (
+      let attempt = 0;
+      !claimed && !isFile && attempt < IMAGE_NAME_ATTEMPTS;
+      attempt++
+    ) {
+      claimed = await claimName(
+        withRandomSuffix(uploadedName, FILE_PATH_MAX_LENGTH - folder.length),
+      )
+    }
+    if (!claimed) {
+      throw fastify.customErrors.fileAlreadyExists({
         origin: 'files: filesCreate',
       })
-
-    // claims the name in one step, so two uploads of the same name can't overwrite each other, the rename then puts
-    // the received file in place of the empty one
-    try {
-      await fs.promises.writeFile(filePath, '', { flag: 'wx' })
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === 'EEXIST') {
-        throw fileAlreadyExists()
-      }
-      throw error
     }
+
+    // the rename puts the received file in place of the empty one
+    const filePath = path.join(usedPath, claimed.filename)
     try {
       await fs.promises.rename(receivedFile, filePath)
       receivedFiles.delete(part)
       const hash = isFile ? await hashFile(filePath) : {}
-      const result = await filesRepository.create({
-        name: filename,
-        filePath: storedPath,
-      })
-      return {
-        id: result.id,
-        filename,
-        filePath: storedPath,
-        ...hash,
-      }
+      return { ...claimed, ...hash }
     } catch (error) {
-      await removeFile(storedPath)
-      // the name is unique across both folders, so a file can't take the name of an image
-      if (isDuplicateEntry(error, FILES_NAME_INDEX)) {
-        throw fileAlreadyExists()
-      }
+      await removeFile(claimed.filePath)
+      await filesRepository.remove(claimed.id)
       throw error
     }
   }

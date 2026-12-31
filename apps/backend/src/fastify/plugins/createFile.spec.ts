@@ -231,7 +231,7 @@ describe('createFile plugin', () => {
     await expectNoIncomingFiles()
   })
 
-  it('should refuse a name the files table holds already, e.g. for an image', async () => {
+  it('should refuse a file whose name the files table holds already, e.g. for an image', async () => {
     vi.spyOn(FilesRepository.prototype, 'create').mockRejectedValue(
       Object.assign(
         new Error("Duplicate entry 'logo.png' for key 'files_name_unique'"),
@@ -247,6 +247,99 @@ describe('createFile plugin', () => {
     expect(fs.existsSync(path.join(uploadPath, 'files', 'logo.png'))).toBe(
       false,
     )
+  })
+
+  it('should store an image whose name is on disk already under a suffixed name', async () => {
+    const createMock = vi
+      .spyOn(FilesRepository.prototype, 'create')
+      .mockResolvedValue({ id: 8, name: '', filePath: '' })
+    const app = await setupApp()
+    const existingImage = path.join(uploadPath, 'images', 'logo.png')
+    fs.writeFileSync(existingImage, 'old')
+
+    const response = await upload(app, 'logo.png', 'new', 'images')
+
+    expect(response.statusCode).toBe(200)
+    const { filename, filePath } = response.json()
+    expect(filename).toMatch(/^logo-[0-9a-f]{8}\.png$/)
+    expect(filePath).toBe(`/images/${filename}`)
+    expect(createMock).toHaveBeenCalledExactlyOnceWith({
+      name: filename,
+      filePath,
+    })
+    expect(fs.readFileSync(existingImage, 'utf8')).toBe('old')
+    expect(
+      fs.readFileSync(path.join(uploadPath, 'images', filename), 'utf8'),
+    ).toBe('new')
+    await expectNoIncomingFiles()
+  })
+
+  it('should store an image whose name the files table holds under a suffixed name', async () => {
+    const createMock = vi
+      .spyOn(FilesRepository.prototype, 'create')
+      .mockRejectedValueOnce(
+        Object.assign(
+          new Error("Duplicate entry 'logo.png' for key 'files_name_unique'"),
+          { code: 'ER_DUP_ENTRY' },
+        ),
+      )
+      .mockResolvedValue({ id: 9, name: '', filePath: '' })
+    const app = await setupApp()
+
+    const response = await upload(app, 'logo.png', 'new', 'images')
+
+    expect(response.statusCode).toBe(200)
+    const { filename } = response.json()
+    expect(filename).toMatch(/^logo-[0-9a-f]{8}\.png$/)
+    expect(createMock).toHaveBeenCalledTimes(2)
+    expect(createMock).toHaveBeenLastCalledWith({
+      name: filename,
+      filePath: `/images/${filename}`,
+    })
+    expect(fs.readdirSync(path.join(uploadPath, 'images'))).toEqual([filename])
+  })
+
+  it('should keep a suffixed image name within its column', async () => {
+    const createMock = vi
+      .spyOn(FilesRepository.prototype, 'create')
+      .mockResolvedValue({ id: 10, name: '', filePath: '' })
+    const app = await setupApp()
+    const longName = `${'a'.repeat(179)}.png`
+    fs.writeFileSync(path.join(uploadPath, 'images', longName), 'old')
+
+    const response = await upload(app, longName, 'new', 'images')
+
+    const { filename } = response.json()
+    // "/images/" leaves 183 of the 191 characters
+    expect(filename).toHaveLength(183)
+    expect(filename).toMatch(/^a+-[0-9a-f]{8}\.png$/)
+    expect(createMock).toHaveBeenCalledWith({
+      name: filename,
+      filePath: `/images/${filename}`,
+    })
+  })
+
+  it('should refuse an image once every suffixed name is taken', async () => {
+    const createMock = vi
+      .spyOn(FilesRepository.prototype, 'create')
+      .mockRejectedValue(
+        Object.assign(
+          new Error("Duplicate entry for key 'files_name_unique'"),
+          {
+            code: 'ER_DUP_ENTRY',
+          },
+        ),
+      )
+    const app = await setupApp()
+
+    const response = await upload(app, 'logo.png', 'new', 'images')
+
+    expect(response.statusCode).toBe(400)
+    expect(response.json().code).toBe('fileAlreadyExists')
+    // the uploaded name and 5 suffixed ones
+    expect(createMock).toHaveBeenCalledTimes(6)
+    expect(fs.readdirSync(path.join(uploadPath, 'images'))).toEqual([])
+    await expectNoIncomingFiles()
   })
 
   it('should not leave the file on disk when the database insert fails', async () => {
