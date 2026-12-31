@@ -3,6 +3,7 @@
     v-model="isDialogOpen"
     :title="title"
     :btn-primary-text="primaryText"
+    :is-loading="isSaving"
     @save="onSave"
   >
     <template #default>
@@ -235,14 +236,24 @@ const signUp = async (name: string) => {
   )
 }
 
+// a second click while the call runs would add the team twice
+const isSaving = ref(false)
 const onSave = async () => {
+  if (isSaving.value) {
+    return
+  }
+  isSaving.value = true
   const name = model.value.name.trim()
-  if (isRename.value) {
-    await rename(name)
-  } else if (isAdminAdd.value) {
-    await addTeam(name)
-  } else {
-    await signUp(name)
+  try {
+    if (isRename.value) {
+      await rename(name)
+    } else if (isAdminAdd.value) {
+      await addTeam(name)
+    } else {
+      await signUp(name)
+    }
+  } finally {
+    isSaving.value = false
   }
 }
 </script>

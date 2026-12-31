@@ -15,7 +15,7 @@ import {
 import { computeStandings, isTournamentFinished } from './standings'
 import type { EngineMatch, EngineTournament } from './types'
 
-const { BRACKET, PLACEMENT, GROUP, ROUND } = TournamentMatchStage
+const { BRACKET, GRAND_FINAL, PLACEMENT, GROUP, ROUND } = TournamentMatchStage
 
 const placesOf = (tournament: EngineTournament) =>
   computeStandings(tournament).map((row) => row.place)
@@ -289,6 +289,46 @@ describe('computeStandings', () => {
       )
 
       expect(placesOf(tournament)).toEqual([1, 2, 3, 4, 5])
+    })
+
+    describe('bracket reset', () => {
+      // 101 wins the winners final, 102 the first grand final from the losers bracket
+      let reset = tournamentOf(TournamentMode.DOUBLE_ELIMINATION, 2)
+
+      reset = play(reset, find(reset, BRACKET, 1, 0).key, [1, 2], [1, 0])
+      reset = play(reset, find(reset, GRAND_FINAL, 1, 0).key, [2, 1], [0, 1])
+
+      it('has no places while the second grand final is to be played', () => {
+        expect(isTournamentFinished(reset)).toBe(false)
+        expect(placesOf(reset)).toEqual([null, null])
+      })
+
+      it.each([
+        [[1, 2], 101, 102],
+        [[2, 1], 102, 101],
+      ])(
+        'places the winner of the second grand final 1st (ranks %j)',
+        (ranks, first, second) => {
+          const tournament = play(
+            reset,
+            find(reset, GRAND_FINAL, 2, 0).key,
+            ranks,
+            ranks.map((rank) => (rank === 1 ? 1 : 0)),
+          )
+
+          expect(
+            computeStandings(tournament).map((row) => [row.teamId, row.place]),
+          ).toEqual([
+            [first, 1],
+            [second, 2],
+          ])
+          expect(rowOf(tournament, 101)).toMatchObject({
+            played: 3,
+            wins: first === 101 ? 2 : 1,
+            losses: first === 101 ? 1 : 2,
+          })
+        },
+      )
     })
   })
 

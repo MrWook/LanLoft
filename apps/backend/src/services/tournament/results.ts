@@ -171,19 +171,47 @@ const placementBracketsFedBy = (
   return bracketOf(match.placeFrom)
 }
 
-// The matches generated from the results of the match: the playoffs behind a group match, the placement brackets
-// behind an elimination round
+// The matches generated from the results of the match: the playoffs behind a group match, the second grand final
+// behind the first, the placement brackets behind an elimination round
 const generatedFrom = (
   match: EngineMatch,
   matches: EngineMatch[],
-): EngineMatch[] =>
-  match.stage === TournamentMatchStage.GROUP
-    ? matches.filter(
+): EngineMatch[] => {
+  switch (match.stage) {
+    case TournamentMatchStage.GROUP:
+      return matches.filter(
         (candidate) =>
           candidate.stage === TournamentMatchStage.PLAYOFFS ||
           candidate.stage === TournamentMatchStage.THIRD_PLACE,
       )
-    : placementBracketsFedBy(match, matches)
+    case TournamentMatchStage.GRAND_FINAL:
+      return matches.filter(
+        (candidate) =>
+          candidate.stage === TournamentMatchStage.GRAND_FINAL &&
+          candidate.round > match.round,
+      )
+    default:
+      return placementBracketsFedBy(match, matches)
+  }
+}
+
+// A match that led to a generated match leads nowhere once that one is drawn again: the first grand final decides
+// the places again until settle adds the second one anew
+const unlinkRemoved = (matches: EngineMatch[], removed: EngineMatch[]) => {
+  const removedKeys = new Set(removed.map((match) => match.key))
+
+  for (const match of matches) {
+    if (match.nextKey !== null && removedKeys.has(match.nextKey)) {
+      match.nextKey = null
+      match.nextSlot = null
+    }
+
+    if (match.loserNextKey !== null && removedKeys.has(match.loserNextKey)) {
+      match.loserNextKey = null
+      match.loserNextSlot = null
+    }
+  }
+}
 
 // Takes back where a done match moved its teams. A bye there is taken back the same way, a match with a result locks.
 const undoMoves = (match: EngineMatch, matches: EngineMatch[]) => {
@@ -239,6 +267,7 @@ export const applyResult = (
     }
 
     matches = matches.filter((candidate) => !generated.includes(candidate))
+    unlinkRemoved(matches, generated)
     undoMoves(match, matches)
   }
 

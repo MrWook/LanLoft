@@ -4,7 +4,7 @@ import setupFastify from '../../../../tests/setup/setupFastify'
 import buildFlatRoutesConfig from './buildFlatRoutesConfig'
 
 describe('buildFlatRoutesConfig', () => {
-  it('should list every named route once with its permission flag', async () => {
+  it('should list every named route once with its permission flag and the permissions that also grant it', async () => {
     const app = await setupFastify()
     await app.register(pluginRoutes)
     await app.register(
@@ -13,7 +13,13 @@ describe('buildFlatRoutesConfig', () => {
         api.get('/rules', { config: { name: 'rulesList' } }, async () => 'ok')
         api.post(
           '/rules',
-          { config: { name: 'rulesCreate', isPermissionNeeded: true } },
+          {
+            config: {
+              name: 'rulesCreate',
+              isPermissionNeeded: true,
+              alsoGrantedBy: ['rulesManage'],
+            },
+          },
           async () => 'ok',
         )
         api.delete(
@@ -33,18 +39,21 @@ describe('buildFlatRoutesConfig', () => {
         name: 'rulesList',
         method: 'GET',
         isPermissionNeeded: false,
+        alsoGrantedBy: [],
         url: '/api/rules',
       },
       {
         name: 'rulesCreate',
         method: 'POST',
         isPermissionNeeded: true,
+        alsoGrantedBy: ['rulesManage'],
         url: '/api/rules',
       },
       {
         name: 'rulesDelete',
         method: 'DELETE',
         isPermissionNeeded: false,
+        alsoGrantedBy: [],
         url: '/api/rules/:id',
       },
     ])

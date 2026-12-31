@@ -47,6 +47,33 @@ describe('useParties', () => {
     expect($parties.parties.value).toEqual([entry])
   })
 
+  it('should drop the older answers that arrive after newer ones', async () => {
+    const answers: ((value: unknown) => void)[] = []
+    // the live recap and the list of the first load
+    for (let index = 0; index < 2; index++) {
+      vi.mocked(useApiCall).mockReturnValueOnce(
+        // eslint-disable-next-line compat/compat
+        new Promise((resolve) => {
+          answers.push(resolve)
+        }),
+      )
+    }
+    const newerEntry = { ...entry, id: 2 }
+    vi.mocked(useApiCall).mockImplementation(async (url: string) =>
+      url === '/general/parties/live' ? { recap } : { parties: [newerEntry] },
+    )
+    const $parties = useParties()
+
+    const first = $parties.load()
+    await $parties.load()
+    answers[0]({ recap: { ...recap, version: 0 } })
+    answers[1]({ parties: [entry] })
+    await first
+
+    expect($parties.live.value).toEqual(recap)
+    expect($parties.parties.value).toEqual([newerEntry])
+  })
+
   it('should load one archived party', async () => {
     const party = { id: 3, name: 'X', start: '', end: '', createdAt: '', recap }
     vi.mocked(useApiCall).mockResolvedValue(party)

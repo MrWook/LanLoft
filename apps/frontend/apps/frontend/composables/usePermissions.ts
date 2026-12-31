@@ -6,29 +6,38 @@ export default () => {
   const { user } = useUser()
   const { menu } = useSettings()
 
-  const getMenuEntries = (entries: MenuRoutes[]): MenuRoutes[] => {
+  // The pages without children, each active only while its parents are, as the menu hides the children of a parent
+  // that is switched off
+  const getActiveMenuEntries = (
+    entries: MenuRoutes[],
+    isParentActive = true,
+  ): { entry: MenuRoutes; isActive: boolean }[] => {
     return entries.flatMap((entry) => {
-      return entry.children ? getMenuEntries(entry.children) : [entry]
+      const isActive = isParentActive && Boolean(entry.isActive)
+      return entry.children
+        ? getActiveMenuEntries(entry.children, isActive)
+        : [{ entry, isActive }]
     })
   }
 
   // A page below a menu entry (a tournament, a food run, the seating editor) belongs to that entry, so it takes the
-  // entry with the longest path that ends at a segment boundary of the page's path
-  const getMenuEntry = (entries: MenuRoutes[], path: string) => {
-    let searchedEntry: MenuRoutes | null = null
-    getMenuEntries(entries).forEach((entry) => {
-      const to = entry.props?.to
+  // entry with the longest path that ends at a segment boundary of the page's path. Vue Router matches a path whatever
+  // its case, so the paths are compared lower-cased, or /Admin/Users would pass as a page outside the menu.
+  const getMenuEntry = (entries: MenuRoutes[], pathTo: string) => {
+    const path = pathTo.toLowerCase()
+    let searched: { entry: MenuRoutes; isActive: boolean } | null = null
+    let searchedLength = 0
+    getActiveMenuEntries(entries).forEach((candidate) => {
+      const to = candidate.entry.props?.to?.toLowerCase()
       if (!to || (path !== to && !path.startsWith(`${to}/`))) {
         return
       }
-      if (
-        !searchedEntry ||
-        to.length > (searchedEntry.props?.to?.length ?? 0)
-      ) {
-        searchedEntry = entry
+      if (!searched || to.length > searchedLength) {
+        searched = candidate
+        searchedLength = to.length
       }
     })
-    return searchedEntry as MenuRoutes | null
+    return searched as { entry: MenuRoutes; isActive: boolean } | null
   }
 
   const checkPermissionByRouteName = (routeName: string) => {
@@ -80,16 +89,20 @@ export default () => {
     if (pathTo === '/') {
       return true
     }
-    const menuEntry = getMenuEntry(menu.value, pathTo)
+    const found = getMenuEntry(menu.value, pathTo)
     // if route doesn't exist it won't navigate there
-    if (!menuEntry) {
+    if (!found) {
       return true
     }
-    if (!menuEntry.needPermission) {
+    // a page switched off in the menu is off for everyone, also by its URL
+    if (!found.isActive) {
+      return false
+    }
+    if (!found.entry.needPermission) {
       return true
     }
 
-    return checkMenuEntryPermission(menuEntry)
+    return checkMenuEntryPermission(found.entry)
   }
 
   return {

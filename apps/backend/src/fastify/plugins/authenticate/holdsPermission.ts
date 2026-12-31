@@ -1,5 +1,6 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify'
 import PermissionsRepository from '../../../db/repository/Permissions'
+import buildFlatRoutesConfig from '../../../routes/authenticate/helper/buildFlatRoutesConfig'
 import findRequestUser from './findRequestUser'
 
 // For a public route that shows more to the holders of a permission: a guest holds none. The group is that of now, so
@@ -16,12 +17,24 @@ const holdsPermission = async (
   if (user.isSuper) {
     return true
   }
-  return (
-    (await new PermissionsRepository(fastify.db).findRoutePermission(
+  // The routes of the permission may also be granted by others, which let the call through as well (see
+  // authentication.ts). A spec that registers single routes has no route list, which leaves the permission alone.
+  const alsoGrantedBy = fastify.routes
+    ? buildFlatRoutesConfig(fastify.routes)
+        .filter((route) => route.name === permission)
+        .flatMap((route) => route.alsoGrantedBy)
+    : []
+  const permissionsRepository = new PermissionsRepository(fastify.db)
+  for (const permissionName of [permission, ...alsoGrantedBy]) {
+    const foundPermission = await permissionsRepository.findRoutePermission(
       user.permissionGroupId,
-      permission,
-    )) !== null
-  )
+      permissionName,
+    )
+    if (foundPermission) {
+      return true
+    }
+  }
+  return false
 }
 
 export default holdsPermission

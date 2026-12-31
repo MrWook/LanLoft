@@ -161,12 +161,78 @@ describe('settle', () => {
       expect(teamsBySlot(grandFinal)).toEqual([101, 102])
       expect(grandFinal.status).toBe(READY)
 
-      tournament = play(tournament, grandFinal.key, [2, 1])
+      tournament = play(tournament, grandFinal.key, [1, 2])
 
       expect(tournament.matches).toHaveLength(2)
       expect(tournament.matches.every((match) => match.status === DONE)).toBe(
         true,
       )
+    })
+
+    describe('bracket reset', () => {
+      // 101 wins the winners final, 102 comes into the grand final from the losers bracket
+      let start = tournamentOf(TournamentMode.DOUBLE_ELIMINATION, 2)
+
+      start = play(start, find(start, BRACKET, 1, 0).key, [1, 2])
+
+      it('adds a second grand final when the losers bracket champion wins the first', () => {
+        const tournament = play(
+          start,
+          find(start, GRAND_FINAL, 1, 0).key,
+          [2, 1],
+        )
+        const first = find(tournament, GRAND_FINAL, 1, 0)
+        const reset = find(tournament, GRAND_FINAL, 2, 0)
+
+        expect(tournament.matches).toHaveLength(3)
+        expect(first).toMatchObject({
+          status: DONE,
+          nextKey: reset.key,
+          nextSlot: 1,
+          loserNextKey: reset.key,
+          loserNextSlot: 0,
+        })
+        expect(reset).toMatchObject({
+          status: READY,
+          placeFrom: 1,
+          nextKey: null,
+          loserNextKey: null,
+        })
+        expect(teamsBySlot(reset)).toEqual([101, 102])
+      })
+
+      it('adds no second grand final when the winners bracket champion wins the first', () => {
+        const tournament = play(
+          start,
+          find(start, GRAND_FINAL, 1, 0).key,
+          [1, 2],
+        )
+
+        expect(
+          tournament.matches.filter((match) => match.stage === GRAND_FINAL),
+        ).toHaveLength(1)
+        expect(find(tournament, GRAND_FINAL, 1, 0).nextKey).toBeNull()
+      })
+
+      it('ends the tournament with the second grand final, whoever wins it', () => {
+        const reset = play(start, find(start, GRAND_FINAL, 1, 0).key, [2, 1])
+
+        for (const ranks of [
+          [1, 2],
+          [2, 1],
+        ]) {
+          const tournament = play(
+            reset,
+            find(reset, GRAND_FINAL, 2, 0).key,
+            ranks,
+          )
+
+          expect(tournament.matches).toHaveLength(3)
+          expect(
+            tournament.matches.every((match) => match.status === DONE),
+          ).toBe(true)
+        }
+      })
     })
   })
 

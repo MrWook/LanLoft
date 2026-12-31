@@ -17,6 +17,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       404: { $ref: 'HttpError' },
     },
   }
+  // No liveUpdateTopics: no page lists the files, and a file a download or the catalog uses can't be removed
   fastify.delete(
     '/:id',
     { schema, config: { isPermissionNeeded: true, name: 'filesDelete' } },

@@ -146,9 +146,36 @@ describe('usePermissions', () => {
       ['home', '/'],
       ['a page outside the menu', '/gaming/unknown'],
       ['a public page', '/general/rules'],
-      ['an inactive public page', '/general/poll'],
     ])('should allow %s', (_, path) => {
       expect(usePermissions().checkIfRouteIsAllowed(path)).toBe(true)
+    })
+
+    it('should refuse a page switched off in the menu, also with its permission', () => {
+      grantPermissions('feedbackList')
+      const { checkIfRouteIsAllowed } = usePermissions()
+
+      expect(checkIfRouteIsAllowed('/general/poll')).toBe(false)
+      expect(checkIfRouteIsAllowed('/admin/feedback')).toBe(false)
+    })
+
+    it('should refuse a page whose parent is switched off', () => {
+      setMenu([{ ...menu[0], isActive: false }])
+
+      expect(usePermissions().checkIfRouteIsAllowed('/general/rules')).toBe(
+        false,
+      )
+    })
+
+    // Vue Router matches whatever the case
+    it('should check a path in another case against its entry', () => {
+      const { checkIfRouteIsAllowed } = usePermissions()
+
+      expect(checkIfRouteIsAllowed('/Admin/Users')).toBe(false)
+      expect(checkIfRouteIsAllowed('/ADMIN/users/7')).toBe(false)
+
+      grantPermissions('usersList')
+
+      expect(checkIfRouteIsAllowed('/Admin/Users')).toBe(true)
     })
 
     it('should only allow a protected page with permission', () => {

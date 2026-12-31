@@ -14,6 +14,29 @@ LanLoft's internal network (`172.31.250.0/24`) collides with a network of the ma
    `ipv4_address` and `APP_TRUST_PROXY`.
 3. Run `docker compose up -d --wait` again.
 
+## A login is locked for everyone
+
+After 10 wrong passwords within 15 minutes LanLoft locks the tries of that name from that address. Out of the box the
+address is the attendee's own: the backend trusts the proxy of `docker-compose.yml` (`APP_TRUST_PROXY`) to name it.
+
+If you put another proxy in front of LanLoft, for example one for HTTPS, every request comes from that proxy, and wrong
+passwords from one attendee lock the name for all of them. Make both proxies pass the real address on:
+
+1. Open `docker-compose.yml`.
+2. In the Caddyfile under `configs`, add the address of your proxy to the block at the top:
+   ```
+   {
+     admin off
+     servers {
+       trusted_proxies static <address of your proxy>
+     }
+   }
+   ```
+3. Add the same address to `APP_TRUST_PROXY` of the backend, after a comma:
+   `APP_TRUST_PROXY: "172.31.250.10,<address of your proxy>"`.
+4. Your proxy has to send `X-Forwarded-For`. Most do this by default.
+5. Run `docker compose up -d --wait` again.
+
 ## A container is "unhealthy"
 
 `docker compose up -d --wait` stops with an unhealthy container. The log names the reason:

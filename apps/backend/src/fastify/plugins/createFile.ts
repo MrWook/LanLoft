@@ -155,13 +155,22 @@ const createFilePlugin: FastifyPluginAsync = async (fastify) => {
       .relative(uploadPaths.uploadPath, usedPath)
       .split(path.sep)
       .join('/')}/`
+    // The static route ignores dotfiles, so a leading dot goes. A name of symbols or dots is left empty, and a name
+    // that was only an extension (".png") is left without one, both get a random name, the latter with the extension
+    const slug = slugify(part.filename)
+    const withoutDots = slug.replace(/^\.+/, '')
+    const isOnlyExtension = withoutDots !== slug && !withoutDots.includes('.')
+    const safeName =
+      withoutDots === ''
+        ? randomUUID()
+        : isOnlyExtension
+          ? `${randomUUID()}.${withoutDots}`
+          : withoutDots
     // the stored path holds the folder as well, so the name gets what the column leaves of it
-    const slug = cutFilename(
-      slugify(part.filename),
+    const uploadedName = cutFilename(
+      safeName,
       FILE_PATH_MAX_LENGTH - folder.length,
     )
-    // a name of symbols slugifies to "" and a name of dots stays one, both would point at the folder or its parent
-    const uploadedName = /^\.*$/.test(slug) ? randomUUID() : slug
 
     // Claims the name on disk and in the files table, null when either holds it already. The empty file claims the
     // name in one step, so two uploads of the same name can't overwrite each other, and the row comes before the

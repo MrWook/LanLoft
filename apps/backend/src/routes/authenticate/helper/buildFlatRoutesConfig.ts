@@ -10,6 +10,7 @@ const buildFlatRoutesConfig = (fastifyRoutes: FastifyRoutes) => {
           name: options.config.name,
           method: options.method as string,
           isPermissionNeeded: options.config.isPermissionNeeded ?? false,
+          alsoGrantedBy: options.config.alsoGrantedBy ?? [],
           url: options.url,
         })
       }

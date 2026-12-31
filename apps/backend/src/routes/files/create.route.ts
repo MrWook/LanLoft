@@ -16,6 +16,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     },
     consumes: ['multipart/form-data'],
   }
+  // No liveUpdateTopics: no page lists the files, one shows only once a download or the catalog takes it
   fastify.post(
     '',
     { schema, config: { isPermissionNeeded: true, name: 'filesCreate' } },

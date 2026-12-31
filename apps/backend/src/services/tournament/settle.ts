@@ -6,7 +6,7 @@ import {
 import type { ResolvedTournamentSettings } from '@repo/shared/src/api/gaming/tournaments/tournamentSettings'
 import { addThirdPlaceMatch, generateElimination } from './generateElimination'
 import { computeGroupStandings, seedOf } from './leagueTable'
-import { advanceCount, isEliminationStage } from './matchKey'
+import { advanceCount, createMatch, isEliminationStage } from './matchKey'
 import type { EngineMatch, EngineTournament } from './types'
 
 const { PENDING, READY, DONE } = TournamentMatchStatus
@@ -252,6 +252,48 @@ const addPlayoffs = (
   return true
 }
 
+// Double elimination: the losers bracket's champion (slot 1) comes into the grand final with a loss, the winners
+// bracket's (slot 0) without one. When the losers bracket's champion wins, both have lost once, so a second grand
+// final decides. The first one then moves both teams there and no longer decides a place.
+const addBracketReset = (
+  matches: EngineMatch[],
+  tournament: EngineTournament,
+): boolean => {
+  const grandFinal = matches.find(
+    (match) =>
+      match.stage === TournamentMatchStage.GRAND_FINAL && match.round === 1,
+  )
+  const losersChampion = grandFinal?.teams.find((team) => team.slot === 1)
+
+  if (
+    tournament.mode !== TournamentMode.DOUBLE_ELIMINATION ||
+    grandFinal?.status !== DONE ||
+    grandFinal.isBye ||
+    losersChampion?.rank !== 1 ||
+    grandFinal.nextKey !== null
+  ) {
+    return false
+  }
+
+  const reset = createMatch({
+    stage: TournamentMatchStage.GRAND_FINAL,
+    group: null,
+    round: 2,
+    position: 0,
+    placeFrom: grandFinal.placeFrom,
+  })
+
+  // Each team keeps its slot: the winner of the first grand final moves to slot 1, its loser to slot 0
+  grandFinal.nextKey = reset.key
+  grandFinal.nextSlot = 1
+  grandFinal.loserNextKey = reset.key
+  grandFinal.loserNextSlot = 0
+  matches.push(reset)
+  moveTeams(grandFinal, matches, tournament.settings)
+
+  return true
+}
+
 const STEPS: ((
   matches: EngineMatch[],
   tournament: EngineTournament,
@@ -260,6 +302,7 @@ const STEPS: ((
   readyRoundMatches,
   addPlacementBrackets,
   addPlayoffs,
+  addBracketReset,
 ]
 
 // Everything that follows from the results without anyone playing: byes, which matches are ready, and the matches

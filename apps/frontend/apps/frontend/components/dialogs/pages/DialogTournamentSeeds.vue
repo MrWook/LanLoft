@@ -2,6 +2,7 @@
   <DialogWrapper
     v-model="isDialogOpen"
     :title="$t('pages.tournaments.admin.seeds')"
+    :is-loading="isSaving"
     @save="onSave"
   >
     <template #default>
@@ -193,11 +194,22 @@ const shuffle = () => {
   seededIds.value = shuffled
 }
 
+// a second click while the call runs would send the seeds again
+const isSaving = ref(false)
 const onSave = async () => {
-  const success = await $tournaments.apiSetSeeds(
-    props.tournamentId,
-    seeded.value.map((team) => team.id),
-  )
+  if (isSaving.value) {
+    return
+  }
+  isSaving.value = true
+  let success: unknown
+  try {
+    success = await $tournaments.apiSetSeeds(
+      props.tournamentId,
+      seeded.value.map((team) => team.id),
+    )
+  } finally {
+    isSaving.value = false
+  }
   if (success) {
     $emit('save')
     isDialogOpen.value = false

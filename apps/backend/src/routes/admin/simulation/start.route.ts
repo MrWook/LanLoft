@@ -2,6 +2,7 @@ import { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox'
 import { simulationStatusPayloadSchema } from '@repo/shared/src/api/admin/simulation/simulation.schema'
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
+  // No liveUpdateTopics: the card polls the status while it is shown, since the counts change on every tick
   fastify.post(
     '/start',
     {

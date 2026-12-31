@@ -441,6 +441,33 @@ describe('TournamentMatches', () => {
       ).toEqual([])
     })
 
+    it('should name both grand finals once the bracket is reset', () => {
+      renderMatches(
+        detailsOf(
+          DOUBLE_ELIMINATION,
+          {},
+          {
+            matches: [
+              ...matches().slice(0, 5),
+              match(6, GRAND_FINAL, [1, 3], {
+                round: 1,
+                position: 0,
+                nextMatchId: 7,
+              }),
+              match(7, GRAND_FINAL, [1, 3], { round: 2, position: 0 }),
+            ],
+          },
+        ),
+      )
+
+      expect(
+        roundLabelsOf(sectionOf('pages.tournaments.stages.grandFinal')),
+      ).toEqual([
+        'pages.tournaments.stages.grandFinal',
+        'pages.tournaments.stages.grandFinalReset',
+      ])
+    })
+
     it('should put the matches of each stage under its heading', () => {
       renderMatches(detailsOf(DOUBLE_ELIMINATION, {}, { matches: matches() }))
 

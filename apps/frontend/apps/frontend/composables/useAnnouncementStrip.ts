@@ -37,9 +37,10 @@ export default function useAnnouncementStrip() {
     'announcementStrip:remaining',
     () => ANNOUNCEMENT_DISPLAY_MS,
   )
-  // the highest id this tab has queued or skipped, null until the first successful response
-  const lastSeenId = useState<number | null>(
-    'announcementStrip:lastSeenId',
+  // The ids this tab has queued or skipped, null until the first successful response. Not the highest id: a personal
+  // announcement that comes with the login can be older than a public one seen as a guest.
+  const seenIds = useState<number[] | null>(
+    'announcementStrip:seenIds',
     () => null,
   )
   // server time minus browser time, attendee PCs often have a wrong clock
@@ -69,16 +70,16 @@ export default function useAnnouncementStrip() {
   }
 
   // New to this tab: in the first response the ones posted after the page loaded (on the server's
-  // clock), whichever request answers first; from then on the ones with a higher id.
+  // clock), whichever request answers first; from then on the ones it has not seen yet.
   // The database stores createdAt without the milliseconds, so one posted right after the page loaded can look
   // up to a second older. Counting the second before the page load as well errs toward showing, which the
   // freshness check keeps harmless.
   const isNew = (announcement: AnnouncementEntry) => {
-    if (lastSeenId.value === null) {
+    if (seenIds.value === null) {
       const since = pageLoadedAt.value + clockOffset.value - 1_000
       return Date.parse(announcement.createdAt) > since
     }
-    return announcement.id > lastSeenId.value
+    return !seenIds.value.includes(announcement.id)
   }
 
   // Ends the current one and shows the next fresh one, which waits while the tab is hidden
@@ -126,7 +127,8 @@ export default function useAnnouncementStrip() {
       .filter(isNew)
       .sort((first, second) => first.id - second.id)
     queue.value.push(...newOnes)
-    lastSeenId.value = Math.max(lastSeenId.value ?? 0, ...ids)
+    // a party posts a few dozen at most, so the ids of the tab's lifetime stay small
+    seenIds.value = [...new Set([...(seenIds.value ?? []), ...ids])]
     // A silent one (muted by the user, or sent at night) and every one while it is night for the user stays with the
     // strip: it is queued and shown, but neither chimes nor notifies.
     const loudOnes = response.quiet

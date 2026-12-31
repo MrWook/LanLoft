@@ -112,9 +112,12 @@ class GamesRepository {
         return 'notMergeable'
       }
 
+      // An empty id counts as none, as in canMerge, so the source's id takes its place
+      const idOrNull = (id: string | null) => (id === '' ? null : id)
       const merged = {
-        gamedigId: targetGame.gamedigId ?? sourceGame.gamedigId,
-        etiId: targetGame.etiId ?? sourceGame.etiId,
+        gamedigId:
+          idOrNull(targetGame.gamedigId) ?? idOrNull(sourceGame.gamedigId),
+        etiId: idOrNull(targetGame.etiId) ?? idOrNull(sourceGame.etiId),
       }
       await transaction
         .update(gamesTable)

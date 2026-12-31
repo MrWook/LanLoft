@@ -1,4 +1,5 @@
 import useApiCall from '~/composables/utils/useApiCall'
+import useNewestRequest from '~/composables/utils/useNewestRequest'
 import type { ListPartiesPayload } from '@repo/shared/src/api/general/parties/listParties.schema'
 import type { PartyDetailPayload } from '@repo/shared/src/api/general/parties/partyDetail.schema'
 import type { PartyRecap } from '@repo/shared/src/api/general/parties/partyRecap.schema'
@@ -28,13 +29,15 @@ export default function useParties() {
   // An empty list means no party was archived only once the list arrived, not while it loads or after it failed.
   const isListLoaded = ref(false)
 
+  const newestLive = useNewestRequest()
+  const newestList = useNewestRequest()
   const load = async () => {
     // Both requests run at once.
-    const livePromise = apiLive()
-    const listPromise = apiList()
+    const livePromise = newestLive(apiLive)
+    const listPromise = newestList(apiList)
     const livePayload = await livePromise
     const listPayload = await listPromise
-    // A failed reload keeps what is shown.
+    // An answer older than the newest load is dropped, a failed reload keeps what is shown.
     if (livePayload) {
       live.value = livePayload.recap
     }

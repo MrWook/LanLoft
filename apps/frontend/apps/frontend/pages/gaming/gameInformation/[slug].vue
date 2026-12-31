@@ -41,6 +41,7 @@ import FormTextArea from '~/components/common/form/FormTextArea.vue'
 import ButtonBack from '~/components/common/buttons/ButtonBack.vue'
 import useSettings from '~/composables/useSettings'
 import useLiveUpdates from '~/composables/utils/useLiveUpdates'
+import useNewestRequest from '~/composables/utils/useNewestRequest'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 
 const $i18n = useI18n()
@@ -58,21 +59,16 @@ if (!data.value) {
   throw createError({ status: 404, fatal: true })
 }
 
-// Another editor's change shows here as well. An editor keeps their own copy, so a reload never overwrites what they
-// typed and did not save yet. A game removed or renamed meanwhile answers 404 and shows the error page, while any
-// other failure keeps the last version on screen.
-useLiveUpdates(LiveUpdateTopic.GAME_INFORMATION, async () => {
-  if ($gameInformation.isAllowedToUpdate.value) {
-    return
-  }
+// A game removed or renamed meanwhile answers 404 and shows the error page, while any other failure keeps the last
+// version on screen. Only the newest reload's answer is shown, as a live update and a language change can overlap.
+const newestRequest = useNewestRequest()
+const reload = async () => {
   let isGone = false
-  const response = await $gameInformation.apiDetail(
-    slug,
-    settings.value.config.language,
-    (code) => {
+  const response = await newestRequest(() =>
+    $gameInformation.apiDetail(slug, settings.value.config.language, (code) => {
       isGone = code === 'notFound'
       return isGone
-    },
+    }),
   )
   if (response) {
     data.value = response
@@ -81,7 +77,25 @@ useLiveUpdates(LiveUpdateTopic.GAME_INFORMATION, async () => {
   if (isGone) {
     showError(createError({ status: 404, fatal: true }))
   }
+}
+
+// Another editor's change shows here as well. An editor keeps their own copy, so a reload never overwrites what they
+// typed and did not save yet.
+useLiveUpdates(LiveUpdateTopic.GAME_INFORMATION, async () => {
+  if ($gameInformation.isAllowedToUpdate.value) {
+    return
+  }
+  await reload()
 })
+
+// The content is stored per language, so another language is another text, for an editor as well: what they typed
+// belongs to the language before.
+watch(
+  () => settings.value.config.language,
+  async () => {
+    await reload()
+  },
+)
 
 useHead({
   title: computed(() => {

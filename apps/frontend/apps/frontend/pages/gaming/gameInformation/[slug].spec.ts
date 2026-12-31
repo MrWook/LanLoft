@@ -290,6 +290,26 @@ describe('game information details page', () => {
     )
   })
 
+  it('should load the content of another language once the language changes, also for an editor', async () => {
+    const $gameInformation = mockGameInformation(true)
+    await renderAsyncComponent(GameInformationDetails)
+    $gameInformation.apiDetail.mockResolvedValue({
+      ...details,
+      content: 'Reiß und zerfetze',
+      language: Language.DE,
+    })
+
+    useSettings().settings.value.config.language = Language.DE
+    await flushPromises()
+
+    expect($gameInformation.apiDetail).toHaveBeenLastCalledWith(
+      'doom',
+      Language.DE,
+      expect.any(Function),
+    )
+    expect(screen.getByRole('textbox')).toHaveValue('Reiß und zerfetze')
+  })
+
   it('should not reload on a live update while the content can be edited', async () => {
     const $gameInformation = mockGameInformation(true)
     await renderAsyncComponent(GameInformationDetails)

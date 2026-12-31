@@ -251,6 +251,38 @@ describe('createFile plugin', () => {
     },
   )
 
+  // the static route ignores dotfiles, so a stored dotfile could not be downloaded
+  it('should drop the leading dots of a name', async () => {
+    vi.spyOn(FilesRepository.prototype, 'create').mockResolvedValue({
+      id: 6,
+      name: '',
+      filePath: '',
+    })
+    const app = await setupApp()
+
+    const response = await upload(app, '.minecraft.zip', 'zip')
+
+    expect(response.statusCode).toBe(200)
+    expect(response.json().filename).toBe('minecraft.zip')
+    expect(fs.existsSync(path.join(uploadPath, 'files', 'minecraft.zip'))).toBe(
+      true,
+    )
+  })
+
+  it('should store an image named only by its extension under a generated name with it', async () => {
+    vi.spyOn(FilesRepository.prototype, 'create').mockResolvedValue({
+      id: 6,
+      name: '',
+      filePath: '',
+    })
+    const app = await setupApp()
+
+    const response = await upload(app, '.png', 'png', 'images')
+
+    expect(response.statusCode).toBe(200)
+    expect(response.json().filename).toMatch(/^[0-9a-f-]{36}-[0-9a-f]{8}\.png$/)
+  })
+
   it('should refuse to overwrite an existing file', async () => {
     const createMock = vi.spyOn(FilesRepository.prototype, 'create')
     const app = await setupApp()

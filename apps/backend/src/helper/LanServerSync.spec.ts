@@ -456,6 +456,41 @@ describe('LanServerSync', () => {
     )
   })
 
+  it('should copy a skipped session once it became readable, after a later one was copied', async () => {
+    const path = fixture({
+      players: [{ uid: 'uid-1' }],
+      sessions: [
+        {
+          id: 1,
+          uid: 'uid-1',
+          gameId: 'ROCKET',
+          startedAt: 'not a time',
+          endedAt: '2026-11-26 09:00:00',
+        },
+        {
+          id: 2,
+          uid: 'uid-1',
+          gameId: 'CSGO',
+          startedAt: '2026-11-26 10:00:00',
+        },
+      ],
+    })
+    const sync = createSync(path)
+    await sync.syncNow()
+    expect(await findSession(1)).toBeUndefined()
+
+    write(
+      path,
+      "UPDATE game_sessions SET started_at = '2026-11-26 08:00:00' WHERE id = 1",
+    )
+    await sync.syncNow()
+
+    expect(await findSession(1)).toMatchObject({ etiGameId: 'rocket' })
+    expect(log.info).toHaveBeenCalledWith(
+      'The lan-server database has no unreadable rows anymore',
+    )
+  })
+
   it('should keep an open session open when a session with a higher id started before it', async () => {
     const path = fixture({
       players: [{ uid: 'uid-1' }],

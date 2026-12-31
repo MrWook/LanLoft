@@ -580,6 +580,18 @@ describe('useAnnouncementStrip', () => {
     expect(strip.current.value?.id).toBe(2)
   })
 
+  // A personal announcement can have a lower id than the public ones the guest saw already
+  it('should show a fresh announcement targeted at the user that is older than the seen ones once they log in', async () => {
+    respond(entry(10, 1))
+    const strip = await setup()
+    respond(entry(10, 1), personalEntry(8, 5))
+
+    useUser().user.value.userId = 5
+    await flushPromises()
+
+    expect(strip.current.value?.id).toBe(8)
+  })
+
   it('should not show an announcement targeted at the user that is too old once they log in', async () => {
     respond(entry(1, 1))
     const strip = await setup()

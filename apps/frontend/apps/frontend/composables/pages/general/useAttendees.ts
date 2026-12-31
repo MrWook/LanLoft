@@ -1,5 +1,6 @@
 import useApiCall from '~/composables/utils/useApiCall'
 import usePermissions from '~/composables/usePermissions'
+import useNewestRequest from '~/composables/utils/useNewestRequest'
 import type {
   AttendeeEntry,
   ListAttendeesPayloadSchema,
@@ -23,9 +24,10 @@ export default function useAttendees() {
   // tells the empty list of the first load from a list nobody is on
   const isLoaded = ref(false)
 
+  const newestRequest = useNewestRequest()
   const load = async () => {
-    const payload = await apiList()
-    // a failed reload keeps the list that is shown
+    const payload = await newestRequest(apiList)
+    // an answer older than the newest load is dropped, a failed reload keeps the list that is shown
     if (payload) {
       attendees.value = payload.attendees
       isLoaded.value = true

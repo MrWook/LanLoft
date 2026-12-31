@@ -207,6 +207,18 @@ describe('GamesRepository', () => {
     await repository.deleteEntry(target.name)
   })
 
+  it('should take the id of the source in place of an empty one', async () => {
+    const target = await repository.seedEntry({ etiId: '' })
+    const source = await repository.seedEntry({ gamedigId: null })
+
+    const result = await repository.merge(target.name, source.name)
+
+    expect(result).toEqual({
+      merged: { gamedigId: target.gamedigId, etiId: source.etiId },
+    })
+    await repository.deleteEntry(target.name)
+  })
+
   it('should refuse a missing game and leave the other', async () => {
     const target = await repository.seedEntry({ etiId: null })
 

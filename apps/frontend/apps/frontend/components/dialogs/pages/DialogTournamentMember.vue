@@ -3,6 +3,7 @@
     v-model="isDialogOpen"
     :title="$t('pages.tournaments.teams.dialog.addMemberHeader')"
     :btn-primary-text="$t('add')"
+    :is-loading="isSaving"
     @save="onSave"
   >
     <template #default>
@@ -65,13 +66,24 @@ const ruleRequireText = (value: string) => {
   return value.trim() === '' ? $i18n.t('form.validation.required') : true
 }
 
+// a second click while the call runs would add the member twice
+const isSaving = ref(false)
 const onSave = async () => {
+  if (isSaving.value) {
+    return
+  }
+  isSaving.value = true
   const text = model.value.text.trim()
-  const success = await $tournaments.apiAdminAddMember(
-    props.tournamentId,
-    props.teamId,
-    model.value.isGuest ? { guestName: text } : { username: text },
-  )
+  let success: unknown
+  try {
+    success = await $tournaments.apiAdminAddMember(
+      props.tournamentId,
+      props.teamId,
+      model.value.isGuest ? { guestName: text } : { username: text },
+    )
+  } finally {
+    isSaving.value = false
+  }
   if (success) {
     $emit('save')
     model.value = createEmptyForm()

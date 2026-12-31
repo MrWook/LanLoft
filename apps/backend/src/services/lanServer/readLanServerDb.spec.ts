@@ -27,6 +27,7 @@ describe('readLanServerDb', () => {
     const result = readLanServerDb(path, {
       afterSessionId: 2,
       openSessionIds: [],
+      skippedSessionIds: [],
     })
 
     expect(result.players).toEqual([
@@ -64,6 +65,7 @@ describe('readLanServerDb', () => {
     const result = readLanServerDb(path, {
       afterSessionId: 3,
       openSessionIds: [1],
+      skippedSessionIds: [],
     })
 
     expect(result.sessions.map((session) => session.id)).toEqual([1, 4])
@@ -93,6 +95,7 @@ describe('readLanServerDb', () => {
     const result = readLanServerDb(path, {
       afterSessionId: 0,
       openSessionIds: [],
+      skippedSessionIds: [],
     })
 
     expect(result.sessions.map((session) => session.nextStartedAt)).toEqual([
@@ -139,6 +142,7 @@ describe('readLanServerDb', () => {
     const result = readLanServerDb(path, {
       afterSessionId: 0,
       openSessionIds: [],
+      skippedSessionIds: [],
     })
 
     const nextOf = (id: number) =>
@@ -171,6 +175,7 @@ describe('readLanServerDb', () => {
     const result = readLanServerDb(path, {
       afterSessionId: 0,
       openSessionIds: [],
+      skippedSessionIds: [],
     })
 
     const nextOf = (id: number) =>
@@ -185,6 +190,7 @@ describe('readLanServerDb', () => {
     const result = readLanServerDb(path, {
       afterSessionId: 10,
       openSessionIds: [],
+      skippedSessionIds: [],
     })
 
     expect(result.sessions).toEqual([])
@@ -197,6 +203,7 @@ describe('readLanServerDb', () => {
     const result = readLanServerDb(path, {
       afterSessionId: 0,
       openSessionIds: [],
+      skippedSessionIds: [],
     })
 
     expect(result.maxSessionId).toBe(0)
@@ -216,6 +223,7 @@ describe('readLanServerDb', () => {
     const result = readLanServerDb(path, {
       afterSessionId: 0,
       openSessionIds: [],
+      skippedSessionIds: [],
     })
 
     expect(result.sessions.map((session) => session.id)).toEqual([4])
@@ -224,11 +232,35 @@ describe('readLanServerDb', () => {
     expect(result.maxSessionId).toBe(4)
   })
 
+  it('should read the skipped sessions again by their ids and name the ones still unreadable', () => {
+    const path = create({
+      sessions: [
+        { id: 1, startedAt: 'garbage' },
+        { id: 2 },
+        { id: 3, startedAt: 'garbage' },
+        { id: 4 },
+      ],
+    })
+
+    const result = readLanServerDb(path, {
+      afterSessionId: 4,
+      openSessionIds: [],
+      skippedSessionIds: [1, 2],
+    })
+
+    expect(result.sessions.map((session) => session.id)).toEqual([2])
+    expect(result.skippedSessionIds).toEqual([1])
+  })
+
   it('should throw LanServerSchemaError for a missing game_sessions table', () => {
     const path = create({ omitTable: 'game_sessions' })
 
     expect(() =>
-      readLanServerDb(path, { afterSessionId: 0, openSessionIds: [] }),
+      readLanServerDb(path, {
+        afterSessionId: 0,
+        openSessionIds: [],
+        skippedSessionIds: [],
+      }),
     ).toThrow(LanServerSchemaError)
   })
 
@@ -238,7 +270,11 @@ describe('readLanServerDb', () => {
     })
 
     expect(() =>
-      readLanServerDb(path, { afterSessionId: 0, openSessionIds: [] }),
+      readLanServerDb(path, {
+        afterSessionId: 0,
+        openSessionIds: [],
+        skippedSessionIds: [],
+      }),
     ).toThrow(LanServerSchemaError)
   })
 
@@ -248,7 +284,11 @@ describe('readLanServerDb', () => {
     })
 
     expect(() =>
-      readLanServerDb(path, { afterSessionId: 0, openSessionIds: [] }),
+      readLanServerDb(path, {
+        afterSessionId: 0,
+        openSessionIds: [],
+        skippedSessionIds: [],
+      }),
     ).not.toThrow()
   })
 
@@ -256,7 +296,11 @@ describe('readLanServerDb', () => {
     const path = create({ players: [{}], sessions })
     const before = statSync(path)
 
-    readLanServerDb(path, { afterSessionId: 0, openSessionIds: [1] })
+    readLanServerDb(path, {
+      afterSessionId: 0,
+      openSessionIds: [1],
+      skippedSessionIds: [],
+    })
 
     const after = statSync(path)
     expect(after.mtimeMs).toBe(before.mtimeMs)

@@ -116,6 +116,10 @@ _Avoid_: Place (a position in the Standings)
 In elimination with placements, a bracket of its own in which the teams that lost in one round play for that round's places, so every place is decided by a Match.
 _Avoid_: Losers bracket (double elimination's second chance), consolation bracket
 
+**Bracket reset**:
+In double elimination, the second grand final, played only when the losers bracket's champion wins the first one: both teams have then lost once, so the second one decides.
+_Avoid_: Rematch, second final
+
 **Standings**:
 The places of a Tournament's teams, best first, computed from its Matches whenever they are read and never stored; equal teams share a place.
 _Avoid_: Ranking, leaderboard (the free-for-all view), table (a group's or the round robin's points table)

@@ -17,6 +17,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     consumes: ['multipart/form-data'],
   }
 
+  // No liveUpdateTopics: the image shows only once the editor saves the markup, and that save publishes MARKUP
   fastify.post(
     '/file',
     { schema, config: { isPermissionNeeded: true, name: 'markupCreateFile' } },

@@ -97,6 +97,10 @@ export default class LanServerSync {
   // count instead of every tick.
   private skippedRows = 0
 
+  // A skipped session lies below the highest stored id once a later one was copied, so the next ticks read it again by
+  // its id until it is readable. Only kept in memory: a restart reads from the highest stored id and loses them.
+  private skippedSessionIds: number[] = []
+
   // While above 0 no tick starts, see pause.
   private pauses = 0
 
@@ -129,7 +133,12 @@ export default class LanServerSync {
       this.storedCutoff = cutoff
     }
 
-    const source = this.read(this.path, { afterSessionId, openSessionIds })
+    const source = this.read(this.path, {
+      afterSessionId,
+      openSessionIds,
+      skippedSessionIds: this.skippedSessionIds,
+    })
+    this.skippedSessionIds = source.skippedSessionIds
     if (source.skippedRows !== this.skippedRows) {
       if (source.skippedRows > 0) {
         log.warn(

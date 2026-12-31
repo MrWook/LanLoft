@@ -82,7 +82,8 @@ interface BracketView {
   advanceCount: number
   matchSize: number
   title?: TournamentLabel
-  // false for a single match, whose column heading would repeat the heading of its section
+  // false for a single match, whose column heading would repeat the heading of its section; a grand final followed
+  // by its reset names both
   showRoundLabels: boolean
   // the winners bracket of a double elimination, whose last round is the winners final
   hasGrandFinal: boolean
@@ -154,7 +155,9 @@ const bracketOf = (
     title,
     advanceCount: isSettingsBracket ? settings.value.advancePerMatch : 1,
     matchSize: isSettingsBracket ? (settings.value.matchSize ?? 2) : 2,
-    showRoundLabels: !SINGLE_MATCH_STAGES.includes(stage),
+    showRoundLabels:
+      !SINGLE_MATCH_STAGES.includes(stage) ||
+      new Set(matches.map(({ round }) => round)).size > 1,
     hasGrandFinal: stage === BRACKET && hasGrandFinal(props.details.matches),
   }
 }

@@ -21,7 +21,8 @@ themselves, and the players report their results.
 
 - **Single elimination:** whoever loses is out.
 - **Elimination with placement matches:** those who lose play on for the remaining places.
-- **Double elimination:** a team is out after its second loss.
+- **Double elimination:** a team is out after its second loss. If the team from the losers bracket wins the grand final,
+  both have lost once and a second grand final (the reset) decides.
 - **Groups and playoffs:** round robin in groups, then the best play a knockout bracket.
 - **Free-for-all with points per place:** many teams per match (racing, battle royale), points for each place.
 - **Free-for-all by score:** like above, but the score of the game counts.

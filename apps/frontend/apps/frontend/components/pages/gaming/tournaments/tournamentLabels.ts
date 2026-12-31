@@ -82,6 +82,12 @@ const roundLabelOfBracket = (
   }
 }
 
+// The second grand final is played only after a bracket reset, when the losers bracket's champion won the first
+const grandFinalLabel = (round: number): TournamentLabel =>
+  round > 1
+    ? { key: `${stageKey}.grandFinalReset` }
+    : { key: `${stageKey}.grandFinal` }
+
 // What a match is called: the round of a bracket, the group of a group match, the places a placement bracket plays for.
 // A placement bracket stores the first place it decides in `group`, `placeTo` is the last one when the caller knows it.
 export const roundLabel = (
@@ -98,7 +104,7 @@ export const roundLabel = (
     case TournamentMatchStage.LOSERS:
       return { key: `${stageKey}.losersRound`, params: { n: round } }
     case TournamentMatchStage.GRAND_FINAL:
-      return { key: `${stageKey}.grandFinal` }
+      return grandFinalLabel(round)
     case TournamentMatchStage.THIRD_PLACE:
       return { key: `${stageKey}.thirdPlace` }
     case TournamentMatchStage.PLACEMENT:
@@ -142,7 +148,7 @@ export const summaryRoundLabel = ({
     case TournamentMatchStage.LOSERS:
       return { key: `${stageKey}.losersRound`, params: { n: round } }
     case TournamentMatchStage.GRAND_FINAL:
-      return { key: `${stageKey}.grandFinal` }
+      return grandFinalLabel(round)
     case TournamentMatchStage.THIRD_PLACE:
       return { key: `${stageKey}.thirdPlace` }
     case TournamentMatchStage.GROUP:

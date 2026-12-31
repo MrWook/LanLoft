@@ -17,7 +17,8 @@ import { applyResult, normalizeResult } from './results'
 import TournamentError from './TournamentError'
 import type { EngineTournament, ResultInput } from './types'
 
-const { BRACKET, LOSERS, PLACEMENT, GROUP, PLAYOFFS } = TournamentMatchStage
+const { BRACKET, LOSERS, GRAND_FINAL, PLACEMENT, GROUP, PLAYOFFS } =
+  TournamentMatchStage
 const { READY, REPORTED, DONE } = TournamentMatchStatus
 
 const errorOf = (action: () => unknown): ErrorCodes | undefined => {
@@ -378,6 +379,69 @@ describe('applyResult', () => {
 
       expect(
         errorOf(() => play(played, find(played, BRACKET, 1, 1).key, [2, 1])),
+      ).toBe(ErrorCodes.tournamentResultLocked)
+    })
+  })
+
+  describe('corrections of a grand final with a bracket reset', () => {
+    let tournament = tournamentOf(TournamentMode.DOUBLE_ELIMINATION, 2)
+
+    tournament = play(tournament, find(tournament, BRACKET, 1, 0).key, [1, 2])
+    // 102, the losers bracket champion, wins the first grand final
+    tournament = play(
+      tournament,
+      find(tournament, GRAND_FINAL, 1, 0).key,
+      [2, 1],
+    )
+
+    it('takes the second grand final back when the winners bracket champion wins after all', () => {
+      const corrected = play(
+        tournament,
+        find(tournament, GRAND_FINAL, 1, 0).key,
+        [1, 2],
+      )
+
+      expect(
+        corrected.matches.filter((match) => match.stage === GRAND_FINAL),
+      ).toHaveLength(1)
+      expect(find(corrected, GRAND_FINAL, 1, 0)).toMatchObject({
+        status: DONE,
+        nextKey: null,
+        nextSlot: null,
+        loserNextKey: null,
+        loserNextSlot: null,
+      })
+    })
+
+    it('draws the second grand final again on a correction that keeps the winner', () => {
+      const corrected = play(
+        tournament,
+        find(tournament, GRAND_FINAL, 1, 0).key,
+        [2, 1],
+        [0, 3],
+      )
+
+      expect(find(corrected, GRAND_FINAL, 1, 0).teams).toContainEqual({
+        teamId: 102,
+        slot: 1,
+        score: 3,
+        rank: 1,
+      })
+      expect(teamsBySlot(find(corrected, GRAND_FINAL, 2, 0))).toEqual([
+        101, 102,
+      ])
+    })
+
+    it('refuses the correction once the second grand final has a result', () => {
+      const finished = playBySeed(
+        tournament,
+        find(tournament, GRAND_FINAL, 2, 0),
+      )
+
+      expect(
+        errorOf(() =>
+          play(finished, find(finished, GRAND_FINAL, 1, 0).key, [1, 2]),
+        ),
       ).toBe(ErrorCodes.tournamentResultLocked)
     })
   })

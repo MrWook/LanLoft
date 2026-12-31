@@ -254,6 +254,20 @@ const expectConsistentStandings = (finished: EngineTournament) => {
     expect(rows[0].teamId).toBe(championOf(finished))
   }
 
+  // Every team but the champion leaves after its second loss. The losers bracket's champion that wins the grand final
+  // gives the winners bracket's its first loss, so a second grand final has to follow.
+  if (mode === DOUBLE_ELIMINATION) {
+    const champion = championOf(finished)
+
+    for (const row of rows) {
+      if (row.teamId === champion) {
+        expect(row.losses).toBeLessThanOrEqual(1)
+      } else {
+        expect(row.losses).toBe(2)
+      }
+    }
+  }
+
   // Every place 1 to n is taken, each once: every team ends in a final of a placement bracket
   if (mode === PLACEMENT_ELIMINATION) {
     expect(taken).toEqual(Array.from({ length: teamCount }, (_, i) => i + 1))

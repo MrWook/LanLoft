@@ -68,6 +68,25 @@ describe('DialogTournamentMember', () => {
     expect(view.emitted('update:modelValue')).toEqual([[false]])
   })
 
+  it('should send one call for a double click while it runs', async () => {
+    let finishCall: (success: boolean) => void = () => undefined
+    apiAdminAddMember.mockReturnValue(
+      // eslint-disable-next-line compat/compat
+      new Promise<boolean>((resolve) => {
+        finishCall = resolve
+      }),
+    )
+    renderDialog()
+    await screen.findByText(`${texts}.addMemberHeader`)
+
+    await userEvent.type(getUsername(), 'anna')
+    await submit()
+    await submit()
+    finishCall(true)
+
+    expect(apiAdminAddMember).toHaveBeenCalledTimes(1)
+  })
+
   it('should add the guest with the trimmed name', async () => {
     apiAdminAddMember.mockResolvedValue(true)
     renderDialog()

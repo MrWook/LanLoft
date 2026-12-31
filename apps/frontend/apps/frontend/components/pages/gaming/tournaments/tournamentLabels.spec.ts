@@ -104,6 +104,12 @@ describe('roundLabel', () => {
     })
   })
 
+  it('should name the second grand final the reset', () => {
+    expect(roundLabel(TournamentMatchStage.GRAND_FINAL, 2, 2, null)).toEqual({
+      key: `${stages}.grandFinalReset`,
+    })
+  })
+
   it('should number the rounds of the losers bracket', () => {
     expect(roundLabel(TournamentMatchStage.LOSERS, 3, 5, null)).toEqual({
       key: `${stages}.losersRound`,
@@ -204,6 +210,14 @@ describe('summaryRoundLabel', () => {
         summaryOf(TournamentMatchStage.THIRD_PLACE, 1, { roundCount: 1 }),
       ),
     ).toEqual({ key: `${stages}.thirdPlace` })
+  })
+
+  it('should name the second grand final the reset', () => {
+    expect(
+      summaryRoundLabel(
+        summaryOf(GRAND_FINAL, 2, { roundCount: 2, hasGrandFinal: true }),
+      ),
+    ).toEqual({ key: `${stages}.grandFinalReset` })
   })
 
   it('should name the group by its letter', () => {

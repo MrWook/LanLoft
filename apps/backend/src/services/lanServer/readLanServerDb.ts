@@ -134,12 +134,19 @@ function addNextStarts(db: DatabaseSync, sessions: LanServerSession[]) {
 
 export default function readLanServerDb(
   path: string,
-  query: { afterSessionId: number; openSessionIds: number[] },
+  // The open sessions and the skipped ones lie below afterSessionId, but may still change: an open one ends, and a row
+  // the lan-server rewrites may become readable
+  query: {
+    afterSessionId: number
+    openSessionIds: number[]
+    skippedSessionIds: number[]
+  },
 ): {
   players: LanServerPlayer[]
   sessions: LanServerSession[]
   maxSessionId: number
   skippedRows: number
+  skippedSessionIds: number[]
 } {
   const db = new DatabaseSync(path, { readOnly: true })
   try {
@@ -179,22 +186,25 @@ export default function readLanServerDb(
       })
     }
 
-    const placeholders = query.openSessionIds.map(() => '?').join(', ')
+    const rereadIds = [
+      ...new Set([...query.openSessionIds, ...query.skippedSessionIds]),
+    ]
+    const placeholders = rereadIds.map(() => '?').join(', ')
     const where =
-      query.openSessionIds.length > 0
-        ? `id > ? OR id IN (${placeholders})`
-        : 'id > ?'
+      rereadIds.length > 0 ? `id > ? OR id IN (${placeholders})` : 'id > ?'
     const sessionRows = db
       .prepare(
         `SELECT id, uid, game_id, started_at, ended_at, duration_s FROM game_sessions WHERE ${where} ORDER BY id`,
       )
-      .all(query.afterSessionId, ...query.openSessionIds) as Row[]
+      .all(query.afterSessionId, ...rereadIds) as Row[]
     const sessions: LanServerSession[] = []
+    const skippedSessionIds: number[] = []
     for (const row of sessionRows) {
       const startedAt = parseLanServerTime(row.started_at as string | null)
       const endedAt = parseLanServerTime(row.ended_at as string | null)
       if (!(startedAt instanceof Date) || endedAt === 'invalid') {
         skippedRows += 1
+        skippedSessionIds.push(Number(row.id))
         continue
       }
       sessions.push({
@@ -218,6 +228,7 @@ export default function readLanServerDb(
       sessions,
       maxSessionId: numberOrZero(maxRow?.maxId),
       skippedRows,
+      skippedSessionIds,
     }
   } finally {
     db.close()

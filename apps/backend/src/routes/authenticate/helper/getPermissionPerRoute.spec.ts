@@ -10,24 +10,28 @@ const publicRoute = {
   name: 'rulesList',
   method: 'GET',
   isPermissionNeeded: false,
+  alsoGrantedBy: [],
   url: '/api/rules',
 }
 const createRoute = {
   name: 'rulesCreate',
   method: 'POST',
   isPermissionNeeded: true,
+  alsoGrantedBy: [],
   url: '/api/rules',
 }
 const deleteRoute = {
   name: 'rulesDelete',
   method: 'DELETE',
   isPermissionNeeded: true,
+  alsoGrantedBy: [],
   url: '/api/rules/:id',
 }
 const updateRoute = {
   name: 'rulesCreate',
   method: 'PUT',
   isPermissionNeeded: true,
+  alsoGrantedBy: [],
   url: '/api/rules/:id',
 }
 const routes: FlatRouteConfig = [
@@ -36,6 +40,14 @@ const routes: FlatRouteConfig = [
   deleteRoute,
   updateRoute,
 ]
+
+const restaurantsRoute = {
+  name: 'foodRunsHost',
+  method: 'GET',
+  isPermissionNeeded: true,
+  alsoGrantedBy: ['restaurantsManage'],
+  url: '/api/general/food-runs/restaurants',
+}
 
 describe('getPermissionsPerRoute', () => {
   it('should return the names of the routes the group has a permission for, without public ones', async () => {
@@ -78,5 +90,20 @@ describe('getPermissionsPerRoute', () => {
     })
 
     expect(result).toEqual(['rulesCreate', 'rulesDelete'])
+  })
+
+  it('should return the name of a route the group may call through one of its alsoGrantedBy', async () => {
+    vi.spyOn(
+      PermissionsRepository.prototype,
+      'findHeldRouteNames',
+    ).mockResolvedValue(['restaurantsManage'])
+
+    const result = await getPermissionsPerRoute(
+      db,
+      [...routes, restaurantsRoute],
+      { permissionGroupId: 2, isSuper: false },
+    )
+
+    expect(result).toEqual(['foodRunsHost'])
   })
 })

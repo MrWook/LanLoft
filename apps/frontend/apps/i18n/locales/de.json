@@ -347,6 +347,7 @@
         "round": "Runde {n}",
         "losersRound": "Verlierer-Bracket, Runde {n}",
         "grandFinal": "Grand Final",
+        "grandFinalReset": "Grand Final, Reset",
         "thirdPlace": "Spiel um Platz 3",
         "places": "Platz {from}–{to}",
         "place": "Platz {from}",

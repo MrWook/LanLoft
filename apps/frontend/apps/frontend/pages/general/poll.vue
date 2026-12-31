@@ -90,6 +90,7 @@
 
 <script lang="ts" setup>
 import { mdiPoll } from '@mdi/js'
+import { useMounted } from '@vueuse/core'
 import LoadFailed from '~/components/common/LoadFailed.vue'
 import DialogConfirm from '~/components/dialogs/DialogConfirm.vue'
 import DialogPoll from '~/components/dialogs/pages/DialogPoll.vue'
@@ -148,10 +149,15 @@ watch(
 const now = useNow({
   scheduler: (callback) => useIntervalFn(callback, pollInterval),
 })
+// The render before the mount takes the time the list was sent, which the server and the hydration share, so a poll
+// that closes in between doesn't render open on one and closed on the other; the clock takes over once mounted
+const isMounted = useMounted()
 // Never before the time the list was sent: the clock ticks only every pollInterval, so a poll closed early,
 // which ends at that time, would show as open until the next tick
 const serverNow = computed(() =>
-  Math.max(now.value.getTime() + clockOffset.value, listServerTime.value),
+  isMounted.value
+    ? Math.max(now.value.getTime() + clockOffset.value, listServerTime.value)
+    : listServerTime.value,
 )
 const isOpen = (poll: PollEntry) => Date.parse(poll.expires) > serverNow.value
 

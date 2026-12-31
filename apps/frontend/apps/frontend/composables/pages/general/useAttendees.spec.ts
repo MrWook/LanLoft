@@ -53,6 +53,25 @@ describe('useAttendees', () => {
     expect($attendees.filtered.value).toEqual([gordon, alyx])
   })
 
+  it('should drop an older answer that arrives after a newer one', async () => {
+    let answerFirst: (value: unknown) => void = vi.fn()
+    vi.mocked(useApiCall).mockReturnValueOnce(
+      // eslint-disable-next-line compat/compat
+      new Promise((resolve) => {
+        answerFirst = resolve
+      }),
+    )
+    vi.mocked(useApiCall).mockResolvedValue({ attendees: [alyx] })
+    const $attendees = useAttendees()
+
+    const first = $attendees.load()
+    await $attendees.load()
+    answerFirst({ attendees: [gordon, alyx] })
+    await first
+
+    expect($attendees.attendees.value).toEqual([alyx])
+  })
+
   it('should not claim to be loaded when the first load fails', async () => {
     vi.mocked(useApiCall).mockResolvedValue(null)
     const $attendees = useAttendees()
