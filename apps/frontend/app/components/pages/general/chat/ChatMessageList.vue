@@ -42,7 +42,7 @@
 
 <script lang="ts" setup>
 import { useIntersectionObserver } from '@vueuse/core'
-import { nextTick, watch } from 'vue'
+import { nextTick, onMounted, watch } from 'vue'
 import type { ChatMessage as ChatMessageEntry } from '@repo/shared/src/api/general/chat/chat.schema'
 import ChatMessage from '~/components/pages/general/chat/ChatMessage.vue'
 
@@ -91,10 +91,14 @@ watch(
   },
 )
 
+// The observer reports only a change, and a bottom that was in view before the scroll stays in view after it, so the
+// list says itself that it put the reader at the bottom: the page marks the conversation read with it.
 const scrollToBottom = () => {
   const element = scroller.value
   if (element) {
     element.scrollTop = element.scrollHeight
+    view.isAtBottom = true
+    emit('atBottom', true)
   }
 }
 
@@ -174,6 +178,14 @@ watch(
   },
   { flush: 'post' },
 )
+
+// The page may have its messages before the list mounts, and the watcher above sees only a change.
+onMounted(() => {
+  scrollToBottom()
+  if (props.messages.length > 0) {
+    isFreshConversation = false
+  }
+})
 
 // at(-1) would wrap around to the newest message for the first one
 const previousOf = (index: number) =>
