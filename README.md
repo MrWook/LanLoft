@@ -4,6 +4,9 @@ A companion web app for LAN parties: timetable, game information, who is playing
 ETI), game servers, tournaments, game search, seating plan, polls, orders, downloads and a
 livestream, with an admin area for all of it.
 
+[Screenshots of every page](apps/e2e/visual/__screenshots__/darwin/pages) show what it looks like (as the admin, with
+example data); they are the baselines of the visual tests, so they stay up to date.
+
 ## Run a LAN party
 
 One machine in the LAN runs everything with Docker ([Docker Desktop](https://www.docker.com/products/docker-desktop/)

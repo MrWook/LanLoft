@@ -139,7 +139,9 @@ for (const { name, path, readyTestId, prepare } of pages) {
     await prepare?.(page)
     await loadLazyImages(page)
 
-    await expect(page).toHaveScreenshot(`${name}.png`, { fullPage: true })
+    await expect(page).toHaveScreenshot(['pages', `${name}.png`], {
+      fullPage: true,
+    })
   })
 }
 
@@ -159,8 +161,11 @@ test.describe('logged in as a user whose password the admin chose', () => {
     await waitForHydration(page)
     await expect(page.getByTestId('profile-must-change-password')).toBeVisible()
 
-    await expect(page).toHaveScreenshot('profile-must-change-password.png', {
-      fullPage: true,
-    })
+    await expect(page).toHaveScreenshot(
+      ['pages', 'profile-must-change-password.png'],
+      {
+        fullPage: true,
+      },
+    )
   })
 })

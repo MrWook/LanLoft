@@ -16,5 +16,5 @@ test('the poll page looks as before', async ({ page }) => {
 
   await openPollPage(page)
 
-  await expect(page).toHaveScreenshot('poll.png', { fullPage: true })
+  await expect(page).toHaveScreenshot(['pages', 'poll.png'], { fullPage: true })
 })
