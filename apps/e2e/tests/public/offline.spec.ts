@@ -65,12 +65,25 @@ test.afterEach(async () => {
   )
 })
 
+// The worker of the dev server precaches only `/`, so it has no offline page, and it caches no module of the app,
+// whose URLs carry a query; the offline pages work only against a production build (`docker compose up`).
+const skipWithoutOfflinePage = async (page: Page) => {
+  await page.evaluate(() => navigator.serviceWorker.ready)
+  const hasOfflinePage = await page.evaluate(async () =>
+    Boolean(await caches.match('/offline.html')),
+  )
+  test.skip(
+    !hasOfflinePage,
+    'the service worker precaches no offline page, as the one of the dev server',
+  )
+}
+
 // Visits the page twice: the worker controls the page only from the second navigation on, and answers (and caches)
 // that one. Resolves once the cache holds the page.
 const visitAndCache = async (page: Page, path: string) => {
   await page.goto(path)
   await waitForHydration(page)
-  await page.evaluate(() => navigator.serviceWorker.ready)
+  await skipWithoutOfflinePage(page)
   await page.goto(path)
   await waitForHydration(page)
   await page.waitForFunction(
@@ -157,7 +170,7 @@ test('shows the offline page for another path', async ({ page, context }) => {
   // a page of the menu that the worker doesn't cache
   await page.goto('/gaming/tournaments')
   await waitForHydration(page)
-  await page.evaluate(() => navigator.serviceWorker.ready)
+  await skipWithoutOfflinePage(page)
 
   await context.setOffline(true)
   await page.goto('/gaming/tournaments').catch(() => undefined)

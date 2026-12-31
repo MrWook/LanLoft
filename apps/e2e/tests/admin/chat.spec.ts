@@ -173,7 +173,10 @@ test('a direct message arrives in the other browser without a reload', async ({
   })
 
   await sender.page.getByTestId('chat-add-direct').click()
-  await sender.page.getByTestId('chat-new-search').fill(receiver.username)
+  await sender.page
+    .getByTestId('chat-new-search')
+    .getByRole('textbox')
+    .fill(receiver.username)
   await sender.page.getByTestId(`chat-new-user-${receiver.id}`).click()
   await sender.page.getByTestId('chat-composer-input').fill(text)
   await sender.page.getByTestId('chat-composer-send').click()
@@ -290,7 +293,10 @@ test('a blocked user cannot open a direct message', async ({ browser }) => {
   expect(block.status()).toBe(200)
 
   await blocked.page.getByTestId('chat-add-direct').click()
-  await blocked.page.getByTestId('chat-new-search').fill(blocker.username)
+  await blocked.page
+    .getByTestId('chat-new-search')
+    .getByRole('textbox')
+    .fill(blocker.username)
   // the list does not tell who blocked whom, the refusal comes with the pick
   const refusal = blocked.page.waitForResponse(
     (response) =>

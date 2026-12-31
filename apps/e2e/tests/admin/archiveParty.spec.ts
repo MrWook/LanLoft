@@ -1,4 +1,5 @@
 import { type APIRequestContext, expect, test } from '@playwright/test'
+import type { ArchivePartyPayload } from '@repo/shared/src/api/admin/parties/archiveParty.schema'
 import {
   apiUrl,
   newAdminRequest,
@@ -112,7 +113,14 @@ test('admin archives the party in the dialog, which lists the open loans and ask
   let archiveBody: unknown = null
   await page.route(apiUrl(archivePath), async (route) => {
     archiveBody = route.request().postDataJSON()
-    await route.fulfill({ json: { id: archivedId } })
+    // the real archive would wipe the shared environment, so the answer is made up, with nothing carried over
+    await route.fulfill({
+      json: {
+        id: archivedId,
+        carriedOver: { timetable: 0, dutyShifts: 0, dutySeries: 0 },
+        leftOut: [],
+      } satisfies ArchivePartyPayload,
+    })
   })
 
   await page.goto('/admin/settings?tab=archive')
