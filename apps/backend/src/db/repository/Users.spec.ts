@@ -3,6 +3,8 @@ import mysql, { type Pool, type RowDataPacket } from 'mysql2/promise'
 import { drizzle } from 'drizzle-orm/mysql2'
 import UsersRepository from './Users'
 import UsersTestRepository from '~/tests/db/repositories/UsersTest'
+import BalanceTestRepository from '~/tests/db/repositories/BalanceTest'
+import { BalanceTransactionKind } from '@repo/shared/src/api/general/orders/orderTypes'
 import PermissionGroupsTestRepository from '~/tests/db/repositories/PermissionGroupsTest'
 import getDrizzleClient, { DrizzleSetup } from '~/tests/setup/getDrizzleClient'
 import { UserStatus } from '@repo/shared/src/api/typeList.schema'
@@ -17,11 +19,13 @@ describe('UsersRepository', () => {
   let drizzleSetup: DrizzleSetup
   let usersRepository: UsersTestRepository
   let permissionGroupsRepository: PermissionGroupsTestRepository
+  let balanceRepository: BalanceTestRepository
   let permissionGroup: PermissionGroupsTable
 
   beforeAll(async () => {
     drizzleSetup = await getDrizzleClient()
     usersRepository = new UsersTestRepository(drizzleSetup.db)
+    balanceRepository = new BalanceTestRepository(drizzleSetup.db)
     permissionGroupsRepository = new PermissionGroupsTestRepository(
       drizzleSetup.db,
     )
@@ -184,9 +188,57 @@ describe('UsersRepository', () => {
     })
 
     const removed = await usersRepository.remove(seeded.id)
-    expect(removed).toBe(true)
+    expect(removed).toBe('removed')
     const user = await usersRepository.findById(seeded.id)
     expect(user).toBeNull()
+  })
+
+  it('should answer notFound for an unknown user', async () => {
+    expect(await usersRepository.remove(0)).toBe('notFound')
+  })
+
+  it('should keep a super user', async () => {
+    const seeded = await usersRepository.seedEntry({
+      permissionGroupId: permissionGroup.id,
+      isSuper: true,
+    })
+
+    expect(await usersRepository.remove(seeded.id)).toBe('superUser')
+    expect(await usersRepository.findById(seeded.id)).not.toBeNull()
+  })
+
+  it('should keep a user with a balance', async () => {
+    const seeded = await usersRepository.seedEntry({
+      permissionGroupId: permissionGroup.id,
+    })
+    await balanceRepository.seedTransaction(seeded.id, 500)
+
+    expect(await usersRepository.remove(seeded.id)).toBe('hasBalance')
+    expect(await usersRepository.findById(seeded.id)).not.toBeNull()
+    await balanceRepository.deleteTransactionsOf([seeded.id])
+  })
+
+  it('should remove a user whose balance is back at 0', async () => {
+    const seeded = await usersRepository.seedEntry({
+      permissionGroupId: permissionGroup.id,
+    })
+    const ids = [
+      await balanceRepository.seedTransaction(seeded.id, 500),
+      await balanceRepository.seedTransaction(
+        seeded.id,
+        -500,
+        BalanceTransactionKind.PAYOUT,
+      ),
+    ]
+
+    expect(await usersRepository.remove(seeded.id)).toBe('removed')
+    // the transactions stay in the books, without the user
+    for (const id of ids) {
+      expect(await balanceRepository.findTransaction(id)).toMatchObject({
+        userId: null,
+      })
+    }
+    await balanceRepository.deleteTransactions(ids)
   })
 
   describe('isNameTaken', () => {

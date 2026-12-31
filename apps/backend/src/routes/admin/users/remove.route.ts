@@ -5,7 +5,6 @@ import {
   removeUserPayloadSchema,
 } from '@repo/shared/src/api/admin/users/removeUser.schema'
 import UsersRepository from '../../../db/repository/Users'
-import BalanceRepository from '../../../db/repository/Balance'
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   const schema = {
@@ -45,25 +44,21 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       },
     },
     async (request) => {
-      const usersRepository = new UsersRepository(fastify.db)
-
-      const userData = await usersRepository.findById(request.params.id)
-      if (userData?.isSuper) {
+      const result = await new UsersRepository(fastify.db).remove(
+        request.params.id,
+      )
+      if (result === 'notFound') {
+        throw fastify.customErrors.notFound({ origin: 'usersDelete' })
+      }
+      if (result === 'superUser') {
         throw fastify.customErrors.superUserDelete({
           origin: 'usersDelete',
         })
       }
-
       // the money on the balance would belong to nobody, so it is paid out first
-      if (
-        (await new BalanceRepository(fastify.db).balanceOf(
-          request.params.id,
-        )) !== 0
-      ) {
+      if (result === 'hasBalance') {
         throw fastify.customErrors.userHasBalance({ origin: 'usersDelete' })
       }
-
-      await usersRepository.remove(request.params.id)
     },
   )
 }

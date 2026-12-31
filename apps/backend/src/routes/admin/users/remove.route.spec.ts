@@ -1,29 +1,14 @@
 import { describe, expect, it, vi } from 'vitest'
 import { type RouteOptions } from 'fastify'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
-import { UserStatus } from '@repo/shared/src/api/typeList.schema'
 import UsersRepository from '../../../db/repository/Users'
-import BalanceRepository from '../../../db/repository/Balance'
 import setupFastify from '../../../../tests/setup/setupFastify'
 import removeUserRoute from './remove.route'
 
-const existingUser = {
-  id: 3,
-  username: 'user1',
-  password: 'existing-hash',
-  status: UserStatus.ACTIVE,
-  isSuper: false,
-  mustChangePassword: false,
-  passwordChangedAt: null,
-  nickname: null,
-  clanTag: null,
-  steam: null,
-  discord: null,
-  battleNet: null,
-  epic: null,
-  paidAt: null,
-  checkedInAt: null,
-  permissionGroupId: 2,
+const remove = async (id: string) => {
+  const app = await setupFastify()
+  app.register(removeUserRoute, { prefix: '/remove' })
+  return await app.inject({ method: 'DELETE', url: `/remove/${id}` })
 }
 
 describe('DELETE /admin/users/remove/:id', () => {
@@ -60,79 +45,40 @@ describe('DELETE /admin/users/remove/:id', () => {
     ])
   })
 
-  it('should remove a regular user without a balance', async () => {
-    vi.spyOn(UsersRepository.prototype, 'findById').mockResolvedValue(
-      existingUser,
-    )
-    const balanceOfMock = vi
-      .spyOn(BalanceRepository.prototype, 'balanceOf')
-      .mockResolvedValue(0)
+  it('should remove the user', async () => {
     const removeMock = vi
       .spyOn(UsersRepository.prototype, 'remove')
-      .mockResolvedValue(true)
+      .mockResolvedValue('removed')
 
-    const app = await setupFastify()
-    app.register(removeUserRoute, { prefix: '/remove' })
-    const response = await app.inject({
-      method: 'DELETE',
-      url: '/remove/3',
-    })
+    const response = await remove('3')
 
     expect(response.statusCode).toBe(200)
-    expect(balanceOfMock).toHaveBeenCalledWith(3)
     expect(removeMock).toHaveBeenCalledWith(3)
   })
 
-  // the money on it would belong to nobody, so it is paid out first
-  it('should not remove a user with a balance', async () => {
-    vi.spyOn(UsersRepository.prototype, 'findById').mockResolvedValue(
-      existingUser,
-    )
-    vi.spyOn(BalanceRepository.prototype, 'balanceOf').mockResolvedValue(500)
-    const removeMock = vi.spyOn(UsersRepository.prototype, 'remove')
+  it.each([
+    ['an unknown user', 'notFound', 404, 'notFound'],
+    ['a super user', 'superUser', 400, 'superUserDelete'],
+    // the money on it would belong to nobody, so it is paid out first
+    ['a user with a balance', 'hasBalance', 400, 'userHasBalance'],
+  ] as const)(
+    'should not remove %s',
+    async (_name, result, statusCode, code) => {
+      vi.spyOn(UsersRepository.prototype, 'remove').mockResolvedValue(result)
 
-    const app = await setupFastify()
-    app.register(removeUserRoute, { prefix: '/remove' })
-    const response = await app.inject({
-      method: 'DELETE',
-      url: '/remove/3',
-    })
+      const response = await remove('3')
 
-    expect(response.statusCode).toBe(400)
-    expect(response.json().code).toBe('userHasBalance')
-    expect(removeMock).not.toHaveBeenCalled()
-  })
-
-  it('should not remove a super user', async () => {
-    vi.spyOn(UsersRepository.prototype, 'findById').mockResolvedValue({
-      ...existingUser,
-      isSuper: true,
-    })
-    const removeMock = vi.spyOn(UsersRepository.prototype, 'remove')
-
-    const app = await setupFastify()
-    app.register(removeUserRoute, { prefix: '/remove' })
-    const response = await app.inject({
-      method: 'DELETE',
-      url: '/remove/3',
-    })
-
-    expect(response.statusCode).toBe(400)
-    expect(response.json().message).toBe('Cannot delete superuser')
-    expect(removeMock).not.toHaveBeenCalled()
-  })
+      expect(response.statusCode).toBe(statusCode)
+      expect(response.json().code).toBe(code)
+    },
+  )
 
   it('should reject a non-numeric id', async () => {
-    const findByIdMock = vi.spyOn(UsersRepository.prototype, 'findById')
+    const removeMock = vi.spyOn(UsersRepository.prototype, 'remove')
 
-    const app = await setupFastify()
-    app.register(removeUserRoute, { prefix: '/remove' })
-    const response = await app.inject({
-      method: 'DELETE',
-      url: '/remove/abc',
-    })
+    const response = await remove('abc')
 
     expect(response.statusCode).toBe(400)
-    expect(findByIdMock).not.toHaveBeenCalled()
+    expect(removeMock).not.toHaveBeenCalled()
   })
 })

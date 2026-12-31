@@ -6,6 +6,10 @@ import type { UsersTable, UsersTableNew } from '../schema/users'
 import usersTable from '../schema/users'
 import permissionGroupsTable from '../schema/permissionGroups'
 import locksTable, { USER_NAMES_LOCK } from '../schema/independent/locks'
+import BalanceRepository from './Balance'
+
+export type UserRemoveResult =
+  'removed' | 'notFound' | 'superUser' | 'hasBalance'
 
 // A blank value is no value
 const toNullable = (value: string | null): string | null => {
@@ -260,12 +264,39 @@ class UsersRepository {
     return user?.status === UserStatus.ACTIVE ? user : null
   }
 
-  async remove(id: number): Promise<boolean> {
-    const result = await this.db
-      .delete(usersTable)
-      .where(eq(usersTable.id, id))
-      .execute()
-    return result[0].affectedRows > 0
+  // Locks the user's row before it reads the balance, like every booking does (BalanceRepository.lockUser), so a
+  // booking either lands before the check and is seen, or waits and then finds the user gone. The delete sets the
+  // user of the orders to null after that, which keeps the lock order user → order.
+  async remove(id: number): Promise<UserRemoveResult> {
+    return await this.db.transaction(
+      async (transaction) => {
+        const users = await transaction
+          .select({ isSuper: usersTable.isSuper })
+          .from(usersTable)
+          .where(eq(usersTable.id, id))
+          .for('update')
+          .execute()
+        if (!users.length) {
+          return 'notFound'
+        }
+        if (users[0].isSuper) {
+          return 'superUser'
+        }
+        if (
+          (await new BalanceRepository(this.db).balanceOf(id, transaction)) !==
+          0
+        ) {
+          return 'hasBalance'
+        }
+
+        await transaction
+          .delete(usersTable)
+          .where(eq(usersTable.id, id))
+          .execute()
+        return 'removed'
+      },
+      { isolationLevel: 'read committed' },
+    )
   }
 }
 
