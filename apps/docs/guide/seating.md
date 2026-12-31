@@ -47,6 +47,10 @@ You can keep several plans, e.g. one per hall you rent.
 - On a taken seat, the desk clicks **Clear** and confirms **Clear the seat**, which names who is taken off.
 - **Find a person or seat** searches the plan and marks the result in blue; picking it again centres it once more.
 - The legend below the plan explains the colours: free, taken, your seat and found.
+- To zoom, hold Ctrl (⌘ on a Mac) and scroll, or use the buttons; on a phone, move and zoom with two fingers, so one
+  finger still scrolls the page.
+- **Clear every seat** below the list of plans frees all seats at once; it names how many seats are taken and is
+  greyed out while none is.
 
 ### Help requests on the plan
 
@@ -54,9 +58,5 @@ Whoever may take [help desk](./help-desk) requests sees them on the plan: a red 
 nobody has taken, a yellow ring for one that is being handled, with a number when several requests come from one seat.
 A closed request leaves no ring. Click the seat to read the requests and **Take it** there. The switch **Show help
 requests** in the legend hides the rings; the browser remembers the choice. Attendees and the big screen show no rings.
-- To zoom, hold Ctrl (⌘ on a Mac) and scroll, or use the buttons; on a phone, move and zoom with two fingers, so one
-  finger still scrolls the page.
-- **Clear every seat** below the list of plans frees all seats at once; it names how many seats are taken and is
-  greyed out while none is.
 
 ![The seating plan](../../e2e/visual/__screenshots__/darwin/pages/seating.png)
