@@ -19,6 +19,7 @@ import tournamentTeamsTable from '../../db/schema/tournament/tournamentTeams'
 import tournamentTeamMembersTable from '../../db/schema/tournament/tournamentTeamMembers'
 import tournamentMatchesTable from '../../db/schema/tournament/tournamentMatches'
 import tournamentMatchTeamsTable from '../../db/schema/tournament/tournamentMatchTeams'
+import tournamentRemindersTable from '../../db/schema/tournamentReminders'
 import announcementsTable from '../../db/schema/independent/announcements'
 import announcementUsersTable from '../../db/schema/announcementUsers'
 import scheduledAnnouncementsTable, {
@@ -59,6 +60,7 @@ export type Transaction = Parameters<
 // The children of each group come before their parents, so no delete waits on a cascade or trips a restrict
 const WIPED_TABLES = [
   tournamentMatchTeamsTable,
+  tournamentRemindersTable,
   tournamentTeamMembersTable,
   tournamentMatchesTable,
   tournamentTeamsTable,

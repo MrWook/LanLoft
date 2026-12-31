@@ -133,7 +133,10 @@ const seating: ListSeatingPayloadSchema = {
 
 const responses = (): Record<string, unknown> => ({
   '/gaming/tournaments/current': { ownMatches: [match], liveMatches: [] },
-  '/gaming/timetable/reminders': [entry.id],
+  '/gaming/timetable/reminders': {
+    timetableIds: [entry.id],
+    tournamentIds: [],
+  },
   '/gaming/timetable': [entry],
   '/general/orders': [order],
   '/general/orders/balance': { balance: 1550, hasCard: true, transactions: [] },
@@ -427,7 +430,10 @@ describe('useMyWeekend', () => {
   it('should reload the reminders when the tab is shown again', async () => {
     const weekend = await mount()
     vi.mocked(useApiCall).mockClear()
-    respond({ ...responses(), '/gaming/timetable/reminders': [] })
+    respond({
+      ...responses(),
+      '/gaming/timetable/reminders': { timetableIds: [], tournamentIds: [] },
+    })
 
     let visibility: DocumentVisibilityState = 'hidden'
     vi.spyOn(document, 'visibilityState', 'get').mockImplementation(
@@ -446,7 +452,7 @@ describe('useMyWeekend', () => {
   it('should be empty when every source is empty', async () => {
     respond({
       '/gaming/tournaments/current': { ownMatches: [], liveMatches: [] },
-      '/gaming/timetable/reminders': [],
+      '/gaming/timetable/reminders': { timetableIds: [], tournamentIds: [] },
       '/gaming/timetable': [entry],
       '/general/orders': [{ ...order, status: OrderStatus.DONE }],
       '/general/orders/balance': {

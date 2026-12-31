@@ -40,6 +40,8 @@ import {
   ORGA_PERMISSION_GROUP_NAME,
 } from '@repo/shared/src/api/admin/permissionGroups/permissionGroupFields.schema'
 import TimetableRemindersRepository from './db/repository/TimetableReminders'
+import TournamentRemindersRepository from './db/repository/TournamentReminders'
+import { isShowingTimetableTournaments } from './routes/gaming/timetable/helper/findTimetableTournaments'
 import SettingsRepository, { DEFAULT_TIME_ZONE } from './db/repository/Settings'
 import PartySimulation from './services/simulation/PartySimulation'
 import trustProxy from './helper/trustProxy'
@@ -328,6 +330,9 @@ const createServer = async ({
   if (remindTimetable) {
     const timetableReminder = new TimetableReminder({
       repository: new TimetableRemindersRepository(fastify.db),
+      tournamentRepository: new TournamentRemindersRepository(fastify.db),
+      showTournaments: async () =>
+        await isShowingTimetableTournaments(new SettingsRepository(fastify.db)),
       notifier: {
         notify: (...args) => fastify.notifier.notify(...args),
       },

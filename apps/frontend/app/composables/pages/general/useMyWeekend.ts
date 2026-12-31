@@ -71,7 +71,11 @@ export default async function useMyWeekend() {
     return payload?.ownMatches
   })
   const remindersLoad = useAsyncData('weekend-reminders', async () => {
-    return remindersAvailable() ? await $timetable.apiListReminders() : []
+    if (!remindersAvailable()) {
+      return []
+    }
+    const payload = await $timetable.apiListReminders()
+    return payload?.timetableIds
   })
   // The timetable is public, but only the reminded entries are shown, so it is needed with reminders only.
   const timetableLoad = useAsyncData('weekend-timetable', async () => {

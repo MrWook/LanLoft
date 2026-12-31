@@ -99,7 +99,10 @@ describe('useTimetable', () => {
 
     it('should load the reminders as a set with permission', async () => {
       grantPermissions('timetableRemind')
-      vi.mocked(useApiCall).mockResolvedValue([2, 5])
+      vi.mocked(useApiCall).mockResolvedValue({
+        timetableIds: [2, 5],
+        tournamentIds: [],
+      })
       const timetable = useTimetable()
 
       await timetable.loadReminders()
@@ -110,7 +113,10 @@ describe('useTimetable', () => {
 
     it('should keep the reminders when loading fails', async () => {
       grantPermissions('timetableRemind')
-      vi.mocked(useApiCall).mockResolvedValueOnce([2])
+      vi.mocked(useApiCall).mockResolvedValueOnce({
+        timetableIds: [2],
+        tournamentIds: [],
+      })
       const timetable = useTimetable()
       await timetable.loadReminders()
       vi.mocked(useApiCall).mockResolvedValueOnce(null)
@@ -136,7 +142,10 @@ describe('useTimetable', () => {
 
     it('should remove a reminder that is set', async () => {
       grantPermissions('timetableRemind')
-      vi.mocked(useApiCall).mockResolvedValueOnce([4])
+      vi.mocked(useApiCall).mockResolvedValueOnce({
+        timetableIds: [4],
+        tournamentIds: [],
+      })
       const timetable = useTimetable()
       await timetable.loadReminders()
       vi.mocked(useApiCall).mockResolvedValueOnce(true)

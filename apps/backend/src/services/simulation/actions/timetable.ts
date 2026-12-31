@@ -3,6 +3,7 @@ import {
   isTimetableActivity,
   type ListTimetablePayloadSchema,
 } from '@repo/shared/src/api/gaming/timetable/listTimetable.schema'
+import type { ListTimetableRemindersPayloadSchema } from '@repo/shared/src/api/gaming/timetable/listTimetableReminders.schema'
 import type { CreateTimetablePayloadSchema } from '@repo/shared/src/api/gaming/timetable/createTimetable.schema'
 import {
   isSuccess,
@@ -131,7 +132,9 @@ const timetable: SimulationAction = {
         if ('result' in reminders) {
           return reminders.result
         }
-        const isReminded = (reminders.data as number[]).includes(target.id)
+        const isReminded = (
+          reminders.data as ListTimetableRemindersPayloadSchema
+        ).timetableIds.includes(target.id)
         return await send(context, attendee, {
           method: 'PUT',
           url: `${BASE_URL}/${String(target.id)}/remind`,

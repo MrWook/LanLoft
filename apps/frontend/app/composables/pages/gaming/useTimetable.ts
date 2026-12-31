@@ -99,10 +99,10 @@ export default function useTimetable() {
     if (!isAllowedToRemind.value) {
       return
     }
-    const ids = await apiListReminders()
+    const payload = await apiListReminders()
     // keep the known reminders when the request fails
-    if (ids) {
-      reminders.value = new Set(ids)
+    if (payload) {
+      reminders.value = new Set(payload.timetableIds)
     }
   }
 

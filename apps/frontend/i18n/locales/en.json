@@ -1450,6 +1450,7 @@
         "tournamentTeamJoin": "Join a team",
         "tournamentLeave": "Leave a tournament",
         "tournamentCheckIn": "Check in",
+        "tournamentRemind": "Turn reminders for tournament starts on and off",
         "tournamentTeamRename": "Rename the own team as its captain",
         "tournamentTeamKick": "Remove members from the own team as its captain",
         "tournamentUpdateWinner": "Report results",

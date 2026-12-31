@@ -31,6 +31,8 @@ const texts: Record<Language, Record<NotificationKey, string>> = {
       'Der Poll-Agent der Gameserver meldet sich nicht mehr.',
     [NotificationKey.SIGN_UP_APPROVED]: 'Deine Anmeldung wurde freigegeben.',
     [NotificationKey.TIMETABLE_REMINDER]: '"{title}" beginnt um {time} Uhr.',
+    [NotificationKey.TOURNAMENT_REMINDER]:
+      'Das Turnier "{title}" beginnt um {time} Uhr.',
     [NotificationKey.HELP_DESK_REQUEST]:
       '{displayName} braucht Hilfe am Platz {seat}: {text}',
     [NotificationKey.HELP_DESK_REQUEST_NO_SEAT]:
@@ -104,6 +106,8 @@ const texts: Record<Language, Record<NotificationKey, string>> = {
       'The poll agent of the game servers no longer reports.',
     [NotificationKey.SIGN_UP_APPROVED]: 'Your sign-up has been approved.',
     [NotificationKey.TIMETABLE_REMINDER]: '"{title}" starts at {time}.',
+    [NotificationKey.TOURNAMENT_REMINDER]:
+      'The tournament "{title}" starts at {time}.',
     [NotificationKey.HELP_DESK_REQUEST]:
       '{displayName} needs help at seat {seat}: {text}',
     [NotificationKey.HELP_DESK_REQUEST_NO_SEAT]:

@@ -5,6 +5,7 @@ import { OrderLineKind } from '@repo/shared/src/api/general/orders/orderTypes'
 import { SeatingSide } from '@repo/shared/src/api/general/seating/seatingTypes'
 import { AnnouncementTargetKind } from '@repo/shared/src/api/general/announcements/announcementTargets.schema'
 import wipeParty from './wipeParty'
+import TournamentRemindersRepository from '~/src/db/repository/TournamentReminders'
 import sponsorsTable from '~/src/db/schema/independent/sponsors'
 import sponsorClicksTable from '~/src/db/schema/sponsorClicks'
 import SponsorClicksRepository from '~/src/db/repository/SponsorClicks'
@@ -35,6 +36,7 @@ import tournamentTeamsTable from '~/src/db/schema/tournament/tournamentTeams'
 import tournamentTeamMembersTable from '~/src/db/schema/tournament/tournamentTeamMembers'
 import tournamentMatchesTable from '~/src/db/schema/tournament/tournamentMatches'
 import tournamentMatchTeamsTable from '~/src/db/schema/tournament/tournamentMatchTeams'
+import tournamentRemindersTable from '~/src/db/schema/tournamentReminders'
 import announcementsTable from '~/src/db/schema/independent/announcements'
 import announcementUsersTable from '~/src/db/schema/announcementUsers'
 import scheduledAnnouncementsTable, {
@@ -128,6 +130,7 @@ const WIPED: Record<string, MySqlTable> = {
   tournamentTeamMembers: tournamentTeamMembersTable,
   tournamentMatches: tournamentMatchesTable,
   tournamentMatchTeams: tournamentMatchTeamsTable,
+  tournamentReminders: tournamentRemindersTable,
   announcements: announcementsTable,
   announcementUsers: announcementUsersTable,
   scheduledAnnouncements: scheduledAnnouncementsTable,
@@ -342,6 +345,7 @@ describe('wipeParty', () => {
     const tournament = await tournaments.seedEntry()
     const team = await tournaments.seedTeam(tournament.id, {}, [{ userId }])
     await tournaments.seedMatch(tournament.id, {}, [{ teamId: team.id }])
+    await new TournamentRemindersRepository(db).set(tournament.id, userId)
 
     await new TournamentTemplatesTestRepository(db).seedEntry()
 
@@ -528,6 +532,10 @@ describe('wipeParty', () => {
       { paidAt: null, checkedInAt: null, doNotDisturbUntil: null },
       { paidAt: null, checkedInAt: null, doNotDisturbUntil: null },
     ])
+  })
+
+  it('empties the tournament reminders', async () => {
+    expect(await countRows(tournamentRemindersTable)).toBe(0)
   })
 
   it('deletes the series', async () => {
