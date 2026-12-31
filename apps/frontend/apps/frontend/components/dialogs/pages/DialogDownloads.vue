@@ -26,6 +26,23 @@
           />
         </VCol>
         <VCol cols="12">
+          <VBtnToggle
+            v-model="source"
+            mandatory
+            color="primary"
+            variant="outlined"
+            divided
+            :aria-label="$t('pages.downloads.dialog.source')"
+          >
+            <VBtn value="file" data-testid="source-file">
+              {{ $t('pages.downloads.dialog.sourceFile') }}
+            </VBtn>
+            <VBtn value="link" data-testid="source-link">
+              {{ $t('pages.downloads.dialog.sourceLink') }}
+            </VBtn>
+          </VBtnToggle>
+        </VCol>
+        <VCol v-if="source === 'file'" cols="12">
           <VFileInput
             v-model="model.file"
             name="file"
@@ -33,6 +50,39 @@
             :rules="[ruleRequire]"
           />
         </VCol>
+        <template v-else>
+          <VCol cols="12">
+            <VTextField
+              v-model="model.url"
+              name="url"
+              :label="$t('pages.downloads.dialog.url')"
+              autocomplete="off"
+              :rules="[ruleRequire, ruleUrl]"
+              type="text"
+            />
+          </VCol>
+          <VCol cols="12" sm="6">
+            <VTextField
+              v-model="model.size"
+              name="size"
+              :label="$t('pages.downloads.dialog.size')"
+              autocomplete="off"
+              inputmode="numeric"
+              :rules="[ruleSize]"
+              type="text"
+            />
+          </VCol>
+          <VCol cols="12" sm="6">
+            <VTextField
+              v-model="model.checksum"
+              name="checksum"
+              :label="$t('pages.downloads.dialog.checksum')"
+              autocomplete="off"
+              :rules="[ruleChecksum]"
+              type="text"
+            />
+          </VCol>
+        </template>
         <VCol cols="12">
           <VFileInput
             v-model="model.image"
@@ -59,9 +109,11 @@ import DialogEditAdd from '~/components/dialogs/DialogEditAdd.vue'
 import { ruleRequire } from '~/utils/formRules'
 import type { LayoutWidgetFormProps } from '~/components/layout/Widget/layoutWidgetForm.props'
 import useModelWrapper from '~/composables/utils/useModelWrapper'
-import useDownloads, {
-  type DownloadsCreateBody,
-} from '~/composables/pages/general/useDownloads'
+import useDownloads from '~/composables/pages/general/useDownloads'
+import {
+  DOWNLOAD_CHECKSUM_PATTERN,
+  isAllowedDownloadUrl,
+} from '@repo/shared/src/api/general/downloads/downloadUrl'
 
 export interface Props extends LayoutWidgetFormProps {
   modelValue: boolean
@@ -75,29 +127,61 @@ const dialogClose = () => {
   isDialogOpen.value = false
 }
 
-const model = ref<DownloadsCreateBody>({
+const emptyModel = () => ({
   name: '',
   description: '',
-  image: null,
-  file: null,
+  image: null as File | null,
+  file: null as File | null,
+  url: '',
+  size: '',
+  checksum: '',
 })
+const model = ref(emptyModel())
+const source = ref<'file' | 'link'>('file')
 
 const resetForm = () => {
-  model.value = {
-    name: '',
-    description: '',
-    image: null,
-    file: null,
-  }
+  model.value = emptyModel()
+  source.value = 'file'
 }
+
+const $i18n = useI18n()
+// size and checksum are optional, so an empty value passes and the backend stores none
+const ruleUrl = (value: string) =>
+  isAllowedDownloadUrl(value.trim()) ||
+  $i18n.t('pages.downloads.dialog.urlInvalid')
+const ruleSize = (value: string) => {
+  const size = value.trim()
+  return (
+    size === '' ||
+    (/^\d+$/.test(size) && Number.isSafeInteger(Number(size))) ||
+    $i18n.t('pages.downloads.dialog.sizeInvalid')
+  )
+}
+const ruleChecksum = (value: string) =>
+  value.trim() === '' ||
+  DOWNLOAD_CHECKSUM_PATTERN.test(value.trim()) ||
+  $i18n.t('pages.downloads.dialog.checksumInvalid')
 
 const $downloads = useDownloads()
 // add
 const onSave = async () => {
-  const response = await $downloads.apiCreate(model.value)
+  // only the fields of the chosen source are sent, so a hidden field cannot make the download both
+  const { name, description, image } = model.value
+  const body =
+    source.value === 'file'
+      ? { name, description, file: model.value.file, image }
+      : {
+          name,
+          description,
+          url: model.value.url.trim(),
+          size: model.value.size.trim(),
+          checksum: model.value.checksum.trim(),
+          image,
+        }
+  const response = await $downloads.apiCreate(body)
   if (response) {
     $emit('save', {
-      ...model.value,
+      ...body,
       id: response.id,
     })
     resetForm()

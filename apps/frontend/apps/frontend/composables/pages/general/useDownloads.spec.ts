@@ -44,6 +44,25 @@ describe('useDownloads', () => {
     expect(formData.get('image')).toBe(image)
   })
 
+  it('should send a link download without a file and skip empty fields', async () => {
+    vi.mocked(useApiCall).mockResolvedValue({ id: 4 })
+
+    await useDownloads().apiCreate({
+      name: 'Maps',
+      description: '',
+      url: ' https://example.com/maps.zip ',
+      size: '',
+      checksum: 'a'.repeat(64),
+      image: new File(['png'], 'maps.png'),
+    })
+
+    const formData = vi.mocked(useApiCall).mock.calls[0][1].body as FormData
+    expect(formData.has('file')).toBe(false)
+    expect(formData.get('url')).toBe('https://example.com/maps.zip')
+    expect(formData.has('size')).toBe(false)
+    expect(formData.get('checksum')).toBe('a'.repeat(64))
+  })
+
   it.each(['', '  '])(
     'should upload a download without the description %j',
     async (description) => {

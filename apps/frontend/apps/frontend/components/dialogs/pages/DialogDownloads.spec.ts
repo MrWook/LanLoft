@@ -28,6 +28,28 @@ const fillForm = async () => {
   )
 }
 
+const checksum = 'a'.repeat(64)
+
+const switchToLink = async () => {
+  await userEvent.click(
+    await screen.findByRole('button', {
+      name: 'pages.downloads.dialog.sourceLink',
+    }),
+  )
+}
+
+const fillLinkForm = async (url: string) => {
+  await userEvent.type(
+    screen.getByLabelText('pages.downloads.dialog.name'),
+    'Game patch',
+  )
+  await userEvent.type(screen.getByLabelText('pages.downloads.dialog.url'), url)
+  await userEvent.upload(
+    screen.getByLabelText('pages.downloads.dialog.image'),
+    image,
+  )
+}
+
 const getImagePreview = () => document.querySelector('.v-img')
 
 describe('DialogDownloads', () => {
@@ -125,6 +147,118 @@ describe('DialogDownloads', () => {
     expect(
       screen.getByLabelText('pages.downloads.dialog.description'),
     ).toHaveValue('')
+  })
+
+  it('should show only the file field for an upload', async () => {
+    renderComponent(DialogDownloads, { props: { modelValue: true } })
+
+    expect(
+      await screen.findByLabelText('pages.downloads.dialog.file'),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByLabelText('pages.downloads.dialog.url'),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.queryByLabelText('pages.downloads.dialog.size'),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.queryByLabelText('pages.downloads.dialog.checksum'),
+    ).not.toBeInTheDocument()
+  })
+
+  it('should show only the link fields in link mode', async () => {
+    renderComponent(DialogDownloads, { props: { modelValue: true } })
+    await switchToLink()
+
+    expect(
+      screen.getByLabelText('pages.downloads.dialog.url'),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByLabelText('pages.downloads.dialog.size'),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByLabelText('pages.downloads.dialog.checksum'),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByLabelText('pages.downloads.dialog.file'),
+    ).not.toBeInTheDocument()
+  })
+
+  it('should create a link download without a file', async () => {
+    apiCreate.mockResolvedValue({ id: 7 })
+    renderComponent(DialogDownloads, { props: { modelValue: true } })
+    await switchToLink()
+
+    await fillLinkForm('https://example.com/map.zip')
+    await userEvent.type(
+      screen.getByLabelText('pages.downloads.dialog.size'),
+      '1024',
+    )
+    await userEvent.type(
+      screen.getByLabelText('pages.downloads.dialog.checksum'),
+      checksum,
+    )
+    await userEvent.click(screen.getByRole('button', { name: 'form.submit' }))
+
+    expect(apiCreate).toHaveBeenCalledWith({
+      name: 'Game patch',
+      description: '',
+      url: 'https://example.com/map.zip',
+      size: '1024',
+      checksum,
+      image,
+    })
+  })
+
+  it('should accept a UNC path and leave size and checksum empty', async () => {
+    apiCreate.mockResolvedValue({ id: 7 })
+    renderComponent(DialogDownloads, { props: { modelValue: true } })
+    await switchToLink()
+
+    await fillLinkForm('\\\\server\\share\\maps')
+    await userEvent.click(screen.getByRole('button', { name: 'form.submit' }))
+
+    expect(apiCreate).toHaveBeenCalledOnce()
+  })
+
+  it.each(['javascript:alert(1)', 'data:text/html,hi', 'example.com/file'])(
+    'should reject the link %s',
+    async (url) => {
+      renderComponent(DialogDownloads, { props: { modelValue: true } })
+      await switchToLink()
+
+      await fillLinkForm(url)
+      await userEvent.click(screen.getByRole('button', { name: 'form.submit' }))
+
+      expect(
+        await screen.findByText('pages.downloads.dialog.urlInvalid'),
+      ).toBeInTheDocument()
+      expect(apiCreate).not.toHaveBeenCalled()
+    },
+  )
+
+  it('should reject a size that is not a whole number and a bad checksum', async () => {
+    renderComponent(DialogDownloads, { props: { modelValue: true } })
+    await switchToLink()
+
+    await fillLinkForm('https://example.com/map.zip')
+    await userEvent.type(
+      screen.getByLabelText('pages.downloads.dialog.size'),
+      '1.5',
+    )
+    await userEvent.type(
+      screen.getByLabelText('pages.downloads.dialog.checksum'),
+      'abc',
+    )
+    await userEvent.click(screen.getByRole('button', { name: 'form.submit' }))
+
+    expect(
+      await screen.findByText('pages.downloads.dialog.sizeInvalid'),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText('pages.downloads.dialog.checksumInvalid'),
+    ).toBeInTheDocument()
+    expect(apiCreate).not.toHaveBeenCalled()
   })
 
   it('should stay open when creating fails', async () => {

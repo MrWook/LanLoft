@@ -44,13 +44,27 @@
       "download": "Download",
       "downloadWithSize": "Download · {size}",
       "downloadName": "{name} herunterladen",
+      "openLink": "Link öffnen · {size}",
+      "openLinkNoSize": "Link öffnen",
+      "copyLink": "Link kopieren",
+      "checksum": "SHA-256",
+      "copyChecksum": "Prüfsumme kopieren",
       "noDownloads": "Es gibt bisher keine Dateien zum Herunterladen.",
       "dialog": {
         "header": "Download hinzufügen",
         "name": "Name",
         "description": "Beschreibung",
         "file": "Datei",
-        "image": "Bild"
+        "image": "Bild",
+        "source": "Quelle",
+        "sourceFile": "Hochladen",
+        "sourceLink": "Link",
+        "url": "Link",
+        "urlInvalid": "Gib einen Link mit http://, https://, ftp://, smb:// oder steam:// am Anfang ein, oder einen Netzwerkpfad wie \\\\server\\share.",
+        "size": "Größe in Byte (optional)",
+        "sizeInvalid": "Gib die Größe als ganze Zahl in Byte ein.",
+        "checksum": "SHA-256-Prüfsumme (optional)",
+        "checksumInvalid": "Gib 64 Hexadezimalzeichen ein."
       }
     },
     "rules": {
@@ -1473,6 +1487,7 @@
     }
   },
   "copiedToClipboard": "In die Zwischenablage kopiert",
+  "copyFailed": "Das Kopieren hat nicht geklappt, bitte markiere den Text und kopiere ihn von Hand.",
   "errorPage": {
     "status": "Fehler {code}",
     "toHome": "Zur Startseite",

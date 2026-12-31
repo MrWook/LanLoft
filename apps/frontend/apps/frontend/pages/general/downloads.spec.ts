@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, defineComponent, h } from 'vue'
 import { screen, within } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
@@ -15,6 +15,10 @@ import Downloads from './downloads.vue'
 vi.mock('~/composables/pages/general/useDownloads', () => ({
   default: vi.fn(),
 }))
+const { copy } = vi.hoisted(() => ({ copy: vi.fn() }))
+vi.mock('~/composables/utils/useCopy', () => ({
+  default: () => ({ copy }),
+}))
 
 const downloads: ListDownloadsEntry[] = [
   {
@@ -27,8 +31,8 @@ const downloads: ListDownloadsEntry[] = [
     description: 'All maps of the tournament',
     fileSize: 12_345_678,
     url: null,
-    size: 12_345_678,
-    checksum: null,
+    size: 1_610_612_736,
+    checksum: 'a'.repeat(64),
   },
   {
     id: 2,
@@ -85,6 +89,18 @@ const mockDownloads = (permissions: Permissions = {}) => {
   return $downloads
 }
 
+const mockListWith = (overrides: Partial<ListDownloadsEntry>) => {
+  const $downloads = mockDownloads()
+  $downloads.apiList.mockResolvedValue([
+    {
+      ...downloads[1],
+      filePath: '',
+      filename: null,
+      ...overrides,
+    },
+  ])
+}
+
 const renderPage = () =>
   renderAsyncComponent(Downloads, {
     global: {
@@ -115,6 +131,10 @@ const deleteDownload = async (name: string) => {
 }
 
 describe('downloads page', () => {
+  beforeEach(() => {
+    copy.mockReset()
+  })
+
   afterEach(() => {
     vi.useRealTimers()
   })
@@ -169,7 +189,88 @@ describe('downloads page', () => {
 
     expect(
       within(getDownloadWidget('Map Pack')).getByTestId('download-link'),
-    ).toHaveTextContent('pages.downloads.downloadWithSize {"size":"12,3 MB"}')
+    ).toHaveTextContent('pages.downloads.downloadWithSize {"size":"1,5 GiB"}')
+  })
+
+  it('should fall back to the size on disk for a row without a stored size', async () => {
+    mockDownloads()
+    const [first] = downloads
+    const $downloads = mockDownloads()
+    $downloads.apiList.mockResolvedValue([
+      { ...first, size: null, fileSize: 5 * 1024 * 1024 },
+    ])
+
+    await renderPage()
+
+    expect(screen.getByTestId('download-link')).toHaveTextContent(
+      'pages.downloads.downloadWithSize {"size":"5 MiB"}',
+    )
+  })
+
+  it('should show a copy button for the checksum when there is one', async () => {
+    mockDownloads()
+
+    await renderPage()
+
+    expect(
+      within(getDownloadWidget('Map Pack')).getByTestId('download-checksum'),
+    ).toHaveTextContent('a'.repeat(64))
+    await userEvent.click(
+      within(getDownloadWidget('Map Pack')).getByTestId('checksum-copy'),
+    )
+    expect(copy).toHaveBeenCalledWith('a'.repeat(64))
+    expect(
+      within(getDownloadWidget('Voice Client')).queryByTestId(
+        'download-checksum',
+      ),
+    ).not.toBeInTheDocument()
+  })
+
+  it('should render an http link as an external link', async () => {
+    mockListWith({ url: 'https://example.com/map.zip' })
+
+    await renderPage()
+
+    const link = screen.getByTestId('download-link')
+    expect(link).toHaveAttribute('href', 'https://example.com/map.zip')
+    expect(link).toHaveAttribute('target', '_blank')
+    expect(link).toHaveAttribute('rel', 'noopener')
+    expect(link).not.toHaveAttribute('download')
+  })
+
+  it('should link the preview image of a link download to its url', async () => {
+    mockListWith({ url: 'steam://install/730' })
+
+    await renderPage()
+
+    expect(screen.getByTestId('download-image-link')).toHaveAttribute(
+      'href',
+      'steam://install/730',
+    )
+  })
+
+  it.each(['\\\\server\\share\\maps', 'smb://server/share'])(
+    'should offer copy instead of a link for %s',
+    async (url) => {
+      mockListWith({ url })
+
+      await renderPage()
+
+      expect(screen.queryByTestId('download-link')).not.toBeInTheDocument()
+      expect(
+        screen.queryByTestId('download-image-link'),
+      ).not.toBeInTheDocument()
+      await userEvent.click(screen.getByTestId('download-copy'))
+      expect(copy).toHaveBeenCalledWith(url)
+    },
+  )
+
+  it('should never render a javascript url as a link', async () => {
+    mockListWith({ url: 'javascript:alert(1)' })
+
+    await renderPage()
+
+    expect(document.querySelector('a[href^="javascript"]')).toBeNull()
   })
 
   it('should show the button without a size when the file size is unknown', async () => {

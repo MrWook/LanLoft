@@ -7,8 +7,12 @@ import { type RemoveDownloadsParamsSchema } from '@repo/shared/src/api/general/d
 export interface DownloadsCreateBody {
   name: string
   description: string
-  file: File | null
   image: File | null
+  // an upload sets the file, a link sets the url with an optional size in bytes and checksum
+  file?: File | null
+  url?: string
+  size?: string
+  checksum?: string
 }
 
 export default function useDownloads() {
@@ -27,11 +31,20 @@ export default function useDownloads() {
 
   const apiCreate = async (body: DownloadsCreateBody) => {
     const formData = new FormData()
-    formData.append('file', body.file!)
+    if (body.file) {
+      formData.append('file', body.file)
+    }
     formData.append('image', body.image!)
     formData.append('name', body.name)
     if (body.description.trim()) {
       formData.append('description', body.description)
+    }
+    // an empty field is left out, so the backend stores no value for it
+    for (const field of ['url', 'size', 'checksum'] as const) {
+      const value = body[field]?.trim()
+      if (value) {
+        formData.append(field, value)
+      }
     }
 
     return await useApiCall<CreateDownloadsPayloadSchema>(apiBasePath, {

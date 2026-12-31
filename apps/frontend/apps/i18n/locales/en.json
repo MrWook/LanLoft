@@ -44,13 +44,27 @@
       "download": "Download",
       "downloadWithSize": "Download · {size}",
       "downloadName": "Download {name}",
+      "openLink": "Open link · {size}",
+      "openLinkNoSize": "Open link",
+      "copyLink": "Copy link",
+      "checksum": "SHA-256",
+      "copyChecksum": "Copy checksum",
       "noDownloads": "There are no downloads yet.",
       "dialog": {
         "header": "Add download",
         "name": "Name",
         "description": "Description",
         "file": "File",
-        "image": "Image"
+        "image": "Image",
+        "source": "Source",
+        "sourceFile": "Upload",
+        "sourceLink": "Link",
+        "url": "Link",
+        "urlInvalid": "Enter a link starting with http://, https://, ftp://, smb:// or steam://, or a network path like \\\\server\\share.",
+        "size": "Size in bytes (optional)",
+        "sizeInvalid": "Enter the size as a whole number of bytes.",
+        "checksum": "SHA-256 checksum (optional)",
+        "checksumInvalid": "Enter 64 hexadecimal characters."
       }
     },
     "rules": {
@@ -1473,6 +1487,7 @@
     }
   },
   "copiedToClipboard": "Copied to clipboard",
+  "copyFailed": "Copying did not work, please select the text and copy it by hand.",
   "errorPage": {
     "status": "Error {code}",
     "toHome": "Go to the home page",

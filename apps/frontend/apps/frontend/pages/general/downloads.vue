@@ -28,14 +28,16 @@
             </template>
             <template #widget-content>
               <a
-                :href="fileUrl(download)"
-                :download="download.filename"
+                v-if="imageLinkUrl(download)"
+                :href="imageLinkUrl(download)"
+                :download="isLink(download) ? undefined : download.filename"
+                target="_blank"
+                rel="noopener"
                 :aria-label="
                   $t('pages.downloads.downloadName', { name: download.name })
                 "
                 class="download-image-link"
                 data-testid="download-image-link"
-                target="_blank"
               >
                 <!-- the link around it names the download -->
                 <ImageWithFallback
@@ -47,6 +49,15 @@
                   data-testid="preview-image"
                 />
               </a>
+              <ImageWithFallback
+                v-else
+                alt=""
+                max-height="230"
+                height="230"
+                contain
+                :src="$config.public.publicUrl + download.imagePath"
+                data-testid="preview-image"
+              />
               <p
                 v-if="download.description"
                 class="download-description text-body-2 text-medium-emphasis mt-4"
@@ -54,9 +65,34 @@
               >
                 {{ download.description }}
               </p>
+              <div
+                v-if="download.checksum"
+                class="d-flex align-center mt-4"
+                data-testid="download-checksum"
+              >
+                <span class="text-caption text-medium-emphasis mr-2">
+                  {{ $t('pages.downloads.checksum') }}
+                </span>
+                <code class="download-checksum text-caption">
+                  {{ download.checksum }}
+                </code>
+                <VBtn
+                  icon
+                  density="comfortable"
+                  size="small"
+                  variant="text"
+                  :aria-label="$t('pages.downloads.copyChecksum')"
+                  data-testid="checksum-copy"
+                  @click="$copy.copy(download.checksum)"
+                >
+                  <VIcon :icon="mdiContentCopy" />
+                </VBtn>
+              </div>
             </template>
             <template #widget-content-action>
+              <!-- a stored link is never rendered unless it passed isAllowedDownloadUrl -->
               <VBtn
+                v-if="!isLink(download)"
                 :href="fileUrl(download)"
                 :download="download.filename"
                 :prepend-icon="mdiDownload"
@@ -66,16 +102,50 @@
                 data-testid="download-link"
                 target="_blank"
               >
-                <template v-if="download.fileSize === null">
+                <template v-if="displaySize(download) === null">
                   {{ $t('pages.downloads.download') }}
                 </template>
                 <template v-else>
                   {{
                     $t('pages.downloads.downloadWithSize', {
-                      size: formatSize(download.fileSize),
+                      size: displaySize(download),
                     })
                   }}
                 </template>
+              </VBtn>
+              <VBtn
+                v-else-if="isOpenable(download)"
+                :href="download.url!"
+                :prepend-icon="mdiOpenInNew"
+                color="primary"
+                variant="flat"
+                class="flex-grow-1"
+                data-testid="download-link"
+                target="_blank"
+                rel="noopener"
+              >
+                <template v-if="displaySize(download) === null">
+                  {{ $t('pages.downloads.openLinkNoSize') }}
+                </template>
+                <template v-else>
+                  {{
+                    $t('pages.downloads.openLink', {
+                      size: displaySize(download),
+                    })
+                  }}
+                </template>
+              </VBtn>
+              <!-- a browser cannot open smb:// or a UNC path, so the person pastes it into the file explorer -->
+              <VBtn
+                v-else-if="isAllowedDownloadUrl(download.url!)"
+                :prepend-icon="mdiContentCopy"
+                color="primary"
+                variant="flat"
+                class="flex-grow-1"
+                data-testid="download-copy"
+                @click="$copy.copy(download.url!)"
+              >
+                {{ $t('pages.downloads.copyLink') }}
               </VBtn>
             </template>
           </LayoutWidget>
@@ -123,7 +193,12 @@
 </template>
 
 <script lang="ts" setup>
-import { mdiDownload, mdiServerOff } from '@mdi/js'
+import {
+  mdiContentCopy,
+  mdiDownload,
+  mdiOpenInNew,
+  mdiServerOff,
+} from '@mdi/js'
 import DialogDownloads from '~/components/dialogs/pages/DialogDownloads.vue'
 import DialogConfirm from '~/components/dialogs/DialogConfirm.vue'
 import useDownloads from '~/composables/pages/general/useDownloads'
@@ -135,7 +210,9 @@ import ImageWithFallback from '~/components/common/ImageWithFallback.vue'
 import LayoutWidgetGrid from '~/components/layout/Widget/LayoutWidgetGrid.vue'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import useLiveUpdates from '~/composables/utils/useLiveUpdates'
-import formatFileSize from '~/utils/formatFileSize'
+import formatBytes from '~/utils/formatBytes'
+import useCopy from '~/composables/utils/useCopy'
+import { isAllowedDownloadUrl } from '@repo/shared/src/api/general/downloads/downloadUrl'
 
 // Page setup
 const $i18n = useI18n()
@@ -146,9 +223,26 @@ useHead({
 const $config = useRuntimeConfig()
 const $downloads = useDownloads()
 const fileUrl = (download: ListDownloadsEntry) =>
-  $config.public.publicUrl + download.filePath
-const formatSize = (fileSize: number) =>
-  formatFileSize(fileSize, $i18n.locale.value)
+  $config.public.publicUrl + (download.filePath ?? '')
+const $copy = useCopy()
+
+const isLink = (download: ListDownloadsEntry) => download.url !== null
+// Browsers open these schemes (steam:// through the Steam client); smb:// and UNC paths they do not.
+const isOpenable = (download: ListDownloadsEntry) =>
+  download.url !== null &&
+  isAllowedDownloadUrl(download.url) &&
+  /^(https?|ftp|steam):\/\//i.test(download.url)
+// The stored size wins, older rows only have the size read from disk.
+const displaySize = (download: ListDownloadsEntry) => {
+  const bytes = download.size ?? download.fileSize
+  return bytes === null ? null : formatBytes(bytes, $i18n.locale.value)
+}
+const imageLinkUrl = (download: ListDownloadsEntry) => {
+  if (!isLink(download)) {
+    return fileUrl(download)
+  }
+  return isOpenable(download) ? download.url! : undefined
+}
 const { openAdd, isDialogEditAddOpen } = useEditAddDialog<ListDownloadsEntry>()
 
 const { data: downloads, refresh } = await useAsyncData(
@@ -178,6 +272,11 @@ const onConfirmRemove = async (download: ListDownloadsEntry) => {
 
 .download-image-link {
   display: block;
+}
+
+.download-checksum {
+  // a checksum has no spaces, so it breaks anywhere instead of widening the card
+  overflow-wrap: anywhere;
 }
 
 .download-description {
