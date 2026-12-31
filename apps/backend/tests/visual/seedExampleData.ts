@@ -280,12 +280,14 @@ export default async function seedExampleData(
           'Required for the tournament: shows our servers in the LAN browser. Install it before your first match.',
         fileId: 1,
         imageId: 2,
+        fetchCount: 42,
       },
       {
         name: 'Trackmania Nations Forever',
         description: 'Free full version. Install it and start it in LAN mode.',
         fileId: 3,
         imageId: 4,
+        fetchCount: 17,
       },
       {
         name: 'Warcraft 3 tournament maps',
@@ -293,6 +295,7 @@ export default async function seedExampleData(
           "All maps of the tournament. Unpack them into the game's Maps/Download folder.",
         fileId: 5,
         imageId: 6,
+        fetchCount: 8,
       },
       // a link with the size and checksum typed for it, which the card shows without a file
       {
@@ -300,6 +303,7 @@ export default async function seedExampleData(
         description: "The server's modpack, straight from the provider.",
         fileId: null,
         imageId: 7,
+        fetchCount: 3,
         url: 'https://example.com/lanloft-modpack.zip',
         size: 1610612736,
         checksum:
