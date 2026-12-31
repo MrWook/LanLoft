@@ -11,14 +11,23 @@ uploads and the LanLoft version that made it. A file from the settings and a fil
 can restore either with either.
 
 ::: warning Keep it safe
-The backup holds every user's password hash. Don't put it on a shared drive.
+The backup holds every user's password hash and the private key of the push notifications. The SQL file of **Export
+database** holds both as well. Don't put either on a shared drive.
+:::
+
+::: tip Disk space
+A backup is written on the server first and then sent, so the server needs free space of about the size of the backup
+while it makes one. A restore needs free space of about twice the size of the backup: once for the uploaded file and
+once for its unpacked content, as the current uploads stay until the backup's take their place. The uploads take most of it, the game downloads above all.
 :::
 
 ## In the settings
 
 Open **System → Settings**. The card **Maintenance** has the buttons:
 
-- **Download backup:** the browser downloads the backup. A big one with many game downloads takes a while.
+- **Download backup:** the browser downloads the backup and shows it in its downloads. A big one with many game
+  downloads takes a while, as the server packs it first. If the download fails, the browser shows it there, not
+  LanLoft.
 - **Restore backup:** pick a backup file, type `RESTORE` and confirm. See [Restore](#restore).
 
 **Export database** next to it downloads only the database as an SQL file, without the uploaded files.
@@ -46,7 +55,12 @@ LanLoft refuses a backup from a newer LanLoft and a file it doesn't know. A back
 LanLoft updates the database itself.
 
 **In the settings:** click **Restore backup**, pick the file, type `RESTORE` and click **Restore**. LanLoft restarts,
-and every open page reloads on its own. If the restored database doesn't know your user, you have to log in again.
+and every open page reloads on its own. The upload has no size limit, so a big backup takes as long as the network
+needs for it.
+
+While a restore runs, LanLoft refuses every change, e.g. a new order or a tournament result, and asks to try again once
+the page has reloaded. The party simulation pauses. After the restore everyone has to log in again, as the users and
+their passwords are now the ones of the backup.
 
 **With the script:**
 
@@ -61,8 +75,14 @@ powershell -ExecutionPolicy Bypass -File setup.ps1 restore lanloft-backup-2026-1
 The script asks you to type `yes` first.
 
 ::: warning When a restore fails part way
-If the restore stops after it started, e.g. because the disk is full, the database may already be replaced. Free the
-space and run the restore again with the same file. That fixes it.
+If the restore stops after it replaced the database in part, e.g. because the disk is full, the data is neither the old
+one nor the backup's. LanLoft then says that the restore stopped halfway:
+
+- **In the settings,** LanLoft restarts as after a finished restore, so it never keeps running on half a database.
+- **With the script,** it prints `The restore stopped halfway` and restarts nothing.
+
+Free the space and run the restore again with the same file. That replaces the database and the uploads as a whole
+and fixes it. A restore that LanLoft refuses before, e.g. a backup of a newer LanLoft, changes nothing.
 :::
 
 ## By hand
