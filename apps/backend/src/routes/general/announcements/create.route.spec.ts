@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import { AnnouncementTargetKind } from '@repo/shared/src/api/general/announcements/announcementTargets.schema'
 import ScheduledAnnouncementsRepository from '../../../db/repository/ScheduledAnnouncements'
+import SettingsRepository from '../../../db/repository/Settings'
 import Notifier, {
   type AnnouncementResult,
 } from '../../../services/notifications/Notifier'
@@ -226,6 +227,60 @@ describe('POST /general/announcements', () => {
       [{ kind: AnnouncementTargetKind.PERMISSION_GROUP, id: 2 }],
     )
     expect(send).not.toHaveBeenCalled()
+  })
+
+  it('should store the repeat of a scheduled announcement', async () => {
+    mockMissing()
+    const store = mockStore(12)
+
+    const response = await post({
+      message: 'Später',
+      sendAt: '2019-11-22T14:00:00.000Z',
+      repeatEveryHours: 24,
+      repeatUntil: '2019-11-24T14:00:00.000Z',
+    })
+
+    expect(response.statusCode).toBe(200)
+    expect(store).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        repeatEveryHours: 24,
+        repeatUntil: new Date('2019-11-24T14:00:00.000Z'),
+      }),
+      [],
+    )
+  })
+
+  it('should refuse a repeat without any end with 422', async () => {
+    mockMissing()
+    const store = mockStore()
+    vi.spyOn(SettingsRepository.prototype, 'findAll').mockResolvedValue([])
+
+    const response = await post({
+      message: 'Später',
+      sendAt: '2019-11-22T14:00:00.000Z',
+      repeatEveryHours: 24,
+    })
+
+    expect(response.statusCode).toBe(422)
+    expect(response.json()).toMatchObject({
+      code: 'scheduledAnnouncementNoEnd',
+    })
+    expect(store).not.toHaveBeenCalled()
+  })
+
+  it('should refuse an end before the first send with 400', async () => {
+    mockMissing()
+    const store = mockStore()
+
+    const response = await post({
+      message: 'Später',
+      sendAt: '2019-11-22T14:00:00.000Z',
+      repeatEveryHours: 6,
+      repeatUntil: '2019-11-22T13:30:00.000Z',
+    })
+
+    expect(response.statusCode).toBe(400)
+    expect(store).not.toHaveBeenCalled()
   })
 
   it.each([

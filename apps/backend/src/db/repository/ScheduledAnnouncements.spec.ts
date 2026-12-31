@@ -159,6 +159,7 @@ describe('ScheduledAnnouncementsRepository', () => {
       expect(isUpdated).toBe(true)
       expect(await repository.findById(id)).toEqual({
         id,
+        repeat: null,
         message: 'Doors open later',
         takeoverSeconds: 90,
         targets: [{ kind: USER, id: secondUserId }],
@@ -295,12 +296,12 @@ describe('ScheduledAnnouncementsRepository', () => {
     })
   })
 
-  describe('removeUnchanged', () => {
+  describe('settleUnchanged', () => {
     it('should remove an entry that is as it was read', async () => {
       const { id } = await repository.seedEntry({ message: 'Doors' })
 
       await expect(
-        repository.removeUnchanged({ id, message: 'Doors', targets: [] }),
+        repository.settleUnchanged({ id, message: 'Doors', targets: [] }),
       ).resolves.toBe(true)
 
       expect(await repository.findById(id)).toBeNull()
@@ -310,7 +311,7 @@ describe('ScheduledAnnouncementsRepository', () => {
       const { id } = await repository.seedEntry({ message: 'Edited' })
 
       await expect(
-        repository.removeUnchanged({ id, message: 'Doors', targets: [] }),
+        repository.settleUnchanged({ id, message: 'Doors', targets: [] }),
       ).resolves.toBe(false)
 
       expect(await repository.findById(id)).not.toBeNull()
@@ -329,7 +330,7 @@ describe('ScheduledAnnouncementsRepository', () => {
       )
 
       await expect(
-        repository.removeUnchanged({
+        repository.settleUnchanged({
           id,
           message: 'someScheduledAnnouncement',
           targets: [],
@@ -346,7 +347,7 @@ describe('ScheduledAnnouncementsRepository', () => {
       })
 
       await expect(
-        repository.removeUnchanged({
+        repository.settleUnchanged({
           id,
           message: 'Doors',
           targets: [],
@@ -357,6 +358,99 @@ describe('ScheduledAnnouncementsRepository', () => {
       expect(await repository.findById(id)).not.toBeNull()
     })
 
+    it('should move a repeating entry to its next time instead of removing it', async () => {
+      const sendAt = new Date('2025-10-10T12:00:00.000Z')
+      const nextSendAt = new Date('2025-10-10T18:00:00.000Z')
+      const { id } = await repository.seedEntry({
+        message: 'Doors',
+        repeatEveryHours: 6,
+        sendAt,
+      })
+
+      await expect(
+        repository.settleUnchanged({
+          id,
+          message: 'Doors',
+          targets: [],
+          repeat: { everyHours: 6, until: null, sendAt, nextSendAt },
+        }),
+      ).resolves.toBe(true)
+
+      expect((await repository.findById(id))?.repeat?.sendAt).toEqual(
+        nextSendAt,
+      )
+    })
+
+    it('should remove a repeating entry without a next time', async () => {
+      const sendAt = new Date('2025-10-10T12:00:00.000Z')
+      const { id } = await repository.seedEntry({
+        message: 'Doors',
+        repeatEveryHours: 6,
+        sendAt,
+      })
+
+      await expect(
+        repository.settleUnchanged({
+          id,
+          message: 'Doors',
+          targets: [],
+          repeat: { everyHours: 6, until: null, sendAt, nextSendAt: null },
+        }),
+      ).resolves.toBe(true)
+
+      expect(await repository.findById(id)).toBeNull()
+    })
+
+    it('should keep an entry whose repeat was edited since', async () => {
+      const sendAt = new Date('2025-10-10T12:00:00.000Z')
+      const { id } = await repository.seedEntry({
+        message: 'Doors',
+        repeatEveryHours: 12,
+        sendAt,
+      })
+
+      await expect(
+        repository.settleUnchanged({
+          id,
+          message: 'Doors',
+          targets: [],
+          repeat: { everyHours: 6, until: null, sendAt, nextSendAt: null },
+        }),
+      ).resolves.toBe(false)
+
+      expect(await repository.findById(id)).not.toBeNull()
+    })
+
+    it('should edit the next send of a series and keep it repeating', async () => {
+      const { id } = await repository.seedEntry({
+        message: 'Doors',
+        repeatEveryHours: 6,
+      })
+      const sendAt = new Date('2025-10-12T09:00:00.000Z')
+      const repeatUntil = new Date('2025-10-14T09:00:00.000Z')
+
+      await repository.update(
+        id,
+        {
+          message: 'Doors',
+          sendAt,
+          takeoverSeconds: null,
+          repeatEveryHours: 6,
+          repeatUntil,
+        },
+        [],
+      )
+
+      const pending = (await repository.findPending()).find(
+        (entry) => entry.id === id,
+      )
+      expect(pending).toMatchObject({
+        sendAt,
+        repeatEveryHours: 6,
+        repeatUntil,
+      })
+    })
+
     it('should keep an entry that is not due by the given time', async () => {
       const { id } = await repository.seedEntry({
         message: 'Doors',
@@ -364,7 +458,7 @@ describe('ScheduledAnnouncementsRepository', () => {
       })
 
       await expect(
-        repository.removeUnchanged({
+        repository.settleUnchanged({
           id,
           message: 'Doors',
           targets: [],

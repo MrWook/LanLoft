@@ -7,6 +7,9 @@ import {
   it,
   vi,
 } from 'vitest'
+import { eq } from 'drizzle-orm'
+import { drizzle } from 'drizzle-orm/mysql2'
+import mysql from 'mysql2/promise'
 import type { SelectedFields } from 'drizzle-orm/mysql-core'
 import { randomUUID } from 'node:crypto'
 import AnnouncementsTestRepository from '~/tests/db/repositories/AnnouncementsTest'
@@ -14,6 +17,7 @@ import ScheduledAnnouncementsTestRepository from '~/tests/db/repositories/Schedu
 import UsersTestRepository from '~/tests/db/repositories/UsersTest'
 import PermissionGroupsTestRepository from '~/tests/db/repositories/PermissionGroupsTest'
 import getDrizzleClient, { DrizzleSetup } from '~/tests/setup/getDrizzleClient'
+import announcementsTable from '../schema/independent/announcements'
 import type { ScheduledAnnouncementClaim } from './lockScheduledAnnouncement'
 import { AnnouncementTargetKind } from '@repo/shared/src/api/general/announcements/announcementTargets.schema'
 
@@ -503,6 +507,178 @@ describe('AnnouncementsRepository', () => {
 
       expect(created).not.toBeNull()
       expect(await pendingIds()).not.toContain(scheduledId)
+    })
+
+    describe('of a repeating entry', () => {
+      const FIRST = new Date('2025-10-10T12:00:00.000Z')
+      const NEXT = new Date('2025-10-10T18:00:00.000Z')
+
+      const repeatClaimOf = (
+        id: number,
+        nextSendAt: Date | null,
+        sendAt: Date = FIRST,
+      ): ScheduledAnnouncementClaim =>
+        claimOf(id, {
+          repeat: { everyHours: 6, until: null, sendAt, nextSendAt },
+        })
+
+      const seedRepeating = async () =>
+        await scheduledRepository.seedEntry({
+          repeatEveryHours: 6,
+          sendAt: FIRST,
+        })
+
+      const announcementsOf = async (scheduledId: number) =>
+        await drizzleSetup.db
+          .select({ id: announcementsTable.id })
+          .from(announcementsTable)
+          .where(eq(announcementsTable.scheduledAnnouncementId, scheduledId))
+          .execute()
+
+      const send = async (claim: ScheduledAnnouncementClaim, to: number[]) =>
+        await repository.create(
+          { message: 'someScheduledAnnouncement', createdAt: new Date() },
+          to,
+          [],
+          claim,
+        )
+
+      it('should move a daily row instead of deleting it', async () => {
+        const { id } = await scheduledRepository.seedEntry({
+          repeatEveryHours: 24,
+          sendAt: FIRST,
+        })
+        const nextDay = new Date('2025-10-11T12:00:00.000Z')
+
+        const created = await send(
+          claimOf(id, {
+            repeat: {
+              everyHours: 24,
+              until: null,
+              sendAt: FIRST,
+              nextSendAt: nextDay,
+            },
+          }),
+          [],
+        )
+
+        expect(created).not.toBeNull()
+        const stored = await scheduledRepository.findById(id)
+        expect(stored?.repeat?.sendAt).toEqual(nextDay)
+      })
+
+      it('should move by N hours', async () => {
+        const { id } = await seedRepeating()
+
+        await send(repeatClaimOf(id, NEXT), [])
+
+        const stored = await scheduledRepository.findById(id)
+        expect(stored?.repeat?.sendAt).toEqual(NEXT)
+      })
+
+      it('should delete the row when there is no next time', async () => {
+        const { id } = await seedRepeating()
+
+        await send(repeatClaimOf(id, null), [])
+
+        expect(await pendingIds()).not.toContain(id)
+      })
+
+      it('should replace the previous announcement of the series', async () => {
+        const recipient = await seedUser()
+        const { id } = await seedRepeating()
+        const first = await send(repeatClaimOf(id, NEXT), [recipient.id])
+
+        const second = await send(repeatClaimOf(id, null, NEXT), [recipient.id])
+
+        expect(first).not.toBeNull()
+        expect(second).not.toBeNull()
+        expect(await announcementsOf(id)).toEqual([{ id: second?.id }])
+        const listed = await repository.findNewestWithRecipients(10)
+        expect(listed.map((entry) => entry.id)).toEqual([second?.id])
+      })
+
+      it('should keep one announcement per series', async () => {
+        const { id } = await seedRepeating()
+        const other = await seedRepeating()
+        await send(repeatClaimOf(id, NEXT), [])
+        await send(repeatClaimOf(other.id, NEXT), [])
+        await send(repeatClaimOf(id, NEXT, NEXT), [])
+        await send(repeatClaimOf(id, NEXT, NEXT), [])
+
+        expect(await announcementsOf(id)).toHaveLength(1)
+        expect(await announcementsOf(other.id)).toHaveLength(1)
+      })
+
+      it('should send a long overdue row once and move it past the run', async () => {
+        const { id } = await seedRepeating()
+        const farNext = new Date('2025-10-20T18:00:00.000Z')
+
+        await send(repeatClaimOf(id, farNext), [])
+        await send(repeatClaimOf(id, farNext), [])
+
+        expect(await announcementsOf(id)).toHaveLength(1)
+        const stored = await scheduledRepository.findById(id)
+        expect(stored?.repeat?.sendAt).toEqual(farNext)
+      })
+
+      it('should send once when two ticks overlap', async () => {
+        // One connection would run the two transactions one after the other, so each tick gets its own.
+        const pool = mysql.createPool({
+          host: process.env.TEST_DB_HOST!,
+          port: Number(process.env.TEST_DB_PORT),
+          user: process.env.TEST_DB_USER!,
+          password: process.env.TEST_DB_PASSWORD!,
+          database: process.env.TEST_DB_NAME!,
+          connectionLimit: 2,
+        })
+        try {
+          const connections = await Promise.all([
+            pool.getConnection(),
+            pool.getConnection(),
+          ])
+          for (const connection of connections) {
+            connection.release()
+          }
+          const poolRepository = new AnnouncementsTestRepository(
+            drizzle({ client: pool }),
+          )
+          const { id } = await seedRepeating()
+          const tick = async () =>
+            await poolRepository.create(
+              { message: 'someScheduledAnnouncement', createdAt: new Date() },
+              [],
+              [],
+              repeatClaimOf(id, NEXT),
+            )
+
+          const results = await Promise.all([tick(), tick()])
+
+          expect(results.filter((created) => created !== null)).toHaveLength(1)
+          expect(await announcementsOf(id)).toHaveLength(1)
+        } finally {
+          await pool.end()
+        }
+      })
+
+      it('should send nothing when the rhythm was edited after the read', async () => {
+        const { id } = await seedRepeating()
+
+        const created = await send(
+          claimOf(id, {
+            repeat: {
+              everyHours: 12,
+              until: null,
+              sendAt: FIRST,
+              nextSendAt: NEXT,
+            },
+          }),
+          [],
+        )
+
+        expect(created).toBeNull()
+        expect(await announcementsOf(id)).toEqual([])
+      })
     })
   })
 

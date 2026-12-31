@@ -2666,6 +2666,7 @@
       "permissionGroupProtected": "Eine vordefinierte Berechtigungsgruppe behält ihren Namen, die Gruppen der Teilnehmer und der Admins können nicht gelöscht werden.",
       "permissionGroupChanged": "Die Berechtigungsgruppe wurde inzwischen geändert. Die Liste zeigt den aktuellen Stand.",
       "announcementRecipientNotFound": "Einer der Empfänger existiert nicht mehr.",
+      "scheduledAnnouncementNoEnd": "Eine wiederholte Ansage braucht ein Ende oder die Tage der Party in den Einstellungen.",
       "announcementTakeoverTargeted": "Nur eine Ansage an alle kann den Großbildschirm übernehmen.",
       "seatingSeatTaken": "Der Platz ist schon besetzt.",
       "seatingOccupantChanged": "Auf dem Platz sitzt inzwischen jemand anderes. Sieh dir den Plan noch einmal an.",

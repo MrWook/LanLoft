@@ -298,6 +298,7 @@ const createServer = async ({
           {
             notifier: fastify.notifier,
             scheduled: scheduledAnnouncements,
+            settings: new SettingsRepository(fastify.db),
             publish: (topics) => {
               fastify.liveUpdates.publish(topics)
             },

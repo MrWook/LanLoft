@@ -6,7 +6,10 @@ import {
   editScheduledAnnouncementPayloadSchema,
 } from '@repo/shared/src/api/admin/announcements/scheduledAnnouncements.schema'
 import ScheduledAnnouncementsRepository from '../../../../db/repository/ScheduledAnnouncements'
+import SettingsRepository from '../../../../db/repository/Settings'
 import collectTargets from '../../../../services/announcements/collectTargets'
+import checkRepeat from '../../../../services/announcements/checkRepeat'
+import { findPartySchedule } from '../../../../services/announcements/nextScheduledSend'
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   const schema = {
@@ -19,6 +22,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       200: editScheduledAnnouncementPayloadSchema,
       400: { $ref: 'HttpError' },
       404: { $ref: 'HttpError' },
+      422: { $ref: 'HttpError' },
     },
   }
 
@@ -35,6 +39,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     async (request) => {
       const scheduled = new ScheduledAnnouncementsRepository(fastify.db)
       const { userIds, targets, sendAt, takeoverSeconds } = request.body
+      const sendTime = new Date(sendAt)
       const targetList = collectTargets(userIds, targets)
 
       if (takeoverSeconds !== undefined && targetList.length > 0) {
@@ -53,12 +58,41 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         }
       }
 
+      // The party's end is only read when the repeat has no end of its own.
+      const needsPartyEnd =
+        request.body.repeatEveryHours !== undefined &&
+        request.body.repeatUntil === undefined
+      const partyEnd = needsPartyEnd
+        ? (await findPartySchedule(new SettingsRepository(fastify.db))).partyEnd
+        : null
+      const repeat = checkRepeat(
+        {
+          sendAt: sendTime,
+          repeatEveryHours: request.body.repeatEveryHours,
+          repeatUntil: request.body.repeatUntil,
+        },
+        partyEnd,
+      )
+      if (repeat.status === 'invalid') {
+        throw fastify.customErrors.paramsInvalid({
+          origin: 'announcementsScheduledEdit',
+        })
+      }
+      if (repeat.status === 'noEnd') {
+        throw fastify.customErrors.scheduledAnnouncementNoEnd({
+          origin: 'announcementsScheduledEdit',
+        })
+      }
+
       const isUpdated = await scheduled.update(
         request.params.id,
         {
           message: request.body.message.trim(),
-          sendAt: new Date(sendAt),
+          sendAt: sendTime,
           takeoverSeconds: takeoverSeconds ?? null,
+          repeatEveryHours:
+            repeat.status === 'ok' ? repeat.repeatEveryHours : null,
+          repeatUntil: repeat.status === 'ok' ? repeat.repeatUntil : null,
         },
         targetList,
       )

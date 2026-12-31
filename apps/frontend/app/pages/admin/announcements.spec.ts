@@ -91,6 +91,8 @@ const scheduled: ListScheduledAnnouncementsPayloadSchema = [
     message: 'Essen im Saal',
     sendAt: '2019-11-22T18:00:00.000Z',
     takeoverSeconds: null,
+    repeatEveryHours: null,
+    repeatUntil: null,
     createdBy: 'anna',
     isTargeted: false,
     targets: [],

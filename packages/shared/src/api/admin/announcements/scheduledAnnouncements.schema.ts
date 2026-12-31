@@ -9,6 +9,10 @@ const scheduledAnnouncementEntry = Type.Object({
   sendAt: Type.String({ format: 'date-time' }),
   // how long it takes over the big screen once sent, null for none
   takeoverSeconds: Type.Union([Type.Integer(), Type.Null()]),
+  // the hours between two sends, null for one that is sent once; `sendAt` is then the next send
+  repeatEveryHours: Type.Union([Type.Integer(), Type.Null()]),
+  // the last time a repeat may go out, null for the end of the party
+  repeatUntil: Type.Union([Type.String({ format: 'date-time' }), Type.Null()]),
   // the username of the orga member who wrote it, null once that account is deleted
   createdBy: Type.Union([Type.String(), Type.Null()]),
   // false: it goes to everyone. true with no targets listed: all of them were deleted, so it goes to nobody.
@@ -62,6 +66,8 @@ export const editScheduledAnnouncementBodySchema = Type.Object(
     targets: createAnnouncementBodySchema.properties.targets,
     takeoverSeconds: createAnnouncementBodySchema.properties.takeoverSeconds,
     sendAt: Type.String({ format: 'date-time' }),
+    repeatEveryHours: createAnnouncementBodySchema.properties.repeatEveryHours,
+    repeatUntil: createAnnouncementBodySchema.properties.repeatUntil,
   },
   { additionalProperties: false },
 )

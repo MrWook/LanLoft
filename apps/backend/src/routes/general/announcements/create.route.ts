@@ -4,9 +4,12 @@ import {
   createAnnouncementBodySchema,
   createAnnouncementPayloadSchema,
 } from '@repo/shared/src/api/general/announcements/createAnnouncement.schema'
+import SettingsRepository from '../../../db/repository/Settings'
 import ScheduledAnnouncementsRepository from '../../../db/repository/ScheduledAnnouncements'
 import sendAnnouncement from '../../../services/announcements/sendAnnouncement'
 import collectTargets from '../../../services/announcements/collectTargets'
+import checkRepeat from '../../../services/announcements/checkRepeat'
+import { findPartySchedule } from '../../../services/announcements/nextScheduledSend'
 import requireRequestUser from '../../gaming/tournaments/helper/requireRequestUser'
 
 const MINUTE_MS = 60_000
@@ -21,6 +24,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       400: { $ref: 'HttpError' },
       401: { $ref: 'HttpError' },
       404: { $ref: 'HttpError' },
+      422: { $ref: 'HttpError' },
       500: { $ref: 'HttpError' },
     },
   }
@@ -37,6 +41,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     },
     async (request) => {
       const scheduled = new ScheduledAnnouncementsRepository(fastify.db)
+      const settings = new SettingsRepository(fastify.db)
       const { userIds, sendAt, takeoverSeconds } = request.body
       const message = request.body.message.trim()
 
@@ -67,11 +72,43 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       )
       if (sendAt !== undefined && new Date(sendAt) >= endOfMinute) {
         const user = requireRequestUser(fastify, request, 'announcementsCreate')
+        const sendTime = new Date(sendAt)
+        // The party's end is only read when the repeat has no end of its own.
+        const needsPartyEnd =
+          request.body.repeatEveryHours !== undefined &&
+          request.body.repeatUntil === undefined
+        const partyEnd = needsPartyEnd
+          ? (await findPartySchedule(settings)).partyEnd
+          : null
+        const repeat = checkRepeat(
+          {
+            sendAt: sendTime,
+            repeatEveryHours: request.body.repeatEveryHours,
+            repeatUntil: request.body.repeatUntil,
+          },
+          partyEnd,
+        )
+        if (repeat.status === 'invalid') {
+          throw fastify.customErrors.paramsInvalid({
+            origin: 'announcementsCreate',
+          })
+        }
+        if (repeat.status === 'noEnd') {
+          throw fastify.customErrors.scheduledAnnouncementNoEnd({
+            origin: 'announcementsCreate',
+          })
+        }
         const created = await scheduled.create(
           {
             message,
-            sendAt: new Date(sendAt),
+            sendAt: sendTime,
             takeoverSeconds,
+            ...(repeat.status === 'ok'
+              ? {
+                  repeatEveryHours: repeat.repeatEveryHours,
+                  repeatUntil: repeat.repeatUntil ?? undefined,
+                }
+              : {}),
             createdAt: now,
             createdBy: user.userId,
           },
@@ -84,6 +121,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         {
           notifier: fastify.notifier,
           scheduled,
+          settings,
           publish: (topics) => {
             fastify.liveUpdates.publish(topics)
           },

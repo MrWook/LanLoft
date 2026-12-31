@@ -12,6 +12,7 @@ interface AnnouncementSchedulerOptions {
     targets: DueScheduledAnnouncement['targets']
     scheduledId: number
     takeoverSeconds: number | null
+    repeat: DueScheduledAnnouncement['repeat']
     dueBy: Date
   }) => Promise<unknown>
   now?: () => Date
@@ -42,6 +43,7 @@ export default class AnnouncementScheduler {
             targets: entry.targets,
             scheduledId: entry.id,
             takeoverSeconds: entry.takeoverSeconds,
+            repeat: entry.repeat,
             dueBy: now,
           })
         } catch (error) {

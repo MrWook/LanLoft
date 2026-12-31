@@ -17,6 +17,7 @@ import seatingElementsTable from '../schema/seating/seatingElements'
 import seatingSeatsTable from '../schema/seating/seatingSeats'
 import seatingOccupantsTable from '../schema/seating/seatingOccupants'
 import lockUnchangedScheduledAnnouncement, {
+  settleScheduledAnnouncement,
   type ScheduledAnnouncementClaim,
 } from './lockScheduledAnnouncement'
 
@@ -25,6 +26,8 @@ export interface DueScheduledAnnouncement {
   message: string
   takeoverSeconds: number | null
   targets: AnnouncementTarget[]
+  // null for an entry that is sent once
+  repeat?: { everyHours: number; until: Date | null; sendAt: Date } | null
 }
 
 export interface PendingScheduledAnnouncement {
@@ -32,6 +35,8 @@ export interface PendingScheduledAnnouncement {
   message: string
   sendAt: Date
   takeoverSeconds: number | null
+  repeatEveryHours: number | null
+  repeatUntil: Date | null
   createdBy: string | null
   // whether the entry has targets at all, which tells everyone from targets that are all gone
   isTargeted: boolean
@@ -43,6 +48,27 @@ const idsOfKind = (
   kind: AnnouncementTargetKind,
 ) => targets.filter((target) => target.kind === kind).map((target) => target.id)
 
+const toDue = (entry: {
+  id: number
+  message: string
+  takeoverSeconds: number | null
+  sendAt: Date
+  repeatEveryHours: number | null
+  repeatUntil: Date | null
+}) => ({
+  id: entry.id,
+  message: entry.message,
+  takeoverSeconds: entry.takeoverSeconds,
+  repeat:
+    entry.repeatEveryHours === null
+      ? null
+      : {
+          everyHours: entry.repeatEveryHours,
+          until: entry.repeatUntil,
+          sendAt: entry.sendAt,
+        },
+})
+
 class ScheduledAnnouncementsRepository {
   constructor(protected db: MySql2Database) {
     this.db = db
@@ -53,6 +79,8 @@ class ScheduledAnnouncementsRepository {
       message: string
       sendAt: Date
       takeoverSeconds?: number
+      repeatEveryHours?: number
+      repeatUntil?: Date
       createdAt: Date
       createdBy: number
     },
@@ -79,11 +107,17 @@ class ScheduledAnnouncementsRepository {
     })
   }
 
-  // Replaces the message, the time and the targets in one go, so the scheduler never sees the new message with the old
+  // Replaces the message, the time, the repeat and the targets in one go, so the scheduler never sees the new message with the old
   // targets. False when the entry is gone, as it was sent or deleted meanwhile.
   async update(
     id: number,
-    entry: { message: string; sendAt: Date; takeoverSeconds: number | null },
+    entry: {
+      message: string
+      sendAt: Date
+      takeoverSeconds: number | null
+      repeatEveryHours?: number | null
+      repeatUntil?: Date | null
+    },
     targets: AnnouncementTarget[],
   ): Promise<boolean> {
     return await this.db.transaction(async (transaction) => {
@@ -130,6 +164,9 @@ class ScheduledAnnouncementsRepository {
         id: scheduledAnnouncementsTable.id,
         message: scheduledAnnouncementsTable.message,
         takeoverSeconds: scheduledAnnouncementsTable.takeoverSeconds,
+        sendAt: scheduledAnnouncementsTable.sendAt,
+        repeatEveryHours: scheduledAnnouncementsTable.repeatEveryHours,
+        repeatUntil: scheduledAnnouncementsTable.repeatUntil,
       })
       .from(scheduledAnnouncementsTable)
       .where(eq(scheduledAnnouncementsTable.id, id))
@@ -140,7 +177,7 @@ class ScheduledAnnouncementsRepository {
     }
     const targets = await this.findTargets([id])
     return {
-      ...entry,
+      ...toDue(entry),
       targets: (targets.get(id) ?? []).map(({ kind, id: targetId }) => ({
         kind,
         id: targetId,
@@ -155,6 +192,9 @@ class ScheduledAnnouncementsRepository {
         id: scheduledAnnouncementsTable.id,
         message: scheduledAnnouncementsTable.message,
         takeoverSeconds: scheduledAnnouncementsTable.takeoverSeconds,
+        sendAt: scheduledAnnouncementsTable.sendAt,
+        repeatEveryHours: scheduledAnnouncementsTable.repeatEveryHours,
+        repeatUntil: scheduledAnnouncementsTable.repeatUntil,
       })
       .from(scheduledAnnouncementsTable)
       .where(lte(scheduledAnnouncementsTable.sendAt, now))
@@ -165,7 +205,7 @@ class ScheduledAnnouncementsRepository {
       .execute()
     const targets = await this.findTargets(entries.map(({ id }) => id))
     return entries.map((entry) => ({
-      ...entry,
+      ...toDue(entry),
       targets: (targets.get(entry.id) ?? []).map(({ kind, id }) => ({
         kind,
         id,
@@ -181,6 +221,8 @@ class ScheduledAnnouncementsRepository {
         message: scheduledAnnouncementsTable.message,
         sendAt: scheduledAnnouncementsTable.sendAt,
         takeoverSeconds: scheduledAnnouncementsTable.takeoverSeconds,
+        repeatEveryHours: scheduledAnnouncementsTable.repeatEveryHours,
+        repeatUntil: scheduledAnnouncementsTable.repeatUntil,
         createdBy: usersTable.username,
       })
       .from(scheduledAnnouncementsTable)
@@ -213,9 +255,10 @@ class ScheduledAnnouncementsRepository {
     return result[0].affectedRows > 0
   }
 
-  // Deletes the entry only when it is still what the caller read (see `lockUnchangedScheduledAnnouncement`), so an edit
-  // saved meanwhile is not deleted with it. False when it was gone, changed or not due.
-  async removeUnchanged(claim: ScheduledAnnouncementClaim): Promise<boolean> {
+  // Deletes the entry, or moves a repeating one to its next time, only when it is still what the caller read (see
+  // `lockUnchangedScheduledAnnouncement`), so an edit saved meanwhile is not lost. False when it was gone, changed or
+  // not due.
+  async settleUnchanged(claim: ScheduledAnnouncementClaim): Promise<boolean> {
     return await this.db.transaction(async (transaction) => {
       const isUnchanged = await lockUnchangedScheduledAnnouncement(
         transaction,
@@ -224,11 +267,7 @@ class ScheduledAnnouncementsRepository {
       if (!isUnchanged) {
         return false
       }
-      const result = await transaction
-        .delete(scheduledAnnouncementsTable)
-        .where(eq(scheduledAnnouncementsTable.id, claim.id))
-        .execute()
-      return result[0].affectedRows > 0
+      return await settleScheduledAnnouncement(transaction, claim)
     })
   }
 

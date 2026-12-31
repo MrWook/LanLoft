@@ -497,6 +497,8 @@ describe('DialogAnnouncement', () => {
       sendAt: '2026-12-01T19:30:00.000Z',
       createdBy: 'anna',
       takeoverSeconds: null,
+      repeatEveryHours: null,
+      repeatUntil: null,
       isTargeted: true,
       targets: [
         { kind: AnnouncementTargetKind.SEATING_PLAN, id: 8, name: 'Main hall' },

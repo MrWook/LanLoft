@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import { AnnouncementTargetKind } from '@repo/shared/src/api/general/announcements/announcementTargets.schema'
 import ScheduledAnnouncementsRepository from '../../../../db/repository/ScheduledAnnouncements'
+import SettingsRepository from '../../../../db/repository/Settings'
 import {
   injectAs,
   routeConfigsOf,
@@ -65,6 +66,8 @@ describe('PUT /admin/announcements/scheduled/:id', () => {
         message: 'Doors open later',
         sendAt: new Date(SEND_AT),
         takeoverSeconds: null,
+        repeatEveryHours: null,
+        repeatUntil: null,
       },
       [
         { kind: AnnouncementTargetKind.USER, id: 3 },
@@ -87,9 +90,73 @@ describe('PUT /admin/announcements/scheduled/:id', () => {
     expect(response.statusCode).toBe(200)
     expect(update).toHaveBeenCalledExactlyOnceWith(
       4,
-      { message: 'x', sendAt: new Date(SEND_AT), takeoverSeconds: 120 },
+      {
+        message: 'x',
+        sendAt: new Date(SEND_AT),
+        takeoverSeconds: 120,
+        repeatEveryHours: null,
+        repeatUntil: null,
+      },
       [],
     )
+  })
+
+  it('should edit the next send of a series and keep its rhythm and end', async () => {
+    mockMissing()
+    const update = mockUpdate()
+
+    const response = await put('4', {
+      message: 'x',
+      sendAt: SEND_AT,
+      repeatEveryHours: 6,
+      repeatUntil: '2019-11-24T12:00:00.000Z',
+    })
+
+    expect(response.statusCode).toBe(200)
+    expect(update).toHaveBeenCalledExactlyOnceWith(
+      4,
+      {
+        message: 'x',
+        sendAt: new Date(SEND_AT),
+        takeoverSeconds: null,
+        repeatEveryHours: 6,
+        repeatUntil: new Date('2019-11-24T12:00:00.000Z'),
+      },
+      [],
+    )
+  })
+
+  it('should refuse an end before the first send with 400', async () => {
+    mockMissing()
+    const update = mockUpdate()
+
+    const response = await put('4', {
+      message: 'x',
+      sendAt: SEND_AT,
+      repeatEveryHours: 6,
+      repeatUntil: '2019-11-22T17:00:00.000Z',
+    })
+
+    expect(response.statusCode).toBe(400)
+    expect(update).not.toHaveBeenCalled()
+  })
+
+  it('should refuse a repeat without any end with 422', async () => {
+    mockMissing()
+    const update = mockUpdate()
+    vi.spyOn(SettingsRepository.prototype, 'findAll').mockResolvedValue([])
+
+    const response = await put('4', {
+      message: 'x',
+      sendAt: SEND_AT,
+      repeatEveryHours: 24,
+    })
+
+    expect(response.statusCode).toBe(422)
+    expect(response.json<ErrorBody>()).toMatchObject({
+      code: 'scheduledAnnouncementNoEnd',
+    })
+    expect(update).not.toHaveBeenCalled()
   })
 
   it('should refuse a takeover with targets with 400', async () => {

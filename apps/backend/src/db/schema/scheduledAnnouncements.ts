@@ -11,7 +11,7 @@ import { AnnouncementTargetKind } from '@repo/shared/src/api/general/announcemen
 import usersTable from './users'
 
 // An announcement of the orga that waits for its time. Sending deletes the row in the transaction that creates the
-// announcement, so two runs never send one twice.
+// announcement, or moves `sendAt` to the next repeat of a repeating one, so two runs never send one twice.
 export const scheduledAnnouncementsTable = mysqlTable(
   'scheduledAnnouncements',
   {
@@ -20,6 +20,10 @@ export const scheduledAnnouncementsTable = mysqlTable(
     sendAt: datetime('sendAt', { mode: 'date' }).notNull(),
     // how long the announcement takes over the big screen once sent, null for none
     takeoverSeconds: int('takeoverSeconds'),
+    // 1..24 hours between two sends, 24 is daily at the same wall clock; null for one that is sent once
+    repeatEveryHours: int('repeatEveryHours'),
+    // the last time a repeat may go out, the end of the party when null
+    repeatUntil: datetime('repeatUntil', { mode: 'date' }),
     createdAt: datetime('createdAt', { mode: 'date' }).notNull(),
     // the entry outlives the user who scheduled it
     createdBy: int('createdBy').references(() => usersTable.id, {

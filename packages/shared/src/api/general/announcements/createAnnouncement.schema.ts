@@ -7,6 +7,10 @@ export const ANNOUNCEMENT_MAX_TARGETS = 50
 export const TAKEOVER_MIN_SECONDS = 30
 export const TAKEOVER_MAX_SECONDS = 600
 
+export const REPEAT_MIN_HOURS = 1
+// 24 hours is a daily repeat at the same wall clock of the party's time zone
+export const REPEAT_MAX_HOURS = 24
+
 export const createAnnouncementBodySchema = Type.Object({
   message: Type.String({
     minLength: 1,
@@ -34,6 +38,13 @@ export const createAnnouncementBodySchema = Type.Object({
   ),
   // empty or not after the current minute: sent at once
   sendAt: Type.Optional(Type.String({ format: 'date-time' })),
+  // a scheduled announcement is sent again every this many hours, each send replaces the previous one; only with a
+  // later `sendAt`
+  repeatEveryHours: Type.Optional(
+    Type.Integer({ minimum: REPEAT_MIN_HOURS, maximum: REPEAT_MAX_HOURS }),
+  ),
+  // the last time a repeat may go out, the end of the party without one
+  repeatUntil: Type.Optional(Type.String({ format: 'date-time' })),
 })
 // Sent at once: `id` is the announcement. Scheduled: `scheduledId` is the pending entry.
 export const createAnnouncementPayloadSchema = Type.Object({

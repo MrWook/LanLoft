@@ -15,13 +15,21 @@ export interface ScheduledAnnouncementClaim {
   targets: AnnouncementTarget[]
   // how long it takes over the big screen, none is the same as null
   takeoverSeconds?: number | null
+  // the repeat of the entry as the caller read it: the entry is moved to `nextSendAt` instead of deleted, which is null
+  // after the last send. Left out for an entry that is sent once.
+  repeat?: {
+    everyHours: number
+    until: Date | null
+    sendAt: Date
+    nextSendAt: Date | null
+  }
   dueBy?: Date
 }
 
 const keyOf = (target: AnnouncementTarget) => `${target.kind}:${target.id}`
 
 // Locks the pending entry and tells whether it is still what the caller read: there, due when asked, with the same
-// message, targets and takeover. An edit saved while a send was on its way makes it false, so the send leaves the entry alone and
+// message, targets, takeover and repeat. An edit saved while a send was on its way makes it false, so the send leaves the entry alone and
 // the next run sends what is stored now. The lock makes an edit wait until the send is done.
 export default async function lockUnchangedScheduledAnnouncement(
   transaction: Transaction,
@@ -31,6 +39,9 @@ export default async function lockUnchangedScheduledAnnouncement(
     .select({
       message: scheduledAnnouncementsTable.message,
       takeoverSeconds: scheduledAnnouncementsTable.takeoverSeconds,
+      sendAt: scheduledAnnouncementsTable.sendAt,
+      repeatEveryHours: scheduledAnnouncementsTable.repeatEveryHours,
+      repeatUntil: scheduledAnnouncementsTable.repeatUntil,
     })
     .from(scheduledAnnouncementsTable)
     .where(
@@ -46,7 +57,13 @@ export default async function lockUnchangedScheduledAnnouncement(
   const stored = rows.at(0)
   if (
     stored?.message !== claim.message ||
-    stored.takeoverSeconds !== (claim.takeoverSeconds ?? null)
+    stored.takeoverSeconds !== (claim.takeoverSeconds ?? null) ||
+    stored.repeatEveryHours !== (claim.repeat?.everyHours ?? null) ||
+    (stored.repeatUntil?.getTime() ?? null) !==
+      (claim.repeat?.until?.getTime() ?? null) ||
+    // the next time derives from `sendAt`, so a time edited meanwhile makes it stale
+    (claim.repeat !== undefined &&
+      stored.sendAt.getTime() !== claim.repeat.sendAt.getTime())
   ) {
     return false
   }
@@ -67,4 +84,26 @@ export default async function lockUnchangedScheduledAnnouncement(
     storedKeys.length === claimedKeys.length &&
     storedKeys.every((key, index) => key === claimedKeys[index])
   )
+}
+
+// Ends the send of a locked entry: a repeating one with a next time moves there, any other is deleted. False when no
+// row changed.
+export const settleScheduledAnnouncement = async (
+  transaction: Transaction,
+  claim: ScheduledAnnouncementClaim,
+): Promise<boolean> => {
+  const nextSendAt = claim.repeat?.nextSendAt ?? null
+  if (nextSendAt !== null) {
+    const moved = await transaction
+      .update(scheduledAnnouncementsTable)
+      .set({ sendAt: nextSendAt })
+      .where(eq(scheduledAnnouncementsTable.id, claim.id))
+      .execute()
+    return moved[0].affectedRows > 0
+  }
+  const deleted = await transaction
+    .delete(scheduledAnnouncementsTable)
+    .where(eq(scheduledAnnouncementsTable.id, claim.id))
+    .execute()
+  return deleted[0].affectedRows > 0
 }

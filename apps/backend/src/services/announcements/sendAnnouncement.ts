@@ -2,15 +2,22 @@ import type { FastifyBaseLogger } from 'fastify'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import type { AnnouncementTarget } from '@repo/shared/src/api/general/announcements/announcementTargets.schema'
 import type ScheduledAnnouncementsRepository from '../../db/repository/ScheduledAnnouncements'
+import type SettingsRepository from '../../db/repository/Settings'
 import type Notifier from '../notifications/Notifier'
 import type { AnnouncementResult } from '../notifications/Notifier'
+import nextScheduledSend, {
+  findPartySchedule,
+  type RepeatingEntry,
+} from './nextScheduledSend'
 
 interface SendAnnouncementDependencies {
   notifier: Pick<Notifier, 'announceWithId'>
   scheduled: Pick<
     ScheduledAnnouncementsRepository,
-    'resolveRecipients' | 'removeUnchanged'
+    'resolveRecipients' | 'settleUnchanged'
   >
+  // read for the next time of a repeating entry
+  settings: Pick<SettingsRepository, 'findAll'>
   publish: (topics: LiveUpdateTopic[]) => void
   log: Pick<FastifyBaseLogger, 'warn'>
 }
@@ -20,9 +27,10 @@ interface SendAnnouncementDependencies {
 // when the announcement could not be stored and `recipientGone` when a recipient was deleted meanwhile, both for a
 // caller that tries again later. An entry that was edited or moved into the future since the caller read it is not
 // sent: `create` locks it and compares, and what is stored goes out at the next run (outcome `sent`, no id).
-// It is `nobody` when the targets have no recipients, which is not an error.
+// A repeating entry (`repeat`) is moved to its next time after the run instead of deleted, and the previous
+// announcement of its series is replaced. It is `nobody` when the targets have no recipients, which is not an error.
 export default async function sendAnnouncement(
-  { notifier, scheduled, publish, log }: SendAnnouncementDependencies,
+  { notifier, scheduled, settings, publish, log }: SendAnnouncementDependencies,
   entry: {
     message: string
     targets: AnnouncementTarget[]
@@ -31,9 +39,17 @@ export default async function sendAnnouncement(
     takeoverSeconds?: number | null
     // the time the scheduler ran at: an entry that is no longer due by then is left alone
     dueBy?: Date
+    // the repeat of the entry as it was read, null or left out for one that is sent once
+    repeat?: RepeatingEntry | null
   },
 ): Promise<AnnouncementResult> {
-  const { message, targets, scheduledId, dueBy, takeoverSeconds } = entry
+  const { message, targets, scheduledId, dueBy, takeoverSeconds, repeat } =
+    entry
+  let nextSendAt: Date | null = null
+  if (scheduledId !== undefined && repeat) {
+    const schedule = await findPartySchedule(settings)
+    nextSendAt = nextScheduledSend(repeat, schedule, dueBy ?? new Date())
+  }
   const scheduledEntry =
     scheduledId === undefined
       ? undefined
@@ -43,6 +59,11 @@ export default async function sendAnnouncement(
           targets,
           takeoverSeconds: takeoverSeconds ?? null,
           dueBy,
+          ...(repeat
+            ? {
+                repeat: { ...repeat, nextSendAt },
+              }
+            : {}),
         }
   if (targets.length === 0) {
     return await notifier.announceWithId(
@@ -62,7 +83,7 @@ export default async function sendAnnouncement(
     )
     if (scheduledEntry !== undefined) {
       // Not removed when it was edited meanwhile: the edit may have given it recipients, and the next run sends it.
-      const isRemoved = await scheduled.removeUnchanged(scheduledEntry)
+      const isRemoved = await scheduled.settleUnchanged(scheduledEntry)
       if (!isRemoved) {
         return { outcome: 'sent', id: null }
       }

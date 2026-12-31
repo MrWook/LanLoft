@@ -22,6 +22,7 @@ const send =
       targets: DueScheduledAnnouncement['targets']
       scheduledId: number
       dueBy: Date
+      repeat: DueScheduledAnnouncement['repeat']
     }) => Promise<boolean>
   >()
 const log = { error: vi.fn() }
@@ -77,6 +78,21 @@ describe('AnnouncementScheduler', () => {
       scheduledId: 2,
       dueBy: now,
     })
+  })
+
+  it('should hand the repeat of a due entry on to the send', async () => {
+    const repeat = {
+      sendAt: new Date('2026-11-20T11:59:00Z'),
+      everyHours: 6,
+      until: null,
+    }
+    findDue.mockResolvedValue([due({ id: 1, repeat })])
+
+    await createScheduler().runNow()
+
+    expect(send).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ scheduledId: 1, repeat }),
+    )
   })
 
   it('should send the others when one rejects, and log it', async () => {

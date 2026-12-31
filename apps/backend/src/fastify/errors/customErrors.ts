@@ -59,6 +59,7 @@ export enum ErrorCodes {
   permissionGroupChanged = 'permissionGroupChanged',
   announcementRecipientNotFound = 'announcementRecipientNotFound',
   announcementTakeoverTargeted = 'announcementTakeoverTargeted',
+  scheduledAnnouncementNoEnd = 'scheduledAnnouncementNoEnd',
   seatingSeatTaken = 'seatingSeatTaken',
   seatingOccupantChanged = 'seatingOccupantChanged',
   seatingSeatNotActive = 'seatingSeatNotActive',
@@ -359,6 +360,10 @@ export const errors: Record<ErrorCodes, ErrorDefinition> = {
   },
   [ErrorCodes.announcementTakeoverTargeted]: {
     message: 'Only a public announcement can take over the big screen',
+  },
+  [ErrorCodes.scheduledAnnouncementNoEnd]: {
+    message: 'A repeating announcement needs an end or the dates of the party',
+    httpCode: 422,
   },
   [ErrorCodes.seatingSeatTaken]: {
     message: 'The seat is already taken',

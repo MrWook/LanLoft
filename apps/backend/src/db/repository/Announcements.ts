@@ -15,10 +15,10 @@ import {
 } from 'drizzle-orm'
 import announcementsTable from '../schema/independent/announcements'
 import announcementUsersTable from '../schema/announcementUsers'
-import scheduledAnnouncementsTable from '../schema/scheduledAnnouncements'
 import usersTable from '../schema/users'
 import isMissingReference from '../isMissingReference'
 import lockUnchangedScheduledAnnouncement, {
+  settleScheduledAnnouncement,
   type ScheduledAnnouncementClaim,
 } from './lockScheduledAnnouncement'
 
@@ -157,8 +157,9 @@ class AnnouncementsRepository {
   // answer with a 500. The silent users are the recipients who get it without a push notification. With a
   // `scheduled` entry, the transaction first locks it and creates nothing when it was gone, not due, or edited since
   // the caller read it, so two runs that find the same entry send it once and an edit is never lost; the entry that
-  // is left goes out at its time with what is stored. Then it deletes the entry, and a missing recipient rolls that
-  // back, so the entry stays.
+  // is left goes out at its time with what is stored. Then it deletes the entry, or moves a repeating one to its next
+  // time and deletes the previous announcement of the series, and a missing recipient rolls that back, so the entry
+  // stays.
   async create(
     entry: { message: string; createdAt: Date; takeoverUntil?: Date },
     userIds: number[] = [],
@@ -178,12 +179,21 @@ class AnnouncementsRepository {
           if (!isUnchanged) {
             return null
           }
-          const deleted = await transaction
-            .delete(scheduledAnnouncementsTable)
-            .where(eq(scheduledAnnouncementsTable.id, scheduled.id))
-            .execute()
-          if (deleted[0].affectedRows === 0) {
+          const isSettled = await settleScheduledAnnouncement(
+            transaction,
+            scheduled,
+          )
+          if (!isSettled) {
             return null
+          }
+          // A repeat replaces the previous send, its recipients go with it.
+          if (scheduled.repeat !== undefined) {
+            await transaction
+              .delete(announcementsTable)
+              .where(
+                eq(announcementsTable.scheduledAnnouncementId, scheduled.id),
+              )
+              .execute()
           }
         }
 
@@ -200,7 +210,11 @@ class AnnouncementsRepository {
 
         const [created] = await transaction
           .insert(announcementsTable)
-          .values({ ...entry, isTargeted: recipientIds.length > 0 })
+          .values({
+            ...entry,
+            isTargeted: recipientIds.length > 0,
+            scheduledAnnouncementId: scheduled?.id,
+          })
           .$returningId()
         if (recipientIds.length > 0) {
           await transaction

@@ -117,7 +117,7 @@ describe('POST /admin/announcements/scheduled/:id/send', () => {
       'resolveRecipients',
     ).mockResolvedValue([])
     const remove = vi
-      .spyOn(ScheduledAnnouncementsRepository.prototype, 'removeUnchanged')
+      .spyOn(ScheduledAnnouncementsRepository.prototype, 'settleUnchanged')
       .mockResolvedValue(true)
     const announce = mockSend()
 

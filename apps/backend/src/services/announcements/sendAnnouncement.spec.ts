@@ -5,13 +5,21 @@ import sendAnnouncement from './sendAnnouncement'
 
 const announceWithId = vi.fn()
 const resolveRecipients = vi.fn()
-const removeUnchanged = vi.fn()
+const settleUnchanged = vi.fn()
 const publish = vi.fn()
+const findAll = vi.fn()
 const log = { warn: vi.fn() }
+
+// a claim that moves the entry to the given time, null for none
+const movingTo = (nextSendAt: Date | null): unknown => {
+  const repeat: unknown = expect.objectContaining({ nextSendAt })
+  return expect.objectContaining({ repeat })
+}
 
 const deps = () => ({
   notifier: { announceWithId },
-  scheduled: { resolveRecipients, removeUnchanged },
+  scheduled: { resolveRecipients, settleUnchanged },
+  settings: { findAll },
   publish,
   log,
 })
@@ -20,7 +28,12 @@ describe('sendAnnouncement', () => {
   beforeEach(() => {
     announceWithId.mockReset().mockResolvedValue({ outcome: 'sent', id: 1 })
     resolveRecipients.mockReset().mockResolvedValue([])
-    removeUnchanged.mockReset().mockResolvedValue(true)
+    settleUnchanged.mockReset().mockResolvedValue(true)
+    findAll.mockReset().mockResolvedValue([
+      { name: 'lanPartyStart', value: '2019-11-22' },
+      { name: 'lanPartyEnd', value: '2019-11-24' },
+      { name: 'timeZone', value: 'UTC' },
+    ])
     publish.mockReset()
     log.warn.mockReset()
   })
@@ -60,7 +73,7 @@ describe('sendAnnouncement', () => {
       takeoverSeconds: null,
       dueBy: undefined,
     })
-    expect(removeUnchanged).not.toHaveBeenCalled()
+    expect(settleUnchanged).not.toHaveBeenCalled()
   })
 
   it('should drop a scheduled entry whose targets resolve to nobody, and log it', async () => {
@@ -72,7 +85,7 @@ describe('sendAnnouncement', () => {
       }),
     ).resolves.toEqual({ outcome: 'nobody', id: null })
 
-    expect(removeUnchanged).toHaveBeenCalledExactlyOnceWith({
+    expect(settleUnchanged).toHaveBeenCalledExactlyOnceWith({
       id: 7,
       message: 'Finals',
       targets: [{ kind: AnnouncementTargetKind.PERMISSION_GROUP, id: 3 }],
@@ -88,7 +101,7 @@ describe('sendAnnouncement', () => {
   })
 
   it('should keep an entry that was edited meanwhile when its old targets resolve to nobody', async () => {
-    removeUnchanged.mockResolvedValue(false)
+    settleUnchanged.mockResolvedValue(false)
 
     await expect(
       sendAnnouncement(deps(), {
@@ -110,9 +123,135 @@ describe('sendAnnouncement', () => {
       }),
     ).resolves.toEqual({ outcome: 'nobody', id: null })
 
-    expect(removeUnchanged).not.toHaveBeenCalled()
+    expect(settleUnchanged).not.toHaveBeenCalled()
     expect(publish).not.toHaveBeenCalled()
     expect(announceWithId).not.toHaveBeenCalled()
     expect(log.warn).toHaveBeenCalledOnce()
+  })
+  describe('a repeating entry', () => {
+    const repeat = (until: Date | null) => ({
+      sendAt: new Date('2019-11-22T20:00:00.000Z'),
+      everyHours: 6,
+      until,
+    })
+
+    it('should move by N hours after the run', async () => {
+      const dueBy = new Date('2019-11-22T20:00:30.000Z')
+      await sendAnnouncement(deps(), {
+        message: 'Doors close',
+        targets: [],
+        scheduledId: 7,
+        dueBy,
+        repeat: repeat(null),
+      })
+
+      expect(announceWithId).toHaveBeenCalledExactlyOnceWith(
+        'Doors close',
+        null,
+        expect.objectContaining({
+          repeat: {
+            ...repeat(null),
+            nextSendAt: new Date('2019-11-23T02:00:00.000Z'),
+          },
+        }),
+        undefined,
+      )
+    })
+
+    it('should delete after repeatUntil', async () => {
+      await sendAnnouncement(deps(), {
+        message: 'Doors close',
+        targets: [],
+        scheduledId: 7,
+        dueBy: new Date('2019-11-22T20:00:30.000Z'),
+        repeat: repeat(new Date('2019-11-23T01:00:00.000Z')),
+      })
+
+      expect(announceWithId).toHaveBeenCalledExactlyOnceWith(
+        'Doors close',
+        null,
+        movingTo(null),
+        undefined,
+      )
+    })
+
+    it("should delete after the party's end", async () => {
+      await sendAnnouncement(deps(), {
+        message: 'Doors close',
+        targets: [],
+        scheduledId: 7,
+        dueBy: new Date('2019-11-24T20:00:30.000Z'),
+        repeat: {
+          ...repeat(null),
+          sendAt: new Date('2019-11-24T20:00:00.000Z'),
+        },
+      })
+
+      expect(announceWithId).toHaveBeenCalledExactlyOnceWith(
+        'Doors close',
+        null,
+        movingTo(null),
+        undefined,
+      )
+    })
+
+    it('should move a long overdue row to the first time after the run', async () => {
+      await sendAnnouncement(deps(), {
+        message: 'Doors close',
+        targets: [],
+        scheduledId: 7,
+        dueBy: new Date('2019-11-23T21:30:00.000Z'),
+        repeat: repeat(null),
+      })
+
+      expect(announceWithId).toHaveBeenCalledExactlyOnceWith(
+        'Doors close',
+        null,
+        movingTo(new Date('2019-11-24T02:00:00.000Z')),
+        undefined,
+      )
+    })
+
+    it('should resolve the targets anew per send', async () => {
+      const targets = [{ kind: AnnouncementTargetKind.TOURNAMENT, id: 2 }]
+      resolveRecipients.mockResolvedValueOnce([4]).mockResolvedValueOnce([4, 5])
+      const send = async () =>
+        await sendAnnouncement(deps(), {
+          message: 'Finals',
+          targets,
+          scheduledId: 7,
+          dueBy: new Date('2019-11-22T20:00:30.000Z'),
+          repeat: repeat(null),
+        })
+      await send()
+      await send()
+
+      expect(announceWithId).toHaveBeenNthCalledWith(
+        1,
+        'Finals',
+        [4],
+        expect.anything(),
+      )
+      expect(announceWithId).toHaveBeenNthCalledWith(
+        2,
+        'Finals',
+        [4, 5],
+        expect.anything(),
+      )
+    })
+
+    it('should move a repeating entry without recipients too', async () => {
+      await sendAnnouncement(deps(), {
+        message: 'Finals',
+        targets: [{ kind: AnnouncementTargetKind.TOURNAMENT, id: 2 }],
+        scheduledId: 7,
+        dueBy: new Date('2019-11-22T20:00:30.000Z'),
+        repeat: repeat(null),
+      })
+
+      expect(settleUnchanged).toHaveBeenCalledExactlyOnceWith(
+        movingTo(new Date('2019-11-23T02:00:00.000Z')),
+      )
+    })
   })
 })
