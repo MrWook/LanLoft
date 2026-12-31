@@ -109,6 +109,38 @@ describe('help desk page', () => {
     expect(screen.queryByText('Problem 1')).not.toBeInTheDocument()
   })
 
+  // every group holds helpDeskClose so an asker can withdraw, but the backend lets only a handler close another's ticket
+  it('offers to close a ticket of the queue only to a handler or its asker', async () => {
+    grantPermissions('helpDeskMine', 'helpDeskQueue', 'helpDeskClose')
+    useUser().user.value.userId = 1
+    queueTickets = [
+      ticket(3),
+      ticket(4, { asker: { id: 2, displayName: 'Eli' } }),
+    ]
+    const view = await renderAsyncComponent(HelpDeskPage)
+    let queue = await screen.findByTestId('help-desk-queue')
+    await within(queue).findByText('Problem 3')
+
+    let cards = within(queue).getAllByTestId('help-desk-ticket')
+    expect(within(cards[0]).getByTestId('help-desk-close')).toBeInTheDocument()
+    expect(
+      within(cards[1]).queryByTestId('help-desk-close'),
+    ).not.toBeInTheDocument()
+    view.unmount()
+
+    grantPermissions(
+      'helpDeskMine',
+      'helpDeskQueue',
+      'helpDeskClaim',
+      'helpDeskClose',
+    )
+    await renderAsyncComponent(HelpDeskPage)
+    queue = await screen.findByTestId('help-desk-queue')
+    await within(queue).findByText('Problem 4')
+    cards = within(queue).getAllByTestId('help-desk-ticket')
+    expect(within(cards[1]).getByTestId('help-desk-close')).toBeInTheDocument()
+  })
+
   describe('handing a ticket back', () => {
     beforeEach(() => {
       grantPermissions('helpDeskMine', 'helpDeskQueue', 'helpDeskClaim')

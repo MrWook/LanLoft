@@ -53,7 +53,11 @@
             $helpDesk.isAllowedToClaim.value &&
             ticket.claimer?.id === $user.user.value.userId
           "
-          :can-close="$helpDesk.isAllowedToClose.value"
+          :can-close="
+            $helpDesk.isAllowedToClose.value &&
+            ($helpDesk.isAllowedToClaim.value ||
+              ticket.asker.id === $user.user.value.userId)
+          "
           @claim="$helpDesk.claim(ticket.id)"
           @release="$helpDesk.release(ticket.id)"
           @close="$helpDesk.close(ticket.id)"
