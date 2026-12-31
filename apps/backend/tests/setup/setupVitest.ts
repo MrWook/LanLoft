@@ -34,6 +34,11 @@ export default async function setup() {
   await rootConnection.query(
     `GRANT ALL PRIVILEGES ON ${serverDatabase}.* TO '${container.getUsername()}'@'%'`,
   )
+  // Lets a spec watch for a transaction that waits for a lock (information_schema.INNODB_TRX), so it can prove a lock
+  // with a fixed order of events instead of a race
+  await rootConnection.query(
+    `GRANT PROCESS ON *.* TO '${container.getUsername()}'@'%'`,
+  )
   await rootConnection.end()
 
   process.env.TEST_DB_HOST = container.getHost()

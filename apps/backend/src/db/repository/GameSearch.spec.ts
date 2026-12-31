@@ -1,6 +1,6 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
-import mysql, { type Pool } from 'mysql2/promise'
-import { drizzle } from 'drizzle-orm/mysql2'
+import mysql, { type Pool, type RowDataPacket } from 'mysql2/promise'
+import { drizzle, type MySql2Database } from 'drizzle-orm/mysql2'
 import { eq } from 'drizzle-orm'
 import GameSearchRepository from './GameSearch'
 import GameSearchTestRepository from '~/tests/db/repositories/GameSearchTest'
@@ -624,7 +624,27 @@ describe('GameSearchRepository', () => {
   describe('at the same time', () => {
     // transactions on their own connections, the shared client has a single one
     let pool: Pool
+    let poolDb: MySql2Database
     let poolRepository: GameSearchRepository
+
+    // Waits until the transaction of the connection with this thread id waits for a lock. InnoDB refreshes the table
+    // only when nobody read it for 0.1 s, so it is read more rarely than that.
+    const waitForLockWait = async (threadId: number) => {
+      const deadline = Date.now() + 3000
+      while (Date.now() < deadline) {
+        const [transactions] = await pool.query<RowDataPacket[]>(
+          'SELECT trx_state FROM information_schema.INNODB_TRX WHERE trx_mysql_thread_id = ?',
+          [threadId],
+        )
+        if (transactions[0]?.trx_state === 'LOCK WAIT') {
+          return
+        }
+        await new Promise((resolve) => setTimeout(resolve, 200))
+      }
+      throw new Error(
+        `The transaction of thread ${threadId} never waited for a lock`,
+      )
+    }
 
     beforeAll(async () => {
       pool = mysql.createPool({
@@ -643,7 +663,8 @@ describe('GameSearchRepository', () => {
       for (const connection of connections) {
         connection.release()
       }
-      poolRepository = new GameSearchRepository(drizzle({ client: pool }))
+      poolDb = drizzle({ client: pool })
+      poolRepository = new GameSearchRepository(poolDb)
     })
 
     afterAll(async () => {
@@ -705,30 +726,66 @@ describe('GameSearchRepository', () => {
       expect(await repository.findPlayerIds(id)).toHaveLength(3)
     })
 
-    // A join before the start and a join that slipped into the search after it started both end with the joiner a
-    // player of a running search, so the order the calls finished in tells them apart: a start that waited for the
-    // join finishes after it, a join that slipped in finishes after the start.
-    it('should add a joiner before the start or refuse them when a join and the start come at once', async () => {
+    // The start holds the search's row while the join comes in. With the lock, the join waits for the row and then
+    // finds the search running. Without it, the join would read the search open, wait only at its insert, and get in
+    // after the start.
+    it('should refuse a join that waited for the start of the search', async () => {
+      const creator = await seedUser()
+      const joiner = await seedUser()
+      const id = await seedSearch(creator.id)
+      // the join's own connection, so its thread can be watched
+      const connection = await pool.getConnection()
+      let joined: Promise<string> | undefined
+
+      try {
+        await poolDb.transaction(async (transaction) => {
+          await transaction
+            .select({ id: gameSearchTable.id })
+            .from(gameSearchTable)
+            .where(eq(gameSearchTable.id, id))
+            .for('update')
+            .execute()
+          joined = new GameSearchRepository(drizzle({ client: connection }))
+            .join(id, joiner.id, nowInSeconds())
+            .then(
+              () => 'joined',
+              (reason: unknown) => (reason as GameSearchError).code,
+            )
+          await waitForLockWait(connection.threadId)
+          await transaction
+            .update(gameSearchTable)
+            .set({
+              status: GameSearchStatus.RUNNING,
+              statusChangedAt: nowInSeconds(),
+            })
+            .where(eq(gameSearchTable.id, id))
+            .execute()
+        })
+
+        expect(await joined).toBe(ErrorCodes.gameSearchNotOpen)
+      } finally {
+        // the join may still run when the test failed before the start ended
+        await joined
+        connection.release()
+      }
+      expect(await repository.findPlayerIds(id)).toEqual([creator.id])
+    })
+
+    // The race itself, without a fixed order; the test above proves the order
+    it('should end with the search running and the joiner in it or refused when a join and the start come at once', async () => {
       for (let round = 0; round < 10; round++) {
         const creator = await seedUser()
         const joiner = await seedUser()
         const id = await seedSearch(creator.id)
-        const finished: string[] = []
 
         const [joined, started] = await Promise.allSettled([
-          poolRepository.join(id, joiner.id, nowInSeconds()).finally(() => {
-            finished.push('join')
-          }),
-          poolRepository
-            .updateStatus(
-              id,
-              creator.id,
-              GameSearchStatus.RUNNING,
-              nowInSeconds(),
-            )
-            .finally(() => {
-              finished.push('start')
-            }),
+          poolRepository.join(id, joiner.id, nowInSeconds()),
+          poolRepository.updateStatus(
+            id,
+            creator.id,
+            GameSearchStatus.RUNNING,
+            nowInSeconds(),
+          ),
         ])
 
         expect(started.status).toBe('fulfilled')
@@ -740,10 +797,10 @@ describe('GameSearchRepository', () => {
         )
         const outcome =
           joined.status === 'fulfilled'
-            ? `joined, ${isPlayer ? 'a player' : 'no player'}, finished ${finished[0] === 'join' ? 'before' : 'after'} the start`
+            ? `joined, ${isPlayer ? 'a player' : 'no player'}`
             : `refused with ${(joined.reason as GameSearchError).code}, ${isPlayer ? 'a player' : 'no player'}`
         expect([
-          'joined, a player, finished before the start',
+          'joined, a player',
           `refused with ${ErrorCodes.gameSearchNotOpen}, no player`,
         ]).toContain(outcome)
       }
