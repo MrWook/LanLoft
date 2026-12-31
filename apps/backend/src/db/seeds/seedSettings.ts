@@ -16,8 +16,9 @@ export default async function seedSettings(db: MySql2Database) {
         value: '2019-11-24',
       },
       {
+        // English, so an organizer who doesn't speak German can read the pages to switch it
         name: 'language',
-        value: 'de',
+        value: 'en',
       },
       {
         name: 'name',

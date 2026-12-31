@@ -1,5 +1,5 @@
 // Labels are taken from the frontend's locale file so wording changes don't break selectors.
-// German is the frontend's default locale and the browser locale configured in playwright.config.ts.
+// The suite runs in German: tests/auth.setup.ts sets the party's language, playwright.config.ts the browser locale.
 import de from '@lan-loft/frontend/i18n/locales/de.json'
 
 export default de

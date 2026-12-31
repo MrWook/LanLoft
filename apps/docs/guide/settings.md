@@ -23,7 +23,7 @@ values.
 1. Enter the **Party name**.
 2. Set **LAN party start** and **LAN party end**. Both are needed, and the end can't be before the start (a one-day
    party has both on the same day). The shopping list uses them to work out how fast things sell.
-3. Pick the **Language** of the party. It counts for everyone and starts with German. The buttons and pages follow it
+3. Pick the **Language** of the party. It counts for everyone and starts with English. The buttons and pages follow it
    at once, in every open tab, and so do the rules, the FAQ and the game guides, see
    [Switch the language](./getting-started#switch-the-language).
 4. Pick the **Time zone**. Every time on every device shows in this zone. The default is `Europe/Berlin`.

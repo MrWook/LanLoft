@@ -6,7 +6,7 @@ Work through this list in the weeks before the party. Each step links to the pag
 
 - [ ] [Install LanLoft](./getting-started) and log in as `admin`.
 - [ ] [Pick the language](./getting-started#switch-the-language) of the pages and of the rules if you don't want
-      German.
+      English.
 - [ ] Enter the party's name, dates and time zone under [Settings](./settings).
 - [ ] Choose which pages show up in the menu, under [Settings](./settings#menu-selection).
 - [ ] Create the accounts of your helpers and put them into [permission groups](./accounts).

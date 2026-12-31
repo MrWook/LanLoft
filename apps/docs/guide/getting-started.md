@@ -54,11 +54,10 @@ each one.
 
 ## Switch the language
 
-LanLoft speaks German or English, and your party picks one for everyone: the **Language** setting under **System →
-Einstellungen** (**System → Settings** once it is English). It starts with German. The buttons and pages follow it, and
+LanLoft speaks English or German, and your party picks one for everyone: the **Language** setting under **System →
+Settings** (**System → Einstellungen** once it is German). It starts with English. The buttons and pages follow it, and
 so do the rules, the FAQ and the game guides, so write your content in the language you pick. This guide uses the
-English names; switch the setting to English first if you want to follow it word for word. See
-[Settings, menu and language](./settings).
+English names. See [Settings, menu and language](./settings).
 
 ## Next steps
 
