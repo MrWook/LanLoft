@@ -8,6 +8,7 @@ import Index from './index.vue'
 const sections = [
   'announcements',
   'nowNext',
+  'tournaments',
   'playing',
   'faq',
   'server',
@@ -53,6 +54,7 @@ const renderPage = (menuRoutes: MenuRoutes[]) => {
       stubs: {
         AnnouncementsSection: true,
         TimetableNowNext: true,
+        TournamentsSection: true,
         PlayingStats: true,
         PageFaq: true,
         PageServer: true,
@@ -96,6 +98,7 @@ describe('home page', () => {
       menuEntry(4, '/gaming/gameInformation'),
       menuEntry(5, '/general/rules'),
       menuEntry(6, '/gaming/timetable'),
+      menuEntry(7, '/gaming/tournaments'),
     ])
 
     expect(shownSections()).toEqual(sections)
@@ -113,6 +116,35 @@ describe('home page', () => {
       .querySelector('timetable-now-next-stub')
     expect(nowNext).toHaveAttribute('showmorelink', '/gaming/timetable')
     expect(nowNext).toHaveAttribute('maxentries', '3')
+  })
+
+  it('should show the tournaments after what runs now and next, as a link to the tournaments', async () => {
+    await renderPage([
+      menuEntry(1, '/gaming/playing'),
+      menuEntry(2, '/gaming/timetable'),
+      menuEntry(3, '/gaming/tournaments'),
+    ])
+
+    expect(shownSections()).toEqual([
+      'announcements',
+      'nowNext',
+      'tournaments',
+      'playing',
+    ])
+    expect(
+      screen
+        .getByTestId('home-tournaments')
+        .querySelector('tournaments-section-stub'),
+    ).toHaveAttribute('showmorelink', '/gaming/tournaments')
+  })
+
+  it('should hide the tournaments while their page is inactive', async () => {
+    await renderPage([
+      menuEntry(1, '/gaming/timetable'),
+      menuEntry(2, '/gaming/tournaments', false),
+    ])
+
+    expect(shownSections()).toEqual(['announcements', 'nowNext'])
   })
 
   it('should hide the sections of the pages in an inactive group', async () => {

@@ -11,6 +11,7 @@ import {
   placementPlaces,
   roundLabel,
   settingsSummary,
+  summaryRoundLabel,
   type TournamentLabel,
 } from './tournamentLabels'
 
@@ -122,6 +123,67 @@ describe('roundLabel', () => {
       key: `${stages}.round`,
       params: { n: 4 },
     })
+  })
+})
+
+describe('summaryRoundLabel', () => {
+  const { BRACKET, PLAYOFFS, PLACEMENT, ROUND, LOSERS, GRAND_FINAL } =
+    TournamentMatchStage
+
+  // the summary has no round count, so a final cannot be told from a semi final
+  it.each([BRACKET, PLAYOFFS, PLACEMENT, ROUND])(
+    'should number a round of the %s stage',
+    (stage) => {
+      expect(summaryRoundLabel({ stage, round: 3, group: null })).toEqual({
+        key: `${stages}.round`,
+        params: { n: 3 },
+      })
+    },
+  )
+
+  it('should number a round of a placement bracket whatever place it starts at', () => {
+    expect(summaryRoundLabel({ stage: PLACEMENT, round: 2, group: 5 })).toEqual(
+      { key: `${stages}.round`, params: { n: 2 } },
+    )
+  })
+
+  it('should number the rounds of the losers bracket', () => {
+    expect(summaryRoundLabel({ stage: LOSERS, round: 2, group: null })).toEqual(
+      { key: `${stages}.losersRound`, params: { n: 2 } },
+    )
+  })
+
+  it('should name the stages that are one match', () => {
+    expect(
+      summaryRoundLabel({ stage: GRAND_FINAL, round: 1, group: null }),
+    ).toEqual({ key: `${stages}.grandFinal` })
+    expect(
+      summaryRoundLabel({
+        stage: TournamentMatchStage.THIRD_PLACE,
+        round: 1,
+        group: null,
+      }),
+    ).toEqual({ key: `${stages}.thirdPlace` })
+  })
+
+  it('should name the group by its letter', () => {
+    expect(
+      summaryRoundLabel({
+        stage: TournamentMatchStage.GROUP,
+        round: 2,
+        group: 2,
+      }),
+    ).toEqual({ key: `${stages}.group`, params: { name: 'B' } })
+  })
+
+  it('should fall back to the round for a group match without a group', () => {
+    expect(
+      summaryRoundLabel({
+        stage: TournamentMatchStage.GROUP,
+        round: 2,
+        group: null,
+      }),
+    ).toEqual({ key: `${stages}.round`, params: { n: 2 } })
   })
 })
 

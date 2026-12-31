@@ -41,6 +41,10 @@ const TimetableNowNext = defineAsyncComponent(
   () => import('~/components/pages/gaming/timetable/TimetableNowNext.vue'),
 )
 
+const TournamentsSection = defineAsyncComponent(
+  () => import('~/components/pages/gaming/tournaments/TournamentsSection.vue'),
+)
+
 const $settings = useSettings()
 
 const checkIsPageActive = (path: string) => {
@@ -62,6 +66,13 @@ const elements = [
     props: {
       showMoreLink: '/gaming/timetable',
       maxEntries: 3,
+    },
+  },
+  {
+    name: 'tournaments',
+    component: TournamentsSection,
+    props: {
+      showMoreLink: '/gaming/tournaments',
     },
   },
   {

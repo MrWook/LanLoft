@@ -1,3 +1,4 @@
+import { type TournamentMatchSummary } from '@repo/shared/src/api/gaming/tournaments/currentTournaments.schema'
 import {
   type TournamentDetails,
   type TournamentDetailsMatch,
@@ -110,6 +111,33 @@ export const roundLabel = (
         key: `${stageKey}.group`,
         params: { name: groupName(group), n: round },
       }
+    default:
+  }
+  return { key: `${stageKey}.round`, params: { n: round } }
+}
+
+// What a match of the home page summary is called. The summary has no round count, so the rounds of a bracket are
+// numbered, a final cannot be told from a semi final.
+export const summaryRoundLabel = ({
+  stage,
+  round,
+  group,
+}: Pick<
+  TournamentMatchSummary,
+  'stage' | 'round' | 'group'
+>): TournamentLabel => {
+  switch (stage) {
+    case TournamentMatchStage.LOSERS:
+      return { key: `${stageKey}.losersRound`, params: { n: round } }
+    case TournamentMatchStage.GRAND_FINAL:
+      return { key: `${stageKey}.grandFinal` }
+    case TournamentMatchStage.THIRD_PLACE:
+      return { key: `${stageKey}.thirdPlace` }
+    case TournamentMatchStage.GROUP:
+      if (group === null) {
+        break
+      }
+      return { key: `${stageKey}.group`, params: { name: groupName(group) } }
     default:
   }
   return { key: `${stageKey}.round`, params: { n: round } }
