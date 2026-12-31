@@ -59,7 +59,7 @@
     "@testcontainers/mariadb": "12.2.2",
     "@types/bcrypt": "6.0.0",
     "@types/gamedig": "5.0.3",
-    "@types/node": "24.1.0",
+    "@types/node": "24.19.2",
     "@types/web-push": "3.6.4",
     "@types/ws": "8.18.2",
     "@vitest/coverage-v8": "5.1.2",
