@@ -201,6 +201,8 @@ export default function useChat() {
 
   const open = async (id: number) => {
     openId.value = id
+    // the page scrolls to the bottom of the new conversation and says so with setAtBottom
+    readState.isAtBottom = false
     messages.value = []
     hasOlder.value = false
     const page = await fetchMessages(id, {})
@@ -208,7 +210,8 @@ export default function useChat() {
     if (openId.value !== id || !page) {
       return
     }
-    messages.value = mergeMessages([], page)
+    // what the events delivered while the page loaded is newer than the page, so it wins
+    messages.value = mergeMessages(page, messages.value)
     hasOlder.value = page.length >= CHAT_PAGE_LIMIT
     await markRead()
   }
@@ -493,7 +496,10 @@ export default function useChat() {
   }
 
   const handleCreated = async (message: ChatMessage) => {
-    if (!conversations.value.some(({ id }) => id === message.conversationId)) {
+    const isKnown = conversations.value.some(
+      ({ id }) => id === message.conversationId,
+    )
+    if (!isKnown) {
       // a conversation the sidebar doesn't know yet, e.g. the first direct message of a partner
       await loadConversations()
     }
@@ -504,7 +510,10 @@ export default function useChat() {
     const isOwn = message.authorId === user.value.userId
     const isSeen =
       isOpen && readState.isAtBottom && document.visibilityState === 'visible'
-    countCreated(message, !isOwn && !isSeen)
+    // the refetched sidebar already counts the message
+    if (isKnown) {
+      countCreated(message, !isOwn && !isSeen)
+    }
     if (isSeen) {
       await markRead()
     }

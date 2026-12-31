@@ -82,7 +82,7 @@ interface Server {
   blocks: { id: number; nickname: string }[]
   preferences: NotificationPreferencesPayload
   // answers of a message query by its key, e.g. "10 latest", "10 after=51"
-  pages: Record<string, ChatMessage[]>
+  pages: Partial<Record<string, ChatMessage[]>>
 }
 
 let server: Server
@@ -112,8 +112,7 @@ const mockServer = () => {
       return Promise.resolve(server.preferences)
     }
     if (method === 'get' && url.endsWith('/messages')) {
-      const page = server.pages[queryKey(url, options.query)] as
-        ChatMessage[] | undefined
+      const page = server.pages[queryKey(url, options.query)]
       return Promise.resolve(page ? { messages: page } : null)
     }
     return Promise.resolve(true)
@@ -144,9 +143,6 @@ const setVisibility = (state: 'visible' | 'hidden') => {
 }
 
 const flush = async () => {
-  await vi.waitFor(() => {
-    expect(true).toBe(true)
-  })
   await new Promise((resolve) => setTimeout(resolve, 0))
 }
 
@@ -441,6 +437,76 @@ describe('useChat', () => {
     expect($chat.messages.value.some(({ id }) => id === 30)).toBe(true)
     expect($chat.messages.value).toHaveLength(150)
     expect(callsTo('/general/chat/10/messages', 'get')).toHaveLength(3)
+  })
+
+  it('keeps an event that arrives while the conversation loads', async () => {
+    const $chat = await setup()
+    const answer = vi.mocked(useApiCall).getMockImplementation()
+    let release: () => void = () => undefined
+    const held = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    vi.mocked(useApiCall).mockImplementation(async (url, options) => {
+      const response = await answer?.(url, options)
+      if (url === '/general/chat/10/messages') {
+        await held
+      }
+      return response ?? null
+    })
+
+    const opening = $chat.open(10)
+    publishChatEvent({
+      kind: 'message.created',
+      conversationId: 10,
+      message: message(4),
+    })
+    await flush()
+    release()
+    await opening
+
+    expect($chat.messages.value.map(({ id }) => id)).toEqual([1, 2, 3, 4])
+  })
+
+  it('does not mark a newly opened conversation read before setAtBottom', async () => {
+    server.pages['11 latest'] = [message(20, { conversationId: 11 })]
+    const $chat = await setup()
+    await $chat.open(10)
+    await $chat.setAtBottom(true)
+    expect(callsTo('/general/chat/10/read', 'post')).toHaveLength(1)
+
+    await $chat.open(11)
+    expect(callsTo('/general/chat/11/read', 'post')).toHaveLength(0)
+
+    await $chat.setAtBottom(true)
+    expect(callsTo('/general/chat/11/read', 'post')).toHaveLength(1)
+  })
+
+  it('counts a message of an unknown conversation once', async () => {
+    const $chat = await setup()
+    server.conversations = [
+      ...server.conversations,
+      conversation({
+        id: 12,
+        kind: ChatConversationKind.DIRECT,
+        name: null,
+        partnerId: 3,
+        unreadCount: 1,
+      }),
+    ]
+
+    publishChatEvent({
+      kind: 'message.created',
+      conversationId: 12,
+      message: message(30, { conversationId: 12, authorId: 3 }),
+    })
+    await vi.waitFor(() => {
+      expect($chat.conversations.value).toHaveLength(3)
+    })
+    await flush()
+
+    expect(
+      $chat.conversations.value.find(({ id }) => id === 12)?.unreadCount,
+    ).toBe(1)
   })
 
   it('marks read only while visible', async () => {
