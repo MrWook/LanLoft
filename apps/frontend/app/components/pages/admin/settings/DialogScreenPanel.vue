@@ -1,0 +1,189 @@
+<template>
+  <DialogEditAdd
+    v-model="isDialogOpen"
+    :title="$t('pages.settings.customPanels.dialog.header')"
+    :edit-title="$t('pages.settings.customPanels.dialog.editHeader')"
+    :is-edit="isEdit"
+    @save="onSubmit"
+    @edit="onSubmit"
+  >
+    <template #default>
+      <VRow>
+        <VCol cols="12">
+          <VTextField
+            v-model="model.title"
+            name="title"
+            :label="$t('pages.settings.customPanels.dialog.title')"
+            :counter="SCREEN_PANEL_TITLE_MAX_LENGTH"
+            :maxlength="SCREEN_PANEL_TITLE_MAX_LENGTH"
+            :rules="[ruleTitle]"
+          />
+        </VCol>
+        <VCol cols="12">
+          <!-- the editor of the FAQ, so a pasted image goes up the same way -->
+          <FormTextArea
+            v-model="model.markup"
+            name="markup"
+            :label="$t('pages.settings.customPanels.dialog.markup')"
+            auto-grow
+          />
+        </VCol>
+        <VCol cols="12">
+          <VFileInput
+            v-model="model.image"
+            name="image"
+            :label="$t('pages.settings.customPanels.dialog.image')"
+            accept="image/png,image/jpeg,image/webp"
+          />
+        </VCol>
+        <VCol v-if="data?.imageUrl" cols="12">
+          <!-- a chosen image replaces the old one anyway -->
+          <VCheckbox
+            v-model="model.removeImage"
+            name="removeImage"
+            :label="$t('pages.settings.customPanels.dialog.removeImage')"
+            :disabled="Boolean(model.image)"
+            hide-details
+          />
+        </VCol>
+        <VCol cols="12" sm="6">
+          <VTextField
+            v-model="model.showFrom"
+            name="showFrom"
+            type="datetime-local"
+            :label="$t('pages.settings.customPanels.dialog.showFrom')"
+            :hint="$t('pages.settings.customPanels.dialog.windowHint')"
+            persistent-hint
+          />
+        </VCol>
+        <VCol cols="12" sm="6">
+          <VTextField
+            v-model="model.showUntil"
+            name="showUntil"
+            type="datetime-local"
+            :label="$t('pages.settings.customPanels.dialog.showUntil')"
+            :rules="[ruleWindow]"
+          />
+        </VCol>
+      </VRow>
+    </template>
+  </DialogEditAdd>
+</template>
+
+<script lang="ts" setup>
+import { format } from 'date-fns'
+import DialogEditAdd from '~/components/dialogs/DialogEditAdd.vue'
+import FormTextArea from '~/components/common/form/FormTextArea.vue'
+import useScreenPanelsAdmin from '~/composables/pages/admin/useScreenPanelsAdmin'
+import useModelWrapper from '~/composables/utils/useModelWrapper'
+import type { ScreenPanelItem } from '@repo/shared/src/api/general/screen/screenPanels.schema'
+import {
+  SCREEN_PANEL_TITLE_MAX_LENGTH,
+  type EditScreenPanelBody,
+} from '@repo/shared/src/api/admin/screen/editScreenPanel.schema'
+
+interface Props {
+  modelValue: boolean
+  // null adds a panel
+  data: ScreenPanelItem | null
+}
+
+interface ScreenPanelForm {
+  title: string
+  markup: string
+  image: File | null
+  removeImage: boolean
+  // the value of a datetime-local field, the browser's local time; empty leaves that side of the window open
+  showFrom: string
+  showUntil: string
+}
+
+const props = defineProps<Props>()
+const $emit = defineEmits<{
+  'update:modelValue': [isOpen: boolean]
+  'saved': []
+}>()
+const isDialogOpen = useModelWrapper<boolean>(props)
+const $i18n = useI18n()
+const $panels = useScreenPanelsAdmin()
+
+const isEdit = computed(() => {
+  return Boolean(props.data)
+})
+
+// The orga sets the window where the screen stands, so the fields take the browser's local time
+const toLocalInput = (value: string | null) =>
+  value === null ? '' : format(new Date(value), "yyyy-MM-dd'T'HH:mm")
+const toIso = (value: string) =>
+  value === '' ? null : new Date(value).toISOString()
+
+const createForm = (): ScreenPanelForm => ({
+  title: props.data?.title ?? '',
+  markup: props.data?.markup ?? '',
+  image: null,
+  removeImage: false,
+  showFrom: toLocalInput(props.data?.showFrom ?? null),
+  showUntil: toLocalInput(props.data?.showUntil ?? null),
+})
+const model = ref<ScreenPanelForm>(createForm())
+
+// The form shows the panel whenever the dialog opens, not what was left in it when it closed
+watch(isDialogOpen, (isOpen) => {
+  if (isOpen) {
+    model.value = createForm()
+  }
+})
+
+// the backend refuses a title of only spaces as well
+const ruleTitle = (value: string) =>
+  value.trim() === '' ? $i18n.t('form.validation.required') : true
+const isWindowValid = () => {
+  const { showFrom, showUntil } = model.value
+  return (
+    showFrom === '' ||
+    showUntil === '' ||
+    new Date(showFrom) <= new Date(showUntil)
+  )
+}
+const ruleWindow = () =>
+  isWindowValid()
+    ? true
+    : $i18n.t('pages.settings.customPanels.dialog.windowInvalid')
+
+// null for a form the rules refuse
+const toBody = (): EditScreenPanelBody | null => {
+  const title = model.value.title.trim()
+  if (title === '' || !isWindowValid()) {
+    return null
+  }
+  const markup = model.value.markup.trim()
+  return {
+    title,
+    markup: markup === '' ? null : markup,
+    showFrom: toIso(model.value.showFrom),
+    showUntil: toIso(model.value.showUntil),
+  }
+}
+
+const onSubmit = async () => {
+  const body = toBody()
+  // the rules refuse it before, this keeps a bypassed validation from sending it
+  if (!body) {
+    return
+  }
+  const response = await $panels.apiSave(body, props.data?.id)
+  if (!response) {
+    return
+  }
+  // The panel is saved whatever happens to its image, so the list shows it either way. The dialog closes, since saving
+  // a new panel again would add it twice.
+  const { image, removeImage } = model.value
+  if (image) {
+    await $panels.apiSetImage(response.id, image)
+  } else if (removeImage) {
+    await $panels.apiRemoveImage(response.id)
+  }
+  $emit('saved')
+  isDialogOpen.value = false
+}
+</script>

@@ -3,6 +3,13 @@
 import { nextTick } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
+  customPanelId,
+  isCustomPanel,
+  type ScreenPanelEntry,
+} from '@repo/shared/src/api/admin/settings/settingsTypes'
+import type { ScreenPanelItem } from '@repo/shared/src/api/general/screen/screenPanels.schema'
+import {
+  isCustomPanelEmpty,
   parseScreenInterval,
   parseScreenPanels,
   type ScreenPanel,
@@ -43,7 +50,7 @@ describe('useScreenRotation', () => {
   })
 
   it('should re-evaluate emptiness on every tick', () => {
-    const emptyPanels = ref<ScreenPanel[]>(['playing'])
+    const emptyPanels = ref<ScreenPanelEntry[]>(['playing'])
     const { current } = useScreenRotation(
       ref<ScreenPanel[]>(['nowNext', 'playing', 'tournaments']),
       ref(10),
@@ -101,7 +108,7 @@ describe('useScreenRotation', () => {
   })
 
   it('should move on at once when the panel on show empties', async () => {
-    const emptyPanels = ref<ScreenPanel[]>([])
+    const emptyPanels = ref<ScreenPanelEntry[]>([])
     const { current } = useScreenRotation(
       ref<ScreenPanel[]>(['nowNext', 'playing']),
       ref(10),
@@ -281,4 +288,119 @@ describe('parseScreenPanels', () => {
       ])
     },
   )
+
+  it('should keep the custom panels the list knows', () => {
+    expect(
+      parseScreenPanels('custom:3,playing,custom:4', new Set([3])),
+    ).toEqual(['custom:3', 'playing'])
+  })
+
+  it('should keep every custom panel without a list to check against', () => {
+    expect(parseScreenPanels('custom:3,custom:x,custom:3')).toEqual([
+      'custom:3',
+    ])
+  })
+
+  it('should fall back to the default when the list knows none of the custom panels', () => {
+    expect(parseScreenPanels('custom:9', new Set([3]))).toEqual([
+      'nowNext',
+      'announcement',
+      'tournaments',
+      'playing',
+    ])
+  })
+})
+
+describe('custom panels in the rotation', () => {
+  const panel = (fields: Partial<ScreenPanelItem> = {}): ScreenPanelItem => ({
+    id: 3,
+    title: 'Wi-Fi',
+    markup: 'LanLoft / frag2019',
+    imageUrl: null,
+    showFrom: null,
+    showUntil: null,
+    ...fields,
+  })
+
+  // the rotation of the screen page: the custom ids of the setting checked against the loaded list and the clock
+  const rotate = (
+    setting: string,
+    list: readonly ScreenPanelItem[],
+    now: Ref<Date>,
+  ) => {
+    const known = new Map(list.map((item) => [item.id, item]))
+    return useScreenRotation(
+      ref<ScreenPanelEntry[]>(
+        parseScreenPanels(setting, new Set(known.keys())),
+      ),
+      ref(10),
+      (entry) =>
+        isCustomPanel(entry)
+          ? isCustomPanelEmpty(known.get(customPanelId(entry)), now.value)
+          : true,
+    )
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers()
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('should skip an unknown custom id', () => {
+    const { current } = rotate(
+      'custom:9,custom:3',
+      [panel()],
+      ref(new Date('2019-11-22T13:00:00Z')),
+    )
+
+    expect(current.value).toBe('custom:3')
+    vi.advanceTimersByTime(10_000)
+    expect(current.value).toBe('custom:3')
+  })
+
+  it('should skip a panel outside its window', () => {
+    const { current } = rotate(
+      'custom:3,custom:4',
+      [
+        panel({ showUntil: '2019-11-22T12:00:00.000Z' }),
+        panel({ id: 4, showFrom: '2019-11-22T15:00:00.000Z' }),
+      ],
+      ref(new Date('2019-11-22T13:00:00Z')),
+    )
+
+    expect(current.value).toBeNull()
+  })
+
+  it('should show a panel once its window starts', async () => {
+    const now = ref(new Date('2019-11-22T13:00:00Z'))
+    const { current } = rotate(
+      'custom:3',
+      [panel({ showFrom: '2019-11-22T14:00:00.000Z' })],
+      now,
+    )
+    expect(current.value).toBeNull()
+
+    now.value = new Date('2019-11-22T14:00:00Z')
+    await nextTick()
+
+    expect(current.value).toBe('custom:3')
+  })
+
+  it('should skip a panel without text and image', () => {
+    const { current } = rotate(
+      'custom:3,custom:4',
+      [
+        panel({ markup: '  ' }),
+        panel({ id: 4, markup: null, imageUrl: '/images/hall.webp' }),
+      ],
+      ref(new Date('2019-11-22T13:00:00Z')),
+    )
+
+    expect(current.value).toBe('custom:4')
+    vi.advanceTimersByTime(10_000)
+    expect(current.value).toBe('custom:4')
+  })
 })

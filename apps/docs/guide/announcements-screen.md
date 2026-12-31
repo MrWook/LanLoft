@@ -88,8 +88,8 @@ the other.
 
 1. Open **System → Settings** and scroll to the big screen.
 2. Pick the **Big screen panels** in the order they should show: Now and next, Announcement, Tournaments, Who plays what,
-   Livestream, Duty rota, Poll, Seating plan, Sponsors, QR code. A panel without content is skipped, the QR code
-   panel never is.
+   Livestream, Duty rota, Poll, Seating plan, Sponsors, QR code, and after them your own panels by their title (see
+   [Custom panels](#custom-panels)). A panel without content is skipped, the QR code panel never is.
 3. Set the **Seconds per panel** (5 to 300).
 4. Switch on **QR code in the corner** to show a small QR code at the bottom right of every panel except the livestream, or add the QR
    code panel, or both. Guests scan it with their phone to open LanLoft. While self registration is on (see
@@ -102,6 +102,25 @@ the other.
 The screen fits itself to any display, a 16:9 TV as well as a 4:3 or portrait one. A long panel shows the first entries
 and a "+n more" line. The poll panel names the address where attendees vote. When the screen loses its connection to
 LanLoft, it keeps showing the last content and marks it with "Offline since" and the time in the top corner.
+
+### Custom panels
+
+A custom panel shows what the fixed panels don't: the Wi-Fi password, the rules of the night, a sponsor's raffle. Under
+**Custom panels** in the big screen settings, click **Add custom panel** and fill in:
+
+- **Title:** the small heading at the top of the panel, and its name in the **Big screen panels** list.
+- **Text:** Markdown, written in the same editor as the FAQ. A short text shows large, a longer one smaller; what does
+  not fit fades out at the bottom.
+- **Image:** a PNG, JPEG or WebP. Alone it fills the panel; with a text it sits on the left and the text on the right.
+- **Show from** and **Show until:** the time window, in the time of the browser you edit it in. Leave a side empty to
+  keep it open. Outside the window the panel is skipped, like an empty one.
+
+A new panel does not show by itself: pick it in **Big screen panels** and save. Deleting a panel takes it out of the
+rotation as well. Archiving the party deletes the custom panels and their images. Adding, editing and deleting them
+needs the permission **Create, edit and delete the custom panels of the big screen** (`screenPanelsEdit`), which every group with the settings
+permission got.
+
+![A custom panel with an image and a text](../../e2e/visual/__screenshots__/darwin/pages/screenCustomMixed.png)
 
 ### Takeover and sound
 

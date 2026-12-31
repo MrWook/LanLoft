@@ -1030,6 +1030,28 @@
         "sponsors": "Sponsors",
         "qrCode": "QR code"
       },
+      "customPanels": {
+        "header": "Custom panels",
+        "intro": "Panels of your own for the big screen: a title with a text, an image or both, shown only between the times you set. Pick them above like the other panels.",
+        "add": "Add custom panel",
+        "empty": "No custom panels yet.",
+        "window": "{from} to {until}",
+        "from": "from {from}",
+        "until": "until {until}",
+        "unknown": "Deleted panel ({id})",
+        "dialog": {
+          "header": "Add custom panel",
+          "editHeader": "Edit custom panel",
+          "title": "Title",
+          "markup": "Text (Markdown)",
+          "image": "Image (PNG, JPEG or WebP)",
+          "removeImage": "Remove the image",
+          "showFrom": "Show from",
+          "showUntil": "Show until",
+          "windowHint": "Leave empty to show it all the time.",
+          "windowInvalid": "The panel cannot stop showing before it starts."
+        }
+      },
       "menuSelectionHint": "Only the ticked pages appear in the menu and on the home page, and an unticked page can't be opened by its link either. A ticked page that needs a permission still shows only to those who hold it, like the pages under Organisation and System.",
       "changedMeanwhile": "The settings were changed meanwhile. The fields you did not edit now show the stored values, and a save keeps your edits.",
       "changedMeanwhileDiscard": "Discard my edits",

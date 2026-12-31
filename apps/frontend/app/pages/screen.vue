@@ -50,6 +50,7 @@
           :screen-interval="settings.config.screenInterval"
           @shown="sponsorIndex = $event"
         />
+        <ScreenCustomPanel v-else-if="customPanel" :panel="customPanel" />
         <ScreenQrCode v-else-if="current === 'qrCode'" size="panel" />
         <!-- the livestream's slot stays empty, the player below is kept between its slots -->
       </div>
@@ -123,9 +124,14 @@ import type {
   ListAnnouncementsPayloadSchema,
 } from '@repo/shared/src/api/general/announcements/listAnnouncements.schema'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
+import {
+  customPanelId,
+  isCustomPanel,
+} from '@repo/shared/src/api/admin/settings/settingsTypes'
 import ScreenAnnouncement from '~/components/pages/screen/ScreenAnnouncement.vue'
 import ScreenAnnouncementTakeover from '~/components/pages/screen/ScreenAnnouncementTakeover.vue'
 import ScreenClock from '~/components/pages/screen/ScreenClock.vue'
+import ScreenCustomPanel from '~/components/pages/screen/ScreenCustomPanel.vue'
 import ScreenDuty from '~/components/pages/screen/ScreenDuty.vue'
 import ScreenLivestream from '~/components/pages/screen/ScreenLivestream.vue'
 import ScreenNowNext from '~/components/pages/screen/ScreenNowNext.vue'
@@ -141,9 +147,12 @@ import usePolls from '~/composables/pages/general/usePolls'
 import useSeating from '~/composables/pages/general/useSeating'
 import useScreenChime from '~/composables/pages/general/useScreenChime'
 import useSponsors from '~/composables/pages/general/useSponsors'
+import useScreenPanels from '~/composables/pages/general/useScreenPanels'
 import {
+  isCustomPanelEmpty,
+  parseScreenPanels,
   useScreenRotation,
-  type ScreenPanel,
+  type ScreenPanelEntry,
 } from '~/composables/pages/general/useScreenRotation'
 import usePlaying from '~/composables/pages/gaming/usePlaying'
 import useTimetable from '~/composables/pages/gaming/useTimetable'
@@ -167,7 +176,7 @@ useHead({
   ),
 })
 
-// all eight requests start before the first is awaited, so they run side by side
+// all nine requests start before the first is awaited, so they run side by side
 const timetableLoading = useAsyncData('screen-timetable', () =>
   useTimetable().apiList(),
 )
@@ -189,6 +198,7 @@ const seatingLoading = useAsyncData('screen-seating', () =>
 )
 // follows its own topic, the composable is the one place that knows how
 const sponsorsLoading = useSponsors()
+const screenPanelsLoading = useScreenPanels()
 const timetable = await timetableLoading
 const announcements = await announcementsLoading
 const tournaments = await tournamentsLoading
@@ -197,6 +207,7 @@ const dutyNow = await dutyLoading
 const pollList = await pollsLoading
 const seatingList = await seatingLoading
 const { sponsors } = await sponsorsLoading
+const { panels: customPanels } = await screenPanelsLoading
 
 const entries = useLastLoaded(timetable.data, [])
 const announcementList = useLastLoaded(announcements.data, null)
@@ -352,7 +363,24 @@ const isLivestreamKept = computed(
     !isLivestreamOffline.value,
 )
 
-const isEmpty = (panel: ScreenPanel) => {
+const customPanelsById = computed(
+  () => new Map(customPanels.value.map((panel) => [panel.id, panel])),
+)
+// the setting may name a panel this screen's list doesn't know yet (or no longer), the rotation leaves it out
+const rotationPanels = computed(() =>
+  parseScreenPanels(
+    settings.value.config.screenPanels.join(','),
+    new Set(customPanelsById.value.keys()),
+  ),
+)
+
+const isEmpty = (panel: ScreenPanelEntry) => {
+  if (isCustomPanel(panel)) {
+    return isCustomPanelEmpty(
+      customPanelsById.value.get(customPanelId(panel)),
+      now.value,
+    )
+  }
   switch (panel) {
     case 'nowNext':
       return running.value.length === 0 && next.value === null
@@ -383,9 +411,15 @@ const isEmpty = (panel: ScreenPanel) => {
 }
 
 const { current, isHeld, show, hold, release } = useScreenRotation(
-  computed(() => settings.value.config.screenPanels),
+  rotationPanels,
   computed(() => settings.value.config.screenInterval),
   isEmpty,
+)
+
+const customPanel = computed(() =>
+  current.value !== null && isCustomPanel(current.value)
+    ? (customPanelsById.value.get(customPanelId(current.value)) ?? null)
+    : null,
 )
 
 // The qrCode panel shows the same code large, and the corner would cover the livestream's layer, like the clock, so

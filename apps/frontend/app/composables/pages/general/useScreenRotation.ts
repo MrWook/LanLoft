@@ -1,13 +1,17 @@
 import { onScopeDispose } from 'vue'
 import {
+  customPanelId,
+  isCustomPanel,
   SCREEN_INTERVAL_MAX,
   SCREEN_INTERVAL_MIN,
   SCREEN_PANELS,
   type ScreenPanel,
+  type ScreenPanelEntry,
 } from '@repo/shared/src/api/admin/settings/settingsTypes'
+import type { ScreenPanelItem } from '@repo/shared/src/api/general/screen/screenPanels.schema'
 
 // the server checks the saved setting against the same list
-export { SCREEN_PANELS, type ScreenPanel }
+export { SCREEN_PANELS, type ScreenPanel, type ScreenPanelEntry }
 
 // the same list the seed and the migration of the screenPanels setting start with
 const DEFAULT_SCREEN_PANELS: ScreenPanel[] = [
@@ -21,16 +25,47 @@ const DEFAULT_INTERVAL = 20
 const MIN_INTERVAL = SCREEN_INTERVAL_MIN
 const MAX_INTERVAL = SCREEN_INTERVAL_MAX
 
-export const parseScreenPanels = (value: string | undefined): ScreenPanel[] => {
+const isFixedPanel = (id: string): id is ScreenPanel =>
+  (SCREEN_PANELS as readonly string[]).includes(id)
+
+// A custom panel is kept when its id is a whole number and, given the loaded list, the list knows it: a screen whose
+// list is older than the setting skips the panel instead of showing an empty one.
+export const parseScreenPanels = (
+  value: string | undefined,
+  knownCustomIds?: ReadonlySet<number>,
+): ScreenPanelEntry[] => {
   const panels = (value ?? '')
     .split(',')
     .map((id) => id.trim())
-    .filter((id): id is ScreenPanel =>
-      (SCREEN_PANELS as readonly string[]).includes(id),
+    .filter(
+      (id): id is ScreenPanelEntry =>
+        isFixedPanel(id) ||
+        (/^custom:\d+$/.test(id) &&
+          isCustomPanel(id) &&
+          (knownCustomIds === undefined ||
+            knownCustomIds.has(customPanelId(id)))),
     )
     .filter((id, index, ids) => ids.indexOf(id) === index)
 
   return panels.length > 0 ? panels : [...DEFAULT_SCREEN_PANELS]
+}
+
+// A custom panel has nothing to show without a text and an image, or outside its window. The screen asks this with its
+// own clock, so a panel comes and goes without a reload.
+export const isCustomPanelEmpty = (
+  panel: ScreenPanelItem | undefined,
+  now: Date,
+): boolean => {
+  if (!panel) {
+    return true
+  }
+  if (!panel.markup?.trim() && !panel.imageUrl) {
+    return true
+  }
+  if (panel.showFrom !== null && now < new Date(panel.showFrom)) {
+    return true
+  }
+  return panel.showUntil !== null && now > new Date(panel.showUntil)
 }
 
 export const parseScreenInterval = (value: string | undefined): number => {
@@ -43,11 +78,11 @@ export const parseScreenInterval = (value: string | undefined): number => {
 }
 
 export const useScreenRotation = (
-  panels: Ref<ScreenPanel[]>,
+  panels: Ref<ScreenPanelEntry[]>,
   intervalSeconds: Ref<number>,
-  isEmpty: (panel: ScreenPanel) => boolean,
+  isEmpty: (panel: ScreenPanelEntry) => boolean,
 ) => {
-  const current = ref<ScreenPanel | null>(null)
+  const current = ref<ScreenPanelEntry | null>(null)
   // the index of the panel on show, so the next one is searched after it
   let position = -1
 
@@ -109,7 +144,7 @@ export const useScreenRotation = (
   )
 
   // news of a panel (a new announcement) shows it at once for its whole time, if it is in the list and has content
-  const show = (panel: ScreenPanel) => {
+  const show = (panel: ScreenPanelEntry) => {
     if (isHeld.value) {
       return
     }
@@ -139,7 +174,11 @@ export const useScreenRotation = (
 
   // Holds the panel until the time, whatever the list and the emptiness say (a takeover may name a panel the party left
   // out). A second hold replaces the first, its time wins. `onExpire` runs when the time ran out, not on a release.
-  const hold = (panel: ScreenPanel, until: Date, onExpire?: () => void) => {
+  const hold = (
+    panel: ScreenPanelEntry,
+    until: Date,
+    onExpire?: () => void,
+  ) => {
     clearReleaseTimer()
     if (!isHeld.value) {
       pause()

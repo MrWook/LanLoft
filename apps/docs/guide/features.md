@@ -76,7 +76,8 @@ it. The **Menu** tab of the [settings](./settings#menu-selection) switches off e
   seating plan, table or area, or the players of a game, now, at a set time or repeating daily or every few hours, and on request as a takeover that fills the big screen for a while.
 - **[Big screen](./announcements-screen#the-big-screen):** a page for the TV in the hall that rotates through now and
   next, announcements, tournaments, who plays what, the livestream, the duty rota, the poll, the seating plan and the
-  sponsors, with a QR code of LanLoft as a panel or in the corner.
+  sponsors, your own panels of text and images with an optional time window, and a QR code of LanLoft as a panel or in
+  the corner.
 - **[Games](./games#the-games-list):** the one list of games that connects ETI, the game servers, the game search and
   the tournaments.
 - **[Sponsors](./sponsors)** with logo and link, on the home page and the big screen, and the clicks on their links.

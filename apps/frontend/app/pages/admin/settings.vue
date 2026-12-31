@@ -234,6 +234,12 @@
               {{ $t('pages.settings.openScreen') }}
             </VBtn>
           </VCol>
+          <VCol v-if="canEditScreenPanels" cols="12">
+            <SettingsScreenPanels
+              @update:panels="customPanels = $event"
+              @removed="onScreenPanelRemoved"
+            />
+          </VCol>
           <VCol cols="12">
             <h2 class="settings-group" data-testid="settings-group-shop">
               {{ $t('pages.settings.groups.shop') }}
@@ -576,8 +582,12 @@ import MaintenanceCard from '~/components/pages/admin/settings/MaintenanceCard.v
 import HomeSectionOrderList from '~/components/pages/profile/HomeSectionOrderList.vue'
 import SettingsStorage from '~/components/pages/admin/settings/SettingsStorage.vue'
 import TreeMenu from '~/components/pages/admin/settings/TreeMenu.vue'
+import SettingsScreenPanels from '~/components/pages/admin/settings/SettingsScreenPanels.vue'
+import type { ScreenPanelItem } from '@repo/shared/src/api/general/screen/screenPanels.schema'
 import {
+  customPanelId,
   HOME_SECTIONS,
+  isCustomPanel,
   type HomeSection,
   type OpeningWindow,
   openingHoursOverlap,
@@ -746,11 +756,45 @@ const languages = Object.values(Language).map((language) => ({
 // the zones the browser knows, the server checks the chosen one against its own
 const timeZones = Intl.supportedValuesOf('timeZone')
 
-// the select keeps the order the panels were clicked in, which is the order the screen rotates in
-const screenPanelItems = SCREEN_PANELS.map((panel) => ({
-  title: $i18n.t(`pages.settings.screenPanel.${panel}`),
-  value: panel,
-}))
+const canEditScreenPanels = computed(() =>
+  checkPermissionByRouteName('screenPanelsEdit'),
+)
+// the custom panels as the section below the picker loaded them, empty without the right to edit them
+const customPanels = ref<readonly ScreenPanelItem[]>([])
+// The select keeps the order the panels were clicked in, which is the order the screen rotates in. The custom panels
+// follow the fixed ones by their title. An entry of the setting the list doesn't know (no right to the list, or a
+// panel deleted meanwhile) keeps a name of its own, so the form never drops it unseen.
+const screenPanelItems = computed(() => {
+  const titles = new Map(
+    customPanels.value.map((panel) => [panel.id, panel.title]),
+  )
+  const custom = [...customPanels.value]
+    .sort((a, b) => a.title.localeCompare(b.title))
+    .map((panel) => ({ title: panel.title, value: `custom:${panel.id}` }))
+  const unknown = form.value.screenPanels
+    .filter(isCustomPanel)
+    .filter((entry) => !titles.has(customPanelId(entry)))
+    .map((entry) => ({
+      title: $i18n.t('pages.settings.customPanels.unknown', {
+        id: customPanelId(entry),
+      }),
+      value: entry,
+    }))
+  return [
+    ...SCREEN_PANELS.map((panel) => ({
+      title: $i18n.t(`pages.settings.screenPanel.${panel}`),
+      value: panel,
+    })),
+    ...custom,
+    ...unknown,
+  ]
+})
+// the backend dropped the panel from the stored setting, the form drops it as well
+const onScreenPanelRemoved = (id: number) => {
+  form.value.screenPanels = form.value.screenPanels.filter(
+    (entry) => !isCustomPanel(entry) || customPanelId(entry) !== id,
+  )
+}
 
 // The big screen with no panel would show nothing but its idle heading, so the selection keeps at least one.
 const screenPanelsRule = (value: unknown[]) =>

@@ -58,6 +58,7 @@ import chatMembersTable from '../../src/db/schema/chat/chatMembers'
 import chatMessagesTable from '../../src/db/schema/chat/chatMessages'
 import chatReactionsTable from '../../src/db/schema/chat/chatReactions'
 import chatBlocksTable from '../../src/db/schema/chat/chatBlocks'
+import screenPanelsTable from '../../src/db/schema/screenPanels'
 import { ChatConversationKind } from '@repo/shared/src/api/general/chat/chat.schema'
 import {
   FoodRunPayment,
@@ -614,6 +615,56 @@ export default async function seedExampleData(
   await seedGameServerHistory(db)
   await seedParties(db)
   await seedAuditLog(db, userId)
+  await seedScreenPanels(db)
+}
+
+// One custom panel of each kind for the big screen: text only, image only, and both. They show when the screenshot
+// puts them into the rotation. The images reuse the game covers, like the downloads' previews.
+const seedScreenPanels = async (db: MySql2Database) => {
+  await db
+    .insert(filesTable)
+    .values([
+      {
+        id: 9,
+        name: 'wc3reforged.webp',
+        filePath: '/images/eti/wc3reforged.webp',
+      },
+      { id: 10, name: 'factorio.webp', filePath: '/images/eti/factorio.webp' },
+    ])
+    .execute()
+  await db
+    .insert(screenPanelsTable)
+    .values([
+      {
+        id: 1,
+        title: 'Wi-Fi',
+        markup: 'Network **LanLoft**\n\nPassword: `frag-the-loft`',
+        imageFileId: null,
+        showFrom: null,
+        showUntil: null,
+        createdAt: new Date('2019-11-21T17:00:00Z'),
+      },
+      {
+        id: 2,
+        title: 'Tonight',
+        markup: null,
+        imageFileId: 9,
+        showFrom: null,
+        showUntil: null,
+        createdAt: new Date('2019-11-21T17:05:00Z'),
+      },
+      {
+        id: 3,
+        title: 'Factorio session',
+        markup:
+          'Saturday from **14:00** in the back row.\n\n- Bring your own blueprints\n- The server runs the whole night\n- Ask at the help desk for the password',
+        imageFileId: 10,
+        showFrom: null,
+        showUntil: null,
+        createdAt: new Date('2019-11-21T17:10:00Z'),
+      },
+    ])
+    .execute()
 }
 
 // A member of an example team: a guest by name or a user by username

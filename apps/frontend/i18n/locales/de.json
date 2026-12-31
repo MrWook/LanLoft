@@ -962,6 +962,28 @@
         "sponsors": "Sponsoren",
         "qrCode": "QR-Code"
       },
+      "customPanels": {
+        "header": "Eigene Panels",
+        "intro": "Eigene Panels für den Großbildschirm: ein Titel mit einem Text, einem Bild oder beidem, nur zwischen den gesetzten Zeiten gezeigt. Wähle sie oben wie die anderen Panels aus.",
+        "add": "Eigenes Panel hinzufügen",
+        "empty": "Noch keine eigenen Panels.",
+        "window": "{from} bis {until}",
+        "from": "ab {from}",
+        "until": "bis {until}",
+        "unknown": "Gelöschtes Panel ({id})",
+        "dialog": {
+          "header": "Eigenes Panel hinzufügen",
+          "editHeader": "Eigenes Panel bearbeiten",
+          "title": "Titel",
+          "markup": "Text (Markdown)",
+          "image": "Bild (PNG, JPEG oder WebP)",
+          "removeImage": "Bild entfernen",
+          "showFrom": "Zeigen ab",
+          "showUntil": "Zeigen bis",
+          "windowHint": "Leer lassen, um es immer zu zeigen.",
+          "windowInvalid": "Das Panel kann nicht enden, bevor es beginnt."
+        }
+      },
       "menuSelectionHint": "Nur angehakte Seiten erscheinen im Menü und auf der Startseite, und eine nicht angehakte Seite lässt sich auch über ihren Link nicht öffnen. Eine angehakte Seite, die eine Berechtigung braucht, sieht trotzdem nur, wer sie hat, wie die Seiten unter Orga und System.",
       "changedMeanwhile": "Die Einstellungen wurden inzwischen geändert. Die Felder, die du nicht bearbeitet hast, zeigen jetzt die gespeicherten Werte, und Speichern übernimmt deine Änderungen.",
       "changedMeanwhileDiscard": "Meine Änderungen verwerfen",

@@ -14,6 +14,7 @@ import download from '~/utils/download'
 import { Language } from '~/types'
 import type { VersionPayloadSchema } from '@repo/shared/src/api/admin/settings/version.schema'
 import type { SimulationStatusPayload } from '@repo/shared/src/api/admin/simulation/simulation.schema'
+import type { ScreenPanelItem } from '@repo/shared/src/api/general/screen/screenPanels.schema'
 import grantPermissions from '~~/tests/utils/grantPermissions'
 import useUser from '~/composables/useUser'
 import Settings from './settings.vue'
@@ -731,6 +732,118 @@ describe('settings page', () => {
       await screen.findByText('pages.settings.screenPanelsRequired'),
     ).toBeInTheDocument()
     expect(useApiCall).not.toHaveBeenCalled()
+  })
+
+  describe('custom panels', () => {
+    const wifi: ScreenPanelItem = {
+      id: 3,
+      title: 'Wi-Fi',
+      markup: 'Network LanLoft',
+      imageUrl: null,
+      showFrom: null,
+      showUntil: null,
+    }
+
+    // answers the list of the panels and a create, and nothing else
+    const answerPanels = (initial: ScreenPanelItem[]) => {
+      const panels = [...initial]
+      vi.mocked(useApiCall).mockImplementation((url, options) => {
+        if (url === '/general/screen/panels') {
+          return Promise.resolve({ panels: [...panels] })
+        }
+        if (url === '/admin/screen/panels' && options.method === 'post') {
+          panels.push(wifi)
+          return Promise.resolve(wifi)
+        }
+        return Promise.resolve(null)
+      })
+    }
+
+    const panelOptions = async () => {
+      await userEvent.click(
+        screen.getByLabelText('pages.settings.screenPanels'),
+      )
+      const options = await screen.findAllByRole('option')
+      return options.map((option) => option.textContent.trim())
+    }
+
+    it('should create a panel and list it in the picker', async () => {
+      grantPermissions('settingsEdit', 'screenPanelsEdit')
+      answerPanels([])
+      await renderPage()
+
+      await userEvent.click(
+        screen.getByRole('button', { name: 'pages.settings.customPanels.add' }),
+      )
+      await userEvent.type(
+        await screen.findByLabelText(
+          'pages.settings.customPanels.dialog.title',
+        ),
+        'Wi-Fi',
+      )
+      await userEvent.type(
+        screen.getByLabelText('pages.settings.customPanels.dialog.markup'),
+        'Network LanLoft',
+      )
+      await userEvent.click(screen.getByRole('button', { name: 'form.submit' }))
+
+      await waitFor(() => {
+        expect(useApiCall).toHaveBeenCalledWith('/admin/screen/panels', {
+          method: 'post',
+          body: {
+            title: 'Wi-Fi',
+            markup: 'Network LanLoft',
+            showFrom: null,
+            showUntil: null,
+          },
+        })
+      })
+      expect(
+        await screen.findByTestId('custom-panel-title-3'),
+      ).toHaveTextContent('Wi-Fi')
+      expect((await panelOptions()).at(-1)).toBe('Wi-Fi')
+    })
+
+    it('should list the custom panels after the fixed ones by their title', async () => {
+      grantPermissions('settingsEdit', 'screenPanelsEdit')
+      answerPanels([
+        { ...wifi, id: 4, title: 'Quiet hours' },
+        { ...wifi, id: 5, title: 'Hall' },
+      ])
+      await renderPage()
+      await screen.findByTestId('custom-panel-title-4')
+
+      const options = await panelOptions()
+
+      expect(options.slice(-2)).toEqual(['Hall', 'Quiet hours'])
+      expect(options.at(0)).toBe('pages.settings.screenPanel.nowNext')
+    })
+
+    it('should save a custom panel picked in the order it was picked', async () => {
+      grantPermissions('settingsEdit', 'screenPanelsEdit')
+      answerPanels([wifi])
+      await renderPage([], { screenPanels: ['playing'] })
+      await screen.findByTestId('custom-panel-title-3')
+
+      await userEvent.click(
+        screen.getByLabelText('pages.settings.screenPanels'),
+      )
+      await userEvent.click(
+        await screen.findByRole('option', { name: 'Wi-Fi' }),
+      )
+      await save()
+
+      expect(sentBody().settings.screenPanels).toBe('playing,custom:3')
+    })
+
+    it('should keep a custom panel of the setting without the list', async () => {
+      await renderPage([], { screenPanels: ['custom:3', 'playing'] })
+
+      await editName()
+      await save()
+
+      expect(sentBody().settings.screenPanels).toBe('custom:3,playing')
+    })
   })
 
   it('should save the screen interval in seconds', async () => {

@@ -7,7 +7,7 @@ import { parseHomeSections } from '@repo/shared/src/homeSections/resolveHomeSect
 import {
   parseScreenInterval,
   parseScreenPanels,
-  type ScreenPanel,
+  type ScreenPanelEntry,
 } from '~/composables/pages/general/useScreenRotation'
 
 // The delay of the help desk reminder in minutes while the backend sends none, as its own default
@@ -27,7 +27,7 @@ export interface Config {
   // a signed up account waits until an admin activates it
   selfRegistrationApproval: boolean
   // the panels of the big screen in the order they rotate
-  screenPanels: ScreenPanel[]
+  screenPanels: ScreenPanelEntry[]
   // the seconds a panel of the big screen stays on show
   screenInterval: number
   // every panel of the big screen carries a small QR code of LanLoft in its corner

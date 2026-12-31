@@ -9,6 +9,8 @@ import type {
   PollEntry,
 } from '@repo/shared/src/api/general/poll/listPolls.schema'
 import type { SponsorEntry } from '@repo/shared/src/api/general/sponsors/listSponsors.schema'
+import type { ScreenPanelItem } from '@repo/shared/src/api/general/screen/screenPanels.schema'
+import type { ScreenPanelEntry } from '@repo/shared/src/api/admin/settings/settingsTypes'
 import type { ListSeatingPayloadSchema } from '@repo/shared/src/api/general/seating/seatingPlan.schema'
 import {
   SeatingElementKind,
@@ -126,6 +128,7 @@ interface Data {
   polls: PollEntry[]
   seating: ListSeatingPayloadSchema
   sponsors: SponsorEntry[]
+  screenPanels: ScreenPanelItem[]
 }
 
 const emptyData = (): Data => ({
@@ -137,6 +140,7 @@ const emptyData = (): Data => ({
   polls: [],
   seating: { plan: null },
   sponsors: [],
+  screenPanels: [],
 })
 
 let data: Data
@@ -162,27 +166,14 @@ const mockApi = () => {
       } satisfies ListPollsPayloadSchema,
       '/general/seating': data.seating,
       '/general/sponsors': { sponsors: data.sponsors },
+      '/general/screen/panels': { panels: data.screenPanels },
       '/admin/settings': settingsResponse,
     }
     return responses[url] ?? null
   })
 }
 
-const configure = (
-  panels: (
-    | 'nowNext'
-    | 'announcement'
-    | 'tournaments'
-    | 'playing'
-    | 'livestream'
-    | 'duty'
-    | 'poll'
-    | 'seating'
-    | 'sponsors'
-    | 'qrCode'
-  )[],
-  livestreamUrl = '',
-) => {
+const configure = (panels: ScreenPanelEntry[], livestreamUrl = '') => {
   const { config } = useSettings().settings.value
   config.name = 'Frag Night'
   config.screenPanels = panels
@@ -669,6 +660,74 @@ describe('screen page', () => {
       expect(screen.getByTestId('screen-sponsor-name')).toHaveTextContent(
         'Globex',
       )
+    })
+  })
+
+  describe('custom panels', () => {
+    const customPanel = (
+      fields: Partial<ScreenPanelItem> = {},
+    ): ScreenPanelItem => ({
+      id: 3,
+      title: 'Wi-Fi',
+      markup: 'Network LanLoft',
+      imageUrl: null,
+      showFrom: null,
+      showUntil: null,
+      ...fields,
+    })
+
+    it('should show a custom panel the list knows', async () => {
+      data.screenPanels = [customPanel()]
+      configure(['custom:3'])
+
+      await renderPage()
+
+      expect(screen.getByTestId('screen-custom-panel')).toHaveTextContent(
+        'Wi-Fi',
+      )
+    })
+
+    it('should skip a custom panel the list does not know', async () => {
+      data.screenPanels = [customPanel()]
+      configure(['custom:9'])
+
+      await renderPage()
+
+      expect(
+        screen.queryByTestId('screen-custom-panel'),
+      ).not.toBeInTheDocument()
+    })
+
+    it('should show a custom panel once its window starts, without a reload', async () => {
+      data.screenPanels = [
+        customPanel({ showFrom: '2019-11-22T13:01:00.000Z' }),
+      ]
+      configure(['custom:3'])
+      await renderPage()
+      expect(
+        screen.queryByTestId('screen-custom-panel'),
+      ).not.toBeInTheDocument()
+
+      await vi.advanceTimersByTimeAsync(60_000)
+
+      await waitFor(() => {
+        expect(screen.getByTestId('screen-custom-panel')).toBeInTheDocument()
+      })
+    })
+
+    it('should follow the screen panels topic', async () => {
+      configure(['custom:3'])
+      await renderPage()
+      expect(
+        screen.queryByTestId('screen-custom-panel'),
+      ).not.toBeInTheDocument()
+
+      data.screenPanels = [customPanel()]
+      publishLiveUpdate(LiveUpdateTopic.SCREEN_PANELS)
+
+      await waitFor(() => {
+        expect(screen.getByTestId('screen-custom-panel')).toBeInTheDocument()
+      })
     })
   })
 
