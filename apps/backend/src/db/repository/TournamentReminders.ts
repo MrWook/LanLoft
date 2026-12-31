@@ -1,5 +1,15 @@
 import type { MySql2Database } from 'drizzle-orm/mysql2'
-import { and, eq, gt, inArray, isNotNull, isNull, lte } from 'drizzle-orm'
+import {
+  and,
+  eq,
+  gt,
+  inArray,
+  isNotNull,
+  isNull,
+  lte,
+  notInArray,
+} from 'drizzle-orm'
+import { TournamentStatus } from '@repo/shared/src/api/gaming/tournaments/tournamentTypes'
 import tournamentRemindersTable from '../schema/tournamentReminders'
 import { tournamentsTable } from '../schema/tournament/tournaments'
 import tournamentTeamMembersTable from '../schema/tournament/tournamentTeamMembers'
@@ -72,7 +82,8 @@ class TournamentRemindersRepository {
 
   // The tournaments, drafts aside, that start within the lead time and are not over the start yet, each with the users
   // who set a reminder and the members of its teams, without those already reminded of this start. A team member hears
-  // of the start without a reminder of their own, as they play in it.
+  // of the start without a reminder of their own, as they play in it. A tournament the organizers started early, or
+  // even finished, is left out, as a "starts at" would come after the fact.
   async findDue(
     now: Date,
     leadMinutes: number,
@@ -87,6 +98,10 @@ class TournamentRemindersRepository {
       .where(
         and(
           isNotDraft(),
+          notInArray(tournamentsTable.status, [
+            TournamentStatus.RUNNING,
+            TournamentStatus.DONE,
+          ]),
           gt(tournamentsTable.startsAt, now),
           lte(
             tournamentsTable.startsAt,

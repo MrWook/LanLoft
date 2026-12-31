@@ -179,6 +179,28 @@ describe('TournamentRemindersRepository', () => {
     expect(await dueOf(tournament.id)).toBeUndefined()
   })
 
+  it.each([TournamentStatus.RUNNING, TournamentStatus.DONE])(
+    'does not remind a tournament that is %s already',
+    async (status) => {
+      const setter = await seedUser()
+      const tournament = await seedTournament(minutesFromNow(5), status)
+      await repository.set(tournament.id, setter.id)
+
+      expect(await dueOf(tournament.id)).toBeUndefined()
+    },
+  )
+
+  it('reminds a tournament whose check-in is open', async () => {
+    const setter = await seedUser()
+    const tournament = await seedTournament(
+      minutesFromNow(5),
+      TournamentStatus.CHECK_IN,
+    )
+    await repository.set(tournament.id, setter.id)
+
+    expect((await dueOf(tournament.id))?.userIds).toEqual([setter.id])
+  })
+
   it('does not remind outside the lead time', async () => {
     const setter = await seedUser()
     const later = await seedTournament(minutesFromNow(11))
