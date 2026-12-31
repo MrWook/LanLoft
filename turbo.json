@@ -30,7 +30,8 @@
     "test": {
       "outputs": ["tests/coverage/**", "tests/reports/**"],
       "dependsOn": ["transit"],
-      "env": ["AI_AGENT", "CLAUDECODE", "CLAUDE_CODE"]
+      "env": ["AI_AGENT", "CLAUDECODE", "CLAUDE_CODE"],
+      "passThroughEnv": ["DOCKER_*", "TESTCONTAINERS_*"]
     },
     "test:e2e": {
       "cache": false,

@@ -1,4 +1,3 @@
-import { MariaDbContainer } from '@testcontainers/mariadb'
 import mysql from 'mysql2/promise'
 import { drizzle } from 'drizzle-orm/mysql2'
 import { migrate } from 'drizzle-orm/mysql2/migrator'
@@ -6,12 +5,13 @@ import path from 'path'
 import { mkdtemp, rm } from 'node:fs/promises'
 import os from 'node:os'
 import { isAgent } from 'std-env'
+import createMariaDbContainer from './createMariaDbContainer'
 
 export default async function setup() {
   // Every DDL statement of a migration syncs to the disk, and the full server and each isolated database run all
   // migrations while the other specs run, which made their hooks time out. The data of a test run may be lost anyway,
   // so it lives in memory.
-  const container = await new MariaDbContainer('mariadb:11.4.2')
+  const container = await createMariaDbContainer('TESTCONTAINERS_MARIADB_PORT')
     .withTmpFs({ '/var/lib/mysql': 'rw' })
     .start()
 

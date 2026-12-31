@@ -1,8 +1,8 @@
-import { MariaDbContainer } from '@testcontainers/mariadb'
 import { mkdtemp, rm } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import createServer from '../../src/createServer'
+import createMariaDbContainer from '../setup/createMariaDbContainer'
 import seedExampleData from './seedExampleData'
 
 // The backend of the visual regression tests (apps/e2e/playwright.visual.config.ts starts it as a webServer):
@@ -19,7 +19,9 @@ const startVisualServer = async () => {
     )
   }
 
-  const container = await new MariaDbContainer('mariadb:11.4.2').start()
+  const container = await createMariaDbContainer(
+    'TESTCONTAINERS_VISUAL_MARIADB_PORT',
+  ).start()
 
   // set explicitly, so nothing comes from a local .env
   process.env.APP_PORT = String(port)
