@@ -22,8 +22,8 @@ const playing: GamesListPayloadSchema = [
     etiGameId: 'cs2',
     playerAmount: 2,
     players: [
-      { name: 'Alice', id: 1, userId: 5 },
-      { name: 'Bob', id: 2, userId: null },
+      { name: 'Alice', id: 1, userId: 5, isLinked: true },
+      { name: 'Bob', id: 2, userId: null, isLinked: false },
     ],
   },
   {
@@ -31,7 +31,7 @@ const playing: GamesListPayloadSchema = [
     gamedigId: null,
     etiGameId: 'minecraft',
     playerAmount: 1,
-    players: [{ name: 'Carol', id: 3, userId: 9 }],
+    players: [{ name: 'Carol', id: 3, userId: 9, isLinked: true }],
   },
   {
     gameName: 'Factorio',
@@ -499,6 +499,34 @@ describe('PagePlaying', () => {
 
     expect($playing.apiSetLink).toHaveBeenCalledExactlyOnceWith(2, 9)
     expect($playing.apiList).toHaveBeenCalledTimes(2)
+  })
+
+  it('should not offer to clear the link of an unlinked player', async () => {
+    mockPlaying(false, false, { isAllowedToEditLink: true })
+    await renderPage()
+
+    const menu = await openPlayerMenu('Bob')
+    expect(
+      within(menu).queryByTestId('playing-link-clear'),
+    ).not.toBeInTheDocument()
+  })
+
+  // the list hides a user who is not active, but the link stays until staff clear it
+  it('should offer to clear a link whose user is not active', async () => {
+    const $playing = mockPlaying(false, false, { isAllowedToEditLink: true })
+    $playing.apiList.mockResolvedValue([
+      {
+        ...playing[0],
+        players: [{ name: 'Bob', id: 2, userId: null, isLinked: true }],
+      },
+    ])
+    await renderPage()
+
+    const menu = await openPlayerMenu('Bob')
+    await userEvent.click(within(menu).getByTestId('playing-link-clear'))
+    await flushPromises()
+
+    expect($playing.apiSetLink).toHaveBeenCalledExactlyOnceWith(2, null)
   })
 
   it('should clear the link of a player', async () => {

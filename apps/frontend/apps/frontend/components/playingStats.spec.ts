@@ -20,9 +20,9 @@ const playing: GamesListPayloadSchema = [
     etiGameId: 'cs2',
     playerAmount: 3,
     players: [
-      { name: 'Alice', id: 1, userId: null },
-      { name: 'Bob', id: 2, userId: null },
-      { name: 'Carol', id: 3, userId: null },
+      { name: 'Alice', id: 1, userId: null, isLinked: false },
+      { name: 'Bob', id: 2, userId: null, isLinked: false },
+      { name: 'Carol', id: 3, userId: null, isLinked: false },
     ],
   },
   {
@@ -30,7 +30,7 @@ const playing: GamesListPayloadSchema = [
     gamedigId: null,
     etiGameId: 'minecraft',
     playerAmount: 1,
-    players: [{ name: 'Dave', id: 4, userId: null }],
+    players: [{ name: 'Dave', id: 4, userId: null, isLinked: false }],
   },
 ]
 
@@ -214,15 +214,15 @@ describe('playingStats', () => {
       {
         ...playing[0],
         playerAmount: 1,
-        players: [{ name: 'Alice', id: 1, userId: null }],
+        players: [{ name: 'Alice', id: 1, userId: null, isLinked: false }],
       },
       {
         ...playing[1],
         playerAmount: 3,
         players: [
-          { name: 'Bob', id: 2, userId: null },
-          { name: 'Carol', id: 3, userId: null },
-          { name: 'Dave', id: 4, userId: null },
+          { name: 'Bob', id: 2, userId: null, isLinked: false },
+          { name: 'Carol', id: 3, userId: null, isLinked: false },
+          { name: 'Dave', id: 4, userId: null, isLinked: false },
         ],
       },
     ])
@@ -248,15 +248,15 @@ describe('playingStats', () => {
       {
         ...playing[0],
         playerAmount: 1,
-        players: [{ name: 'Alice', id: 1, userId: null }],
+        players: [{ name: 'Alice', id: 1, userId: null, isLinked: false }],
       },
       {
         ...playing[1],
         playerAmount: 3,
         players: [
-          { name: 'Bob', id: 2, userId: null },
-          { name: 'Carol', id: 3, userId: null },
-          { name: 'Dave', id: 4, userId: null },
+          { name: 'Bob', id: 2, userId: null, isLinked: false },
+          { name: 'Carol', id: 3, userId: null, isLinked: false },
+          { name: 'Dave', id: 4, userId: null, isLinked: false },
         ],
       },
     ])

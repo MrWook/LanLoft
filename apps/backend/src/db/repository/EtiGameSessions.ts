@@ -20,6 +20,8 @@ export interface OpenSessionSummary {
 export interface OpenSessionWithGameInfo extends OpenSessionSummary {
   // the linked user, null for a player without a link or one linked to a user who is not active
   userId: number | null
+  // whether the player has a link at all, even to a user who is not active, so staff can still clear it
+  isLinked: boolean
   gameName: string
   gamedigId: string | null
 }
@@ -35,6 +37,10 @@ const playerName = sql<string>`CASE WHEN ${isLinkedUserActive} THEN COALESCE(${u
 const linkedUserId = sql<
   number | null
 >`CASE WHEN ${isLinkedUserActive} THEN ${etiPlayerLinksTable.userId} ELSE NULL END`
+// MariaDB answers a comparison with 0 or 1, so the value is turned into a boolean.
+const hasLink = sql<boolean>`${etiPlayerLinksTable.userId} IS NOT NULL`.mapWith(
+  (value: number | string) => Number(value) === 1,
+)
 const linkJoin = and(
   eq(etiPlayerLinksTable.source, etiPlayersTable.source),
   eq(etiPlayerLinksTable.sourceKey, etiPlayersTable.sourceKey),
@@ -115,6 +121,7 @@ class EtiGameSessionsRepository {
         playerId: etiGameSessionsTable.playerId,
         player: playerName,
         userId: linkedUserId,
+        isLinked: hasLink,
         etiGameId: etiGameSessionsTable.etiGameId,
         gameName: gamesTable.name,
         gamedigId: gamesTable.gamedigId,

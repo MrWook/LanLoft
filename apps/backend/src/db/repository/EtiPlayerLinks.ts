@@ -1,4 +1,6 @@
 import type { MySql2Database } from 'drizzle-orm/mysql2'
+import type { ResultSetHeader } from 'mysql2'
+import { UserStatus } from '@repo/shared/src/api/typeList.schema'
 import { and, eq, sql } from 'drizzle-orm'
 import etiPlayersTable from '../schema/independent/etiPlayers'
 import etiPlayerLinksTable from '../schema/independent/etiPlayerLinks'
@@ -27,16 +29,32 @@ class EtiPlayerLinksRepository {
   }
 
   // One statement copies the player's source and key, and the primary key turns a second claim into a no-op, so two
-  // users who claim the same machine at once cannot both win. It reports false for an unknown player too.
+  // users who claim the same machine at once cannot both win. A link held by a user who is not active is taken over
+  // instead: such a user shows nowhere, so the chip offers the claim and no one else could free the machine but staff.
+  // The update checks the holder's status in its own condition, so of two such claims at once only the first changes
+  // the row and the second finds an active holder. It reports false for an unknown player and the caller's own link.
   async claim(playerId: number, userId: number): Promise<boolean> {
-    const result = await this.db
+    const linkedAt = new Date()
+    const inserted = await this.db
       .insert(etiPlayerLinksTable)
       .ignore()
       .select(
-        sql`SELECT ${etiPlayersTable.source}, ${etiPlayersTable.sourceKey}, ${userId}, ${new Date()} FROM ${etiPlayersTable} WHERE ${etiPlayersTable.id} = ${playerId}`,
+        sql`SELECT ${etiPlayersTable.source}, ${etiPlayersTable.sourceKey}, ${userId}, ${linkedAt} FROM ${etiPlayersTable} WHERE ${etiPlayersTable.id} = ${playerId}`,
       )
       .execute()
-    return result[0].affectedRows > 0
+    if (inserted[0].affectedRows > 0) {
+      return true
+    }
+    const [updated] = await this.db.execute(sql`
+      UPDATE \`etiPlayerLinks\` AS link
+      INNER JOIN \`etiPlayers\` AS player
+        ON player.\`source\` = link.\`source\` AND player.\`sourceKey\` = link.\`sourceKey\`
+      INNER JOIN \`users\` AS holder ON holder.\`id\` = link.\`userId\`
+      SET link.\`userId\` = ${userId}, link.\`linkedAt\` = ${linkedAt}
+      WHERE player.\`id\` = ${playerId} AND holder.\`status\` <> ${UserStatus.ACTIVE}
+    `)
+    // an UPDATE answers with a result header, which the type of execute does not know
+    return (updated as ResultSetHeader).affectedRows > 0
   }
 
   // The user id in the condition keeps a user from removing a link that belongs to someone else.

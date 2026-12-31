@@ -122,7 +122,7 @@
                                   />
                                 </div>
                                 <VListItem
-                                  v-if="player.userId !== null"
+                                  v-if="player.isLinked"
                                   data-testid="playing-link-clear"
                                   :prepend-icon="mdiLinkOff"
                                   :title="$t('pages.gaming.playing.clearLink')"
@@ -246,7 +246,8 @@ const onConfirmRemove = async (entry: GamesListPayloadEntry) => {
   }
 }
 
-// a machine that was switched off without the ETI client noticing; it is listed again with its next report
+// A machine that was switched off without its client noticing. An ETI machine is listed again with its next report, a
+// lan-server player only with a newer session on the lan-server.
 const {
   isConfirmDialogOpen: isMachineConfirmDialogOpen,
   confirmDialogData: machineConfirmDialogData,

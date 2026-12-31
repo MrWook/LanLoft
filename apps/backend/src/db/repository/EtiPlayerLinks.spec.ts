@@ -5,6 +5,7 @@ import UsersTestRepository from '~/tests/db/repositories/UsersTest'
 import PermissionGroupsTestRepository from '~/tests/db/repositories/PermissionGroupsTest'
 import getDrizzleClient, { DrizzleSetup } from '~/tests/setup/getDrizzleClient'
 import { EtiPlayerSource } from '~/src/db/schema/independent/etiPlayers'
+import { UserStatus } from '@repo/shared/src/api/typeList.schema'
 
 describe('EtiPlayerLinksRepository', () => {
   let drizzleSetup: DrizzleSetup
@@ -17,8 +18,8 @@ describe('EtiPlayerLinksRepository', () => {
   let userIds: number[] = []
   let playerIds: number[] = []
 
-  const seedUser = async () => {
-    const user = await users.seedEntry({ permissionGroupId })
+  const seedUser = async (status = UserStatus.ACTIVE) => {
+    const user = await users.seedEntry({ permissionGroupId, status })
     userIds.push(user.id)
     return user
   }
@@ -76,6 +77,39 @@ describe('EtiPlayerLinksRepository', () => {
 
     expect(isClaimed).toBe(false)
     expect(await links.findByPlayerId(player.id)).toEqual({ userId: owner.id })
+  })
+
+  // A user who is not active shows nowhere, so the chip offers the claim and the claim has to win.
+  it.each([UserStatus.BLOCKED, UserStatus.DELETED, UserStatus.REGISTERED])(
+    'should take over a link held by a %s user',
+    async (status) => {
+      const holder = await seedUser(status)
+      const claimer = await seedUser()
+      const player = await seedPlayer()
+      await links.claim(player.id, holder.id)
+
+      const isClaimed = await links.claim(player.id, claimer.id)
+
+      expect(isClaimed).toBe(true)
+      expect(await links.findByPlayerId(player.id)).toEqual({
+        userId: claimer.id,
+      })
+    },
+  )
+
+  it('should report false for a second claim of the own link', async () => {
+    const owner = await seedUser()
+    const player = await seedPlayer()
+    await links.claim(player.id, owner.id)
+
+    expect(await links.claim(player.id, owner.id)).toBe(false)
+    expect(await links.findByPlayerId(player.id)).toEqual({ userId: owner.id })
+  })
+
+  it('should report false for the claim of an unknown player', async () => {
+    const user = await seedUser()
+
+    expect(await links.claim(2147483000, user.id)).toBe(false)
   })
 
   it("should unclaim only the caller's own link", async () => {

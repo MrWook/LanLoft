@@ -34,8 +34,9 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         return reply.code(204).send(null)
       }
 
-      // The claim changed nothing: the player is unknown, linked to someone else, or already the caller's own, as
-      // after a second click from another tab. A player without a link would have been claimed, so it is unknown.
+      // The claim changed nothing: the player is unknown, linked to another active user, or already the caller's own,
+      // as after a second click from another tab. A player without a link, or with one of a user who is not active,
+      // would have been claimed, so without a link it is unknown.
       const link = await repository.findByPlayerId(id)
       if (!link) {
         throw fastify.customErrors.notFound({ origin: 'playingClaim' })

@@ -126,6 +126,7 @@ describe('EtiGameSessionsRepository', () => {
       playerId: player.id,
       player: 'Anna',
       userId: null,
+      isLinked: false,
       etiGameId: 'CSGO',
       gameName: game.name,
       gamedigId: game.gamedigId,
@@ -166,6 +167,7 @@ describe('EtiGameSessionsRepository', () => {
     expect(await findPlayer(withNickname.player.id)).toMatchObject({
       player: 'Nick',
       userId: withNickname.user.id,
+      isLinked: true,
     })
     expect(await findPlayer(withoutNickname.player.id)).toMatchObject({
       player: username,
@@ -178,7 +180,8 @@ describe('EtiGameSessionsRepository', () => {
     ).toBe('Nick')
   })
 
-  // a blocked user is hidden everywhere else, so the list neither names them nor ties the chip to them
+  // A blocked user is hidden everywhere else, so the list neither names them nor ties the chip to them. The link still
+  // exists, so staff must still be offered to clear it.
   it('should show the in-game name for a blocked linked user', async () => {
     const blocked = await seedLinkedPlayer({
       username: `blocked-${Math.random()}`,
@@ -188,6 +191,7 @@ describe('EtiGameSessionsRepository', () => {
     expect(await findPlayer(blocked.player.id)).toMatchObject({
       player: 'InGame',
       userId: null,
+      isLinked: true,
     })
   })
 

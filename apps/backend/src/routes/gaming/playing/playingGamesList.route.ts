@@ -34,6 +34,7 @@ const formatGames = (gamesWithPlayers: OpenSessionWithGameInfo[]) => {
       name: entry.player,
       id: entry.playerId,
       userId: entry.userId,
+      isLinked: entry.isLinked,
     })
   })
 
