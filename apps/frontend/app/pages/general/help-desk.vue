@@ -4,6 +4,17 @@
       <LayoutWidgetPageHeader name="helpDesk" />
     </VCol>
 
+    <VCol v-if="$replies.isAllowedToManage.value" cols="12">
+      <VBtn
+        :prepend-icon="mdiMessageTextOutline"
+        variant="tonal"
+        data-testid="help-desk-saved-answers"
+        @click="isRepliesDialogOpen = true"
+      >
+        {{ $t('pages.helpDesk.savedAnswers.button') }}
+      </VBtn>
+    </VCol>
+
     <VCol v-if="$helpDesk.isAllowedToAsk.value" cols="12">
       <LayoutWidget
         :title="$t('pages.helpDesk.form.header')"
@@ -94,6 +105,11 @@
       @save="onCloseToFaq"
     />
 
+    <DialogHelpDeskReplies
+      v-if="$replies.isAllowedToManage.value"
+      v-model="isRepliesDialogOpen"
+    />
+
     <DialogHelpDeskClose
       v-if="answerTicket"
       v-model="isAnswerDialogOpen"
@@ -131,13 +147,16 @@
 </template>
 
 <script lang="ts" setup>
+import { mdiMessageTextOutline } from '@mdi/js'
 import LoadFailed from '~/components/common/LoadFailed.vue'
 import DialogConfirm from '~/components/dialogs/DialogConfirm.vue'
 import LayoutWidgetGrid from '~/components/layout/Widget/LayoutWidgetGrid.vue'
 import DialogHelpDeskClose from '~/components/dialogs/pages/DialogHelpDeskClose.vue'
+import DialogHelpDeskReplies from '~/components/dialogs/pages/DialogHelpDeskReplies.vue'
 import DialogFaqQuestion from '~/components/pages/general/helpDesk/DialogFaqQuestion.vue'
 import HelpDeskRequestForm from '~/components/pages/general/helpDesk/HelpDeskRequestForm.vue'
 import HelpDeskTicketCard from '~/components/pages/general/helpDesk/HelpDeskTicketCard.vue'
+import useHelpDeskReplies from '~/composables/admin/useHelpDeskReplies'
 import useHelpDesk from '~/composables/pages/general/useHelpDesk'
 import useUser from '~/composables/useUser'
 import useConfirmationDialog from '~/composables/utils/useConfirmationDialog'
@@ -152,6 +171,10 @@ useHead({
 
 const $helpDesk = useHelpDesk()
 const $user = useUser()
+const $replies = useHelpDeskReplies()
+
+// The orga keeps the saved answers in a dialog, since the settings page is not theirs.
+const isRepliesDialogOpen = ref(false)
 
 // the lists sit behind the login, so the browser loads them and the server renders none
 onMounted($helpDesk.load)
@@ -261,13 +284,24 @@ const onCloseToFaq = async (body: { question: string; answer: string }) => {
   }
   isAddingToFaq.value = true
   try {
-    const isAdded = await $helpDesk.closeToFaq(
+    const result = await $helpDesk.closeToFaq(
       faqTicket.value.id,
       body.question,
       body.answer,
     )
-    if (isAdded) {
-      isFaqDialogOpen.value = false
+    // Once the question is in the FAQ the dialog goes, also when the close failed: a second save would append it again,
+    // and the ticket stays in the list for a plain close.
+    switch (result) {
+      case 'notAdded':
+        break
+      case 'addedNotClosed':
+      case 'closed':
+        isFaqDialogOpen.value = false
+        break
+      default: {
+        const unhandled: never = result
+        throw new Error(`Unhandled result ${String(unhandled)}`)
+      }
     }
   } finally {
     isAddingToFaq.value = false

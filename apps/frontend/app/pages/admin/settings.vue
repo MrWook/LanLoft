@@ -394,17 +394,6 @@
         @status="setSimulationStatus"
       />
     </VCol>
-    <!-- the saved answers of the help desk belong to the orga, not to the settings of the party, so a tab of their own -->
-    <VCol v-if="activeTab === 'helpDeskReplies'" cols="12">
-      <LayoutWidget
-        :title="$t('pages.settings.tabs.helpDeskReplies')"
-        data-testid="settings-help-desk-replies"
-      >
-        <template #widget-content>
-          <HelpDeskRepliesEditor />
-        </template>
-      </LayoutWidget>
-    </VCol>
     <DialogArchiveParty v-if="canArchive" v-model="isArchiveDialogOpen" />
     <DialogConfirm
       v-model="isTokenConfirmOpen"
@@ -446,7 +435,6 @@ import { findClipboard } from '~/composables/utils/useCopy'
 import { SCREEN_PANELS } from '~/composables/pages/general/useScreenRotation'
 import SimulationCard from '~/components/pages/admin/settings/SimulationCard.vue'
 import MaintenanceCard from '~/components/pages/admin/settings/MaintenanceCard.vue'
-import HelpDeskRepliesEditor from '~/components/pages/admin/settings/HelpDeskRepliesEditor.vue'
 import TreeMenu from '~/components/pages/admin/settings/TreeMenu.vue'
 import { QUIET_TIME_PATTERN } from '@repo/shared/src/api/notificationAreas'
 import { generateAgentToken } from '~/utils/generateAgentToken'
@@ -524,17 +512,11 @@ const isSimulationShown = computed(
   () => canSimulate.value && wasSimulationShown.value,
 )
 
-// The edits of the saved answers of the help desk have their own permission, whose route the create is named after.
-const canManageHelpDeskReplies = computed(() =>
-  checkPermissionByRouteName('helpDeskRepliesManage'),
-)
-
 // The tabs, each shown with the permission its card needs. The general settings and the menu come with the page.
 const tabNames = [
   'general',
   'menu',
   'maintenance',
-  'helpDeskReplies',
   'archive',
   'simulation',
 ] as const
@@ -547,8 +529,6 @@ const isAllowed = (tab: TabName) => {
       return true
     case 'maintenance':
       return canMaintain.value
-    case 'helpDeskReplies':
-      return canManageHelpDeskReplies.value
     case 'archive':
       return canArchive.value
     case 'simulation':
@@ -852,7 +832,6 @@ const isUnsaved = (tab: TabName) => {
     case 'menu':
       return isMenuUnsaved.value
     case 'maintenance':
-    case 'helpDeskReplies':
     case 'archive':
     case 'simulation':
       return false

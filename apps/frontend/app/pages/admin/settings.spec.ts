@@ -733,18 +733,6 @@ describe('settings page', () => {
     ])
   })
 
-  // the saved answers have a permission of their own, so an admin may keep them without any other card
-  it('should show the saved answers tab with the permission to manage them alone', async () => {
-    grantPermissions('settingsEdit', 'helpDeskRepliesManage')
-    await renderPage()
-
-    expect(tabNames()).toEqual([
-      'pages.settings.tabs.general',
-      'pages.settings.tabs.menu',
-      'pages.settings.tabs.helpDeskReplies',
-    ])
-  })
-
   it('should show every tab with all the permissions', async () => {
     grantPermissions(
       'settingsEdit',

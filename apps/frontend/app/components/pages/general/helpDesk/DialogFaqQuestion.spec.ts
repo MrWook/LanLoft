@@ -10,6 +10,7 @@ import DialogFaqQuestion from './DialogFaqQuestion.vue'
 
 vi.mock('~/composables/admin/useHelpDeskReplies', () => ({
   default: () => ({
+    isAllowedToRead: { value: true },
     apiList: vi.fn().mockResolvedValue({
       language: 'de',
       replies: [

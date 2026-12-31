@@ -871,7 +871,6 @@
         "general": "General",
         "menu": "Menu",
         "maintenance": "Maintenance",
-        "helpDeskReplies": "Saved answers",
         "archive": "Archive party",
         "simulation": "Simulation",
         "unsaved": "Unsaved changes"
@@ -2202,6 +2201,10 @@
     },
     "helpDesk": {
       "header": "Help desk",
+      "savedAnswers": {
+        "button": "Saved answers",
+        "header": "Saved answers"
+      },
       "faqMatches": "Maybe the FAQ already answers this:",
       "mine": "My requests",
       "queue": "Open requests",

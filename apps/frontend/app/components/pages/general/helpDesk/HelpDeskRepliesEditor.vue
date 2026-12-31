@@ -116,13 +116,13 @@ import useNewestRequest from '~/composables/utils/useNewestRequest'
 const $replies = useHelpDeskReplies()
 const { settings } = useSettings()
 
-// The tab starts on the party's language, the one the close dialog offers.
+// The editor starts on the party's language, the one the close dialog offers.
 const language = ref<Language>(settings.value.config.language)
 const replies = ref<HelpDeskReplyEntry[]>([])
 const isLoaded = ref(false)
 const isLoadFailed = ref(false)
 
-// A switch of the tab while a list is on its way must not show the older answer under the new tab.
+// A switch of the language while a list is on its way must not show the older answer under the new tab.
 const newestRequest = useNewestRequest()
 const load = async () => {
   const requested = language.value

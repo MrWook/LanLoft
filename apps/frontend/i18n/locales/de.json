@@ -803,7 +803,6 @@
         "general": "Allgemein",
         "menu": "Menü",
         "maintenance": "Wartung",
-        "helpDeskReplies": "Gespeicherte Antworten",
         "archive": "Party archivieren",
         "simulation": "Simulation",
         "unsaved": "Ungespeicherte Änderungen"
@@ -2202,6 +2201,10 @@
     },
     "helpDesk": {
       "header": "Helpdesk",
+      "savedAnswers": {
+        "button": "Gespeicherte Antworten",
+        "header": "Gespeicherte Antworten"
+      },
       "faqMatches": "Vielleicht beantwortet das FAQ das schon:",
       "mine": "Meine Anfragen",
       "queue": "Offene Anfragen",

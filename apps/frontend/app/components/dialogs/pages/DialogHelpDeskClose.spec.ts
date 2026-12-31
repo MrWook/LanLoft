@@ -5,9 +5,12 @@ import userEvent from '@testing-library/user-event'
 import renderComponent from '~~/tests/utils/renderComponent'
 import DialogHelpDeskClose from './DialogHelpDeskClose.vue'
 
-const { apiList } = vi.hoisted(() => ({ apiList: vi.fn() }))
+const { apiList, isAllowedToRead } = vi.hoisted(() => ({
+  apiList: vi.fn(),
+  isAllowedToRead: { value: true },
+}))
 vi.mock('~/composables/admin/useHelpDeskReplies', () => ({
-  default: () => ({ apiList }),
+  default: () => ({ apiList, isAllowedToRead }),
 }))
 
 const replies = [
@@ -43,6 +46,7 @@ const submit = async () => {
 describe('DialogHelpDeskClose', () => {
   beforeEach(() => {
     apiList.mockReset()
+    isAllowedToRead.value = true
     apiList.mockResolvedValue({ language: 'de', replies })
   })
 
@@ -52,6 +56,17 @@ describe('DialogHelpDeskClose', () => {
     await waitFor(() => {
       expect(apiList).toHaveBeenCalledWith('de')
     })
+  })
+
+  it('does not load the saved answers without the permission to read them', async () => {
+    isAllowedToRead.value = false
+    renderDialog()
+    await screen.findByLabelText('pages.helpDesk.closeDialog.answer')
+
+    expect(apiList).not.toHaveBeenCalled()
+    expect(
+      screen.queryByTestId('help-desk-reply-picker'),
+    ).not.toBeInTheDocument()
   })
 
   it('fills the answer from a saved reply', async () => {

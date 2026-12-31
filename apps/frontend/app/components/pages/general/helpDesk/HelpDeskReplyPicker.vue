@@ -36,6 +36,10 @@ const picked = ref<number | null>(null)
 // A newer open must not be overwritten by the answer of an older one.
 const loading = { latest: 0 }
 const load = async () => {
+  // The list is behind helpDeskClaim, so a user without it would only get an error toast on every open.
+  if (!$replies.isAllowedToRead.value) {
+    return
+  }
   loading.latest += 1
   const current = loading.latest
   const payload = await $replies.apiList(settings.value.config.language)
