@@ -18,7 +18,15 @@
     }
   },
   "pages": {
+    "home": {
+      "layout": {
+        "error": "Die Startseite konnte nicht gespeichert werden."
+      }
+    },
     "firstSteps": {
+      "hide": {
+        "success": "Ausgeblendet. Unter Profil > Startseite kommen die ersten Schritte zurück."
+      },
       "title": "Erste Schritte",
       "dismiss": "Erste Schritte ausblenden",
       "steps": {

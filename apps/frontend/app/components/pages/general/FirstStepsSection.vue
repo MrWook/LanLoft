@@ -13,7 +13,7 @@
             :aria-label="$t('pages.firstSteps.dismiss')"
             size="small"
             data-testid="first-steps-dismiss"
-            @click="isDismissed = true"
+            @click="hide('firstSteps', 'pages.firstSteps.hide')"
           />
         </template>
       </LayoutWidgetPageHeader>
@@ -48,13 +48,10 @@ import {
   mdiLifebuoy,
   mdiSeatOutline,
 } from '@mdi/js'
+import useHomeLayout from '~/composables/pages/general/useHomeLayout'
 import usePermissions from '~/composables/usePermissions'
 import useUser from '~/composables/useUser'
 import type { MenuRoutes } from '~/composables/useSettings'
-
-const DISMISSED_KEY = 'lanLoft-firstSteps-dismissed'
-// long enough for every party this browser comes to
-const DISMISSED_MAX_AGE = 60 * 60 * 24 * 365 * 5
 
 // The order a guest needs them in on arrival, not the order of the sidebar
 const allSteps = [
@@ -72,14 +69,6 @@ const allSteps = [
 const { user } = useUser()
 const { userMenu } = usePermissions()
 
-// Per browser, so a guest who hid the card on the laptop still sees it once on the phone. A cookie rather than the
-// local storage, so the server already knows and renders the card in place instead of it popping in after the load.
-const isDismissed = useCookie<boolean>(DISMISSED_KEY, {
-  default: () => false,
-  maxAge: DISMISSED_MAX_AGE,
-  sameSite: 'lax',
-})
-
 const flatten = (menu: MenuRoutes[]): MenuRoutes[] =>
   menu.flatMap((entry) => (entry.children ? flatten(entry.children) : [entry]))
 
@@ -89,10 +78,13 @@ const steps = computed(() => {
   return allSteps.filter((step) => paths.has(step.to))
 })
 
+// A hidden card is not rendered by the page at all, so only the guest and the pages are checked here.
 const isShown = computed(
-  () =>
-    !isDismissed.value && Boolean(user.value.userId) && steps.value.length > 0,
+  () => Boolean(user.value.userId) && steps.value.length > 0,
 )
+
+// Last, as the context of the composables above is gone after the await. The page has loaded the layout already.
+const { hide } = await useHomeLayout()
 </script>
 
 <style lang="scss" scoped>

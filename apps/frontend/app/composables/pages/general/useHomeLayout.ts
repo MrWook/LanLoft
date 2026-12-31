@@ -10,6 +10,7 @@ import useUser from '~/composables/useUser'
 import { defaultHomeLayout, useHomeLayoutState } from '~/utils/homeLayoutState'
 
 const PATH = '/profile/home-layout'
+const MESSAGE_PATH = 'pages.home.layout'
 
 // The viewer's own order and hidden sections of the home page. It loads once per user, and awaiting it in the page's
 // setup lets the server render the page with the layout. A guest and a user who has to change the password get the
@@ -44,25 +45,29 @@ export default async function useHomeLayout() {
   )
 
   // The page shows what the server answered, and a failed request keeps the layout as it is.
-  const save = async (next: HomeLayout) => {
+  // The message path lets a caller say its own toast, e.g. the hint where a hidden card comes back.
+  const save = async (next: HomeLayout, messagePath = MESSAGE_PATH) => {
     const response = await useApiCall<HomeLayoutPayload>(
       PATH,
       { method: 'put', body: next },
-      'pages.home.layout',
+      messagePath,
     )
     if (response) {
       layout.value = response
     }
   }
 
-  const hide = async (section: HomeSection) => {
+  const hide = async (section: HomeSection, messagePath = MESSAGE_PATH) => {
     if (layout.value.hiddenSections.includes(section)) {
       return
     }
-    await save({
-      order: layout.value.order,
-      hiddenSections: [...layout.value.hiddenSections, section],
-    })
+    await save(
+      {
+        order: layout.value.order,
+        hiddenSections: [...layout.value.hiddenSections, section],
+      },
+      messagePath,
+    )
   }
 
   const reset = async () => {

@@ -18,7 +18,15 @@
     }
   },
   "pages": {
+    "home": {
+      "layout": {
+        "error": "The home page could not be saved."
+      }
+    },
     "firstSteps": {
+      "hide": {
+        "success": "Hidden. You get the first steps back under Profile > Home page."
+      },
       "title": "First steps",
       "dismiss": "Hide the first steps",
       "steps": {

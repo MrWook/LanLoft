@@ -114,6 +114,27 @@ describe('useHomeLayout', () => {
     expect(sections.value).not.toContain('faq')
   })
 
+  it('should save with the message path of the caller', async () => {
+    logIn(5)
+    vi.mocked(useApiCall).mockResolvedValueOnce({
+      order: null,
+      hiddenSections: [],
+    })
+    const { hide } = await useHomeLayout()
+    vi.mocked(useApiCall).mockResolvedValueOnce({
+      order: null,
+      hiddenSections: ['faq'],
+    })
+
+    await hide('faq', 'pages.firstSteps.hide')
+
+    expect(useApiCall).toHaveBeenLastCalledWith(
+      '/profile/home-layout',
+      { method: 'put', body: { order: null, hiddenSections: ['faq'] } },
+      'pages.firstSteps.hide',
+    )
+  })
+
   it('should keep the layout when saving failed', async () => {
     logIn(5)
     vi.mocked(useApiCall).mockResolvedValueOnce({

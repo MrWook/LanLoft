@@ -16,7 +16,9 @@
 </template>
 
 <script lang="ts" setup>
-import { defineAsyncComponent } from 'vue'
+import { defineAsyncComponent, type Component } from 'vue'
+import type { HomeSection } from '@repo/shared/src/api/admin/settings/settingsTypes'
+import useHomeLayout from '~/composables/pages/general/useHomeLayout'
 import useSettings from '~/composables/useSettings'
 import AnnouncementsSection from '~/components/pages/general/AnnouncementsSection.vue'
 import FirstStepsSection from '~/components/pages/general/FirstStepsSection.vue'
@@ -57,62 +59,58 @@ const checkIsPageActive = (path: string) => {
   return $settings.isPageActive(path, $settings.menu.value)
 }
 
-// the announcements first, then what is happening right now, the question the home page answers
-const elements = [
-  {
-    name: 'announcements',
-    component: AnnouncementsSection,
-    props: {
-      maxEntries: 5,
-    },
-  },
-  // before the viewer's own sections, which would push it down by a screen and more on a phone
-  {
-    name: 'nowNext',
+interface HomeElement {
+  component: Component
+  // the page behind the section, which switches it off; a section without one is always active
+  path?: string
+  props: Record<string, unknown>
+}
+
+// the viewer's order only moves these, the announcements and the sponsors keep their places
+const movableElements: Record<HomeSection, HomeElement> = {
+  // what is happening right now, the question the home page answers
+  nowNext: {
     component: TimetableNowNext,
+    path: '/gaming/timetable',
     props: {
       showMoreLink: '/gaming/timetable',
       maxEntries: 3,
     },
   },
-  // the viewer's own part of the weekend, which hides itself without any, before the first steps as
-  // a match to play is more urgent
-  {
-    name: 'weekend',
+  // the viewer's own part of the weekend, which hides itself without any
+  weekend: {
     component: MyWeekendSection,
     props: {},
   },
   // where to start for a guest who just arrived, until they hide it
-  {
-    name: 'firstSteps',
+  firstSteps: {
     component: FirstStepsSection,
     props: {},
   },
-  {
-    name: 'gameSearch',
+  gameSearch: {
     component: GameSearchSection,
+    path: '/gaming/gameSearch',
     props: {
       showMoreLink: '/gaming/gameSearch',
       maxEntries: 4,
     },
   },
-  {
-    name: 'tournaments',
+  tournaments: {
     component: TournamentsSection,
+    path: '/gaming/tournaments',
     props: {
       showMoreLink: '/gaming/tournaments',
     },
   },
-  {
-    name: 'playing',
+  playing: {
     component: PlayingStats,
+    path: '/gaming/playing',
     props: {
       showMoreLink: '/gaming/playing',
       maxEntries: 4,
     },
   },
-  {
-    name: 'faq',
+  faq: {
     component: PageFaq,
     path: '/general/faq',
     props: {
@@ -121,8 +119,7 @@ const elements = [
       maxEntries: 5,
     },
   },
-  {
-    name: 'server',
+  server: {
     component: PageServer,
     path: '/gaming/server',
     props: {
@@ -131,8 +128,7 @@ const elements = [
       maxEntries: 4,
     },
   },
-  {
-    name: 'gameInformation',
+  gameInformation: {
     component: PageGameInformation,
     path: '/gaming/gameInformation',
     props: {
@@ -141,8 +137,7 @@ const elements = [
       maxEntries: 4,
     },
   },
-  {
-    name: 'rules',
+  rules: {
     component: PageRules,
     path: '/general/rules',
     props: {
@@ -151,22 +146,24 @@ const elements = [
       maxEntries: 3,
     },
   },
-  // the thank-you for the sponsors comes last, and hides itself without any
-  {
-    name: 'sponsors',
-    component: SponsorsSection,
-    props: {},
-  },
-]
+}
 
-// a section without a page behind it, the announcements, the weekend and the sponsors, is always active
-const activeElements = computed(() => {
-  return elements.filter(
-    (element) =>
-      !element.props.showMoreLink ||
-      checkIsPageActive(element.props.showMoreLink),
-  )
-})
+// Awaited so that the server renders the page in the viewer's layout.
+const { sections } = await useHomeLayout()
+
+// The announcements first and the thank-you for the sponsors last, which hides itself without any.
+const activeElements = computed(() => [
+  {
+    name: 'announcements',
+    component: AnnouncementsSection,
+    props: { maxEntries: 5 },
+  },
+  ...sections.value
+    .map((name) => ({ name, ...movableElements[name] }))
+    // a section whose page is switched off stays away whatever the layout says
+    .filter((element) => !element.path || checkIsPageActive(element.path)),
+  { name: 'sponsors', component: SponsorsSection, props: {} },
+])
 </script>
 
 <style lang="scss" scoped>

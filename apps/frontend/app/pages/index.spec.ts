@@ -1,12 +1,17 @@
 // @vitest-environment jsdom
-import { describe, expect, it, vi } from 'vitest'
+import { HOME_SECTIONS } from '@repo/shared/src/api/admin/settings/settingsTypes'
+import useApiCall from '~/composables/utils/useApiCall'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { screen } from '@testing-library/vue'
 import { renderAsyncComponent } from '~~/tests/utils/renderComponent'
 import useSettings, { type MenuRoutes } from '~/composables/useSettings'
+import useUser from '~/composables/useUser'
+import { useHomeLayoutState } from '~/utils/homeLayoutState'
 import Index from './index.vue'
 import setMenu from '~~/tests/utils/setMenu'
 
 vi.mock('~/utils/getMenu')
+vi.mock('~/composables/utils/useApiCall')
 
 const sections = [
   'announcements',
@@ -60,6 +65,7 @@ const renderPage = (menuRoutes: MenuRoutes[]) => {
       stubs: {
         AnnouncementsSection: true,
         MyWeekendSection: true,
+        FirstStepsSection: true,
         TimetableNowNext: true,
         GameSearchSection: true,
         TournamentsSection: true,
@@ -81,7 +87,29 @@ const shownSections = () =>
     .map((section) => section.dataset.testid?.replace('home-', ''))
     .filter((name) => name !== undefined && sections.includes(name))
 
+const allPages = [
+  menuEntry(1, '/gaming/playing'),
+  menuEntry(2, '/general/faq'),
+  menuEntry(3, '/gaming/server'),
+  menuEntry(4, '/gaming/gameInformation'),
+  menuEntry(5, '/general/rules'),
+  menuEntry(6, '/gaming/timetable'),
+  menuEntry(7, '/gaming/tournaments'),
+  menuEntry(8, '/gaming/gameSearch'),
+]
+
+// Every home section, the first steps included
+const allShownSections = () =>
+  screen
+    .getAllByTestId(/^home-/)
+    .map((section) => section.dataset.testid?.replace('home-', ''))
+    .filter((name) => name !== 'title')
+
 describe('home page', () => {
+  beforeEach(() => {
+    vi.mocked(useApiCall).mockReset()
+  })
+
   it('should name the event in the level 1 heading', async () => {
     useSettings().settings.value.config.name = 'Rock n Frag'
     await renderPage(menu)
@@ -293,5 +321,72 @@ describe('home page', () => {
       .querySelector('page-rules-stub')
     expect(rules).toHaveAttribute('maxentries', '3')
     expect(rules).toHaveAttribute('ispreview', 'true')
+  })
+
+  it('should show the twelve sections in the order of the party to a guest', async () => {
+    await renderPage(allPages)
+
+    expect(allShownSections()).toEqual([
+      'announcements',
+      ...HOME_SECTIONS,
+      'sponsors',
+    ])
+    expect(useApiCall).not.toHaveBeenCalled()
+  })
+
+  describe('with an own layout', () => {
+    const logIn = () => {
+      const { user } = useUser()
+      user.value.userId = 5
+      user.value.isLoggedIn = true
+      user.value.mustChangePassword = false
+      const { layout, loadedFor } = useHomeLayoutState()
+      layout.value = { order: null, hiddenSections: [] }
+      loadedFor.value = null
+    }
+
+    it('should show the own order between the announcements and the sponsors', async () => {
+      logIn()
+      const order = [...HOME_SECTIONS].reverse()
+      vi.mocked(useApiCall).mockResolvedValue({ order, hiddenSections: [] })
+
+      await renderPage(allPages)
+
+      expect(allShownSections()).toEqual([
+        'announcements',
+        ...order,
+        'sponsors',
+      ])
+    })
+
+    it('should leave a hidden section out', async () => {
+      logIn()
+      vi.mocked(useApiCall).mockResolvedValue({
+        order: null,
+        hiddenSections: ['faq', 'firstSteps'],
+      })
+
+      await renderPage(allPages)
+
+      expect(screen.queryByTestId('home-faq')).not.toBeInTheDocument()
+      expect(screen.queryByTestId('home-firstSteps')).not.toBeInTheDocument()
+      expect(screen.getByTestId('home-rules')).toBeInTheDocument()
+    })
+
+    it('should leave out a section whose page is switched off although the layout puts it first', async () => {
+      logIn()
+      vi.mocked(useApiCall).mockResolvedValue({
+        order: ['rules', ...HOME_SECTIONS.filter((name) => name !== 'rules')],
+        hiddenSections: [],
+      })
+
+      await renderPage([
+        ...allPages.filter((entry) => entry.key !== '/general/rules'),
+        menuEntry(9, '/general/rules', false),
+      ])
+
+      expect(screen.queryByTestId('home-rules')).not.toBeInTheDocument()
+      expect(allShownSections().at(1)).toBe('nowNext')
+    })
   })
 })
