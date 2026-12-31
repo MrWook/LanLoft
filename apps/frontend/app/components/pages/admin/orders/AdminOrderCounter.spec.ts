@@ -91,8 +91,13 @@ const anna: BalanceAccountDetails = {
       createdAt: '2019-11-22T12:00:00.000Z',
     },
   ],
+  hasMore: false,
 }
-const ben: BalanceAccountDetails = { ...accounts[1], transactions: [] }
+const ben: BalanceAccountDetails = {
+  ...accounts[1],
+  transactions: [],
+  hasMore: false,
+}
 const detailsOf: Record<number, BalanceAccountDetails> = { 5: anna, 6: ben }
 
 const offer: OrderCatalogPayload = {
@@ -281,6 +286,56 @@ describe('AdminOrderCounter', () => {
       expect(apiAccounts).toHaveBeenCalledOnce()
     })
 
+    it('should load the older bookings of the account shown', async () => {
+      const newer = {
+        ...anna.transactions[0],
+        id: 2,
+        createdAt: '2019-11-22T13:00:00.000Z',
+      }
+      apiAccount
+        .mockResolvedValueOnce({
+          ...anna,
+          transactions: [newer],
+          hasMore: true,
+        })
+        .mockResolvedValueOnce(anna)
+      await renderCounter()
+      await scan('A1B2C3D4')
+
+      await userEvent.click(account().getByTestId('order-balance-load-more'))
+      await flushPromises()
+
+      expect(apiAccount).toHaveBeenLastCalledWith(5, 2)
+      expect(
+        account().getAllByTestId('order-balance-transaction'),
+      ).toHaveLength(2)
+      expect(
+        account().queryByTestId('order-balance-load-more'),
+      ).not.toBeInTheDocument()
+    })
+
+    it('should leave the older bookings of an account out of the next account picked meanwhile', async () => {
+      const older = Promise.withResolvers<BalanceAccountDetails>()
+      apiAccount
+        .mockResolvedValueOnce({ ...anna, hasMore: true })
+        .mockReturnValueOnce(older.promise)
+      await renderCounter()
+      await scan('A1B2C3D4')
+
+      await userEvent.click(account().getByTestId('order-balance-load-more'))
+      await pick('ben')
+      older.resolve({
+        ...anna,
+        transactions: [{ ...anna.transactions[0], id: 99 }],
+      })
+      await flushPromises()
+
+      expect(apiAccount).toHaveBeenLastCalledWith(6)
+      expect(
+        account().queryAllByTestId('order-balance-transaction'),
+      ).toHaveLength(0)
+    })
+
     // e.g. an attendee who signed up after the counter was opened
     it('should load the accounts again for the card of an attendee who is not listed, to show their name', async () => {
       const carla: BalanceAccountDetails = {
@@ -289,6 +344,7 @@ describe('AdminOrderCounter', () => {
         cardUid: 'C0C0C0C0',
         balance: 0,
         transactions: [],
+        hasMore: false,
       }
       apiAccounts
         .mockResolvedValueOnce(accounts)

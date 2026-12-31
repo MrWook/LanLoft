@@ -21,9 +21,12 @@ export default function useOrders() {
     return await useApiCall<OrderListPayload>(apiBasePath, {})
   }
 
-  // The balance with the latest bookings, it shares the permission of the own orders
-  const apiBalance = async () => {
-    return await useApiCall<OwnBalancePayload>(`${apiBasePath}/balance`, {})
+  // The balance with the newest page of the bookings, or the page older than `before`; it shares the permission of the
+  // own orders
+  const apiBalance = async (before?: number) => {
+    return await useApiCall<OwnBalancePayload>(`${apiBasePath}/balance`, {
+      ...(before !== undefined && { query: { before } }),
+    })
   }
 
   // onError sees the code of a refusal, e.g. shopClosed, and lets the toast show as well

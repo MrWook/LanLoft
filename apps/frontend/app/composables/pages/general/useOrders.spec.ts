@@ -30,6 +30,11 @@ const requests: [string, (orders: Orders) => unknown, unknown[]][] = [
     ['/general/orders/balance', {}],
   ],
   [
+    'load the older bookings of the own balance',
+    (o) => o.apiBalance(9),
+    ['/general/orders/balance', { query: { before: 9 } }],
+  ],
+  [
     'place an order',
     (o) => o.apiPlace(body),
     [

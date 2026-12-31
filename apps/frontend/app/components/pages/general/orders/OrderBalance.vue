@@ -27,13 +27,13 @@
       <strong class="text-headline-small" data-testid="order-balance-amount">
         {{ $n(balance.balance / 100, 'currency') }}
       </strong>
-      <!-- the newest first, as the route sends them -->
+      <!-- the newest first, as the route sends them, with the older pages loaded below -->
       <ul
-        v-if="balance.transactions.length"
+        v-if="history.transactions.length"
         class="order-balance__transactions"
       >
         <li
-          v-for="transaction in balance.transactions"
+          v-for="transaction in history.transactions"
           :key="transaction.id"
           class="order-balance__transaction"
           data-testid="order-balance-transaction"
@@ -64,6 +64,18 @@
             }}{{ $n(Math.abs(transaction.amount) / 100, 'currency') }}
           </span>
         </li>
+        <li v-if="history.hasMore">
+          <VBtn
+            :loading="isLoadingOlder"
+            size="small"
+            variant="text"
+            block
+            data-testid="order-balance-load-more"
+            @click="showOlder"
+          >
+            {{ $t('pages.orders.balance.loadMore') }}
+          </VBtn>
+        </li>
       </ul>
     </template>
     <template #widget-content-action>
@@ -76,17 +88,21 @@
 import { mdiNfcVariant } from '@mdi/js'
 import type {
   BalanceTransaction,
+  BalanceTransactionsPage,
   OwnBalancePayload,
 } from '@repo/shared/src/api/general/orders/balance.schema'
 import usePermissions from '~/composables/usePermissions'
+import { withFirstPage, withOlderPage } from '~/utils/balanceHistory'
 
 interface Props {
   balance: OwnBalancePayload
+  // The bookings older than the one given, from the route the balance came from; null when the request failed
+  loadOlder: (before: number) => Promise<BalanceTransactionsPage | null>
   // the balance of the attendee by default, the counter names the account
   title?: string
 }
 
-withDefaults(defineProps<Props>(), {
+const props = withDefaults(defineProps<Props>(), {
   title: undefined,
 })
 defineSlots<{
@@ -96,6 +112,38 @@ defineSlots<{
 
 const $i18n = useI18n()
 const $permissions = usePermissions()
+
+const firstPageOf = ({
+  transactions,
+  hasMore,
+}: OwnBalancePayload): BalanceTransactionsPage => ({ transactions, hasMore })
+
+// The balance reloads with the newest page only, e.g. after a booking, so the older pages the viewer loaded join it here
+const history = ref(firstPageOf(props.balance))
+watch(
+  () => props.balance,
+  (balance) => {
+    history.value = withFirstPage(history.value, firstPageOf(balance))
+  },
+)
+
+// One page at a time, as a second click would ask below the same booking again
+const isLoadingOlder = ref(false)
+const showOlder = async () => {
+  const before = history.value.transactions.at(-1)?.id
+  if (before === undefined || isLoadingOlder.value) {
+    return
+  }
+  isLoadingOlder.value = true
+  try {
+    const page = await props.loadOlder(before)
+    if (page) {
+      history.value = withOlderPage(history.value, page, before)
+    }
+  } finally {
+    isLoadingOlder.value = false
+  }
+}
 
 // A payment and a refund name the order they belong to
 const kindOf = (transaction: BalanceTransaction) => {
@@ -119,7 +167,7 @@ const foodRunPathOf = (transaction: BalanceTransaction): string | undefined => {
   margin: 12px 0 0;
   padding: 0;
   list-style: none;
-  // the latest 50 bookings scroll inside the card instead of stretching the page
+  // the bookings scroll inside the card instead of stretching the page, the older pages too
   max-height: 240px;
   overflow-y: auto;
 }

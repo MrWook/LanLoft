@@ -162,9 +162,12 @@ describe('food run page', () => {
     addMenuItem.mockReset().mockResolvedValue(21)
     editMenuItem.mockReset().mockResolvedValue(true)
     removeMenuItem.mockReset().mockResolvedValue(true)
-    apiBalance
-      .mockReset()
-      .mockResolvedValue({ balance: 500, hasCard: false, transactions: [] })
+    apiBalance.mockReset().mockResolvedValue({
+      balance: 500,
+      hasCard: false,
+      transactions: [],
+      hasMore: false,
+    })
     canJoin.value = true
     canList.value = true
     canSaveRestaurant.value = true

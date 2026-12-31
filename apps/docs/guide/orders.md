@@ -91,6 +91,9 @@ In the **Counter** tab:
   balance charge go back. It needs the permission to delete orders.
 - **Replace card** and **Unlink card** handle a lost card. The old card stops paying as soon as the new one is linked.
 
+The account shows the balance and its bookings, newest first. **Show older bookings** below the list loads the next
+50; attendees see the same list of their own on the **Orders** page.
+
 The counter tab stays as it was while you look at the queue, so a sale you started is still there when you come back.
 
 ![The counter](../../e2e/visual/__screenshots__/darwin/pages/admin-orders-counter.png)

@@ -1955,6 +1955,7 @@
         "card": "Card linked",
         "noCard": "No card linked",
         "notEnough": "Your balance is {missing} short.",
+        "loadMore": "Show older bookings",
         "kinds": {
           "topUp": "Topped up",
           "payout": "Paid out",

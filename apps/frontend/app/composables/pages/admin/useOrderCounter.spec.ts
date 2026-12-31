@@ -31,6 +31,11 @@ const requests: [string, (counter: Counter) => unknown, unknown[]][] = [
   ],
   ['load an account', (c) => c.apiAccount(5), [`${base}/5`, {}]],
   [
+    'load the older bookings of an account',
+    (c) => c.apiAccount(5, 9),
+    [`${base}/5`, { query: { before: 9 } }],
+  ],
+  [
     'link a card',
     (c) => c.apiLinkCard(5, 'A1B2C3D4'),
     [

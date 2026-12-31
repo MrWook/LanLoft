@@ -13,7 +13,7 @@
     </VCol>
 
     <VCol v-if="shownBalance" cols="12">
-      <OrderBalance :balance="shownBalance" />
+      <OrderBalance :balance="shownBalance" :load-older="$orders.apiBalance" />
     </VCol>
 
     <VCol v-if="canOrder && rows.length" cols="12">

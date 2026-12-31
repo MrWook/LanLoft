@@ -1887,6 +1887,7 @@
         "card": "Karte verknüpft",
         "noCard": "Keine Karte verknüpft",
         "notEnough": "Deinem Guthaben fehlen {missing}.",
+        "loadMore": "Ältere Buchungen anzeigen",
         "kinds": {
           "topUp": "Aufgeladen",
           "payout": "Ausgezahlt",

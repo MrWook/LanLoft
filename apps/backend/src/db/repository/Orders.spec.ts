@@ -3344,6 +3344,7 @@ describe('BalanceRepository', () => {
         balance: 0,
         hasCard: false,
         transactions: [],
+        hasMore: false,
       })
     })
 
@@ -3378,21 +3379,94 @@ describe('BalanceRepository', () => {
             createdAt: expect.stringMatching(/^\d{4}-\d\d-\d\dT.*Z$/) as string,
           },
         ],
+        hasMore: false,
       })
     })
 
-    it('should give the newest 50 transactions first, and the balance of all of them', async () => {
+    it('should give the newest 50 transactions first, the older ones below a cursor, and the balance of all of them', async () => {
       const user = await seedUser()
+      const createdAt = new Date('2019-11-22T12:00:00.000Z')
       for (let amount = 1; amount <= 55; amount++) {
-        await repository.seedTransaction(user.id, amount)
+        await repository.seedTransaction(
+          user.id,
+          amount,
+          BalanceTransactionKind.TOP_UP,
+          null,
+          createdAt,
+        )
       }
 
       const own = await repository.findOwn(user.id)
+      const older = await repository.findOwn(user.id, own.transactions[49].id)
 
       expect(own.balance).toBe((55 * 56) / 2)
       expect(own.transactions).toHaveLength(50)
       expect(own.transactions[0].amount).toBe(55)
       expect(own.transactions[49].amount).toBe(6)
+      expect(own.hasMore).toBe(true)
+      expect(older.balance).toBe(own.balance)
+      expect(older.transactions.map(({ amount }) => amount)).toEqual([
+        5, 4, 3, 2, 1,
+      ])
+      expect(older.hasMore).toBe(false)
+    })
+
+    it('should page by the time first and the id second, and keep the pages apart when a booking comes in between', async () => {
+      const user = await seedUser()
+      const at = (minute: number) =>
+        new Date(`2019-11-22T12:${String(minute).padStart(2, '0')}:00.000Z`)
+      // inserted in an order other than the time's, so the id alone would sort them wrong
+      for (let amount = 1; amount <= 51; amount++) {
+        await repository.seedTransaction(
+          user.id,
+          amount,
+          BalanceTransactionKind.TOP_UP,
+          null,
+          at(amount % 2 === 0 ? 30 : 10),
+        )
+      }
+      const latest = await repository.seedTransaction(
+        user.id,
+        100,
+        BalanceTransactionKind.TOP_UP,
+        null,
+        at(5),
+      )
+
+      const first = await repository.findOwn(user.id)
+      await repository.seedTransaction(user.id, 200)
+      const lastShown = first.transactions.at(-1)
+      const second = await repository.findOwn(user.id, lastShown?.id)
+
+      const amounts = [...first.transactions, ...second.transactions].map(
+        ({ amount }) => amount,
+      )
+      const evens = Array.from({ length: 25 }, (_, index) => 50 - 2 * index)
+      const odds = Array.from({ length: 26 }, (_, index) => 51 - 2 * index)
+      expect(amounts).toEqual([...evens, ...odds, 100])
+      expect(first.hasMore).toBe(true)
+      expect(second.transactions.map(({ id }) => id)).toEqual([
+        expect.any(Number),
+        latest,
+      ])
+      expect(second.hasMore).toBe(false)
+    })
+
+    it('should give nothing below a cursor of another user or one that does not exist', async () => {
+      const user = await seedUser()
+      const other = await seedUser()
+      await repository.seedTransaction(user.id, 500)
+      const foreignId = await repository.seedTransaction(other.id, 700)
+
+      expect(await repository.findOwn(user.id, foreignId)).toEqual({
+        balance: 500,
+        hasCard: false,
+        transactions: [],
+        hasMore: false,
+      })
+      expect(
+        (await repository.findOwn(user.id, foreignId + 1000)).transactions,
+      ).toEqual([])
     })
   })
 
@@ -3451,8 +3525,22 @@ describe('BalanceRepository', () => {
             createdAt: expect.any(String) as string,
           },
         ],
+        hasMore: false,
       })
       expect(await repository.findAccount(gone.id)).toBeNull()
+    })
+
+    it('should give the transactions of one user below a cursor', async () => {
+      const user = await seedUser()
+      const olderId = await repository.seedTransaction(user.id, 400)
+      const newerId = await repository.seedTransaction(user.id, 600)
+
+      expect(await repository.findAccount(user.id, newerId)).toMatchObject({
+        userId: user.id,
+        balance: 1000,
+        transactions: [{ id: olderId, amount: 400 }],
+        hasMore: false,
+      })
     })
 
     it('should list a user who is not active only while their balance holds money', async () => {

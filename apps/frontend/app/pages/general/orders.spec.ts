@@ -168,6 +168,7 @@ const noTransactions: OwnBalancePayload = {
   balance: 0,
   hasCard: false,
   transactions: [],
+  hasMore: false,
 }
 const ownBalance: OwnBalancePayload = {
   balance: 500,
@@ -182,6 +183,7 @@ const ownBalance: OwnBalancePayload = {
       createdAt: '2019-11-22T12:00:00.000Z',
     },
   ],
+  hasMore: false,
 }
 
 const renderPage = () =>

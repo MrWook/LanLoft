@@ -1,5 +1,5 @@
 import { type Static, Type } from '@fastify/type-provider-typebox'
-import { balanceTransactionTypebox } from '../../general/orders/balance.schema'
+import { balanceTransactionsPageTypebox } from '../../general/orders/balance.schema'
 import {
   expectedPricesTypebox,
   requestedOrderLineTypebox,
@@ -29,7 +29,7 @@ export const balanceAccountsPayloadSchema = Type.Array(balanceAccountTypebox)
 
 export const balanceAccountDetailsPayloadSchema = Type.Object({
   ...balanceAccountTypebox.properties,
-  transactions: Type.Array(balanceTransactionTypebox),
+  ...balanceTransactionsPageTypebox.properties,
 })
 
 // Who a card belongs to, null for a card nobody holds

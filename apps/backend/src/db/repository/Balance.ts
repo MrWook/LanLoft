@@ -1,11 +1,13 @@
 import type { MySql2Database } from 'drizzle-orm/mysql2'
 import {
   type SQLWrapper,
+  and,
   asc,
   desc,
   eq,
   inArray,
   isNotNull,
+  lt,
   ne,
   or,
   sql,
@@ -22,9 +24,10 @@ import {
   normalizeCardUid,
 } from '@repo/shared/src/api/general/orders/orderTypes'
 import { UserStatus } from '@repo/shared/src/api/typeList.schema'
-import type {
-  BalanceTransaction,
-  OwnBalancePayload,
+import {
+  BALANCE_TRANSACTIONS_PAGE_SIZE,
+  type BalanceTransactionsPage,
+  type OwnBalancePayload,
 } from '@repo/shared/src/api/general/orders/balance.schema'
 import type {
   BalanceAccount,
@@ -32,10 +35,6 @@ import type {
 } from '@repo/shared/src/api/admin/orders/adminBalance.schema'
 
 type Transaction = Parameters<Parameters<MySql2Database['transaction']>[0]>[0]
-
-// How many of the latest transactions an account shows. The archive of a party deletes every transaction, so the
-// history covers one weekend, where an attendee rarely books more; the card lists them in a scrolling box.
-const TRANSACTIONS_SHOWN = 50
 
 // The sum of cents, 0 for no rows; the database sums into a decimal, which the driver hands over as a string
 export const centsOf = (amounts: SQLWrapper) =>
@@ -61,16 +60,17 @@ class BalanceRepository {
     return balance
   }
 
-  // The attendee's own balance, whether a card is linked and the latest transactions, newest first
-  async findOwn(userId: number): Promise<OwnBalancePayload> {
+  // The attendee's own balance, whether a card is linked and a page of the transactions, newest first; `before` as in
+  // findTransactions
+  async findOwn(userId: number, before?: number): Promise<OwnBalancePayload> {
     const cards = await this.db
       .select({ uid: balanceCardsTable.uid })
       .from(balanceCardsTable)
       .where(eq(balanceCardsTable.userId, userId))
       .execute()
     const balance = await this.balanceOf(userId)
-    const transactions = await this.findTransactions(userId)
-    return { balance, hasCard: cards.length > 0, transactions }
+    const page = await this.findTransactions(userId, before)
+    return { balance, hasCard: cards.length > 0, ...page }
   }
 
   // The active users with the card and the balance, sorted by username. A registered, blocked or deleted user is
@@ -101,8 +101,11 @@ class BalanceRepository {
       .execute()
   }
 
-  // One user with the latest transactions; null when there is no such user
-  async findAccount(userId: number): Promise<BalanceAccountDetails | null> {
+  // One user with a page of the transactions, `before` as in findTransactions; null when there is no such user
+  async findAccount(
+    userId: number,
+    before?: number,
+  ): Promise<BalanceAccountDetails | null> {
     const users = await this.db
       .select({
         userId: usersTable.id,
@@ -118,8 +121,8 @@ class BalanceRepository {
     }
 
     const balance = await this.balanceOf(userId)
-    const transactions = await this.findTransactions(userId)
-    return { ...users[0], balance, transactions }
+    const page = await this.findTransactions(userId, before)
+    return { ...users[0], balance, ...page }
   }
 
   // The user holding the card, whatever the notation of the uid; null for an invalid or unknown uid. Within a
@@ -310,31 +313,62 @@ class BalanceRepository {
       .execute()
   }
 
-  // The latest transactions of the user, newest first
+  // A page of the user's transactions, newest first by the time and then the id, as two bookings may share a second.
+  // Without `before` it starts with the newest; with it, below that transaction of the user, so a booking made while the
+  // viewer pages through the history neither shifts the next page nor shows twice. A `before` the user does not own, or
+  // one the archive wiped, has nothing below it. The index on (userId, createdAt, id) serves both the filter and the order.
   private async findTransactions(
     userId: number,
-  ): Promise<BalanceTransaction[]> {
-    const transactions = await this.db
+    before?: number,
+  ): Promise<BalanceTransactionsPage> {
+    const { id, createdAt } = balanceTransactionsTable
+    const conditions = [eq(balanceTransactionsTable.userId, userId)]
+    if (before !== undefined) {
+      const cursors = await this.db
+        .select({ createdAt })
+        .from(balanceTransactionsTable)
+        .where(
+          and(
+            eq(balanceTransactionsTable.id, before),
+            eq(balanceTransactionsTable.userId, userId),
+          ),
+        )
+        .execute()
+      const cursor = cursors.at(0)
+      if (!cursor) {
+        return { transactions: [], hasMore: false }
+      }
+      const isOlder = or(
+        lt(createdAt, cursor.createdAt),
+        and(eq(createdAt, cursor.createdAt), lt(id, before)),
+      )
+      if (isOlder) {
+        conditions.push(isOlder)
+      }
+    }
+
+    // one row more than a page tells whether another page follows
+    const rows = await this.db
       .select({
-        id: balanceTransactionsTable.id,
+        id,
         kind: balanceTransactionsTable.kind,
         amount: balanceTransactionsTable.amount,
         orderId: balanceTransactionsTable.orderId,
         foodRunId: balanceTransactionsTable.foodRunId,
-        createdAt: balanceTransactionsTable.createdAt,
+        createdAt,
       })
       .from(balanceTransactionsTable)
-      .where(eq(balanceTransactionsTable.userId, userId))
-      .orderBy(
-        desc(balanceTransactionsTable.createdAt),
-        desc(balanceTransactionsTable.id),
-      )
-      .limit(TRANSACTIONS_SHOWN)
+      .where(and(...conditions))
+      .orderBy(desc(createdAt), desc(id))
+      .limit(BALANCE_TRANSACTIONS_PAGE_SIZE + 1)
       .execute()
-    return transactions.map(({ createdAt, ...transaction }) => ({
-      ...transaction,
-      createdAt: createdAt.toISOString(),
-    }))
+    const transactions = rows
+      .slice(0, BALANCE_TRANSACTIONS_PAGE_SIZE)
+      .map((row) => ({ ...row, createdAt: row.createdAt.toISOString() }))
+    return {
+      transactions,
+      hasMore: rows.length > BALANCE_TRANSACTIONS_PAGE_SIZE,
+    }
   }
 }
 

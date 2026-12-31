@@ -19,6 +19,7 @@ const payload = (balance: number, overrides = {}): OwnBalancePayload => ({
   balance,
   hasCard: true,
   transactions: [],
+  hasMore: false,
   ...overrides,
 })
 
