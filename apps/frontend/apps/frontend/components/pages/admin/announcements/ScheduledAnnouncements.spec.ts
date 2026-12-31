@@ -1,0 +1,126 @@
+// @vitest-environment jsdom
+import { describe, expect, it, vi } from 'vitest'
+import { computed } from 'vue'
+import { screen, within } from '@testing-library/vue'
+import userEvent from '@testing-library/user-event'
+import type { ListScheduledAnnouncementsPayloadSchema } from '@repo/shared/src/api/admin/announcements/scheduledAnnouncements.schema'
+import { AnnouncementTargetKind } from '@repo/shared/src/api/general/announcements/announcementTargets.schema'
+import renderComponent from '~~/tests/utils/renderComponent'
+import useAnnouncements from '~/composables/pages/general/useAnnouncements'
+import ScheduledAnnouncements from './ScheduledAnnouncements.vue'
+
+vi.mock('~/composables/pages/general/useAnnouncements', () => ({
+  default: vi.fn(),
+}))
+
+const entries: ListScheduledAnnouncementsPayloadSchema = [
+  {
+    id: 4,
+    message: 'Essen im Saal',
+    sendAt: '2019-11-22T18:00:00.000Z',
+    createdBy: 'anna',
+    targets: [
+      { kind: AnnouncementTargetKind.SEATING_PLAN, id: 8, name: 'Main hall' },
+      { kind: AnnouncementTargetKind.USER, id: 3, name: 'gordon' },
+    ],
+  },
+  {
+    id: 5,
+    message: 'Finale gleich',
+    sendAt: '2019-11-22T20:00:00.000Z',
+    createdBy: null,
+    targets: [],
+  },
+]
+
+const mockAnnouncements = (isAllowedToDeleteScheduled: boolean) => {
+  const $announcements = {
+    apiScheduledDelete: vi.fn().mockResolvedValue({}),
+    isAllowedToDeleteScheduled: computed(() => isAllowedToDeleteScheduled),
+  }
+  vi.mocked(useAnnouncements).mockReturnValue(
+    $announcements as unknown as ReturnType<typeof useAnnouncements>,
+  )
+  return $announcements
+}
+
+const table = () => within(screen.getByTestId('data-table'))
+
+describe('ScheduledAnnouncements', () => {
+  it('should show a row per pending announcement with time, text, targets and author', () => {
+    mockAnnouncements(false)
+
+    renderComponent(ScheduledAnnouncements, { props: { items: entries } })
+
+    const rows = screen.getAllByRole<HTMLTableRowElement>('row').slice(1)
+    expect(
+      rows.map((row) =>
+        Array.from(row.cells)
+          .slice(0, 4)
+          .map((cell) => cell.textContent.trim()),
+      ),
+    ).toEqual([
+      [
+        'dateDayTime 2019-11-22T18:00:00.000Z',
+        'Essen im Saal',
+        // the chips follow each other without a space between their texts
+        'Main hallgordon',
+        'anna',
+      ],
+      [
+        'dateDayTime 2019-11-22T20:00:00.000Z',
+        'Finale gleich',
+        'pages.announcementsAdmin.everyone',
+        'pages.announcementsAdmin.deletedAuthor',
+      ],
+    ])
+  })
+
+  it('should say that nothing is pending', () => {
+    mockAnnouncements(false)
+
+    renderComponent(ScheduledAnnouncements, { props: { items: [] } })
+
+    expect(
+      screen.getByText('pages.announcementsAdmin.noPending'),
+    ).toBeInTheDocument()
+  })
+
+  it('should show no delete button without the permission', () => {
+    mockAnnouncements(false)
+
+    renderComponent(ScheduledAnnouncements, { props: { items: entries } })
+
+    expect(screen.queryByTestId('button-delete')).not.toBeInTheDocument()
+  })
+
+  it('should delete after the confirmation and tell the page', async () => {
+    const $announcements = mockAnnouncements(true)
+    const view = renderComponent(ScheduledAnnouncements, {
+      props: { items: entries },
+    })
+
+    await userEvent.click(table().getAllByTestId('button-delete')[1])
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'form.delete' }),
+    )
+
+    expect($announcements.apiScheduledDelete).toHaveBeenCalledExactlyOnceWith(5)
+    expect(view.emitted('deleted')).toHaveLength(1)
+  })
+
+  it('should not tell the page when the delete failed', async () => {
+    const $announcements = mockAnnouncements(true)
+    $announcements.apiScheduledDelete.mockResolvedValue(null)
+    const view = renderComponent(ScheduledAnnouncements, {
+      props: { items: entries },
+    })
+
+    await userEvent.click(table().getAllByTestId('button-delete')[0])
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'form.delete' }),
+    )
+
+    expect(view.emitted('deleted')).toBeUndefined()
+  })
+})

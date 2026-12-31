@@ -120,7 +120,12 @@
         "header": "Send announcement",
         "message": "Message",
         "recipients": "Recipients",
-        "recipientsHint": "Leave empty to send the announcement to everyone"
+        "recipientsHint": "Leave empty to send the announcement to everyone",
+        "tournaments": "Tournaments",
+        "permissionGroups": "Permission groups",
+        "seatingPlans": "Seating plans",
+        "sendAt": "Send time",
+        "sendAtHint": "In the time zone of the party ({timeZone}). Leave empty to send it now."
       },
       "strip": {
         "label": "Announcement",
@@ -131,6 +136,17 @@
     },
     "announcementsAdmin": {
       "header": "Announcements",
+      "pending": "Pending",
+      "sent": "Sent",
+      "pendingTable": {
+        "sendAt": "Send time",
+        "message": "Message",
+        "targets": "Recipients",
+        "createdBy": "Author",
+        "actions": "Actions"
+      },
+      "noPending": "No pending announcements",
+      "deletedAuthor": "Deleted user",
       "table": {
         "createdAt": "Date",
         "message": "Message",

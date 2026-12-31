@@ -1,20 +1,30 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, ref } from 'vue'
-import { screen, waitFor } from '@testing-library/vue'
+import { fireEvent, screen, waitFor } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { ANNOUNCEMENT_MAX_LENGTH } from '@repo/shared/src/api/general/announcements/createAnnouncement.schema'
 import { UserStatus } from '@repo/shared/src/api/typeList.schema'
+import { tz } from '@date-fns/tz'
 import renderComponent from '~~/tests/utils/renderComponent'
 import DialogAnnouncement from './DialogAnnouncement.vue'
 
-const { apiCreate, apiListUsers, isAllowedToListUsers } = vi.hoisted(() => ({
-  apiCreate: vi.fn(),
-  apiListUsers: vi.fn(),
-  isAllowedToListUsers: { value: false },
-}))
+const { apiCreate, apiTargets, apiListUsers, isAllowedToListUsers } =
+  vi.hoisted(() => ({
+    apiCreate: vi.fn(),
+    apiTargets: vi.fn(),
+    apiListUsers: vi.fn(),
+    isAllowedToListUsers: { value: false },
+  }))
 vi.mock('~/composables/pages/general/useAnnouncements', () => ({
-  default: () => ({ apiCreate }),
+  default: () => ({ apiCreate, apiTargets }),
+}))
+// the party sits in Berlin, whatever zone the machine of the test runs in
+vi.mock('~/composables/useTimeZone', () => ({
+  default: () => ({
+    timeZone: { value: 'Europe/Berlin' },
+    inTimeZone: { value: tz('Europe/Berlin') },
+  }),
 }))
 vi.mock('~/composables/pages/admin/useUsers', () => ({
   default: () => ({
@@ -67,6 +77,12 @@ const pickRecipient = async (username: string) => {
 describe('DialogAnnouncement', () => {
   beforeEach(() => {
     apiCreate.mockReset()
+    apiTargets.mockReset()
+    apiTargets.mockResolvedValue({
+      tournaments: [{ id: 2, name: 'Cup' }],
+      permissionGroups: [{ id: 4, name: 'Orga' }],
+      seatingPlans: [{ id: 8, name: 'Main hall' }],
+    })
     apiListUsers.mockReset()
     apiListUsers.mockResolvedValue([
       userOf(3, 'gordon', UserStatus.ACTIVE),
@@ -105,7 +121,6 @@ describe('DialogAnnouncement', () => {
 
     expect(apiCreate).toHaveBeenCalledExactlyOnceWith({
       message: 'Pizza ist da',
-      userIds: [],
     })
     expect(view.emitted('save')).toHaveLength(1)
     await waitFor(() => {
@@ -189,12 +204,113 @@ describe('DialogAnnouncement', () => {
 
       expect(apiCreate).toHaveBeenNthCalledWith(1, {
         message: 'Deine Pizza ist fertig',
-        userIds: [3, 4],
+        targets: [
+          { kind: 'user', id: 3 },
+          { kind: 'user', id: 4 },
+        ],
       })
       expect(apiCreate).toHaveBeenNthCalledWith(2, {
         message: 'Pizza ist da',
-        userIds: [],
       })
+    })
+  })
+
+  describe('targets and send time', () => {
+    const pickTarget = async (field: string, name: string) => {
+      await userEvent.click(
+        screen.getByRole('combobox', {
+          name: `pages.announcements.dialog.${field}`,
+        }),
+      )
+      await userEvent.click(await screen.findByRole('option', { name }))
+    }
+
+    it('should send a plan and a user at the time of the party', async () => {
+      isAllowedToListUsers.value = true
+      apiCreate.mockResolvedValue({ id: null, scheduledId: 5 })
+      renderComponent(DialogAnnouncement, { props: { modelValue: true } })
+      await screen.findByText('pages.announcements.dialog.header')
+
+      await userEvent.type(getMessageField(), 'Essen im Saal')
+      await pickRecipient('gordon')
+      await pickTarget('seatingPlans', 'Main hall')
+      // 20:30 in Berlin in winter is 19:30 UTC
+      await fireEvent.update(
+        screen.getByLabelText('pages.announcements.dialog.sendAt'),
+        '2026-12-01T20:30',
+      )
+      await userEvent.click(screen.getByRole('button', { name: 'form.submit' }))
+
+      expect(apiCreate).toHaveBeenCalledExactlyOnceWith({
+        message: 'Essen im Saal',
+        targets: [
+          { kind: 'seatingPlan', id: 8 },
+          { kind: 'user', id: 3 },
+        ],
+        sendAt: '2026-12-01T19:30:00.000Z',
+      })
+    })
+
+    it('should read the time in the summer time of the party', async () => {
+      apiCreate.mockResolvedValue({ id: null, scheduledId: 5 })
+      renderComponent(DialogAnnouncement, { props: { modelValue: true } })
+      await screen.findByText('pages.announcements.dialog.header')
+
+      await userEvent.type(getMessageField(), 'Essen im Saal')
+      await fireEvent.update(
+        screen.getByLabelText('pages.announcements.dialog.sendAt'),
+        '2026-07-01T20:30',
+      )
+      await userEvent.click(screen.getByRole('button', { name: 'form.submit' }))
+
+      expect(apiCreate).toHaveBeenCalledExactlyOnceWith({
+        message: 'Essen im Saal',
+        sendAt: '2026-07-01T18:30:00.000Z',
+      })
+    })
+
+    it('should send a tournament and a permission group without a time', async () => {
+      apiCreate.mockResolvedValue({ id: 1, scheduledId: null })
+      renderComponent(DialogAnnouncement, { props: { modelValue: true } })
+      await screen.findByText('pages.announcements.dialog.header')
+
+      await userEvent.type(getMessageField(), 'Finale')
+      await pickTarget('permissionGroups', 'Orga')
+      await pickTarget('tournaments', 'Cup')
+      await userEvent.click(screen.getByRole('button', { name: 'form.submit' }))
+
+      expect(apiCreate).toHaveBeenCalledExactlyOnceWith({
+        message: 'Finale',
+        targets: [
+          { kind: 'tournament', id: 2 },
+          { kind: 'permissionGroup', id: 4 },
+        ],
+      })
+    })
+
+    it('should close as after any send when nobody was left to receive it', async () => {
+      apiCreate.mockResolvedValue({ id: null, scheduledId: null })
+      const view = renderComponent(Host)
+      await screen.findByText('pages.announcements.dialog.header')
+
+      await userEvent.type(getMessageField(), 'Finale')
+      await userEvent.click(screen.getByRole('button', { name: 'form.submit' }))
+
+      expect(view.emitted('save')).toHaveLength(1)
+    })
+
+    it('should offer no targets when they could not be loaded', async () => {
+      apiTargets.mockResolvedValue(null)
+      renderComponent(DialogAnnouncement, { props: { modelValue: true } })
+      await screen.findByText('pages.announcements.dialog.header')
+
+      await userEvent.click(
+        screen.getByRole('combobox', {
+          name: 'pages.announcements.dialog.tournaments',
+        }),
+      )
+
+      expect(screen.queryByRole('option')).not.toBeInTheDocument()
     })
   })
 })

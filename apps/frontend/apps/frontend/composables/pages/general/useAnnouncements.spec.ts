@@ -53,6 +53,55 @@ describe('useAnnouncements', () => {
     expect(await useAnnouncements().apiAdminList()).toEqual([])
   })
 
+  it('should list the pending announcements', async () => {
+    const payload = [
+      {
+        id: 4,
+        ...body,
+        sendAt: '2019-11-22T18:00:00.000Z',
+        createdBy: 'anna',
+        targets: [],
+      },
+    ]
+    vi.mocked(useApiCall).mockResolvedValue(payload)
+
+    expect(await useAnnouncements().apiScheduledList()).toEqual(payload)
+    expect(useApiCall).toHaveBeenCalledWith(
+      '/admin/announcements/scheduled',
+      {},
+    )
+  })
+
+  it('should list no pending announcements when the request failed', async () => {
+    vi.mocked(useApiCall).mockResolvedValue(null)
+
+    expect(await useAnnouncements().apiScheduledList()).toEqual([])
+  })
+
+  it('should delete a pending announcement', async () => {
+    vi.mocked(useApiCall).mockResolvedValue({})
+
+    expect(await useAnnouncements().apiScheduledDelete(4)).toEqual({})
+    expect(useApiCall).toHaveBeenCalledWith(
+      '/admin/announcements/scheduled/4',
+      {
+        method: 'delete',
+      },
+    )
+  })
+
+  it('should list what an announcement can be aimed at', async () => {
+    const payload = {
+      tournaments: [{ id: 1, name: 'Cup' }],
+      permissionGroups: [],
+      seatingPlans: [],
+    }
+    vi.mocked(useApiCall).mockResolvedValue(payload)
+
+    expect(await useAnnouncements().apiTargets()).toEqual(payload)
+    expect(useApiCall).toHaveBeenCalledWith('/admin/announcements/targets', {})
+  })
+
   it.each([
     [
       'create',
@@ -77,6 +126,7 @@ describe('useAnnouncements', () => {
     ['isAllowedToList', 'announcementsAdminList'],
     ['isAllowedToAdd', 'announcementsCreate'],
     ['isAllowedToDelete', 'announcementsDelete'],
+    ['isAllowedToDeleteScheduled', 'announcementsScheduledDelete'],
   ] as const)('should grant %s with %s', (permission, routeName) => {
     const announcements = useAnnouncements()
 
