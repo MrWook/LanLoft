@@ -121,13 +121,8 @@ describe('home page', () => {
     expect(shownSections()).toEqual(['announcements', 'playing', 'server'])
   })
 
-  it('should show no section but the announcements without an active page', async () => {
-    await renderPage([])
-
-    expect(shownSections()).toEqual(['announcements'])
-  })
-
-  it('should start with the announcements, whatever pages are active', async () => {
+  // the other tests show that it comes first whatever pages are active
+  it('should show the five newest announcements and no other section without an active page', async () => {
     await renderPage([])
 
     expect(shownSections()).toEqual(['announcements'])
