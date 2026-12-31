@@ -94,6 +94,9 @@ const deleteGamer = async () => {
   )
 }
 
+// The cards for a phone repeat every row, so a query of a row looks into the table.
+const table = () => within(screen.getByTestId('data-table'))
+
 describe('users page', () => {
   it('should set the page title', async () => {
     mockUsers()
@@ -163,7 +166,7 @@ describe('users page', () => {
 
     await renderPage()
 
-    expect(screen.getByText('gamer')).toBeInTheDocument()
+    expect(table().getByText('gamer')).toBeInTheDocument()
     expect(screen.queryByTestId('button-edit')).not.toBeInTheDocument()
     expect(screen.queryByTestId('button-delete')).not.toBeInTheDocument()
     expect(screen.queryByText('user dialog mounted')).not.toBeInTheDocument()
@@ -174,7 +177,7 @@ describe('users page', () => {
 
     await renderPage()
 
-    expect(screen.getAllByTestId('button-edit')).toHaveLength(2)
+    expect(table().getAllByTestId('button-edit')).toHaveLength(2)
   })
 
   it('should show the delete buttons with permission, except for super users', async () => {
@@ -182,7 +185,7 @@ describe('users page', () => {
 
     await renderPage()
 
-    expect(screen.getAllByTestId('button-delete')).toHaveLength(1)
+    expect(table().getAllByTestId('button-delete')).toHaveLength(1)
   })
 
   it('should show the edit button in front of the delete button, and no delete button for super users', async () => {

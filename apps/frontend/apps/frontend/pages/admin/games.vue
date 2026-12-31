@@ -19,7 +19,7 @@
     <!-- Games Table -->
     <VCol cols="12" class="entry-row">
       <AdminGamesFilter v-model="filter" class="mb-4" />
-      <VDataTable
+      <DataTableCards
         v-model="selectedGames"
         :headers="headers"
         :search="filter.search"
@@ -72,7 +72,7 @@
         <template #[`item.etiId`]="{ item }">
           {{ item.etiId || emptyCell }}
         </template>
-      </VDataTable>
+      </DataTableCards>
     </VCol>
 
     <!-- Update Data Dialog -->
@@ -93,6 +93,7 @@
 </template>
 
 <script lang="ts" setup>
+import DataTableCards from '~/components/common/DataTableCards.vue'
 import { mdiRefresh } from '@mdi/js'
 import type { DataTableHeader } from '~/types'
 import DialogConfirm from '~/components/dialogs/DialogConfirm.vue'

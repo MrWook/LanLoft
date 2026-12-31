@@ -97,12 +97,15 @@ const renderPage = () =>
   })
 
 const rowOf = (name: string) => {
-  const row = screen.getByText(name).closest('tr')
+  const row = table().getByText(name).closest('tr')
   if (!row) {
     throw new Error(`no row for ${name}`)
   }
   return within(row)
 }
+
+// The cards for a phone repeat every row, so a query of a row looks into the table.
+const table = () => within(screen.getByTestId('data-table'))
 
 describe('seating plans admin page', () => {
   it('should set the page title', async () => {

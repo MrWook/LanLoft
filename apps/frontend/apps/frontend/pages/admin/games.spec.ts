@@ -84,6 +84,9 @@ const queryMergeButton = () => {
   })
 }
 
+// The cards for a phone repeat every row, so a query of a row looks into the table.
+const table = () => within(screen.getByTestId('data-table'))
+
 describe('games page', () => {
   it('should set the page title', async () => {
     mockGames()
@@ -100,7 +103,7 @@ describe('games page', () => {
 
       await renderPage()
 
-      expect(screen.getByText('Quake')).toBeInTheDocument()
+      expect(table().getByText('Quake')).toBeInTheDocument()
       expect(screen.queryByTestId('dialog-open-add') !== null).toBe(
         isAllowedToUpdateData,
       )
@@ -135,7 +138,7 @@ describe('games page', () => {
     expect(
       Array.from(getRow('Doom').cells).map((cell) => cell.textContent),
     ).toEqual(['', 'Doom', 'doom', '3'])
-    expect(screen.getAllByRole('row')).toHaveLength(games.length + 1)
+    expect(table().getAllByRole('row')).toHaveLength(games.length + 1)
   })
 
   it('should show a dash in the empty id cells', async () => {
@@ -263,10 +266,10 @@ describe('games page', () => {
 
     await renderPage()
 
-    const headerRow = screen.getAllByRole('row')[0]
+    const headerRow = table().getAllByRole('row')[0]
     expect(within(headerRow).queryByRole('checkbox')).not.toBeInTheDocument()
     expect(headerRow).toHaveTextContent('pages.gamesAdmin.select')
-    expect(screen.getAllByRole('checkbox')).toHaveLength(games.length)
+    expect(table().getAllByRole('checkbox')).toHaveLength(games.length)
   })
 
   it.each([

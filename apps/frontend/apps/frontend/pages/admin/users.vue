@@ -8,7 +8,7 @@
       />
     </VCol>
     <VCol cols="12" class="entry-row">
-      <VDataTable
+      <DataTableCards
         :headers="headers"
         :items="data"
         item-value="id"
@@ -38,7 +38,7 @@
             @click.stop="onDelete(item)"
           />
         </template>
-      </VDataTable>
+      </DataTableCards>
     </VCol>
     <DialogUser
       v-if="$users.isAllowedToAdd.value || $users.isAllowedToUpdate.value"
@@ -57,6 +57,7 @@
 </template>
 
 <script lang="ts" setup>
+import DataTableCards from '~/components/common/DataTableCards.vue'
 import type { DataTableHeader } from '~/types'
 import DialogConfirm from '~/components/dialogs/DialogConfirm.vue'
 import useUsers from '~/composables/pages/admin/useUsers'

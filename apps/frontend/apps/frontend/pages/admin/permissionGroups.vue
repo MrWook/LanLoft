@@ -9,7 +9,7 @@
       />
     </VCol>
     <VCol cols="12" class="entry-row">
-      <VDataTable
+      <DataTableCards
         :headers="headers"
         :items="data.permissionGroups"
         item-value="id"
@@ -32,7 +32,7 @@
             @click.stop="onDelete(item)"
           />
         </template>
-      </VDataTable>
+      </DataTableCards>
     </VCol>
     <DialogPermissionGroup
       v-if="
@@ -55,6 +55,7 @@
 </template>
 
 <script lang="ts" setup>
+import DataTableCards from '~/components/common/DataTableCards.vue'
 import type { DataTableHeader } from '~/types'
 import DialogConfirm from '~/components/dialogs/DialogConfirm.vue'
 import DialogPermissionGroup from '~/components/dialogs/pages/DialogPermissionGroup.vue'

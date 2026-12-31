@@ -47,10 +47,17 @@ const rejectedOrderNote = 'Ohne Basilikum'
 const balanceMethod = 'Guthaben'
 const unknownCardUid = '04B33C2D'
 
+// A row of the table, or on a phone the card that replaces it (DataTableCards.vue), which has no cells
 const rowWithCell = (page: Page, cell: string) =>
   page
     .getByRole('row')
     .filter({ has: page.getByRole('cell', { name: cell, exact: true }) })
+    .or(
+      page
+        .getByTestId('data-table-card')
+        .filter({ has: page.getByText(cell, { exact: true }) }),
+    )
+    .filter({ visible: true })
 
 // Vuetify fades and scales a dialog or menu in. Its transition only starts a frame after the overlay is
 // shown, transparent until then, which Playwright already counts as visible and `animations: 'disabled'`

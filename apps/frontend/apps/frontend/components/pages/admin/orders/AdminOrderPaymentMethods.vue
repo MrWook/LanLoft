@@ -11,7 +11,7 @@
       </VBtn>
     </div>
     <!-- no loading bar: the catalog reloads on every live update, it would flash each time -->
-    <VDataTable
+    <DataTableCards
       :headers="headers"
       :items="catalog.paymentMethods"
       item-value="id"
@@ -43,7 +43,7 @@
         <ButtonEdit @click.stop="openEdit(item)" />
         <ButtonDelete @click.stop="onDelete(item)" />
       </template>
-    </VDataTable>
+    </DataTableCards>
     <DialogPaymentMethod
       v-if="$catalog.isAllowedToEdit.value"
       v-model="isDialogEditAddOpen"
@@ -60,6 +60,7 @@
 </template>
 
 <script lang="ts" setup>
+import DataTableCards from '~/components/common/DataTableCards.vue'
 import { mdiCheckCircleOutline, mdiPlus } from '@mdi/js'
 import type { DataTableHeader } from '~/types'
 import ButtonDelete from '~/components/common/buttons/ButtonDelete.vue'

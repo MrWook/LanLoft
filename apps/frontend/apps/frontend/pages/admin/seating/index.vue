@@ -18,7 +18,7 @@
     </VCol>
     <VCol cols="12" class="entry-row">
       <!-- no loading bar: the list reloads on every live update, it would flash each time -->
-      <VDataTable
+      <DataTableCards
         :headers="headers"
         :items="data"
         item-value="id"
@@ -63,7 +63,7 @@
             />
           </div>
         </template>
-      </VDataTable>
+      </DataTableCards>
     </VCol>
     <DialogSeatingPlan
       v-if="$seatingPlans.isAllowedToAdd.value"
@@ -101,6 +101,7 @@
 </template>
 
 <script lang="ts" setup>
+import DataTableCards from '~/components/common/DataTableCards.vue'
 import {
   mdiCheckCircleOutline,
   mdiPencil,

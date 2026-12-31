@@ -124,6 +124,9 @@ const deleteHelpers = async () => {
   )
 }
 
+// The cards for a phone repeat every row, so a query of a row looks into the table.
+const table = () => within(screen.getByTestId('data-table'))
+
 describe('permission groups page', () => {
   it('should set the page title', async () => {
     mockPermissionGroups()
@@ -176,7 +179,7 @@ describe('permission groups page', () => {
 
     await renderPage()
 
-    expect(screen.getByText('Helpers')).toBeInTheDocument()
+    expect(table().getByText('Helpers')).toBeInTheDocument()
     expect(screen.queryByTestId('dialog-open-add')).not.toBeInTheDocument()
     expect(screen.queryByTestId('button-edit')).not.toBeInTheDocument()
     expect(screen.queryByTestId('button-delete')).not.toBeInTheDocument()
@@ -190,7 +193,7 @@ describe('permission groups page', () => {
 
     await renderPage()
 
-    expect(screen.getAllByTestId('button-edit')).toHaveLength(3)
+    expect(table().getAllByTestId('button-edit')).toHaveLength(3)
   })
 
   // the backend refuses to delete the group of the attendees and a group with users

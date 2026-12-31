@@ -90,6 +90,9 @@ const getRow = (message: string) => {
   return screen.getByRole('cell', { name: message }).closest('tr')!
 }
 
+// The cards for a phone repeat every row, so a query of a row looks into the table.
+const table = () => within(screen.getByTestId('data-table'))
+
 describe('announcements admin page', () => {
   it('should set the page title', async () => {
     mockAnnouncements()
@@ -168,7 +171,7 @@ describe('announcements admin page', () => {
   it('should delete an announcement after the confirmation and reload', async () => {
     const $announcements = mockAnnouncements({ isAllowedToDelete: true })
     await renderPage()
-    expect(screen.getAllByTestId('button-delete')).toHaveLength(3)
+    expect(table().getAllByTestId('button-delete')).toHaveLength(3)
 
     await userEvent.click(
       within(getRow('Pizza ist da')).getByTestId('button-delete'),
@@ -193,6 +196,6 @@ describe('announcements admin page', () => {
     await flushPromises()
 
     expect(screen.queryByText('Pizza ist da')).not.toBeInTheDocument()
-    expect(screen.getByText('Deine Pizza ist fertig')).toBeInTheDocument()
+    expect(table().getByText('Deine Pizza ist fertig')).toBeInTheDocument()
   })
 })

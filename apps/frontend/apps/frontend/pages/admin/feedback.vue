@@ -5,7 +5,7 @@
     </VCol>
     <VCol cols="12" class="entry-row">
       <!-- no loading bar: the list is polled, it would flash on every reload -->
-      <VDataTable
+      <DataTableCards
         v-model:sort-by="sortBy"
         :headers="headers"
         :items="data ?? []"
@@ -25,12 +25,13 @@
           <!-- sent from a textarea, so it keeps its line breaks -->
           <span class="feedback-message">{{ item.feedback }}</span>
         </template>
-      </VDataTable>
+      </DataTableCards>
     </VCol>
   </VRow>
 </template>
 
 <script lang="ts" setup>
+import DataTableCards from '~/components/common/DataTableCards.vue'
 import type { DataTableHeader } from '~/types'
 import useApiCall from '~/composables/utils/useApiCall'
 import type { ListFeedbackPayloadSchema } from '@repo/shared/src/api/admin/feedback/listFeedback.schema'

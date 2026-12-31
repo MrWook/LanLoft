@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { screen } from '@testing-library/vue'
+import { screen, within } from '@testing-library/vue'
 import { type ListFeedbackPayloadSchema } from '@repo/shared/src/api/admin/feedback/listFeedback.schema'
 import { renderAsyncComponent } from '~~/tests/utils/renderComponent'
 import { flushPromises } from '@vue/test-utils'
@@ -28,6 +28,9 @@ const feedback: ListFeedbackPayloadSchema = [
     createdAt: '2026-10-14T19:00:00.000Z',
   },
 ]
+
+// The cards for a phone repeat every row, so a query of a row looks into the table.
+const table = () => within(screen.getByTestId('data-table'))
 
 describe('feedback page', () => {
   afterEach(() => {
@@ -147,7 +150,7 @@ describe('feedback page', () => {
 
     expect(useApiCall).toHaveBeenCalledTimes(2)
     expect(screen.queryByText('More pizza please')).not.toBeInTheDocument()
-    expect(screen.getByText('Louder music')).toBeInTheDocument()
+    expect(table().getByText('Louder music')).toBeInTheDocument()
   })
 
   it('should reload the feedback on a live update', async () => {
@@ -160,6 +163,6 @@ describe('feedback page', () => {
 
     expect(useApiCall).toHaveBeenCalledTimes(2)
     expect(screen.queryByText('More pizza please')).not.toBeInTheDocument()
-    expect(screen.getByText('Louder music')).toBeInTheDocument()
+    expect(table().getByText('Louder music')).toBeInTheDocument()
   })
 })

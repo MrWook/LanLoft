@@ -91,6 +91,9 @@ const deletePaypal = async () => {
   )
 }
 
+// The cards for a phone repeat every row, so a query of a row looks into the table.
+const table = () => within(screen.getByTestId('data-table'))
+
 describe('AdminOrderPaymentMethods', () => {
   beforeEach(() => {
     apiRemovePaymentMethod.mockReset().mockResolvedValue(true)
@@ -179,8 +182,8 @@ describe('AdminOrderPaymentMethods', () => {
       renderTable()
 
       expect(screen.getByTestId('dialog-open-add')).toHaveTextContent('add')
-      expect(screen.getAllByTestId('button-edit')).toHaveLength(2)
-      expect(screen.getAllByTestId('button-delete')).toHaveLength(2)
+      expect(table().getAllByTestId('button-edit')).toHaveLength(2)
+      expect(table().getAllByTestId('button-delete')).toHaveLength(2)
     })
 
     it('should open the dialog for a new payment method with the add button', async () => {

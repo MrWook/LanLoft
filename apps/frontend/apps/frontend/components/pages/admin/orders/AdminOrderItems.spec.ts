@@ -108,6 +108,9 @@ const deleteChips = async () => {
   )
 }
 
+// The cards for a phone repeat every row, so a query of a row looks into the table.
+const table = () => within(screen.getByTestId('data-table'))
+
 describe('AdminOrderItems', () => {
   beforeEach(() => {
     apiRemoveItem.mockReset().mockResolvedValue(true)
@@ -220,8 +223,8 @@ describe('AdminOrderItems', () => {
       renderTable()
 
       expect(screen.getByTestId('dialog-open-add')).toHaveTextContent('add')
-      expect(screen.getAllByTestId('button-edit')).toHaveLength(3)
-      expect(screen.getAllByTestId('button-delete')).toHaveLength(3)
+      expect(table().getAllByTestId('button-edit')).toHaveLength(3)
+      expect(table().getAllByTestId('button-delete')).toHaveLength(3)
       expect(screen.getByText('pages.ordersAdmin.actions')).toBeInTheDocument()
     })
 

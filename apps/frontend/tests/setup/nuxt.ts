@@ -5,6 +5,7 @@ import {
   reactive,
   ref,
   toRefs,
+  useSlots,
   watch,
   type Ref,
 } from 'vue'
@@ -31,6 +32,7 @@ Object.assign(globalThis, {
   reactive,
   ref,
   toRefs,
+  useSlots,
   watch,
   // auto-imported by @vueuse/nuxt
   useDocumentVisibility,
