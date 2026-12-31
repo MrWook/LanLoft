@@ -1,19 +1,20 @@
-import { FastifyPluginAsyncTypebox, Type } from '@fastify/type-provider-typebox'
-import { selectGameInformationSchema } from '@repo/shared/src/db/schema/independent/gameInformation'
+import { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox'
+import {
+  listGameInformationQuerystringSchema,
+  listGameInformationPayloadSchema,
+} from '@repo/shared/src/api/gaming/gameInformation/listGameInformation.schema'
 import GameInformationRepository from '../../../db/repository/GameInformation'
 
-const schema = {
-  description: 'List games',
-  tags: ['games'],
-  querystring: Type.Object({
-    language: Type.String(),
-  }),
-  response: {
-    200: Type.Array(Type.Pick(selectGameInformationSchema, ['name', 'slug'])),
-    404: { $ref: 'HttpError' },
-  },
-}
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
+  const schema = {
+    description: 'List games',
+    tags: ['games'],
+    querystring: listGameInformationQuerystringSchema,
+    response: {
+      200: listGameInformationPayloadSchema,
+      404: { $ref: 'HttpError' },
+    },
+  }
   fastify.get(
     '',
     {

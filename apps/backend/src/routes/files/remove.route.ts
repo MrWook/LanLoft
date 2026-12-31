@@ -1,20 +1,21 @@
 import fs from 'fs'
-import { FastifyPluginAsyncTypebox, Type } from '@fastify/type-provider-typebox'
+import { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox'
+import {
+  removeFileParamsSchema,
+  removeFilePayloadSchema,
+} from '@repo/shared/src/api/files/removeFile.schema'
 import FilesRepository from '../../db/repository/Files'
-import emptyResponseTypebox from '../../helper/emptyResponseTypebox'
 
-const schema = {
-  description: 'Remove files entry',
-  tags: ['files'],
-  params: Type.Object({
-    id: Type.Number(),
-  }),
-  response: {
-    200: emptyResponseTypebox,
-    404: { $ref: 'HttpError' },
-  },
-}
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
+  const schema = {
+    description: 'Remove files entry',
+    tags: ['files'],
+    params: removeFileParamsSchema,
+    response: {
+      200: removeFilePayloadSchema,
+      404: { $ref: 'HttpError' },
+    },
+  }
   fastify.delete(
     '/:id',
     { schema, config: { isPermissionNeeded: true, name: 'filesDelete' } },

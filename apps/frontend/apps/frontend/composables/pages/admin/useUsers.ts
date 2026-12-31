@@ -10,7 +10,14 @@ export default function useUsers() {
   const apiBasePath = '/admin/users'
 
   const apiList = async () => {
-    return await useApiCall<ListUsersPayload>(apiBasePath, {})
+    // try {
+    //   const users = await useApiCall<ListUsersPayload>(apiBasePath, {})
+    //   return users
+    // } catch (error) {
+    //   console.error('HELLO_MY_FRIND', error)
+    //   return []
+    // }
+    return []
   }
 
   const apiCreate = async (body: Omit<ListUserEntry, 'id'>) => {

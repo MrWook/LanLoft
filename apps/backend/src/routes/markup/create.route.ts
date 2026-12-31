@@ -1,16 +1,17 @@
-import { FastifyPluginAsyncTypebox, Type } from '@fastify/type-provider-typebox'
-import { insertMarkupContentSchema } from '@repo/shared/src/db/schema/independent/markupContent'
+import { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox'
+import {
+  createMarkupBodySchema,
+  createMarkupPayloadSchema,
+} from '@repo/shared/src/api/markup/createMarkup.schema'
 import MarkupContentRepository from '../../db/repository/MarkupContent'
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   const schema = {
     description: 'Create markup entry',
     tags: ['markup'],
-    body: Type.Omit(insertMarkupContentSchema, ['id']),
+    body: createMarkupBodySchema,
     response: {
-      200: Type.Object({
-        id: Type.Number(),
-      }),
+      200: createMarkupPayloadSchema,
       404: { $ref: 'HttpError' },
     },
   }

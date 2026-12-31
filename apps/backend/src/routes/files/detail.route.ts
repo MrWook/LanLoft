@@ -1,20 +1,21 @@
 import fs from 'fs'
-import { FastifyPluginAsyncTypebox, Type } from '@fastify/type-provider-typebox'
-import { selectFilesSchema } from '@repo/shared/src/db/schema/independent/files'
+import { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox'
+import {
+  detailFileParamsSchema,
+  detailFilePayloadSchema,
+} from '@repo/shared/src/api/files/detailFile.schema'
 import FilesRepository from '../../db/repository/Files'
 
-const schema = {
-  description: 'Get files details',
-  tags: ['files'],
-  params: Type.Object({
-    name: Type.String(),
-  }),
-  response: {
-    200: selectFilesSchema,
-    404: { $ref: 'HttpError' },
-  },
-}
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
+  const schema = {
+    description: 'Get files details',
+    tags: ['files'],
+    params: detailFileParamsSchema,
+    response: {
+      200: detailFilePayloadSchema,
+      404: { $ref: 'HttpError' },
+    },
+  }
   fastify.get(
     '/:name',
     { schema, config: { isPermissionNeeded: false, name: 'filesDetails' } },

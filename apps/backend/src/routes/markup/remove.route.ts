@@ -1,19 +1,20 @@
-import { FastifyPluginAsyncTypebox, Type } from '@fastify/type-provider-typebox'
+import { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox'
+import {
+  removeMarkupParamsSchema,
+  removeMarkupPayloadSchema,
+} from '@repo/shared/src/api/markup/removeMarkup.schema'
 import MarkupContentRepository from '../../db/repository/MarkupContent'
-import emptyResponseTypebox from '../../helper/emptyResponseTypebox'
 
-const schema = {
-  description: 'Remove markup entry',
-  tags: ['markup'],
-  params: Type.Object({
-    id: Type.Number(),
-  }),
-  response: {
-    200: emptyResponseTypebox,
-    404: { $ref: 'HttpError' },
-  },
-}
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
+  const schema = {
+    description: 'Remove markup entry',
+    tags: ['markup'],
+    params: removeMarkupParamsSchema,
+    response: {
+      200: removeMarkupPayloadSchema,
+      404: { $ref: 'HttpError' },
+    },
+  }
   fastify.delete(
     '/:id',
     { schema, config: { isPermissionNeeded: true, name: 'markupDelete' } },

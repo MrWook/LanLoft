@@ -1,16 +1,17 @@
-import { FastifyPluginAsyncTypebox, Type } from '@fastify/type-provider-typebox'
-import { insertTimetableTableSchema } from '@repo/shared/src/db/schema/independent/timetable'
+import { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox'
+import {
+  createTimetableBodySchema,
+  createTimetablePayloadSchema,
+} from '@repo/shared/src/api/gaming/timetable/createTimetable.schema'
 import TimetableRepository from '../../../db/repository/Timetable'
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   const schema = {
     description: 'Create timetable entry',
     tags: ['timetable'],
-    body: Type.Omit(insertTimetableTableSchema, ['id']),
+    body: createTimetableBodySchema,
     response: {
-      200: Type.Object({
-        id: Type.Number(),
-      }),
+      200: createTimetablePayloadSchema,
       404: { $ref: 'HttpError' },
     },
   }

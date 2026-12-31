@@ -1,19 +1,20 @@
-import { FastifyPluginAsyncTypebox, Type } from '@fastify/type-provider-typebox'
-import emptyResponseTypebox from '../../../helper/emptyResponseTypebox'
+import { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox'
+import {
+  removeGameInformationParamsSchema,
+  removeGameInformationPayloadSchema,
+} from '@repo/shared/src/api/gaming/gameInformation/removeGameInformation.schema'
 import GameInformationRepository from '../../../db/repository/GameInformation'
 
-const schema = {
-  description: 'Remove games entry',
-  tags: ['games'],
-  params: Type.Object({
-    slug: Type.String(),
-  }),
-  response: {
-    200: emptyResponseTypebox,
-    404: { $ref: 'HttpError' },
-  },
-}
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
+  const schema = {
+    description: 'Remove games entry',
+    tags: ['games'],
+    params: removeGameInformationParamsSchema,
+    response: {
+      200: removeGameInformationPayloadSchema,
+      404: { $ref: 'HttpError' },
+    },
+  }
   fastify.delete(
     '/:slug',
     {

@@ -1,19 +1,19 @@
-import { FastifyPluginAsyncTypebox, Type } from '@fastify/type-provider-typebox'
-import { insertListsSchema } from '@repo/shared/src/db/schema/independent/list'
+import { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox'
+import {
+  editRuleParamsSchema,
+  editRuleBodySchema,
+  editRulePayloadSchema,
+} from '@repo/shared/src/api/general/rules/editRule.schema'
 import ListsRepository from '../../../db/repository/List'
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   const schema = {
     description: 'Edit rules entry',
     tags: ['rules'],
-    params: Type.Object({
-      id: Type.Number(),
-    }),
-    body: Type.Omit(insertListsSchema, ['id']),
+    params: editRuleParamsSchema,
+    body: editRuleBodySchema,
     response: {
-      200: Type.Object({
-        id: Type.Number(),
-      }),
+      200: editRulePayloadSchema,
       404: { $ref: 'HttpError' },
     },
   }

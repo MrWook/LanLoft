@@ -1,21 +1,19 @@
-import { FastifyPluginAsyncTypebox, Type } from '@fastify/type-provider-typebox'
+import { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox'
 import bcrypt from 'bcrypt'
-import { insertUsersSchema, UserStatus } from '@repo/shared/src/db/schema/users'
+import {
+  createUserBodySchema,
+  createUserPayloadSchema,
+} from '@repo/shared/src/api/admin/users/createUser.schema'
 import UsersRepository from '../../../db/repository/Users'
-import { EnvironmentKey } from '../../../plugins/env'
+import { EnvironmentKey } from '../../../fastify/plugins/env'
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   const schema = {
     description: 'Create user entry',
     tags: ['Users'],
-    body: Type.Object({
-      username: Type.String(),
-      password: Type.String({ maxLength: 72 }),
-      status: Type.Enum(UserStatus),
-      permissionGroupId: Type.Number(),
-    }),
+    body: createUserBodySchema,
     response: {
-      200: insertUsersSchema,
+      200: createUserPayloadSchema,
       404: { $ref: 'HttpError' },
     },
   }

@@ -1,16 +1,17 @@
-import { FastifyPluginAsyncTypebox, Type } from '@fastify/type-provider-typebox'
+import { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox'
+import {
+  removeGameServerParamsSchema,
+  removeGameServerPayloadSchema,
+} from '@repo/shared/src/api/gaming/gameServer/removeGameServer.schema'
 import GameServersRepository from '../../../db/repository/GameServers'
-import emptyResponseTypebox from '../../../helper/emptyResponseTypebox'
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   const schema = {
     description: 'Remove game server entry',
     tags: ['GameServers'],
-    params: Type.Object({
-      id: Type.Number(),
-    }),
+    params: removeGameServerParamsSchema,
     response: {
-      200: emptyResponseTypebox,
+      200: removeGameServerPayloadSchema,
       404: { $ref: 'HttpError' },
     },
   }

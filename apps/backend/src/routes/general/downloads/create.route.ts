@@ -1,29 +1,18 @@
-import { FastifyPluginAsyncTypebox, Type } from '@fastify/type-provider-typebox'
+import { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox'
 import { MultipartFile } from '@fastify/multipart'
+import {
+  createDownloadsBodySchema,
+  createDownloadsPayloadSchema,
+} from '@repo/shared/src/api/general/downloads/createDownloads.schema'
 import DownloadsRepository from '../../../db/repository/Downloads'
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   const schema = {
     description: 'Create downloads entry',
     tags: ['downloads'],
-    body: Type.Object({
-      file: Type.Ref('#multipartSharedSchema', {
-        isFile: true,
-      }),
-      image: Type.Ref('#multipartSharedSchema', {
-        isFile: true,
-      }),
-      name: Type.Object({
-        value: Type.String(),
-      }),
-    }),
+    body: createDownloadsBodySchema,
     response: {
-      200: Type.Object({
-        id: Type.Number(),
-        name: Type.String(),
-        fileName: Type.String(),
-        imageName: Type.String(),
-      }),
+      200: createDownloadsPayloadSchema,
       404: { $ref: 'HttpError' },
     },
     consumes: ['multipart/form-data'],

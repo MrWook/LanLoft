@@ -1,0 +1,22 @@
+{
+  "exclude": [
+    "node_modules/",
+    ".git/",
+    ".idea/",
+    ".husky/",
+    "dist/",
+    "build/",
+    ".output/",
+    ".env",
+    "./README.md"
+  ],
+  "include": [
+    "apps/",
+    "packages/",
+    ".cursor/",
+    "package.json",
+    "yarn.lock",
+    "turbo.json"
+  ],
+  "defaultRule": "rules.json"
+} 

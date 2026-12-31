@@ -1,7 +1,7 @@
 import type { FastifyPluginAsync } from 'fastify'
 import fastifyPlugin from 'fastify-plugin'
-import PermissionsRepository from '../../db/repository/Permissions'
-import { JwtContent } from '../../types'
+import PermissionsRepository from '../../../db/repository/Permissions'
+import { JwtContent } from '../../../types'
 
 const authenticationPlugin: FastifyPluginAsync = async (fastify) => {
   fastify.addHook('onRequest', async (request) => {

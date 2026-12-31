@@ -2,32 +2,13 @@ import crypto from 'node:crypto'
 import {
   FastifyPluginAsyncTypebox,
   Static,
-  Type,
 } from '@fastify/type-provider-typebox'
-import emptyResponseTypebox from '../../../helper/emptyResponseTypebox'
+import {
+  etiQuerystringSchema,
+  etiPayloadSchema,
+} from '@repo/shared/src/api/gaming/playing/eti.schema'
 
-const queryTypeBox = Type.Object({
-  macaddr1: Type.String(),
-  board_manufacturer: Type.String(),
-  baseboard: Type.String(),
-  system_product_name: Type.String(),
-  bios_release: Type.String(),
-  cpu: Type.String(),
-  windows_edition: Type.String(),
-  player_name: Type.String(),
-  current_game: Type.Optional(Type.String()),
-})
-
-const schema = {
-  description: 'Save eti games',
-  tags: ['playing'],
-  querystring: queryTypeBox,
-  response: {
-    200: emptyResponseTypebox,
-    404: { $ref: 'HttpError' },
-  },
-}
-const generateHash = (parameter: Static<typeof queryTypeBox>) => {
+const generateHash = (parameter: Static<typeof etiQuerystringSchema>) => {
   const hashKeys = [
     'macaddr1',
     'board_manufacturer',
@@ -45,6 +26,15 @@ const generateHash = (parameter: Static<typeof queryTypeBox>) => {
 }
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
+  const schema = {
+    description: 'Save eti games',
+    tags: ['playing'],
+    querystring: etiQuerystringSchema,
+    response: {
+      200: etiPayloadSchema,
+      404: { $ref: 'HttpError' },
+    },
+  }
   fastify.get(
     '/eti',
     { schema, config: { isPermissionNeeded: false, name: 'eti' } },

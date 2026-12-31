@@ -1,19 +1,20 @@
-import { FastifyPluginAsyncTypebox, Type } from '@fastify/type-provider-typebox'
+import { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox'
+import {
+  removeTimetableParamsSchema,
+  removeTimetablePayloadSchema,
+} from '@repo/shared/src/api/gaming/timetable/removeTimetable.schema'
 import TimetableRepository from '../../../db/repository/Timetable'
-import emptyResponseTypebox from '../../../helper/emptyResponseTypebox'
 
-const schema = {
-  description: 'Remove timetable entry',
-  tags: ['timetable'],
-  params: Type.Object({
-    id: Type.Number(),
-  }),
-  response: {
-    200: emptyResponseTypebox,
-    404: { $ref: 'HttpError' },
-  },
-}
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
+  const schema = {
+    description: 'Remove timetable entry',
+    tags: ['timetable'],
+    params: removeTimetableParamsSchema,
+    response: {
+      200: removeTimetablePayloadSchema,
+      404: { $ref: 'HttpError' },
+    },
+  }
   fastify.delete(
     '/:id',
     { schema, config: { isPermissionNeeded: true, name: 'timetableDelete' } },

@@ -1,7 +1,5 @@
-import type { FastifyPluginAsync } from 'fastify'
 import type { HttpError } from '@fastify/sensible'
-import fastifyPlugin from 'fastify-plugin'
-import type { LooseObject } from '../types'
+import type { LooseObject } from '../../types'
 
 export enum ErrorCodes {
   authenticationNeeded = 'authenticationNeeded',
@@ -23,7 +21,7 @@ export enum ErrorCodes {
   fileAlreadyExists = 'fileAlreadyExists',
 }
 
-const errors = [
+export const errors = [
   {
     code: ErrorCodes.authenticationNeeded,
     message: 'To access this route you need to be authenticated',
@@ -107,22 +105,8 @@ export type CustomError = (extraData?: CustomErrorExtraData) => HttpError
 
 export type CustomErrors = Record<ErrorCodes, CustomError>
 
-const customErrorsPlugin: FastifyPluginAsync = async (fastify) => {
-  const customErrors = errors.reduce<Partial<CustomErrors>>(
-    (newObject, { httpCode, code, message }) => {
-      // eslint-disable-next-line no-param-reassign
-      newObject[code] = (extraData: CustomErrorExtraData = {}) => {
-        return fastify.httpErrors.createError(httpCode ?? 400, message, {
-          type: code,
-          ...extraData,
-        })
-      }
-      return newObject
-    },
-    {},
-  )
-
-  fastify.decorate('customErrors', customErrors as CustomErrors)
+export function findCustomErrorByCode(errorCode: ErrorCodes) {
+  return errors.find((entry) => {
+    return entry.code === errorCode
+  })
 }
-
-export default fastifyPlugin(customErrorsPlugin)

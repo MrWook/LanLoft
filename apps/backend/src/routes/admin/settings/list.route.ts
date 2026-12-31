@@ -1,19 +1,17 @@
-import { FastifyPluginAsyncTypebox, Type } from '@fastify/type-provider-typebox'
+import { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox'
+import { listSettingsPayloadSchema } from '@repo/shared/src/api/admin/settings/listSettings.schema'
 import SettingsRepository from '../../../db/repository/Settings'
 import MenuRepository from '../../../db/repository/Menu'
 
-const schema = {
-  description: 'List settings',
-  tags: ['settings'],
-  response: {
-    200: Type.Object({
-      settings: Type.Record(Type.String(), Type.String()),
-      menu: Type.Array(Type.String()),
-    }),
-    404: { $ref: 'HttpError' },
-  },
-}
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
+  const schema = {
+    description: 'List settings',
+    tags: ['settings'],
+    response: {
+      200: listSettingsPayloadSchema,
+      404: { $ref: 'HttpError' },
+    },
+  }
   const transformSettings = async () => {
     const settingsRepository = new SettingsRepository(fastify.db)
     const settings = await settingsRepository.findAll()

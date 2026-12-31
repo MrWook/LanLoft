@@ -1,22 +1,21 @@
-import { FastifyPluginAsyncTypebox, Type } from '@fastify/type-provider-typebox'
+import { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox'
+import { ListTypes } from '@repo/shared/src/db/schema/independent/list'
 import {
-  ListTypes,
-  selectListsSchema,
-} from '@repo/shared/src/db/schema/independent/list'
+  listRulePayloadSchema,
+  listRuleQuerystringSchema,
+} from '@repo/shared/src/api/general/rules/listRule.schema'
 import ListsRepository from '../../../db/repository/List'
 
-const schema = {
-  description: 'List rules',
-  tags: ['rules'],
-  querystring: Type.Object({
-    language: Type.String(),
-  }),
-  response: {
-    200: selectListsSchema,
-    404: { $ref: 'HttpError' },
-  },
-}
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
+  const schema = {
+    description: 'List rules',
+    tags: ['rules'],
+    querystring: listRuleQuerystringSchema,
+    response: {
+      200: listRulePayloadSchema,
+      404: { $ref: 'HttpError' },
+    },
+  }
   fastify.get(
     '',
     { schema, config: { isPermissionNeeded: false, name: 'rulesList' } },

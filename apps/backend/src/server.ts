@@ -3,7 +3,7 @@ import { ajvFilePlugin } from '@fastify/multipart'
 import { stdTimeFunctions, stdSerializers } from 'pino'
 import path from 'node:path'
 import pluginAutoload from '@fastify/autoload'
-import pluginRegister from './plugins'
+import pluginRegister from './fastify/plugins'
 import PlayingService from './services/Playing'
 import PlayingRepository from './db/repository/Playing'
 

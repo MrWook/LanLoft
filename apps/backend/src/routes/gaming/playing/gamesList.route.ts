@@ -1,18 +1,15 @@
 import {
   FastifyPluginAsyncTypebox,
   Static,
-  Type,
 } from '@fastify/type-provider-typebox'
 import { PlayingTable } from '@repo/shared/src/db/schema/independent/playing'
+import {
+  gamesListResponseDataType,
+  gamesListPayloadSchema,
+} from '@repo/shared/src/api/gaming/playing/gamesList.schema'
 import PlayingRepository from '../../../db/repository/Playing'
 
-const responseDataTypeBox = Type.Object({
-  name: Type.String(),
-  playerAmount: Type.Number(),
-  players: Type.Array(Type.String()),
-})
-
-type ResponseDataType = Static<typeof responseDataTypeBox>
+type ResponseDataType = Static<typeof gamesListResponseDataType>
 
 const formatGames = (games: PlayingTable[]) => {
   const currentlyPlayedGames: ResponseDataType[] = []
@@ -42,7 +39,7 @@ const schema = {
   description: 'List currently played games',
   tags: ['playing'],
   response: {
-    200: Type.Array(responseDataTypeBox),
+    200: gamesListPayloadSchema,
     404: { $ref: 'HttpError' },
   },
 }

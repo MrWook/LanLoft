@@ -1,16 +1,17 @@
-import { FastifyPluginAsyncTypebox, Type } from '@fastify/type-provider-typebox'
+import { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox'
+import {
+  removeUserParamsSchema,
+  removeUserPayloadSchema,
+} from '@repo/shared/src/api/admin/users/removeUser.schema'
 import UsersRepository from '../../../db/repository/Users'
-import emptyResponseTypebox from '../../../helper/emptyResponseTypebox'
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   const schema = {
     description: 'Remove user entry',
     tags: ['Users'],
-    params: Type.Object({
-      id: Type.Number(),
-    }),
+    params: removeUserParamsSchema,
     response: {
-      200: emptyResponseTypebox,
+      200: removeUserPayloadSchema,
       404: { $ref: 'HttpError' },
     },
   }

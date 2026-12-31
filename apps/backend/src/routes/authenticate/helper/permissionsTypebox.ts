@@ -1,14 +1,4 @@
-import { type Static, Type } from '@fastify/type-provider-typebox'
-
-const permissionsTypebox = Type.Array(
-  Type.Object({
-    name: Type.String(),
-    method: Type.String(),
-    isPermissionNeeded: Type.Boolean(),
-    url: Type.String(),
-  }),
-)
-
-export default permissionsTypebox
+import { type Static } from '@fastify/type-provider-typebox'
+import { permissionsTypebox } from '@repo/shared/src/api/authenticate/login.schema'
 
 export type FlatRouteConfig = Static<typeof permissionsTypebox>

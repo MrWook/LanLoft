@@ -1,17 +1,18 @@
-import { FastifyPluginAsyncTypebox, Type } from '@fastify/type-provider-typebox'
+import { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox'
 import slugify from 'slugify'
-import { insertGameInformationSchema } from '@repo/shared/src/db/schema/independent/gameInformation'
+import {
+  createGameInformationBodySchema,
+  createGameInformationPayloadSchema,
+} from '@repo/shared/src/api/gaming/gameInformation/createGameInformation.schema'
 import GameInformationRepository from '../../../db/repository/GameInformation'
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   const schema = {
     description: 'Create games entry',
     tags: ['games'],
-    body: Type.Pick(insertGameInformationSchema, ['language', 'name']),
+    body: createGameInformationBodySchema,
     response: {
-      200: Type.Object({
-        id: Type.Number(),
-      }),
+      200: createGameInformationPayloadSchema,
       404: { $ref: 'HttpError' },
     },
   }

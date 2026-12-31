@@ -1,22 +1,20 @@
-import { FastifyPluginAsyncTypebox, Type } from '@fastify/type-provider-typebox'
+import { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox'
+import {
+  detailMarkupQuerystringSchema,
+  detailMarkupPayloadSchema,
+} from '@repo/shared/src/api/markup/detailMarkup.schema'
 import MarkupContentRepository from '../../db/repository/MarkupContent'
 
-const schema = {
-  description: 'Get markup details',
-  tags: ['markup'],
-  querystring: Type.Object({
-    name: Type.String(),
-    language: Type.String(),
-  }),
-  response: {
-    200: Type.Object({
-      id: Type.Number(),
-      content: Type.String(),
-    }),
-    404: { $ref: 'HttpError' },
-  },
-}
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
+  const schema = {
+    description: 'Get markup details',
+    tags: ['markup'],
+    querystring: detailMarkupQuerystringSchema,
+    response: {
+      200: detailMarkupPayloadSchema,
+      404: { $ref: 'HttpError' },
+    },
+  }
   fastify.get(
     '/detail',
     { schema, config: { isPermissionNeeded: false, name: 'markupDetails' } },

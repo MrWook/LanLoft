@@ -1,30 +1,14 @@
 import type { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox'
-import { Type } from '@fastify/type-provider-typebox'
 import bcrypt from 'bcrypt'
 import { addDays } from 'date-fns'
 import { UserStatus } from '@repo/shared/src/db/schema/users'
+import {
+  loginBodySchema,
+  login200ResponseSchema,
+} from '@repo/shared/src/api/authenticate/login.schema'
 import UsersRepository from '../../db/repository/Users'
-import permissionsTypebox from './helper/permissionsTypebox'
 import getPermissionsPerRoute from './helper/getPermissionPerRoute'
 import buildFlatRoutesConfig from './helper/buildFlatRoutesConfig'
-
-const schema = {
-  description: 'Login',
-  tags: ['authenticate'],
-  body: Type.Object({
-    username: Type.String(),
-    password: Type.String(),
-  }),
-  response: {
-    200: Type.Object({
-      permissions: permissionsTypebox,
-      exp: Type.String({ format: 'date-time' }),
-      username: Type.String(),
-      userId: Type.Number(),
-    }),
-    404: { $ref: 'HttpError' },
-  },
-}
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   const validateUser = async (username: string, password: string) => {
@@ -46,6 +30,16 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     }
 
     return user
+  }
+
+  const schema = {
+    description: 'Login',
+    tags: ['authenticate'],
+    body: loginBodySchema,
+    response: {
+      200: login200ResponseSchema,
+      404: { $ref: 'HttpError' },
+    },
   }
 
   fastify.post(

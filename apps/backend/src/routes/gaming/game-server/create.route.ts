@@ -1,4 +1,8 @@
-import { FastifyPluginAsyncTypebox, Type } from '@fastify/type-provider-typebox'
+import { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox'
+import {
+  createGameServerBodySchema,
+  createGameServerPayloadSchema,
+} from '@repo/shared/src/api/gaming/gameServer/createGameServer.schema'
 import GameServersRepository from '../../../db/repository/GameServers'
 import GamedigGameServerPoll from '../../../helper/GamedigGameServerPoll'
 
@@ -6,16 +10,9 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   const schema = {
     description: 'Create game server entry',
     tags: ['GameServers'],
-    body: Type.Object({
-      gameName: Type.String(),
-      ip: Type.String(),
-      port: Type.Optional(Type.String()),
-      customServer: Type.Boolean(),
-    }),
+    body: createGameServerBodySchema,
     response: {
-      200: Type.Object({
-        id: Type.Number(),
-      }),
+      200: createGameServerPayloadSchema,
       404: { $ref: 'HttpError' },
     },
   }

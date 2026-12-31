@@ -1,19 +1,19 @@
-import { FastifyPluginAsyncTypebox, Type } from '@fastify/type-provider-typebox'
-import { insertGameInformationSchema } from '@repo/shared/src/db/schema/independent/gameInformation'
+import { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox'
+import {
+  editGameInformationParamsSchema,
+  editGameInformationBodySchema,
+  editGameInformationPayloadSchema,
+} from '@repo/shared/src/api/gaming/gameInformation/editGameInformation.schema'
 import GameInformationRepository from '../../../db/repository/GameInformation'
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   const schema = {
     description: 'Edit games entry',
     tags: ['games'],
-    params: Type.Object({
-      id: Type.Number(),
-    }),
-    body: Type.Omit(insertGameInformationSchema, ['id']),
+    params: editGameInformationParamsSchema,
+    body: editGameInformationBodySchema,
     response: {
-      200: Type.Object({
-        id: Type.Number(),
-      }),
+      200: editGameInformationPayloadSchema,
       404: { $ref: 'HttpError' },
     },
   }
@@ -34,6 +34,8 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         request.params.id,
         request.body.name,
       )
+
+      return { id: request.params.id }
     },
   )
 }

@@ -1,19 +1,20 @@
-import { FastifyPluginAsyncTypebox, Type } from '@fastify/type-provider-typebox'
+import { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox'
+import {
+  removeRuleParamsSchema,
+  removeRulePayloadSchema,
+} from '@repo/shared/src/api/general/rules/removeRule.schema'
 import ListsRepository from '../../../db/repository/List'
-import emptyResponseTypebox from '../../../helper/emptyResponseTypebox'
 
-const schema = {
-  description: 'Remove rules entry',
-  tags: ['rules'],
-  params: Type.Object({
-    id: Type.Number(),
-  }),
-  response: {
-    200: emptyResponseTypebox,
-    404: { $ref: 'HttpError' },
-  },
-}
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
+  const schema = {
+    description: 'Remove rules entry',
+    tags: ['rules'],
+    params: removeRuleParamsSchema,
+    response: {
+      200: removeRulePayloadSchema,
+      404: { $ref: 'HttpError' },
+    },
+  }
   fastify.delete(
     '/:id',
     { schema, config: { isPermissionNeeded: true, name: 'rulesDelete' } },

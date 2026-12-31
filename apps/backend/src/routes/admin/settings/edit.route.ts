@@ -1,21 +1,21 @@
-import { FastifyPluginAsyncTypebox, Type } from '@fastify/type-provider-typebox'
+import { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox'
+import {
+  editSettingsBodySchema,
+  editSettingsPayloadSchema,
+} from '@repo/shared/src/api/admin/settings/editSettings.schema'
 import SettingsRepository from '../../../db/repository/Settings'
 import MenuRepository from '../../../db/repository/Menu'
-import emptyResponseTypebox from '../../../helper/emptyResponseTypebox'
 
-const schema = {
-  description: 'Edit settings',
-  tags: ['settings'],
-  body: Type.Object({
-    settings: Type.Record(Type.String(), Type.String()),
-    menu: Type.Array(Type.Number()),
-  }),
-  response: {
-    200: emptyResponseTypebox,
-    404: { $ref: 'HttpError' },
-  },
-}
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
+  const schema = {
+    description: 'Edit settings',
+    tags: ['settings'],
+    body: editSettingsBodySchema,
+    response: {
+      200: editSettingsPayloadSchema,
+      404: { $ref: 'HttpError' },
+    },
+  }
   fastify.put(
     '',
     { schema, config: { isPermissionNeeded: true, name: 'settingsEdit' } },

@@ -1,10 +1,10 @@
 import 'fastify'
 import type { MySql2Database } from 'drizzle-orm/mysql2'
-import type { CustomErrors } from '../src/plugins/customErrors'
-import type { Config } from '../src/plugins/env'
+import type { CustomErrors } from '../src/fastify/plugins/customErrors'
+import type { Config } from '../src/fastify/plugins/env'
 import type { JsonSchema } from '../src/types'
 import PlayingService from '../src/services/Playing'
-import { CreateFile } from '../src/plugins/createFile'
+import { CreateFile } from '../src/fastify/plugins/createFile'
 
 declare module 'fastify' {
   export interface FastifyInstance {

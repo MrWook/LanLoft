@@ -1,36 +1,14 @@
-import { FastifyPluginAsyncTypebox, Type } from '@fastify/type-provider-typebox'
+import { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox'
 import { Player } from 'gamedig'
+import { listGameServerPayloadSchema } from '@repo/shared/src/api/gaming/gameServer/listGameServer.schema'
 import GameServersRepository from '../../../db/repository/GameServers'
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
-  const playerTypeBox = Type.Object({
-    name: Type.Optional(Type.String()),
-    raw: Type.Optional(Type.Record(Type.String(), Type.String())),
-    ping: Type.Optional(Type.Number()),
-    score: Type.Optional(Type.Number()),
-    team: Type.Optional(Type.String()),
-    address: Type.Optional(Type.String()),
-  })
-  const responseTypeBox = Type.Object({
-    id: Type.Number(),
-    gameName: Type.String(),
-    ip: Type.String(),
-    port: Type.String(),
-    customServer: Type.Boolean(),
-    info: Type.Object({
-      serverName: Type.Optional(Type.String()),
-      map: Type.Optional(Type.String()),
-      maxPlayers: Type.Optional(Type.Number()),
-      players: playerTypeBox,
-      bots: playerTypeBox,
-      socketAddress: Type.Optional(Type.String()),
-    }),
-  })
   const schema = {
     description: 'List game servers',
     tags: ['GameServers'],
     response: {
-      200: Type.Array(responseTypeBox),
+      200: listGameServerPayloadSchema,
       404: { $ref: 'HttpError' },
     },
   }

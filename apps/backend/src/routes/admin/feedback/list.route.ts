@@ -1,5 +1,5 @@
 import { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox'
-import { listFeedbackPayload } from '@repo/shared/src/db/schema/independent/feedback'
+import { listFeedbackPayloadSchema } from '@repo/shared/src/api/admin/feedback/listFeedback.schema'
 import FeedbackRepository from '../../../db/repository/Feedback'
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
@@ -7,7 +7,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     description: 'Returns feedback entries',
     tags: ['feedback'],
     response: {
-      200: listFeedbackPayload,
+      200: listFeedbackPayloadSchema,
       404: { $ref: 'HttpError' },
     },
   }

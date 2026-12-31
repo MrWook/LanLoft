@@ -1,14 +1,17 @@
-import { FastifyPluginAsyncTypebox, Type } from '@fastify/type-provider-typebox'
-import { insertFeedbackSchema } from '@repo/shared/src/db/schema/independent/feedback'
+import { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox'
+import {
+  createFeedbackBodySchema,
+  createFeedbackPayloadSchema,
+} from '@repo/shared/src/api/admin/feedback/createFeedback.schema'
 import FeedbackRepository from '../../../db/repository/Feedback'
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   const schema = {
     description: 'Creates a feedback',
     tags: ['feedback'],
-    body: Type.Pick(insertFeedbackSchema, ['feedback', 'username']),
+    body: createFeedbackBodySchema,
     response: {
-      200: insertFeedbackSchema,
+      200: createFeedbackPayloadSchema,
       404: { $ref: 'HttpError' },
     },
   }

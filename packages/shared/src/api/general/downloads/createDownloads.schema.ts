@@ -1,0 +1,20 @@
+import { Type } from '@fastify/type-provider-typebox'
+
+export const createDownloadsBodySchema = Type.Object({
+  file: Type.Ref('#multipartSharedSchema', {
+    isFile: true,
+  }),
+  image: Type.Ref('#multipartSharedSchema', {
+    isFile: true,
+  }),
+  name: Type.Object({
+    value: Type.String(),
+  }),
+})
+
+export const createDownloadsPayloadSchema = Type.Object({
+  id: Type.Number(),
+  name: Type.String(),
+  fileName: Type.String(),
+  imageName: Type.String(),
+})

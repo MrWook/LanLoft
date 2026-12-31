@@ -3,7 +3,7 @@ import fastifyPlugin from 'fastify-plugin'
 import { MultipartFile } from '@fastify/multipart'
 import path from 'path'
 import fs from 'fs'
-import FilesRepository from '../db/repository/Files'
+import FilesRepository from '../../db/repository/Files'
 
 export type CreateFile = (
   part: MultipartFile,

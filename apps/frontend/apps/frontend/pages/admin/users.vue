@@ -32,13 +32,13 @@
         </template>
       </VDataTable>
     </VCol>
-    <DialogUser
-      v-if="$users.isAllowedToAdd || $users.isAllowedToUpdate"
-      v-model="isDialogEditAddOpen"
-      :data="editData!"
-      @save="refresh"
-      @edit="refresh"
-    />
+    <!--    <DialogUser-->
+    <!--      v-if="$users.isAllowedToAdd || $users.isAllowedToUpdate"-->
+    <!--      v-model="isDialogEditAddOpen"-->
+    <!--      :data="editData!"-->
+    <!--      @save="refresh"-->
+    <!--      @edit="refresh"-->
+    <!--    />-->
     <DialogConfirm
       v-model="isConfirmDialogOpen"
       :data="confirmDialogData"

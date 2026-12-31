@@ -1,9 +1,6 @@
-import {
-  FastifyPluginAsyncTypebox,
-  Static,
-  Type,
-} from '@fastify/type-provider-typebox'
+import { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox'
 import { FastifyRequest } from 'fastify'
+import { mePayloadSchema } from '@repo/shared/src/api/authenticate/me.schema'
 import buildFlatRoutesConfig from './helper/buildFlatRoutesConfig'
 import getPermissionsPerRoute from './helper/getPermissionPerRoute'
 import { JwtContent } from '../../types'
@@ -14,36 +11,11 @@ enum MeStatus {
   'INVALID' = 'invalid',
 }
 
-const meResponseDataType = Type.Object({
-  permissions: Type.Array(
-    Type.Object({
-      name: Type.String(),
-      method: Type.String(),
-      isPermissionNeeded: Type.Boolean(),
-      url: Type.String(),
-    }),
-  ),
-  exp: Type.Optional(Type.String({ format: 'date-time' })),
-  username: Type.Optional(Type.String()),
-  userId: Type.Optional(Type.Number()),
-  status: Type.Enum(MeStatus),
-})
-
-type MeResponseData = Static<typeof meResponseDataType>
-
-const schema = {
-  description: 'Return user data',
-  tags: ['authenticate'],
-  response: {
-    200: meResponseDataType,
-    404: { $ref: 'HttpError' },
-  },
-}
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   const buildResponseData = async (
     userData: JwtContent | null,
     cookies: FastifyRequest['cookies'],
-  ): Promise<MeResponseData> => {
+  ) => {
     if (userData) {
       const flatRoutesConfig = buildFlatRoutesConfig(fastify.routes)
       const permissions = await getPermissionsPerRoute(
@@ -86,12 +58,19 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       return null
     }
   }
+  const schema = {
+    description: 'Return user data',
+    tags: ['authenticate'],
+    response: {
+      200: mePayloadSchema,
+      404: { $ref: 'HttpError' },
+    },
+  }
   fastify.post(
     '/me',
     { schema, config: { isPermissionNeeded: false, name: 'me' } },
     async (request, reply) => {
       const userData = await getUserData(request)
-      console.log('hello', userData)
       const responseData = await buildResponseData(userData, request.cookies)
       await reply.code(200).send(responseData)
     },

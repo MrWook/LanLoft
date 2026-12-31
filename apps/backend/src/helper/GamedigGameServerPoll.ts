@@ -19,7 +19,8 @@ export default class GamedigGameServerPoll {
   // eslint-disable-next-line class-methods-use-this
   private async fetchGameServerData(gameServer: GameServersTable) {
     let info: GameServersInfoTable = {
-      serverName: '',
+      serverId: gameServer.id,
+      name: '',
       map: '',
       maxPlayers: 0,
       players: '[]',
@@ -35,7 +36,8 @@ export default class GamedigGameServerPoll {
         const result = await GameDig.query(queryOptions)
         if (result.name) {
           info = {
-            serverName: result.name,
+            serverId: gameServer.id,
+            name: result.name,
             map: result.map,
             maxPlayers: result.maxplayers,
             players: JSON.stringify(result.players),
@@ -55,9 +57,9 @@ export default class GamedigGameServerPoll {
       this.isPolling = true
       const gameServers = await this.fetchServersToPoll()
       const promises = gameServers.map(async (gameServer) => {
-        const info = await this.fetchGameServerData(gameServer)
+        const info = await this.fetchGameServerData(gameServer.gameServers)
         await this.gameServersRepository.updateGameServerInfos(
-          gameServer.id,
+          gameServer.gameServers.id,
           info,
         )
       })

@@ -1,25 +1,21 @@
-import { FastifyPluginAsyncTypebox, Type } from '@fastify/type-provider-typebox'
+import { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox'
 import bcrypt from 'bcrypt'
-import { UserStatus } from '@repo/shared/src/db/schema/users'
-import emptyResponseTypebox from '../../../helper/emptyResponseTypebox'
+import {
+  editUserParamsSchema,
+  editUserBodySchema,
+  editUserPayloadSchema,
+} from '@repo/shared/src/api/admin/users/editUser.schema'
 import UsersRepository from '../../../db/repository/Users'
-import { EnvironmentKey } from '../../../plugins/env'
+import { EnvironmentKey } from '../../../fastify/plugins/env'
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   const schema = {
     description: 'Edit user entry',
     tags: ['Users'],
-    params: Type.Object({
-      id: Type.Number(),
-    }),
-    body: Type.Object({
-      username: Type.String(),
-      password: Type.String({ maxLength: 72 }),
-      status: Type.Enum(UserStatus),
-      permissionGroupId: Type.Number(),
-    }),
+    params: editUserParamsSchema,
+    body: editUserBodySchema,
     response: {
-      200: emptyResponseTypebox,
+      200: editUserPayloadSchema,
       404: { $ref: 'HttpError' },
     },
   }

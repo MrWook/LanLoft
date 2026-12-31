@@ -2,18 +2,18 @@ import { exec } from 'child_process'
 import util from 'util'
 import { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox'
 import { randomUUID } from 'node:crypto'
-import emptyResponseTypebox from '../../../helper/emptyResponseTypebox'
+import { exportDatabasePayloadSchema } from '@repo/shared/src/api/admin/settings/exportDatabase.schema'
 
 const execPromise = util.promisify(exec)
-const schema = {
-  description: 'Export database',
-  tags: ['settings'],
-  response: {
-    200: emptyResponseTypebox,
-    404: { $ref: 'HttpError' },
-  },
-}
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
+  const schema = {
+    description: 'Export database',
+    tags: ['settings'],
+    response: {
+      200: exportDatabasePayloadSchema,
+      404: { $ref: 'HttpError' },
+    },
+  }
   fastify.get(
     '/export-database',
     {

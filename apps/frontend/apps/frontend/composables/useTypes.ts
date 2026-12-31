@@ -1,6 +1,6 @@
 import useApiCall from '~/composables/utils/useApiCall'
-import type { TypeListPayload } from '@lan-loft/backend/src/routes/typeList.route'
 import { UserStatus } from '@repo/shared/src/db/schema/users'
+import type { TypeListPayload } from '@repo/shared/src/api/typeList.schema'
 
 export default () => {
   const types = useState<TypeListPayload>('types', () => {

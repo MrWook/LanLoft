@@ -1,15 +1,15 @@
 import type { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox'
-import emptyResponseTypebox from '../../helper/emptyResponseTypebox'
+import { logoutPayloadSchema } from '@repo/shared/src/api/authenticate/logout.schema'
 
-const schema = {
-  description: 'Logout',
-  tags: ['authenticate'],
-  response: {
-    200: emptyResponseTypebox,
-    404: { $ref: 'HttpError' },
-  },
-}
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
+  const schema = {
+    description: 'Logout',
+    tags: ['authenticate'],
+    response: {
+      200: logoutPayloadSchema,
+      404: { $ref: 'HttpError' },
+    },
+  }
   fastify.post(
     '/logout',
     { schema, config: { isPermissionNeeded: false, name: 'logout' } },
