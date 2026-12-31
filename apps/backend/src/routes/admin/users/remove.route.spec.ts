@@ -1,0 +1,68 @@
+import { describe, expect, it, vi } from 'vitest'
+import { UserStatus } from '@repo/shared/src/api/typeList.schema'
+import UsersRepository from '../../../db/repository/Users'
+import setupFastify from '../../../../tests/setup/setupFastify'
+import removeUserRoute from './remove.route'
+
+const existingUser = {
+  id: 3,
+  username: 'user1',
+  password: 'existing-hash',
+  status: UserStatus.ACTIVE,
+  isSuper: false,
+  permissionGroupId: 2,
+}
+
+describe('DELETE /admin/users/remove/:id', () => {
+  it('should remove a regular user', async () => {
+    vi.spyOn(UsersRepository.prototype, 'findById').mockResolvedValue(
+      existingUser,
+    )
+    const removeMock = vi
+      .spyOn(UsersRepository.prototype, 'remove')
+      .mockResolvedValue(true)
+
+    const app = await setupFastify()
+    app.register(removeUserRoute, { prefix: '/remove' })
+    const response = await app.inject({
+      method: 'DELETE',
+      url: '/remove/3',
+    })
+
+    expect(response.statusCode).toBe(200)
+    expect(removeMock).toHaveBeenCalledWith(3)
+  })
+
+  it('should not remove a super user', async () => {
+    vi.spyOn(UsersRepository.prototype, 'findById').mockResolvedValue({
+      ...existingUser,
+      isSuper: true,
+    })
+    const removeMock = vi.spyOn(UsersRepository.prototype, 'remove')
+
+    const app = await setupFastify()
+    app.register(removeUserRoute, { prefix: '/remove' })
+    const response = await app.inject({
+      method: 'DELETE',
+      url: '/remove/3',
+    })
+
+    expect(response.statusCode).toBe(400)
+    expect(response.json().message).toBe('Cannot delete superuser')
+    expect(removeMock).not.toHaveBeenCalled()
+  })
+
+  it('should reject a non-numeric id', async () => {
+    const findByIdMock = vi.spyOn(UsersRepository.prototype, 'findById')
+
+    const app = await setupFastify()
+    app.register(removeUserRoute, { prefix: '/remove' })
+    const response = await app.inject({
+      method: 'DELETE',
+      url: '/remove/abc',
+    })
+
+    expect(response.statusCode).toBe(400)
+    expect(findByIdMock).not.toHaveBeenCalled()
+  })
+})

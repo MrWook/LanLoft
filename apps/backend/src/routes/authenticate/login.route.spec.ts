@@ -1,0 +1,179 @@
+import { beforeAll, describe, expect, it, vi } from 'vitest'
+import bcrypt from 'bcrypt'
+import pluginRoutes from '@fastify/routes'
+import { UserStatus } from '@repo/shared/src/api/typeList.schema'
+import UsersRepository from '../../db/repository/Users'
+import PermissionsRepository from '../../db/repository/Permissions'
+import setupFastify from '../../../tests/setup/setupFastify'
+import createTestConfig from '../../../tests/setup/createTestConfig'
+import registerJwt from '../../../tests/setup/registerJwt'
+import loginRoute from './login.route'
+
+const setupApp = async () => {
+  const app = await setupFastify()
+  app.decorate('config', createTestConfig())
+  await registerJwt(app)
+  await app.register(pluginRoutes)
+  app.register(loginRoute)
+  app.get(
+    '/protected',
+    { config: { name: 'protectedRoute', isPermissionNeeded: true } },
+    async () => 'ok',
+  )
+  app.get(
+    '/forbidden',
+    { config: { name: 'forbiddenRoute', isPermissionNeeded: true } },
+    async () => 'ok',
+  )
+  await app.ready()
+  return app
+}
+
+let passwordHash: string
+const createUser = (status = UserStatus.ACTIVE) => ({
+  id: 5,
+  username: 'user1',
+  password: passwordHash,
+  status,
+  isSuper: false,
+  permissionGroupId: 2,
+})
+
+describe('POST /authenticate/login', () => {
+  beforeAll(async () => {
+    passwordHash = await bcrypt.hash('secret', 4)
+  })
+
+  it('should set an auth cookie and return the permitted routes', async () => {
+    const findByUsernameMock = vi
+      .spyOn(UsersRepository.prototype, 'findByUsername')
+      .mockResolvedValue(createUser())
+    const findByGroupIdMock = vi
+      .spyOn(PermissionsRepository.prototype, 'findByGroupId')
+      .mockResolvedValue([
+        { id: 1, routeName: 'protectedRoute', permissionGroupId: 2 },
+      ])
+    const app = await setupApp()
+
+    const response = await app.inject({
+      method: 'POST',
+      url: '/login',
+      payload: { username: 'user1', password: 'secret' },
+    })
+
+    expect(response.statusCode).toBe(200)
+    expect(findByUsernameMock).toHaveBeenCalledWith('user1')
+    expect(findByGroupIdMock).toHaveBeenCalledWith(2)
+
+    const payload = response.json()
+    expect(payload.username).toBe('user1')
+    expect(payload.userId).toBe(5)
+    // '/forbidden' is left out as the group has no permission for it
+    expect(payload.permissions).toHaveLength(2)
+    expect(payload.permissions).toEqual(
+      expect.arrayContaining([
+        {
+          name: 'login',
+          method: 'POST',
+          isPermissionNeeded: false,
+          url: '/login',
+        },
+        {
+          name: 'protectedRoute',
+          method: 'GET',
+          isPermissionNeeded: true,
+          url: '/protected',
+        },
+      ]),
+    )
+    const threeDays = 3 * 24 * 60 * 60 * 1000
+    expect(new Date(payload.exp).getTime()).toBeCloseTo(
+      Date.now() + threeDays,
+      -5,
+    )
+
+    const cookie = response.cookies.find(
+      (entry) => entry.name === 'authorization',
+    )
+    expect(cookie).toMatchObject({ path: '/', httpOnly: true, sameSite: 'Lax' })
+    expect(app.jwt.verify(cookie!.value)).toMatchObject({
+      userId: 5,
+      username: 'user1',
+      permissionGroupId: 2,
+      isSuper: false,
+      sub: 'user1',
+      aud: 'http://localhost:2999',
+    })
+  })
+
+  it('should reject an unknown username', async () => {
+    vi.spyOn(UsersRepository.prototype, 'findByUsername').mockResolvedValue(
+      null,
+    )
+    const app = await setupApp()
+
+    const response = await app.inject({
+      method: 'POST',
+      url: '/login',
+      payload: { username: 'nobody', password: 'secret' },
+    })
+
+    expect(response.statusCode).toBe(400)
+    expect(response.json().message).toBe('Username or password wrong')
+    expect(response.cookies).toHaveLength(0)
+  })
+
+  it('should reject a wrong password', async () => {
+    vi.spyOn(UsersRepository.prototype, 'findByUsername').mockResolvedValue(
+      createUser(),
+    )
+    const app = await setupApp()
+
+    const response = await app.inject({
+      method: 'POST',
+      url: '/login',
+      payload: { username: 'user1', password: 'wrong' },
+    })
+
+    expect(response.statusCode).toBe(400)
+    expect(response.json().message).toBe('Username or password wrong')
+    expect(response.cookies).toHaveLength(0)
+  })
+
+  it.each([UserStatus.REGISTERED, UserStatus.BLOCKED, UserStatus.DELETED])(
+    'should reject a %s user with valid credentials',
+    async (status) => {
+      vi.spyOn(UsersRepository.prototype, 'findByUsername').mockResolvedValue(
+        createUser(status),
+      )
+      const app = await setupApp()
+
+      const response = await app.inject({
+        method: 'POST',
+        url: '/login',
+        payload: { username: 'user1', password: 'secret' },
+      })
+
+      expect(response.statusCode).toBe(400)
+      expect(response.json().message).toBe('The user is disabled')
+      expect(response.cookies).toHaveLength(0)
+    },
+  )
+
+  it('should reject a request without password', async () => {
+    const findByUsernameMock = vi.spyOn(
+      UsersRepository.prototype,
+      'findByUsername',
+    )
+    const app = await setupApp()
+
+    const response = await app.inject({
+      method: 'POST',
+      url: '/login',
+      payload: { username: 'user1' },
+    })
+
+    expect(response.statusCode).toBe(400)
+    expect(findByUsernameMock).not.toHaveBeenCalled()
+  })
+})

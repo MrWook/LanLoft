@@ -1,0 +1,55 @@
+import { describe, expect, it, vi } from 'vitest'
+import TimetableRepository from '../../../db/repository/Timetable'
+import setupFastify from '../../../../tests/setup/setupFastify'
+import createTimetableRoute from './create.route'
+
+describe('POST /gaming/timetable', () => {
+  it('should create a timetable entry with start and end converted to dates', async () => {
+    const createMock = vi
+      .spyOn(TimetableRepository.prototype, 'create')
+      .mockResolvedValue({ id: 12 })
+
+    const app = await setupFastify()
+    app.register(createTimetableRoute, { prefix: '/timetable' })
+    const response = await app.inject({
+      method: 'POST',
+      url: '/timetable',
+      payload: {
+        title: 'CS2 Tournament',
+        details: 'Bracket starts in hall B',
+        start: '2026-10-16T18:00:00.000Z',
+        end: '2026-10-16T22:30:00.000Z',
+      },
+    })
+
+    expect(response.statusCode).toBe(200)
+    expect(response.json()).toEqual({ id: 12 })
+    expect(createMock).toHaveBeenCalledOnce()
+    expect(createMock).toHaveBeenCalledWith({
+      title: 'CS2 Tournament',
+      details: 'Bracket starts in hall B',
+      start: new Date('2026-10-16T18:00:00.000Z'),
+      end: new Date('2026-10-16T22:30:00.000Z'),
+    })
+  })
+
+  it('should reject a start that is not a date-time', async () => {
+    const createMock = vi.spyOn(TimetableRepository.prototype, 'create')
+
+    const app = await setupFastify()
+    app.register(createTimetableRoute, { prefix: '/timetable' })
+    const response = await app.inject({
+      method: 'POST',
+      url: '/timetable',
+      payload: {
+        title: 'CS2 Tournament',
+        details: 'Bracket starts in hall B',
+        start: 'friday evening',
+        end: '2026-10-16T22:30:00.000Z',
+      },
+    })
+
+    expect(response.statusCode).toBe(400)
+    expect(createMock).not.toHaveBeenCalled()
+  })
+})
