@@ -87,14 +87,13 @@ export default class Notifier {
 
       const pushUserIds =
         userIds === null ? await this.dependencies.activeUserIds() : targets
-      await this.deliver(
+      return await this.deliver(
         message,
         NotificationArea.ANNOUNCEMENTS,
         '/',
         pushUserIds,
         targets,
       )
-      return true
     } catch (error) {
       this.dependencies.log.error(
         { err: error },
@@ -105,14 +104,14 @@ export default class Notifier {
   }
 
   // Stores the announcement for the `stored` users, or for everybody when that is empty, and pushes the `audience`
-  // except those it is silent for.
+  // except those it is silent for. Resolves false when nothing was stored because a recipient is gone.
   private async deliver(
     text: string,
     area: NotificationArea,
     path: string,
     audience: number[],
     stored: number[],
-  ): Promise<void> {
+  ): Promise<boolean> {
     const { announcements, publish, push, log } = this.dependencies
     const silentUserIds = await this.findSilentUserIds(audience, area)
     const created = await announcements.create(
@@ -122,14 +121,14 @@ export default class Notifier {
     )
     // The recipients were deleted in the meantime, so there is nothing to show or push.
     if (!created) {
-      return
+      return false
     }
     publish([LiveUpdateTopic.ANNOUNCEMENTS])
 
     // A silent notification is stored and shown, but must not wake anybody, so only the loud ones get a push.
     const loudUserIds = audience.filter((id) => !silentUserIds.includes(id))
     if (loudUserIds.length === 0) {
-      return
+      return true
     }
 
     // Not awaited: a slow push service must not hold up the response of the route.
@@ -139,6 +138,7 @@ export default class Notifier {
     }).catch((error: unknown) => {
       log.warn({ err: error }, 'Sending the push notification failed')
     })
+    return true
   }
 
   // A recipient is silent when they muted the area of the notification or it is night for them; the night counts for

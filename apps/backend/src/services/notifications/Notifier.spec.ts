@@ -210,7 +210,10 @@ describe('Notifier', () => {
 
     it('stores a public one without recipients and pushes the active users who are not silent', async () => {
       const send = vi.fn().mockResolvedValue(undefined)
-      const { notifier, create, findByUserIds } = setup({ send }, NIGHT)
+      const { notifier, create, findByUserIds, publish } = setup(
+        { send },
+        NIGHT,
+      )
       findByUserIds.mockResolvedValue(mutedAndNight)
 
       await expect(notifier.announce('Doors close', null)).resolves.toBe(true)
@@ -222,6 +225,7 @@ describe('Notifier', () => {
         [],
       )
       expect(send).toHaveBeenCalledWith([1], 'Doors close', '/')
+      expect(publish).toHaveBeenCalledWith([LiveUpdateTopic.ANNOUNCEMENTS])
     })
 
     it('never makes an empty target public', async () => {
@@ -231,6 +235,17 @@ describe('Notifier', () => {
       await expect(notifier.announce('x', [])).resolves.toBe(true)
 
       expect(create).not.toHaveBeenCalled()
+      expect(publish).not.toHaveBeenCalled()
+      expect(send).not.toHaveBeenCalled()
+    })
+
+    it('resolves false and publishes and pushes nothing when the recipients are gone', async () => {
+      const send = vi.fn().mockResolvedValue(undefined)
+      const { notifier, create, publish } = setup({ send })
+      create.mockResolvedValue(null)
+
+      await expect(notifier.announce('x', [1])).resolves.toBe(false)
+
       expect(publish).not.toHaveBeenCalled()
       expect(send).not.toHaveBeenCalled()
     })
