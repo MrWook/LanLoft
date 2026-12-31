@@ -90,6 +90,16 @@ describe('POST /general/help-desk', () => {
     )
   })
 
+  it('creates the ticket without a notification when nobody is on duty', async () => {
+    vi.spyOn(findHelpDeskRecipients, 'default').mockResolvedValue([])
+
+    const response = await send()
+
+    expect(response.statusCode).toBe(200)
+    expect(createMock).toHaveBeenCalledOnce()
+    expect(notifyMock).not.toHaveBeenCalled()
+  })
+
   it('sends the text without a seat', async () => {
     vi.spyOn(SeatingRepository.prototype, 'findSeatLabelOf').mockResolvedValue(
       null,

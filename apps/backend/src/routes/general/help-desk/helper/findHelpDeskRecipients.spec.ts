@@ -1,7 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { MySql2Database } from 'drizzle-orm/mysql2'
 import DutyShiftsRepository from '../../../../db/repository/DutyShifts'
-import UsersRepository from '../../../../db/repository/Users'
 import { dutyShiftRow } from '../../../../../tests/duty/fixtures'
 import findHelpDeskRecipients from './findHelpDeskRecipients'
 
@@ -21,13 +20,7 @@ const running = (...userIds: (number | null)[]) =>
 describe('findHelpDeskRecipients', () => {
   it('notifies the users on duty', async () => {
     running(7, 8, null)
-    const admins = vi.spyOn(
-      UsersRepository.prototype,
-      'findActiveIdsByGroupName',
-    )
-
     expect(await findHelpDeskRecipients(db, NOW, 5)).toEqual([7, 8])
-    expect(admins).not.toHaveBeenCalled()
   })
 
   it('does not notify an asker who is on duty', async () => {
@@ -40,14 +33,9 @@ describe('findHelpDeskRecipients', () => {
     ['no shift is running', []],
     ['only an unassigned shift is running', [null]],
     ['only the asker is on duty', [5]],
-  ])('falls back to the admins when %s', async (_name, userIds) => {
+  ])('notifies nobody when %s', async (_name, userIds) => {
     running(...userIds)
-    const admins = vi
-      .spyOn(UsersRepository.prototype, 'findActiveIdsByGroupName')
-      .mockResolvedValue([1, 5, 2])
 
-    // the asker is an admin too and still gets nothing
-    expect(await findHelpDeskRecipients(db, NOW, 5)).toEqual([1, 2])
-    expect(admins).toHaveBeenCalledWith('admin')
+    expect(await findHelpDeskRecipients(db, NOW, 5)).toEqual([])
   })
 })

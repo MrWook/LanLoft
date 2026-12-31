@@ -71,14 +71,16 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       const asker = await new UsersRepository(fastify.db).findById(userId)
       const recipients = await findHelpDeskRecipients(fastify.db, now, userId)
       const displayName = asker?.nickname ?? asker?.username ?? ''
-      await fastify.notifier.notify(
-        recipients,
-        seat === null
-          ? NotificationKey.HELP_DESK_REQUEST_NO_SEAT
-          : NotificationKey.HELP_DESK_REQUEST,
-        { displayName, seat: seat ?? '', text },
-        userId,
-      )
+      if (recipients.length > 0) {
+        await fastify.notifier.notify(
+          recipients,
+          seat === null
+            ? NotificationKey.HELP_DESK_REQUEST_NO_SEAT
+            : NotificationKey.HELP_DESK_REQUEST,
+          { displayName, seat: seat ?? '', text },
+          userId,
+        )
+      }
 
       return { id }
     },
