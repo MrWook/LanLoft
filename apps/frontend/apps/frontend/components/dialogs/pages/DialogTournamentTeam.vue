@@ -39,7 +39,6 @@
             v-model="member.isGuest"
             :label="$t('pages.tournaments.teams.dialog.isGuest')"
             color="primary"
-            density="compact"
             hide-details
           />
           <VTextField

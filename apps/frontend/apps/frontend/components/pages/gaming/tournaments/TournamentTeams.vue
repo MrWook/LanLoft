@@ -60,6 +60,7 @@
           v-for="team in section.teams"
           :key="team.id"
           :enable-content-actions="hasActions(team)"
+          class="team-card"
           :class="{ 'team-card--own': team.id === details.ownTeamId }"
           data-testid="team-card"
         >
@@ -209,7 +210,7 @@
             </VBtn>
             <span
               v-else-if="isFullForJoining(team)"
-              class="text-body-2 text-medium-emphasis"
+              class="team-card__full text-body-2 text-medium-emphasis"
               data-testid="team-full"
             >
               {{ $t('pages.tournaments.teams.teamFull') }}
@@ -223,35 +224,37 @@
             >
               {{ $t('pages.tournaments.admin.addMember') }}
             </VBtn>
-            <VSpacer />
-            <VBtn
-              v-if="canCheckInTeam(team)"
-              :prepend-icon="
-                isCheckedIn(team)
-                  ? mdiCloseCircleOutline
-                  : mdiCheckCircleOutline
-              "
-              variant="text"
-              data-testid="team-check-in"
-              @click="$emit('adminCheckIn', team, !isCheckedIn(team))"
-            >
-              {{
-                $t(
+            <!-- at the end of the row, also when they wrap onto a row of their own -->
+            <span class="team-card__end-actions">
+              <VBtn
+                v-if="canCheckInTeam(team)"
+                :prepend-icon="
                   isCheckedIn(team)
-                    ? 'pages.tournaments.teams.checkOut'
-                    : 'pages.tournaments.teams.checkIn',
-                )
-              }}
-            </VBtn>
-            <VBtn
-              v-if="canLeave(team)"
-              :prepend-icon="mdiLogout"
-              variant="text"
-              data-testid="team-leave"
-              @click="$emit('leave')"
-            >
-              {{ $t('pages.tournaments.teams.leave') }}
-            </VBtn>
+                    ? mdiCloseCircleOutline
+                    : mdiCheckCircleOutline
+                "
+                variant="text"
+                data-testid="team-check-in"
+                @click="$emit('adminCheckIn', team, !isCheckedIn(team))"
+              >
+                {{
+                  $t(
+                    isCheckedIn(team)
+                      ? 'pages.tournaments.teams.checkOut'
+                      : 'pages.tournaments.teams.checkIn',
+                  )
+                }}
+              </VBtn>
+              <VBtn
+                v-if="canLeave(team)"
+                :prepend-icon="mdiLogout"
+                variant="text"
+                data-testid="team-leave"
+                @click="$emit('leave')"
+              >
+                {{ $t('pages.tournaments.teams.leave') }}
+              </VBtn>
+            </span>
           </template>
         </LayoutWidget>
       </LayoutWidgetGrid>
@@ -455,8 +458,25 @@ const hasActions = (team: TournamentDetailsTeam) =>
   font-weight: 600;
 }
 
+// An admin's buttons of a team that misses players don't fit into one row of a narrow card
+.team-card :deep(.v-card-actions) {
+  flex-wrap: wrap;
+}
+
 .team-card--own {
   outline: 2px solid rgb(var(--v-theme-primary));
+}
+
+// in line with the text of the card, which a button has as its padding
+.team-card__full {
+  padding-inline: 8px;
+}
+
+.team-card__end-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-inline-start: auto;
 }
 
 .team-card__chips {

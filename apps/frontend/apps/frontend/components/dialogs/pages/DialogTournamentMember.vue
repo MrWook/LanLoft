@@ -10,7 +10,6 @@
         v-model="model.isGuest"
         :label="$t('pages.tournaments.teams.dialog.isGuest')"
         color="primary"
-        density="compact"
         hide-details
         class="mb-2"
       />
