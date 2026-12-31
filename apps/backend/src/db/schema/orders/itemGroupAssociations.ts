@@ -1,23 +1,30 @@
-import { mysqlTable, int } from 'drizzle-orm/mysql-core'
+import { mysqlTable, int, primaryKey } from 'drizzle-orm/mysql-core'
 import { createInsertSchema, createSelectSchema } from 'drizzle-orm/typebox'
 import { relations } from 'drizzle-orm/_relations'
 import itemsTable from './items'
 import itemGroupsTable from './itemGroups'
 
-export const itemGroupAssociationsTable = mysqlTable('itemGroupAssociations', {
-  itemId: int('itemId')
-    .notNull()
-    .references(() => itemsTable.id, {
-      onDelete: 'cascade',
-      onUpdate: 'cascade',
-    }),
-  itemGroupId: int('itemGroupId')
-    .notNull()
-    .references(() => itemGroupsTable.id, {
-      onDelete: 'cascade',
-      onUpdate: 'cascade',
-    }),
-})
+// The contents of a bundle: how many of an item it holds
+export const itemGroupAssociationsTable = mysqlTable(
+  'itemGroupAssociations',
+  {
+    itemGroupId: int('itemGroupId')
+      .notNull()
+      .references(() => itemGroupsTable.id, {
+        onDelete: 'cascade',
+        onUpdate: 'cascade',
+      }),
+    // an item in a bundle can't be deleted, it is taken out of the bundle first
+    itemId: int('itemId')
+      .notNull()
+      .references(() => itemsTable.id, {
+        onDelete: 'restrict',
+        onUpdate: 'cascade',
+      }),
+    quantity: int('quantity').notNull().default(1),
+  },
+  (table) => [primaryKey({ columns: [table.itemGroupId, table.itemId] })],
+)
 
 export const itemGroupAssociationsRelations = relations(
   itemGroupAssociationsTable,

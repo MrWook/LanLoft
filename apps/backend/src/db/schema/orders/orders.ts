@@ -1,7 +1,7 @@
 import {
   mysqlTable,
   int,
-  text,
+  varchar,
   datetime,
   index,
   mysqlEnum,
@@ -10,32 +10,48 @@ import {
 import { createInsertSchema, createSelectSchema } from 'drizzle-orm/typebox'
 import { relations } from 'drizzle-orm/_relations'
 import { OrderStatus } from '@repo/shared/src/api/general/orders/orderTypes'
+import usersTable from '../users'
 import orderItemsTable from './orderItems'
 import paymentMethodsTable from './paymentMethods'
 
-const statusArray = Object.values(OrderStatus) as [string, ...string[]]
 export const ordersTable = mysqlTable(
   'orders',
   {
     id: int('id').autoincrement().primaryKey(),
-    userId: int('userId'),
-    paymentMethodId: int('paymentMethodId').references(
-      () => paymentMethodsTable.id,
-      {
-        onDelete: 'set null',
+    // a deleted user's orders stay for the report, without a user
+    userId: int('userId').references(() => usersTable.id, {
+      onDelete: 'set null',
+      onUpdate: 'restrict',
+    }),
+    // a payment method that orders use can't be deleted, it is switched inactive instead
+    paymentMethodId: int('paymentMethodId')
+      .notNull()
+      .references(() => paymentMethodsTable.id, {
+        onDelete: 'restrict',
         onUpdate: 'restrict',
-      },
-    ),
-    status: mysqlEnum('status', statusArray),
-    isLocked: boolean('isLocked').notNull(),
-    isPaid: boolean('isPaid').notNull(),
-    description: text('description').notNull(),
+      }),
+    status: mysqlEnum('status', OrderStatus)
+      .notNull()
+      .default(OrderStatus.ORDERED),
+    // blocks only the attendee's cancel
+    isLocked: boolean('isLocked').notNull().default(false),
+    isPaid: boolean('isPaid').notNull().default(false),
+    note: varchar('note', { length: 191 }).notNull().default(''),
     createdAt: datetime('createdAt', { mode: 'date' }).notNull(),
+    statusChangedAt: datetime('statusChangedAt', { mode: 'date' }).notNull(),
   },
-  (table) => [index('paymentMethodId').on(table.paymentMethodId)],
+  (table) => [
+    index('paymentMethodId').on(table.paymentMethodId),
+    index('orders_userId_idx').on(table.userId),
+    index('orders_status_idx').on(table.status),
+  ],
 )
 
 export const ordersRelations = relations(ordersTable, ({ one, many }) => ({
+  user: one(usersTable, {
+    fields: [ordersTable.userId],
+    references: [usersTable.id],
+  }),
   paymentMethod: one(paymentMethodsTable, {
     fields: [ordersTable.paymentMethodId],
     references: [paymentMethodsTable.id],

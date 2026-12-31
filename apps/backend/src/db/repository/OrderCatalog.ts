@@ -1,0 +1,424 @@
+import type { MySql2Database } from 'drizzle-orm/mysql2'
+import { asc, eq, inArray } from 'drizzle-orm'
+import itemsTable from '../schema/orders/items'
+import itemGroupsTable from '../schema/orders/itemGroups'
+import itemGroupAssociationsTable from '../schema/orders/itemGroupAssociations'
+import paymentMethodsTable from '../schema/orders/paymentMethods'
+import ordersTable from '../schema/orders/orders'
+import filesTable from '../schema/independent/files'
+import OrderError from '../../services/orders/OrderError'
+import { bundleAvailability } from '../../services/orders/orderLines'
+import { ErrorCodes } from '../../fastify/errors/customErrors'
+import type {
+  OrderCatalogPayload,
+  OrderLineContent,
+} from '@repo/shared/src/api/general/orders/orderCatalog.schema'
+import type {
+  AdminOrderCatalogPayload,
+  CatalogImageKind,
+  OrderBundleBody,
+  OrderItemBody,
+  PaymentMethodBody,
+} from '@repo/shared/src/api/admin/orders/orderCatalogAdmin.schema'
+
+type Transaction = Parameters<Parameters<MySql2Database['transaction']>[0]>[0]
+
+export interface CatalogImage {
+  imageId: number | null
+  imagePath: string | null
+}
+
+// A bundle's item with its current stock, which limits how many of the bundle are available
+type BundleContent = OrderLineContent & { stock: number | null }
+
+const catalogTables = { items: itemsTable, bundles: itemGroupsTable }
+
+const itemColumns = {
+  id: itemsTable.id,
+  name: itemsTable.name,
+  description: itemsTable.description,
+  price: itemsTable.price,
+  stock: itemsTable.stock,
+  imagePath: filesTable.filePath,
+}
+const bundleColumns = {
+  id: itemGroupsTable.id,
+  name: itemGroupsTable.name,
+  description: itemGroupsTable.description,
+  price: itemGroupsTable.price,
+  imagePath: filesTable.filePath,
+}
+const paymentMethodColumns = {
+  id: paymentMethodsTable.id,
+  name: paymentMethodsTable.name,
+}
+
+const toLineContent = ({
+  itemId,
+  name,
+  quantity,
+}: BundleContent): OrderLineContent => ({ itemId, name, quantity })
+
+class OrderCatalogRepository {
+  constructor(protected db: MySql2Database) {}
+
+  // What attendees can order: the active items, the active bundles, whatever their items are switched to, with how
+  // many of them the current stock of their items allows, and the active payment methods; each sorted by name
+  async findOffer(): Promise<OrderCatalogPayload> {
+    const items = await this.db
+      .select(itemColumns)
+      .from(itemsTable)
+      .leftJoin(filesTable, eq(filesTable.id, itemsTable.imageId))
+      .where(eq(itemsTable.isActive, true))
+      .orderBy(asc(itemsTable.name), asc(itemsTable.id))
+      .execute()
+    const bundles = await this.db
+      .select(bundleColumns)
+      .from(itemGroupsTable)
+      .leftJoin(filesTable, eq(filesTable.id, itemGroupsTable.imageId))
+      .where(eq(itemGroupsTable.isActive, true))
+      .orderBy(asc(itemGroupsTable.name), asc(itemGroupsTable.id))
+      .execute()
+    const contents = await this.findContents(bundles.map((bundle) => bundle.id))
+    const paymentMethods = await this.db
+      .select(paymentMethodColumns)
+      .from(paymentMethodsTable)
+      .where(eq(paymentMethodsTable.isActive, true))
+      .orderBy(asc(paymentMethodsTable.name), asc(paymentMethodsTable.id))
+      .execute()
+
+    return {
+      items,
+      bundles: bundles.map((bundle) => {
+        const bundleContents = contents.get(bundle.id) ?? []
+        return {
+          ...bundle,
+          available: bundleAvailability(bundleContents),
+          contents: bundleContents.map(toLineContent),
+        }
+      }),
+      paymentMethods,
+    }
+  }
+
+  // The admin's catalog: everything, what is switched off included, sorted as the offer
+  async findAll(): Promise<AdminOrderCatalogPayload> {
+    const items = await this.db
+      .select({ ...itemColumns, isActive: itemsTable.isActive })
+      .from(itemsTable)
+      .leftJoin(filesTable, eq(filesTable.id, itemsTable.imageId))
+      .orderBy(asc(itemsTable.name), asc(itemsTable.id))
+      .execute()
+    const bundles = await this.db
+      .select({ ...bundleColumns, isActive: itemGroupsTable.isActive })
+      .from(itemGroupsTable)
+      .leftJoin(filesTable, eq(filesTable.id, itemGroupsTable.imageId))
+      .orderBy(asc(itemGroupsTable.name), asc(itemGroupsTable.id))
+      .execute()
+    const contents = await this.findContents(bundles.map((bundle) => bundle.id))
+    const paymentMethods = await this.db
+      .select({
+        ...paymentMethodColumns,
+        isActive: paymentMethodsTable.isActive,
+      })
+      .from(paymentMethodsTable)
+      .orderBy(asc(paymentMethodsTable.name), asc(paymentMethodsTable.id))
+      .execute()
+
+    return {
+      items,
+      bundles: bundles.map((bundle) => ({
+        ...bundle,
+        contents: (contents.get(bundle.id) ?? []).map(toLineContent),
+      })),
+      paymentMethods,
+    }
+  }
+
+  async createItem(item: OrderItemBody): Promise<{ id: number }> {
+    const [{ id }] = await this.db
+      .insert(itemsTable)
+      .values(item)
+      .$returningId()
+    return { id }
+  }
+
+  async updateItem(id: number, item: OrderItemBody): Promise<boolean> {
+    const result = await this.db
+      .update(itemsTable)
+      .set(item)
+      .where(eq(itemsTable.id, id))
+      .execute()
+    return result[0].affectedRows > 0
+  }
+
+  // Refuses an item a bundle holds, it is taken out of the bundle first; the orders keep its name and price. Locks the
+  // item's row, so a bundle can't take it in between the check and the delete. Resolves the item's image for the
+  // caller to delete the file, null when there is no such item.
+  async removeItem(id: number): Promise<CatalogImage | null> {
+    return await this.db.transaction(
+      async (transaction) => {
+        if (!(await this.lockRow(transaction, 'items', id))) {
+          return null
+        }
+        const contents = await transaction
+          .select({ itemGroupId: itemGroupAssociationsTable.itemGroupId })
+          .from(itemGroupAssociationsTable)
+          .where(eq(itemGroupAssociationsTable.itemId, id))
+          .limit(1)
+          .execute()
+        if (contents.length) {
+          throw new OrderError(ErrorCodes.orderItemInBundle)
+        }
+
+        const image = await this.findImageOf(transaction, 'items', id)
+        await transaction
+          .delete(itemsTable)
+          .where(eq(itemsTable.id, id))
+          .execute()
+        return image
+      },
+      { isolationLevel: 'read committed' },
+    )
+  }
+
+  async createBundle(bundle: OrderBundleBody): Promise<{ id: number }> {
+    const { contents, ...fields } = bundle
+    return await this.db.transaction(
+      async (transaction) => {
+        const merged = await this.lockContents(transaction, contents)
+        const [{ id }] = await transaction
+          .insert(itemGroupsTable)
+          .values(fields)
+          .$returningId()
+        await transaction
+          .insert(itemGroupAssociationsTable)
+          .values(merged.map((content) => ({ ...content, itemGroupId: id })))
+          .execute()
+        return { id }
+      },
+      { isolationLevel: 'read committed' },
+    )
+  }
+
+  // Replaces the bundle's contents with the given ones; false when there is no such bundle
+  async updateBundle(id: number, bundle: OrderBundleBody): Promise<boolean> {
+    const { contents, ...fields } = bundle
+    return await this.db.transaction(
+      async (transaction) => {
+        if (!(await this.lockRow(transaction, 'bundles', id))) {
+          return false
+        }
+        const merged = await this.lockContents(transaction, contents)
+
+        await transaction
+          .update(itemGroupsTable)
+          .set(fields)
+          .where(eq(itemGroupsTable.id, id))
+          .execute()
+        await transaction
+          .delete(itemGroupAssociationsTable)
+          .where(eq(itemGroupAssociationsTable.itemGroupId, id))
+          .execute()
+        await transaction
+          .insert(itemGroupAssociationsTable)
+          .values(merged.map((content) => ({ ...content, itemGroupId: id })))
+          .execute()
+        return true
+      },
+      { isolationLevel: 'read committed' },
+    )
+  }
+
+  // Its contents go with it (onDelete cascade), the orders keep its name, price and contents. Resolves the bundle's
+  // image for the caller to delete the file, null when there is no such bundle.
+  async removeBundle(id: number): Promise<CatalogImage | null> {
+    return await this.db.transaction(
+      async (transaction) => {
+        if (!(await this.lockRow(transaction, 'bundles', id))) {
+          return null
+        }
+
+        const image = await this.findImageOf(transaction, 'bundles', id)
+        await transaction
+          .delete(itemGroupsTable)
+          .where(eq(itemGroupsTable.id, id))
+          .execute()
+        return image
+      },
+      { isolationLevel: 'read committed' },
+    )
+  }
+
+  async createPaymentMethod(
+    method: PaymentMethodBody,
+  ): Promise<{ id: number }> {
+    const [{ id }] = await this.db
+      .insert(paymentMethodsTable)
+      .values(method)
+      .$returningId()
+    return { id }
+  }
+
+  async updatePaymentMethod(
+    id: number,
+    method: PaymentMethodBody,
+  ): Promise<boolean> {
+    const result = await this.db
+      .update(paymentMethodsTable)
+      .set(method)
+      .where(eq(paymentMethodsTable.id, id))
+      .execute()
+    return result[0].affectedRows > 0
+  }
+
+  // Refuses a payment method that orders use, it is switched inactive instead; false when there is no such method
+  async removePaymentMethod(id: number): Promise<boolean> {
+    return await this.db.transaction(
+      async (transaction) => {
+        const methods = await transaction
+          .select({ id: paymentMethodsTable.id })
+          .from(paymentMethodsTable)
+          .where(eq(paymentMethodsTable.id, id))
+          .for('update')
+          .execute()
+        if (!methods.length) {
+          return false
+        }
+        const orders = await transaction
+          .select({ id: ordersTable.id })
+          .from(ordersTable)
+          .where(eq(ordersTable.paymentMethodId, id))
+          .limit(1)
+          .execute()
+        if (orders.length) {
+          throw new OrderError(ErrorCodes.orderPaymentMethodInUse)
+        }
+
+        await transaction
+          .delete(paymentMethodsTable)
+          .where(eq(paymentMethodsTable.id, id))
+          .execute()
+        return true
+      },
+      { isolationLevel: 'read committed' },
+    )
+  }
+
+  // null when there is no such item or bundle
+  async findImage(
+    kind: CatalogImageKind,
+    id: number,
+  ): Promise<CatalogImage | null> {
+    return await this.findImageOf(this.db, kind, id)
+  }
+
+  async setImage(
+    kind: CatalogImageKind,
+    id: number,
+    imageId: number | null,
+  ): Promise<void> {
+    const table = catalogTables[kind]
+    await this.db
+      .update(table)
+      .set({ imageId })
+      .where(eq(table.id, id))
+      .execute()
+  }
+
+  private async findImageOf(
+    db: MySql2Database | Transaction,
+    kind: CatalogImageKind,
+    id: number,
+  ): Promise<CatalogImage | null> {
+    const table = catalogTables[kind]
+    const result = await db
+      .select({ imageId: table.imageId, imagePath: filesTable.filePath })
+      .from(table)
+      .leftJoin(filesTable, eq(filesTable.id, table.imageId))
+      .where(eq(table.id, id))
+      .execute()
+    return result[0] ?? null
+  }
+
+  // The bundles' contents with the current stock of their items, each bundle's sorted by item name
+  private async findContents(
+    bundleIds: number[],
+  ): Promise<Map<number, BundleContent[]>> {
+    const contentsByBundle = new Map<number, BundleContent[]>()
+    if (!bundleIds.length) {
+      return contentsByBundle
+    }
+
+    const contents = await this.db
+      .select({
+        bundleId: itemGroupAssociationsTable.itemGroupId,
+        itemId: itemGroupAssociationsTable.itemId,
+        name: itemsTable.name,
+        quantity: itemGroupAssociationsTable.quantity,
+        stock: itemsTable.stock,
+      })
+      .from(itemGroupAssociationsTable)
+      .innerJoin(
+        itemsTable,
+        eq(itemsTable.id, itemGroupAssociationsTable.itemId),
+      )
+      .where(inArray(itemGroupAssociationsTable.itemGroupId, bundleIds))
+      .orderBy(asc(itemsTable.name), asc(itemsTable.id))
+      .execute()
+    for (const { bundleId, ...content } of contents) {
+      const bundleContents = contentsByBundle.get(bundleId) ?? []
+      bundleContents.push(content)
+      contentsByBundle.set(bundleId, bundleContents)
+    }
+    return contentsByBundle
+  }
+
+  // Locks the row of the item or bundle; false when there is none
+  private async lockRow(
+    transaction: Transaction,
+    kind: CatalogImageKind,
+    id: number,
+  ): Promise<boolean> {
+    const table = catalogTables[kind]
+    const rows = await transaction
+      .select({ id: table.id })
+      .from(table)
+      .where(eq(table.id, id))
+      .for('update')
+      .execute()
+    return rows.length > 0
+  }
+
+  // Merges the contents of the same item by adding up their quantities, and locks the items' rows in ascending id, the
+  // order every transaction locks items in, so an item can't be deleted before the bundle holds it. Refuses an item
+  // that doesn't exist.
+  private async lockContents(
+    transaction: Transaction,
+    contents: OrderBundleBody['contents'],
+  ): Promise<{ itemId: number; quantity: number }[]> {
+    const quantities = new Map<number, number>()
+    for (const { itemId, quantity } of contents) {
+      quantities.set(itemId, (quantities.get(itemId) ?? 0) + quantity)
+    }
+    const itemIds = [...quantities.keys()].sort((a, b) => a - b)
+
+    const items = await transaction
+      .select({ id: itemsTable.id })
+      .from(itemsTable)
+      .where(inArray(itemsTable.id, itemIds))
+      .orderBy(asc(itemsTable.id))
+      .for('update')
+      .execute()
+    if (items.length !== itemIds.length) {
+      throw new OrderError(ErrorCodes.notFound)
+    }
+
+    return itemIds.map((itemId) => ({
+      itemId,
+      quantity: quantities.get(itemId)!,
+    }))
+  }
+}
+
+export default OrderCatalogRepository

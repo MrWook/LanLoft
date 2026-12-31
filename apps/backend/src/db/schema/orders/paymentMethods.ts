@@ -6,7 +6,7 @@ import ordersTable from './orders'
 export const paymentMethodsTable = mysqlTable('paymentMethods', {
   id: int('id').autoincrement().primaryKey(),
   name: varchar('name', { length: 191 }).notNull(),
-  active: boolean('active').notNull(),
+  isActive: boolean('isActive').notNull().default(true),
 })
 
 export const paymentMethodsRelations = relations(

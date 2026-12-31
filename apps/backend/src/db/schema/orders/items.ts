@@ -1,20 +1,41 @@
-import { mysqlTable, varchar, int, text } from 'drizzle-orm/mysql-core'
+import {
+  mysqlTable,
+  varchar,
+  int,
+  text,
+  boolean,
+  index,
+} from 'drizzle-orm/mysql-core'
 import { createInsertSchema, createSelectSchema } from 'drizzle-orm/typebox'
 import { relations } from 'drizzle-orm/_relations'
+import filesTable from '../independent/files'
 import orderItemsTable from './orderItems'
 import itemGroupAssociationsTable from './itemGroupAssociations'
 
-export const itemsTable = mysqlTable('items', {
-  id: int('id').autoincrement().primaryKey(),
-  name: varchar('name', { length: 191 }).notNull(),
-  filePath: varchar('filePath', { length: 191 }),
-  price: int('price').notNull(),
+export const itemsTable = mysqlTable(
+  'items',
+  {
+    id: int('id').autoincrement().primaryKey(),
+    name: varchar('name', { length: 191 }).notNull(),
+    // cents
+    price: int('price').notNull(),
+    // null: unlimited, 0: sold out
+    stock: int('stock'),
+    description: text('description').notNull(),
+    isActive: boolean('isActive').notNull().default(true),
+    imageId: int('imageId').references(() => filesTable.id, {
+      onDelete: 'restrict',
+      onUpdate: 'restrict',
+    }),
+  },
+  (table) => [index('items_imageId_idx').on(table.imageId)],
+)
 
-  quantity: int('quantity'),
-  description: text('description').notNull(),
-})
-
-export const itemsRelations = relations(itemsTable, ({ many }) => ({
+export const itemsRelations = relations(itemsTable, ({ one, many }) => ({
+  image: one(filesTable, {
+    fields: [itemsTable.imageId],
+    references: [filesTable.id],
+  }),
   itemGroupAssociations: many(itemGroupAssociationsTable),
   orderItems: many(orderItemsTable),
 }))

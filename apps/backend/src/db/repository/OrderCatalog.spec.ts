@@ -1,0 +1,586 @@
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
+import { inArray } from 'drizzle-orm'
+import { randomUUID } from 'node:crypto'
+import OrderCatalogTestRepository from '~/tests/db/repositories/OrderCatalogTest'
+import FilesTestRepository from '~/tests/db/repositories/FilesTest'
+import getDrizzleClient, { DrizzleSetup } from '~/tests/setup/getDrizzleClient'
+import ordersTable from '~/src/db/schema/orders/orders'
+import OrderError from '~/src/services/orders/OrderError'
+import { ErrorCodes } from '~/src/fastify/errors/customErrors'
+import type {
+  OrderBundleBody,
+  OrderItemBody,
+} from '@repo/shared/src/api/admin/orders/orderCatalogAdmin.schema'
+
+describe('OrderCatalogRepository', () => {
+  let drizzleSetup: DrizzleSetup
+  let repository: OrderCatalogTestRepository
+  let filesRepository: FilesTestRepository
+
+  // The specs share one database and run in parallel, so every test works with the rows it created, under names no
+  // other test uses, and removes them again
+  let itemIds: number[] = []
+  let bundleIds: number[] = []
+  let paymentMethodIds: number[] = []
+  let orderIds: number[] = []
+  let fileIds: number[] = []
+
+  const uniqueName = (prefix: string) => `${prefix} ${randomUUID()}`
+
+  const seedItem = async (
+    ...args: Parameters<OrderCatalogTestRepository['seedItem']>
+  ) => {
+    const id = await repository.seedItem(...args)
+    itemIds.push(id)
+    return id
+  }
+
+  const seedBundle = async (
+    ...args: Parameters<OrderCatalogTestRepository['seedBundle']>
+  ) => {
+    const id = await repository.seedBundle(...args)
+    bundleIds.push(id)
+    return id
+  }
+
+  const seedPaymentMethod = async (
+    ...args: Parameters<OrderCatalogTestRepository['seedPaymentMethod']>
+  ) => {
+    const id = await repository.seedPaymentMethod(...args)
+    paymentMethodIds.push(id)
+    return id
+  }
+
+  const seedFile = async () => {
+    const file = await filesRepository.seedEntry({
+      filePath: `/files/${randomUUID()}.png`,
+    })
+    fileIds.push(file.id)
+    return file
+  }
+
+  // OrdersRepository places the real orders, the catalog only needs one that uses a payment method
+  const seedOrder = async (paymentMethodId: number) => {
+    const now = new Date()
+    const [{ id }] = await drizzleSetup.db
+      .insert(ordersTable)
+      .values({ paymentMethodId, createdAt: now, statusChangedAt: now })
+      .$returningId()
+    orderIds.push(id)
+    return id
+  }
+
+  // An id that no item has anymore
+  const goneItemId = async () => {
+    const id = await repository.seedItem()
+    await repository.deleteItems([id])
+    return id
+  }
+
+  // The entries of a list among the given ids, in the order of the list
+  const ownOf = <T extends { id: number }>(entries: T[], ids: number[]) =>
+    entries.filter((entry) => ids.includes(entry.id))
+
+  const ownIdsOf = (entries: { id: number }[], ids: number[]) =>
+    ownOf(entries, ids).map(({ id }) => id)
+
+  const expectOrderError = async (
+    promise: Promise<unknown>,
+    code: ErrorCodes,
+  ) => {
+    const error = await promise.then(
+      () => null,
+      (reason: unknown) => reason,
+    )
+    expect(error).toBeInstanceOf(OrderError)
+    expect((error as OrderError).code).toBe(code)
+  }
+
+  const itemBody = (overrides?: Partial<OrderItemBody>): OrderItemBody => ({
+    name: uniqueName('Cola'),
+    description: 'Cold',
+    price: 250,
+    stock: 10,
+    isActive: true,
+    ...overrides,
+  })
+
+  const bundleBody = (
+    contents: OrderBundleBody['contents'],
+    overrides?: Partial<OrderBundleBody>,
+  ): OrderBundleBody => ({
+    name: uniqueName('Menu'),
+    description: 'Pizza and a drink',
+    price: 700,
+    isActive: true,
+    contents,
+    ...overrides,
+  })
+
+  beforeAll(async () => {
+    drizzleSetup = await getDrizzleClient()
+    repository = new OrderCatalogTestRepository(drizzleSetup.db)
+    filesRepository = new FilesTestRepository(drizzleSetup.db)
+  })
+
+  afterEach(async () => {
+    if (orderIds.length) {
+      await drizzleSetup.db
+        .delete(ordersTable)
+        .where(inArray(ordersTable.id, orderIds))
+        .execute()
+    }
+    await repository.deleteBundles(bundleIds)
+    await repository.deleteItems(itemIds)
+    await repository.deletePaymentMethods(paymentMethodIds)
+    for (const id of fileIds) {
+      await filesRepository.deleteEntry(id)
+    }
+    itemIds = []
+    bundleIds = []
+    paymentMethodIds = []
+    orderIds = []
+    fileIds = []
+  })
+
+  afterAll(async () => {
+    await drizzleSetup.stop()
+  })
+
+  describe('findOffer', () => {
+    it('should offer the active items with their stock and image, not the inactive ones', async () => {
+      const file = await seedFile()
+      const name = uniqueName('Cola')
+      const activeId = await seedItem({
+        name,
+        description: 'Cold',
+        price: 250,
+        stock: 5,
+        imageId: file.id,
+      })
+      const inactiveId = await seedItem({ isActive: false })
+
+      const { items } = await repository.findOffer()
+
+      expect(ownOf(items, [activeId, inactiveId])).toEqual([
+        {
+          id: activeId,
+          name,
+          description: 'Cold',
+          price: 250,
+          stock: 5,
+          imagePath: file.filePath,
+        },
+      ])
+    })
+
+    it('should offer the active bundles with their contents and as many as the stock of their items allows, not the inactive ones', async () => {
+      const itemName = uniqueName('Cola')
+      const itemId = await seedItem({ name: itemName, stock: 5 })
+      const name = uniqueName('Menu')
+      const activeId = await seedBundle([{ itemId, quantity: 2 }], {
+        name,
+        description: 'Two drinks',
+        price: 400,
+      })
+      const inactiveId = await seedBundle([{ itemId, quantity: 1 }], {
+        isActive: false,
+      })
+
+      const { bundles } = await repository.findOffer()
+
+      expect(ownOf(bundles, [activeId, inactiveId])).toEqual([
+        {
+          id: activeId,
+          name,
+          description: 'Two drinks',
+          price: 400,
+          available: 2,
+          imagePath: null,
+          contents: [{ itemId, name: itemName, quantity: 2 }],
+        },
+      ])
+    })
+
+    it('should offer an active bundle whatever its items are switched to, without a limit when they have none', async () => {
+      const inactiveItemId = await seedItem({ isActive: false, stock: 3 })
+      const unlimitedItemId = await seedItem({ stock: null })
+      const limitedId = await seedBundle([
+        { itemId: inactiveItemId, quantity: 1 },
+      ])
+      const unlimitedId = await seedBundle([
+        { itemId: unlimitedItemId, quantity: 4 },
+      ])
+
+      const { bundles } = await repository.findOffer()
+
+      const available = Object.fromEntries(
+        ownOf(bundles, [limitedId, unlimitedId]).map((bundle) => [
+          bundle.id,
+          bundle.available,
+        ]),
+      )
+      expect(available).toEqual({ [limitedId]: 3, [unlimitedId]: null })
+    })
+
+    it('should offer the active payment methods, not the inactive ones', async () => {
+      const name = uniqueName('Bar')
+      const activeId = await seedPaymentMethod({ name })
+      const inactiveId = await seedPaymentMethod({ isActive: false })
+
+      const { paymentMethods } = await repository.findOffer()
+
+      expect(ownOf(paymentMethods, [activeId, inactiveId])).toEqual([
+        { id: activeId, name },
+      ])
+    })
+
+    it('should sort the items, bundles and payment methods by name, then by id', async () => {
+      const prefix = randomUUID()
+      const itemB = await seedItem({ name: `${prefix} B` })
+      const itemA = await seedItem({ name: `${prefix} A` })
+      const otherItemA = await seedItem({ name: `${prefix} A` })
+      const contents = [{ itemId: itemA, quantity: 1 }]
+      const bundleB = await seedBundle(contents, { name: `${prefix} B` })
+      const bundleA = await seedBundle(contents, { name: `${prefix} A` })
+      const otherBundleA = await seedBundle(contents, { name: `${prefix} A` })
+      const methodB = await seedPaymentMethod({ name: `${prefix} B` })
+      const methodA = await seedPaymentMethod({ name: `${prefix} A` })
+      const otherMethodA = await seedPaymentMethod({ name: `${prefix} A` })
+
+      for (const catalog of [
+        await repository.findOffer(),
+        await repository.findAll(),
+      ]) {
+        expect(ownIdsOf(catalog.items, itemIds)).toEqual([
+          itemA,
+          otherItemA,
+          itemB,
+        ])
+        expect(ownIdsOf(catalog.bundles, bundleIds)).toEqual([
+          bundleA,
+          otherBundleA,
+          bundleB,
+        ])
+        expect(ownIdsOf(catalog.paymentMethods, paymentMethodIds)).toEqual([
+          methodA,
+          otherMethodA,
+          methodB,
+        ])
+      }
+    })
+  })
+
+  describe('findAll', () => {
+    it('should hold the inactive items, bundles and payment methods with their flag', async () => {
+      const file = await seedFile()
+      const itemName = uniqueName('Cola')
+      const itemId = await seedItem({
+        name: itemName,
+        description: 'Cold',
+        price: 250,
+        stock: 0,
+        isActive: false,
+        imageId: file.id,
+      })
+      const bundleName = uniqueName('Menu')
+      const bundleId = await seedBundle([{ itemId, quantity: 3 }], {
+        name: bundleName,
+        description: 'Three drinks',
+        price: 600,
+        isActive: false,
+      })
+      const methodName = uniqueName('Bar')
+      const methodId = await seedPaymentMethod({
+        name: methodName,
+        isActive: false,
+      })
+
+      const catalog = await repository.findAll()
+
+      expect(ownOf(catalog.items, [itemId])).toEqual([
+        {
+          id: itemId,
+          name: itemName,
+          description: 'Cold',
+          price: 250,
+          stock: 0,
+          imagePath: file.filePath,
+          isActive: false,
+        },
+      ])
+      // only the offer works out how many bundles are available
+      expect(ownOf(catalog.bundles, [bundleId])).toEqual([
+        {
+          id: bundleId,
+          name: bundleName,
+          description: 'Three drinks',
+          price: 600,
+          imagePath: null,
+          isActive: false,
+          contents: [{ itemId, name: itemName, quantity: 3 }],
+        },
+      ])
+      expect(ownOf(catalog.paymentMethods, [methodId])).toEqual([
+        { id: methodId, name: methodName, isActive: false },
+      ])
+    })
+  })
+
+  describe('createItem and updateItem', () => {
+    it('should store a stock of 0 as sold out and no stock as unlimited', async () => {
+      const soldOut = itemBody({ stock: 0 })
+      const { id: soldOutId } = await repository.createItem(soldOut)
+      itemIds.push(soldOutId)
+      const { id: unlimitedId } = await repository.createItem(
+        itemBody({ stock: null }),
+      )
+      itemIds.push(unlimitedId)
+
+      expect(await repository.findItemStock(soldOutId)).toBe(0)
+      expect(await repository.findItemStock(unlimitedId)).toBeNull()
+      const { items } = await repository.findAll()
+      expect(ownOf(items, [soldOutId])).toEqual([
+        { id: soldOutId, ...soldOut, imagePath: null },
+      ])
+    })
+
+    it('should change every field of the item', async () => {
+      const { id } = await repository.createItem(itemBody())
+      itemIds.push(id)
+      const changed = {
+        name: uniqueName('Fanta'),
+        description: 'Orange',
+        price: 300,
+        stock: 0,
+        isActive: false,
+      }
+
+      expect(await repository.updateItem(id, changed)).toBe(true)
+
+      const { items } = await repository.findAll()
+      expect(ownOf(items, [id])).toEqual([{ id, ...changed, imagePath: null }])
+    })
+
+    it('should resolve false for an item that does not exist', async () => {
+      expect(await repository.updateItem(999999, itemBody())).toBe(false)
+    })
+  })
+
+  describe('removeItem and removeBundle', () => {
+    it('should refuse to remove an item a bundle holds, and remove it with its image once the bundle is gone', async () => {
+      const file = await seedFile()
+      const itemId = await seedItem({ imageId: file.id })
+      const bundleId = await seedBundle([{ itemId, quantity: 1 }])
+
+      await expectOrderError(
+        repository.removeItem(itemId),
+        ErrorCodes.orderItemInBundle,
+      )
+      expect(ownOf((await repository.findAll()).items, [itemId])).toHaveLength(
+        1,
+      )
+
+      expect(await repository.removeBundle(bundleId)).toEqual({
+        imageId: null,
+        imagePath: null,
+      })
+      expect(await repository.removeItem(itemId)).toEqual({
+        imageId: file.id,
+        imagePath: file.filePath,
+      })
+      expect(ownOf((await repository.findAll()).items, [itemId])).toEqual([])
+    })
+
+    it('should resolve null for an item or bundle that does not exist', async () => {
+      expect(await repository.removeItem(999999)).toBeNull()
+      expect(await repository.removeBundle(999999)).toBeNull()
+    })
+  })
+
+  describe('createBundle and updateBundle', () => {
+    it('should merge the contents of the same item by adding up their quantities', async () => {
+      const itemName = uniqueName('Cola')
+      const itemId = await seedItem({ name: itemName })
+      const body = bundleBody([
+        { itemId, quantity: 1 },
+        { itemId, quantity: 2 },
+      ])
+
+      const { id } = await repository.createBundle(body)
+      bundleIds.push(id)
+
+      const { bundles } = await repository.findAll()
+      expect(ownOf(bundles, [id])).toEqual([
+        {
+          id,
+          name: body.name,
+          description: body.description,
+          price: body.price,
+          imagePath: null,
+          isActive: true,
+          contents: [{ itemId, name: itemName, quantity: 3 }],
+        },
+      ])
+    })
+
+    it('should refuse a bundle with an item that does not exist and store nothing', async () => {
+      const itemId = await seedItem()
+      const body = bundleBody([
+        { itemId, quantity: 1 },
+        { itemId: await goneItemId(), quantity: 1 },
+      ])
+
+      await expectOrderError(repository.createBundle(body), ErrorCodes.notFound)
+
+      const { bundles } = await repository.findAll()
+      expect(bundles.map((bundle) => bundle.name)).not.toContain(body.name)
+    })
+
+    it('should change every field of the bundle and replace its contents', async () => {
+      const oldItemId = await seedItem()
+      const newItemName = uniqueName('Pizza')
+      const newItemId = await seedItem({ name: newItemName })
+      const { id } = await repository.createBundle(
+        bundleBody([{ itemId: oldItemId, quantity: 1 }]),
+      )
+      bundleIds.push(id)
+      const changed = bundleBody([{ itemId: newItemId, quantity: 2 }], {
+        description: 'Two slices',
+        price: 900,
+        isActive: false,
+      })
+
+      expect(await repository.updateBundle(id, changed)).toBe(true)
+
+      const { bundles } = await repository.findAll()
+      expect(ownOf(bundles, [id])).toEqual([
+        {
+          id,
+          name: changed.name,
+          description: 'Two slices',
+          price: 900,
+          imagePath: null,
+          isActive: false,
+          contents: [{ itemId: newItemId, name: newItemName, quantity: 2 }],
+        },
+      ])
+    })
+
+    it('should refuse to change a bundle to an item that does not exist and keep it as it was', async () => {
+      const itemName = uniqueName('Cola')
+      const itemId = await seedItem({ name: itemName })
+      const body = bundleBody([{ itemId, quantity: 1 }])
+      const { id } = await repository.createBundle(body)
+      bundleIds.push(id)
+
+      await expectOrderError(
+        repository.updateBundle(
+          id,
+          bundleBody([{ itemId: await goneItemId(), quantity: 1 }]),
+        ),
+        ErrorCodes.notFound,
+      )
+
+      const { bundles } = await repository.findAll()
+      expect(ownOf(bundles, [id])).toEqual([
+        expect.objectContaining({
+          name: body.name,
+          contents: [{ itemId, name: itemName, quantity: 1 }],
+        }),
+      ])
+    })
+
+    it('should resolve false for a bundle that does not exist', async () => {
+      const itemId = await seedItem()
+
+      expect(
+        await repository.updateBundle(
+          999999,
+          bundleBody([{ itemId, quantity: 1 }]),
+        ),
+      ).toBe(false)
+    })
+  })
+
+  describe('payment methods', () => {
+    it('should create and change a payment method', async () => {
+      const { id } = await repository.createPaymentMethod({
+        name: uniqueName('Bar'),
+        isActive: true,
+      })
+      paymentMethodIds.push(id)
+      const changed = { name: uniqueName('Karte'), isActive: false }
+
+      expect(await repository.updatePaymentMethod(id, changed)).toBe(true)
+      expect(await repository.updatePaymentMethod(999999, changed)).toBe(false)
+
+      const { paymentMethods } = await repository.findAll()
+      expect(ownOf(paymentMethods, [id])).toEqual([{ id, ...changed }])
+    })
+
+    it('should refuse to remove a payment method that an order uses and keep it', async () => {
+      const id = await seedPaymentMethod()
+      await seedOrder(id)
+
+      await expectOrderError(
+        repository.removePaymentMethod(id),
+        ErrorCodes.orderPaymentMethodInUse,
+      )
+
+      const { paymentMethods } = await repository.findAll()
+      expect(ownOf(paymentMethods, [id])).toHaveLength(1)
+    })
+
+    it('should remove a payment method that no order uses', async () => {
+      const id = await seedPaymentMethod()
+
+      expect(await repository.removePaymentMethod(id)).toBe(true)
+      expect(await repository.removePaymentMethod(id)).toBe(false)
+
+      const { paymentMethods } = await repository.findAll()
+      expect(ownOf(paymentMethods, [id])).toEqual([])
+    })
+  })
+
+  describe('findImage and setImage', () => {
+    it('should set, find and clear the image of an item', async () => {
+      const file = await seedFile()
+      const id = await seedItem()
+
+      await repository.setImage('items', id, file.id)
+      expect(await repository.findImage('items', id)).toEqual({
+        imageId: file.id,
+        imagePath: file.filePath,
+      })
+
+      await repository.setImage('items', id, null)
+      expect(await repository.findImage('items', id)).toEqual({
+        imageId: null,
+        imagePath: null,
+      })
+    })
+
+    it('should set the image of a bundle, which removing the bundle resolves', async () => {
+      const file = await seedFile()
+      const itemId = await seedItem()
+      const id = await seedBundle([{ itemId, quantity: 1 }])
+
+      await repository.setImage('bundles', id, file.id)
+
+      expect(await repository.findImage('bundles', id)).toEqual({
+        imageId: file.id,
+        imagePath: file.filePath,
+      })
+      expect(await repository.removeBundle(id)).toEqual({
+        imageId: file.id,
+        imagePath: file.filePath,
+      })
+    })
+
+    it('should resolve null for an item or bundle that does not exist', async () => {
+      expect(await repository.findImage('items', 999999)).toBeNull()
+      expect(await repository.findImage('bundles', 999999)).toBeNull()
+    })
+  })
+})

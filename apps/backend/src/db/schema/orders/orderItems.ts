@@ -1,10 +1,15 @@
-import { mysqlTable, int, index } from 'drizzle-orm/mysql-core'
+import { mysqlTable, int, varchar, json, index } from 'drizzle-orm/mysql-core'
 import { createInsertSchema, createSelectSchema } from 'drizzle-orm/typebox'
 import { relations } from 'drizzle-orm/_relations'
+import type { OrderLineContent } from '@repo/shared/src/api/general/orders/orderCatalog.schema'
 import orderTable from './orders'
 import itemsTable from './items'
 import itemGroupsTable from './itemGroups'
 
+// The lines of an order: an item or a bundle with its name, price and, for a bundle, its contents as they were when it
+// was ordered, so the order stays the same when the item or bundle is changed or deleted. A line names an item or a
+// bundle, never both; MariaDB refuses a check constraint on a column whose foreign key sets null, so the repository
+// keeps that.
 export const orderItemsTable = mysqlTable(
   'orderItems',
   {
@@ -23,8 +28,12 @@ export const orderItemsTable = mysqlTable(
       onDelete: 'set null',
       onUpdate: 'restrict',
     }),
+    name: varchar('name', { length: 191 }).notNull(),
     quantity: int('quantity').notNull(),
+    // cents per unit
     price: int('price').notNull(),
+    // a bundle's items, null for an item
+    contents: json('contents').$type<OrderLineContent[]>(),
   },
   (table) => [
     index('orderId').on(table.orderId),
