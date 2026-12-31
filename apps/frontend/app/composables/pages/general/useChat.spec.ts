@@ -19,6 +19,7 @@ import {
   publishLiveUpdatesReconnect,
 } from '~~/tests/utils/liveUpdates'
 import useUser from '~/composables/useUser'
+import { useChatUnreadState } from '~/composables/useChatUnread'
 import useChat from './useChat'
 
 vi.mock('~/composables/utils/useApiCall')
@@ -413,6 +414,91 @@ describe('useChat', () => {
     expect($chat.totalUnread.value).toBe(1)
   })
 
+  it('does not count a message of a blocked author, like the server', async () => {
+    server.blocks = [{ id: 2, nickname: 'Gordon' }]
+    const $chat = await setup()
+
+    publishChatEvent({
+      kind: 'message.created',
+      conversationId: 11,
+      message: message(6, { conversationId: 11 }),
+    })
+    await flush()
+
+    expect($chat.totalUnread.value).toBe(0)
+  })
+
+  it('clears a conversation on an own message, since sending reads it', async () => {
+    server.conversations = [conversation({ unreadCount: 2, lastMessageId: 5 })]
+    const $chat = await setup()
+
+    publishChatEvent({
+      kind: 'message.created',
+      conversationId: 10,
+      message: message(6, { authorId: VIEWER_ID }),
+    })
+    await flush()
+
+    expect($chat.totalUnread.value).toBe(0)
+  })
+
+  it('clears a conversation read on another device', async () => {
+    server.conversations = [conversation({ unreadCount: 2, lastMessageId: 5 })]
+    const $chat = await setup()
+
+    publishChatEvent({
+      kind: 'conversation.read',
+      conversationId: 10,
+      messageId: 5,
+    })
+    await flush()
+
+    expect($chat.totalUnread.value).toBe(0)
+  })
+
+  it('loads the sidebar again when marking read fails', async () => {
+    server.conversations = [conversation({ unreadCount: 3, lastMessageId: 3 })]
+    const answer = vi.mocked(useApiCall).getMockImplementation()
+    vi.mocked(useApiCall).mockImplementation((url, options) =>
+      url === '/general/chat/10/read'
+        ? Promise.resolve(null)
+        : (answer?.(url, options) ?? Promise.resolve(null)),
+    )
+    const $chat = await setup()
+    await $chat.open(10)
+    const before = callsTo('/general/chat', 'get').length
+
+    await $chat.setAtBottom(true)
+    await flush()
+
+    expect(callsTo('/general/chat', 'get')).toHaveLength(before + 1)
+    expect($chat.totalUnread.value).toBe(3)
+  })
+
+  it('keeps the badge while the page is open and hands it back when it closes', async () => {
+    server.blocks = [{ id: 3, nickname: 'Alyx' }]
+    const $chat = await setup()
+    const shared = useChatUnreadState()
+    expect(shared.value.pages).toBe(1)
+
+    publishChatEvent({
+      kind: 'message.created',
+      conversationId: 11,
+      message: message(6, { conversationId: 11 }),
+    })
+    await flush()
+
+    expect($chat.totalUnread.value).toBe(1)
+    expect(shared.value.byConversation[11]).toEqual({
+      unreadCount: 1,
+      lastMessageId: 6,
+    })
+    expect(shared.value.blockedIds).toEqual([3])
+
+    scope.stop()
+    expect(shared.value.pages).toBe(0)
+  })
+
   it('refetches the sidebar on conversation.changed', async () => {
     const $chat = await setup()
     const before = callsTo('/general/chat', 'get').length
@@ -537,7 +623,8 @@ describe('useChat', () => {
     const $chat = await setup()
     await $chat.open(10)
 
-    await $chat.send('hi', { messageId: 1, ping: false })
+    const isSent = await $chat.send('hi', { messageId: 1, ping: false })
+    expect(isSent).toBe(true)
     await $chat.toggleReaction(1, 'a')
     await $chat.toggleReaction(1, 'b')
 

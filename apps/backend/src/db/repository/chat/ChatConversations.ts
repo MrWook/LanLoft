@@ -2,11 +2,14 @@ import type { MySql2Database } from 'drizzle-orm/mysql2'
 import {
   and,
   asc,
+  count,
   desc,
   eq,
   gt,
   inArray,
+  isNull,
   max,
+  ne,
   notInArray,
   sql,
 } from 'drizzle-orm'
@@ -124,26 +127,22 @@ class ChatConversationsRepository {
       memberIdsByConversation.set(row.conversationId, ids)
     }
 
-    const result: ChatConversation[] = []
-    for (const { conversation, lastReadMessageId } of entries) {
+    const counts = await this.countUnread(
+      entries.map(({ conversation }) => conversation.id),
+      userId,
+    )
+
+    return entries.map(({ conversation, lastReadMessageId }) => {
       const memberIds = memberIdsByConversation.get(conversation.id) ?? []
       const partnerId =
         conversation.kind === ChatConversationKind.DIRECT
           ? (memberIds.find((id) => id !== userId) ?? null)
           : null
-      const unreadCount = await this.countUnread(
-        conversation.id,
-        userId,
-        lastReadMessageId,
-        false,
-      )
-      const mentionCount = await this.countUnread(
-        conversation.id,
-        userId,
-        lastReadMessageId,
-        true,
-      )
-      result.push({
+      const { unreadCount, mentionCount } = counts.get(conversation.id) ?? {
+        unreadCount: 0,
+        mentionCount: 0,
+      }
+      return {
         id: conversation.id,
         kind: conversation.kind,
         name: conversation.name,
@@ -155,48 +154,70 @@ class ChatConversationsRepository {
         mentionCount,
         lastMessageId: conversation.lastMessageId,
         lastReadMessageId,
-      })
-    }
-    return result
+      }
+    })
   }
 
-  // Counts one above the cap at most, so a conversation with thousands of unread messages stays cheap.
+  // One grouped query for all conversations of the list, as the sidebar and the badge reload it. The marker comes from
+  // the same member row the list reads (a room without one counts from the start). Both counts stop one above the cap,
+  // so the badge can show "99+".
   private async countUnread(
-    conversationId: number,
+    conversationIds: readonly number[],
     userId: number,
-    lastReadMessageId: number | null,
-    mentionsOnly: boolean,
-  ): Promise<number> {
-    const conditions = and(
-      eq(chatMessagesTable.conversationId, conversationId),
-      gt(chatMessagesTable.id, lastReadMessageId ?? 0),
-      sql`${chatMessagesTable.authorId} <> ${userId}`,
-      sql`${chatMessagesTable.deletedAt} is null`,
-      notInArray(
-        chatMessagesTable.authorId,
-        this.db
-          .select({ id: chatBlocksTable.blockedId })
-          .from(chatBlocksTable)
-          .where(eq(chatBlocksTable.blockerId, userId)),
-      ),
-    )
-    const query = mentionsOnly
-      ? this.db
-          .select({ id: chatMessagesTable.id })
-          .from(chatMessagesTable)
-          .innerJoin(
-            chatMentionsTable,
-            and(
-              eq(chatMentionsTable.messageId, chatMessagesTable.id),
-              eq(chatMentionsTable.userId, userId),
-            ),
-          )
-      : this.db.select({ id: chatMessagesTable.id }).from(chatMessagesTable)
-    const rows = await query
-      .where(conditions)
-      .limit(CHAT_UNREAD_CAP + 1)
+  ): Promise<Map<number, { unreadCount: number; mentionCount: number }>> {
+    if (!conversationIds.length) {
+      return new Map()
+    }
+    const rows = await this.db
+      .select({
+        conversationId: chatMessagesTable.conversationId,
+        unreadCount: count(),
+        mentionCount: count(chatMentionsTable.messageId),
+      })
+      .from(chatMessagesTable)
+      .leftJoin(
+        chatMembersTable,
+        and(
+          eq(chatMembersTable.conversationId, chatMessagesTable.conversationId),
+          eq(chatMembersTable.userId, userId),
+        ),
+      )
+      .leftJoin(
+        chatMentionsTable,
+        and(
+          eq(chatMentionsTable.messageId, chatMessagesTable.id),
+          eq(chatMentionsTable.userId, userId),
+        ),
+      )
+      .where(
+        and(
+          inArray(chatMessagesTable.conversationId, [...conversationIds]),
+          gt(
+            chatMessagesTable.id,
+            sql`coalesce(${chatMembersTable.lastReadMessageId}, 0)`,
+          ),
+          ne(chatMessagesTable.authorId, userId),
+          isNull(chatMessagesTable.deletedAt),
+          notInArray(
+            chatMessagesTable.authorId,
+            this.db
+              .select({ id: chatBlocksTable.blockedId })
+              .from(chatBlocksTable)
+              .where(eq(chatBlocksTable.blockerId, userId)),
+          ),
+        ),
+      )
+      .groupBy(chatMessagesTable.conversationId)
       .execute()
-    return rows.length
+    return new Map(
+      rows.map((row) => [
+        row.conversationId,
+        {
+          unreadCount: Math.min(row.unreadCount, CHAT_UNREAD_CAP + 1),
+          mentionCount: Math.min(row.mentionCount, CHAT_UNREAD_CAP + 1),
+        },
+      ]),
+    )
   }
 
   async findReadable(

@@ -4,6 +4,7 @@ import ChatConversationsRepository from '../../../db/repository/chat/ChatConvers
 import ChatMessagesRepository from '../../../db/repository/chat/ChatMessages'
 import { ATTENDEE, injectAs } from '../../../../tests/tournament/routeHarness'
 import {
+  chatLiveUpdates,
   configsOf,
   conversationRow,
   messageRow,
@@ -21,12 +22,13 @@ const setup = (stored = messageRow({ conversationId: 7 })) => {
     .mockResolvedValue()
 }
 
-const read = async (messageId = 9) =>
+const read = async (messageId = 9, prepare = chatLiveUpdates().prepare) =>
   await injectAs(
     readRoute,
     { method: 'POST', url: '/chat/7/read', body: { messageId } },
     ATTENDEE,
     '/chat',
+    prepare,
   )
 
 describe('POST /general/chat/:id/read', () => {
@@ -46,6 +48,35 @@ describe('POST /general/chat/:id/read', () => {
 
     expect(response.statusCode).toBe(200)
     expect(markMock).toHaveBeenCalledWith(7, ATTENDEE.userId, 9)
+  })
+
+  it("tells only the reader's own sockets, so the badge drops on the other devices", async () => {
+    setup()
+    const { liveUpdates, prepare } = chatLiveUpdates()
+    const usersMock = vi.spyOn(liveUpdates, 'sendToUsers')
+    const holdersMock = vi.spyOn(liveUpdates, 'sendToHolders')
+
+    const response = await read(9, prepare)
+
+    expect(response.statusCode).toBe(200)
+    expect(usersMock).toHaveBeenCalledExactlyOnceWith([ATTENDEE.userId], {
+      kind: 'conversation.read',
+      conversationId: 7,
+      messageId: 9,
+    })
+    expect(holdersMock).not.toHaveBeenCalled()
+  })
+
+  it('tells nobody when the conversation is refused', async () => {
+    setup()
+    mockReadable(null)
+    const { liveUpdates, prepare } = chatLiveUpdates()
+    const usersMock = vi.spyOn(liveUpdates, 'sendToUsers')
+
+    const response = await read(9, prepare)
+
+    expect(response.statusCode).toBe(404)
+    expect(usersMock).not.toHaveBeenCalled()
   })
 
   it('never moves the marker backwards', async () => {

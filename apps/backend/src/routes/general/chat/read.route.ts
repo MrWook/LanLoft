@@ -44,6 +44,12 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         userId,
         message.id,
       )
+      // The reader's other devices and tabs lower their badge, nobody else learns what was read
+      fastify.liveUpdates.sendToUsers([userId], {
+        kind: 'conversation.read',
+        conversationId: conversation.id,
+        messageId: message.id,
+      })
     },
   )
 }

@@ -21,7 +21,11 @@ import {
 } from '@repo/shared/src/api/notificationAreas'
 import type { NotificationPreferencesPayload } from '@repo/shared/src/api/profile/notificationPreferences.schema'
 import useApiCall from '~/composables/utils/useApiCall'
-import { useChatUnreadState } from '~/composables/useChatUnread'
+import {
+  countCreatedMessage,
+  toUnreadEntries,
+  useChatUnreadState,
+} from '~/composables/useChatUnread'
 import useChatSound from '~/composables/utils/useChatSound'
 import useNewestRequest from '~/composables/utils/useNewestRequest'
 import usePermissions from '~/composables/usePermissions'
@@ -53,6 +57,10 @@ const replaceMessage = (
 }
 
 // HH:mm strings of the same length compare like the minutes of the day, which is how the backend decides it too
+const logFailure = (error: unknown) => {
+  console.error(error)
+}
+
 const isWithinHours = (minuteOfDay: string, start: string, end: string) => {
   if (start === end) {
     return false
@@ -85,10 +93,14 @@ export default function useChat() {
     conversations.value.reduce((sum, { unreadCount }) => sum + unreadCount, 0),
   )
 
-  // the badge of the sidebar follows what the page shows, so reading a conversation lowers it at once
+  // The badge of the menu follows what the page shows, so reading a conversation lowers it at once, and the blocks the
+  // page learns keep the badge's count like the server's once the page is closed.
   const sharedUnread = useChatUnreadState()
-  watch(totalUnread, (total) => {
-    sharedUnread.value = total
+  watch(conversations, (list) => {
+    sharedUnread.value.byConversation = toUnreadEntries(list)
+  })
+  watch(blockedIds, (ids) => {
+    sharedUnread.value.blockedIds = [...ids]
   })
 
   const newestSidebar = useNewestRequest()
@@ -194,8 +206,10 @@ export default function useChat() {
       { method: 'post', body: { messageId: newest.id } },
       messagePath,
     )
+    // The server kept the messages unread, so the sidebar and the badge show its count again.
     if (!response) {
       markedIds.delete(id)
+      await loadConversations()
     }
   }
 
@@ -301,13 +315,14 @@ export default function useChat() {
     })
   }
 
+  // true once the server took the message, so the composer keeps the text of a failed send
   const send = async (
     body: string,
     reply?: { messageId: number; ping: boolean },
-  ) => {
+  ): Promise<boolean> => {
     const id = openId.value
     if (id === null) {
-      return
+      return false
     }
     const requestBody: SendChatMessageBody = {
       body,
@@ -321,9 +336,13 @@ export default function useChat() {
       { method: 'post', body: requestBody },
       messagePath,
     )
-    if (message && openId.value === id) {
+    if (!message) {
+      return false
+    }
+    if (openId.value === id) {
       messages.value = mergeMessages(messages.value, [message])
     }
+    return true
   }
 
   const edit = async (id: number, body: string) => {
@@ -432,6 +451,8 @@ export default function useChat() {
     )
     if (response) {
       blockedIds.value = new Set([...blockedIds.value, userId])
+      // the server no longer counts the blocked user's unread messages
+      await loadConversations()
     }
   }
 
@@ -477,27 +498,71 @@ export default function useChat() {
     )
   }
 
-  // Counts the message in the sidebar without a request, a refetch on conversation.changed corrects any drift.
-  const countCreated = (message: ChatMessage, isUnread: boolean) => {
+  // Counts the message in the sidebar without a request and like the server, so a refetch on conversation.changed
+  // doesn't flip the count: an own message reads the conversation, a blocked author's counts nothing.
+  const countCreated = (message: ChatMessage, isSeen: boolean) => {
     const viewerId = user.value.userId
+    const isOwn = message.authorId === viewerId
+    const isCounted = !isSeen && !blockedIds.value.has(message.authorId)
     const isMentioned =
       viewerId !== null && message.mentionedUserIds.includes(viewerId)
     conversations.value = conversations.value.map((conversation) => {
       if (conversation.id !== message.conversationId) {
         return conversation
       }
+      if (isOwn) {
+        return {
+          ...conversation,
+          unreadCount: 0,
+          mentionCount: 0,
+          lastMessageId: message.id,
+          lastReadMessageId: message.id,
+        }
+      }
+      if (!isCounted) {
+        return { ...conversation, lastMessageId: message.id }
+      }
       return {
         ...conversation,
-        lastMessageId: message.id,
-        ...(isUnread && {
-          unreadCount: Math.min(
-            conversation.unreadCount + 1,
-            CHAT_UNREAD_CAP + 1,
-          ),
-          mentionCount: conversation.mentionCount + Number(isMentioned),
+        ...countCreatedMessage(conversation, message, {
+          viewerId,
+          blockedIds: [...blockedIds.value],
         }),
+        mentionCount: Math.min(
+          conversation.mentionCount + Number(isMentioned),
+          CHAT_UNREAD_CAP + 1,
+        ),
       }
     })
+  }
+
+  // The viewer read the conversation on another device or tab.
+  const handleRead = async (conversationId: number, messageId: number) => {
+    const conversation = conversations.value.find(
+      ({ id }) => id === conversationId,
+    )
+    if (conversation === undefined) {
+      return
+    }
+    markedIds.set(
+      conversationId,
+      Math.max(markedIds.get(conversationId) ?? 0, messageId),
+    )
+    // read up to a message before the newest leaves some unread, which only the server can count
+    if ((conversation.lastMessageId ?? 0) > messageId) {
+      await loadConversations()
+      return
+    }
+    conversations.value = conversations.value.map((entry) =>
+      entry.id === conversationId
+        ? {
+            ...entry,
+            unreadCount: 0,
+            mentionCount: 0,
+            lastReadMessageId: messageId,
+          }
+        : entry,
+    )
   }
 
   const handleCreated = async (message: ChatMessage) => {
@@ -512,12 +577,11 @@ export default function useChat() {
     if (isOpen) {
       messages.value = mergeMessages(messages.value, [message])
     }
-    const isOwn = message.authorId === user.value.userId
     const isSeen =
       isOpen && readState.isAtBottom && document.visibilityState === 'visible'
     // the refetched sidebar already counts the message
     if (isKnown) {
-      countCreated(message, !isOwn && !isSeen)
+      countCreated(message, isSeen)
     }
     if (isSeen) {
       await markRead()
@@ -526,7 +590,7 @@ export default function useChat() {
       ({ id }) => id === message.conversationId,
     )
     if (conversation && shouldPing(message, conversation)) {
-      void ping(message.id)
+      ping(message.id).catch(logFailure)
     }
   }
 
@@ -556,6 +620,9 @@ export default function useChat() {
         break
       case 'conversation.changed':
         await loadConversations()
+        break
+      case 'conversation.read':
+        await handleRead(event.conversationId, event.messageId)
         break
       case 'presence.changed': {
         const online = new Set(onlineIds.value)
@@ -592,22 +659,27 @@ export default function useChat() {
     loaded = reload()
     const unsubscribes = [
       $liveUpdates.onChat((event) => {
-        void handleEvent(event)
+        handleEvent(event).catch(logFailure)
       }),
       $liveUpdates.onReconnect(() => {
-        // the events of the gap are lost, so everything the events keep up to date loads again
-        void Promise.all([
+        // the events of the gap are lost, so everything the events keep up to date loads again, the blocks too, as
+        // the badge counts with them once the page is closed
+        Promise.all([
           loadConversations(),
           loadPresence(),
+          loadBlocks(),
           loadPreferences(),
           catchUp(),
-        ])
+        ]).catch(logFailure)
       }),
     ]
     useEventListener(document, 'visibilitychange', () => {
-      void markRead()
+      markRead().catch(logFailure)
     })
+    // while the page is open, the badge leaves the events to it
+    sharedUnread.value.pages += 1
     onScopeDispose(() => {
+      sharedUnread.value.pages -= 1
       unsubscribes.forEach((unsubscribe) => {
         unsubscribe()
       })

@@ -44,6 +44,7 @@
 <script lang="ts" setup>
 import type { ChatUser } from '@repo/shared/src/api/general/chat/chat.schema'
 import useApiCall from '~/composables/utils/useApiCall'
+import { useChatUnreadState } from '~/composables/useChatUnread'
 import usePermissions from '~/composables/usePermissions'
 
 const API_PATH = '/profile/chat-blocks'
@@ -55,6 +56,11 @@ const isAllowed = computed(() => {
 
 const blocked = ref<ChatUser[]>([])
 const isLoadFailed = ref(false)
+// The menu badge counts the created messages itself and leaves out the blocked authors like the server does.
+const unreadState = useChatUnreadState()
+watch(blocked, (list) => {
+  unreadState.value.blockedIds = list.map(({ id }) => id)
+})
 // The profile page does not follow the chat live, so the list is read once when the card opens and then changed here.
 const load = async () => {
   const response = await useApiCall<ChatUser[]>(API_PATH, {})
@@ -84,7 +90,9 @@ watch(
   isAllowed,
   (isAllowedNow) => {
     if (isAllowedNow) {
-      void load()
+      load().catch((error: unknown) => {
+        console.error(error)
+      })
     }
   },
   { immediate: true },

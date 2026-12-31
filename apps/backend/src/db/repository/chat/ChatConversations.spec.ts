@@ -259,6 +259,64 @@ describe('ChatConversationsRepository', () => {
         lastReadMessageId: first.id,
       })
     })
+    it('should count each conversation after its own marker', async () => {
+      const [user, author] = [await seedUser(), await seedUser()]
+      const read = await seedConversation()
+      const unread = await seedConversation()
+      const quiet = await seedConversation()
+      const room = await seedConversation({
+        kind: ChatConversationKind.ROOM,
+        position: 1004,
+      })
+      await repository.seedMember(unread.id, user)
+      await repository.seedMember(quiet.id, user)
+      const seed = async (conversationId: number) =>
+        await messagesRepository.seedEntry({ conversationId, authorId: author })
+      const firstRead = await seed(read.id)
+      await seed(read.id)
+      await repository.seedMember(read.id, user, {
+        lastReadMessageId: firstRead.id,
+      })
+      const mentioning = await seed(unread.id)
+      await messagesRepository.seedMention(mentioning.id, user)
+      await seed(unread.id)
+      await seed(unread.id)
+      const roomMessage = await seed(room.id)
+      await messagesRepository.seedMention(roomMessage.id, author)
+
+      const list = await repository.findForUser(user)
+      const counts = (id: number) => {
+        const entry = list.find((candidate) => candidate.id === id)
+        return [entry?.unreadCount, entry?.mentionCount]
+      }
+
+      expect(counts(read.id)).toEqual([1, 0])
+      expect(counts(unread.id)).toEqual([3, 1])
+      expect(counts(quiet.id)).toEqual([0, 0])
+      expect(counts(room.id)).toEqual([1, 0])
+    })
+
+    it('should cap the mention count like the unread count', async () => {
+      const [user, author] = [await seedUser(), await seedUser()]
+      const group = await seedConversation()
+      await repository.seedMember(group.id, user)
+      for (let index = 0; index < CHAT_UNREAD_CAP + 3; index++) {
+        const message = await messagesRepository.seedEntry({
+          conversationId: group.id,
+          authorId: author,
+        })
+        await messagesRepository.seedMention(message.id, user)
+      }
+
+      const entry = (await repository.findForUser(user)).find(
+        (candidate) => candidate.id === group.id,
+      )
+
+      expect(entry).toMatchObject({
+        unreadCount: CHAT_UNREAD_CAP + 1,
+        mentionCount: CHAT_UNREAD_CAP + 1,
+      })
+    })
   })
 
   describe('findReadable', () => {

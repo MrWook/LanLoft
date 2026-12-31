@@ -6,6 +6,7 @@ import type { ChatUser } from '@repo/shared/src/api/general/chat/chat.schema'
 import renderComponent from '~~/tests/utils/renderComponent'
 import grantPermissions from '~~/tests/utils/grantPermissions'
 import useApiCall from '~/composables/utils/useApiCall'
+import { useChatUnreadState } from '~/composables/useChatUnread'
 import ChatBlocksCard from './ChatBlocksCard.vue'
 
 vi.mock('~/composables/utils/useApiCall')
@@ -58,6 +59,23 @@ describe('ChatBlocksCard', () => {
       expect(screen.queryByText('Alyx')).not.toBeInTheDocument()
     })
     expect(screen.getByText('Barney')).toBeVisible()
+  })
+
+  it('should tell the menu badge whom it leaves out of the count', async () => {
+    grantPermissions('chatBlocks')
+    renderComponent(ChatBlocksCard)
+    await screen.findByText('Alyx')
+
+    expect(useChatUnreadState().value.blockedIds).toEqual([2, 3])
+
+    const [firstUnblock] = screen.getAllByRole('button', {
+      name: 'pages.profile.chatBlocks.unblock',
+    })
+    await userEvent.click(firstUnblock)
+
+    await waitFor(() => {
+      expect(useChatUnreadState().value.blockedIds).toEqual([3])
+    })
   })
 
   it('should say that nobody is blocked', async () => {

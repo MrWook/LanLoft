@@ -10,6 +10,8 @@ export type ChatEvent =
     }
   | { kind: 'message.deleted'; conversationId: number; messageId: number }
   | { kind: 'conversation.changed'; conversationId: number }
+  // Goes only to the reader's own sockets, so reading on one device or tab clears the badge on the others.
+  | { kind: 'conversation.read'; conversationId: number; messageId: number }
   | {
       kind: 'reactions.changed'
       conversationId: number
