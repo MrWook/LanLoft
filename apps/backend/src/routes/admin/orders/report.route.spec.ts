@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { OrderReportPayload } from '@repo/shared/src/api/admin/orders/orderReport.schema'
+import BalanceRepository from '../../../db/repository/Balance'
 import OrdersRepository from '../../../db/repository/Orders'
 import {
   injectAs,
@@ -7,7 +8,14 @@ import {
 } from '../../../../tests/tournament/routeHarness'
 import reportRoute from './report.route'
 
-const report: OrderReportPayload = {
+const balance: OrderReportPayload['balance'] = {
+  topUps: 5000,
+  payouts: 1000,
+  spent: 2500,
+  outstanding: 1500,
+}
+
+const report: Omit<OrderReportPayload, 'balance'> = {
   itemTotals: [
     { itemId: 1, name: 'Cola', ordered: 2, ready: 1, done: 5 },
     { itemId: null, name: 'Pizza', ordered: 0, ready: 0, done: 3 },
@@ -32,10 +40,13 @@ describe('GET /admin/orders/report', () => {
     })
   })
 
-  it('should answer the report', async () => {
+  it('should answer the report with the balance totals', async () => {
     const reportMock = vi
       .spyOn(OrdersRepository.prototype, 'report')
       .mockResolvedValue(report)
+    const totalsMock = vi
+      .spyOn(BalanceRepository.prototype, 'totals')
+      .mockResolvedValue(balance)
 
     const response = await injectAs(reportRoute, {
       method: 'GET',
@@ -43,7 +54,8 @@ describe('GET /admin/orders/report', () => {
     })
 
     expect(response.statusCode).toBe(200)
-    expect(response.json()).toEqual(report)
+    expect(response.json()).toEqual({ ...report, balance })
     expect(reportMock).toHaveBeenCalledOnce()
+    expect(totalsMock).toHaveBeenCalledOnce()
   })
 })

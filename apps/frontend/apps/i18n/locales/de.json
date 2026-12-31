@@ -638,6 +638,7 @@
         "adminFeedback": "Feedback",
         "adminGames": "Spiele",
         "adminOrders": "Bestellungen verwalten",
+        "adminOrdersBalance": "Guthaben",
         "adminOrdersCatalog": "Bestellangebot",
         "adminPermissionGroups": "Berechtigungsgruppen",
         "adminSeating": "Sitzpläne",
@@ -747,7 +748,10 @@
         "ordersAdminList": "Bestellungen ansehen",
         "ordersAdminUpdate": "Bestellungen bearbeiten (Status, bezahlt, gesperrt)",
         "ordersAdminRemove": "Bestellungen löschen",
-        "ordersAdminReport": "Bestellauswertung ansehen"
+        "ordersAdminReport": "Bestellauswertung ansehen",
+        "ordersBalanceView": "Guthaben ansehen",
+        "ordersBalanceEdit": "Guthaben aufladen, auszahlen und Karten zuordnen",
+        "ordersAdminSell": "An der Theke verkaufen"
       }
     },
     "ordersAdmin": {

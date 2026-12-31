@@ -17,6 +17,13 @@ vi.mock('~/composables/pages/admin/useOrdersAdmin', async (importOriginal) => {
   return { default: () => ({ ...useOrdersAdmin(), apiReport }) }
 })
 
+const noBalance: OrderReportPayload['balance'] = {
+  topUps: 0,
+  payouts: 0,
+  spent: 0,
+  outstanding: 0,
+}
+
 const report: OrderReportPayload = {
   itemTotals: [
     { itemId: 1, name: 'Cola', ordered: 5, ready: 2, done: 7 },
@@ -39,6 +46,12 @@ const report: OrderReportPayload = {
       unpaidTotal: 600,
     },
   ],
+  balance: {
+    topUps: 5000,
+    payouts: 1000,
+    spent: 2500,
+    outstanding: 1500,
+  },
 }
 
 const renderReport = () => renderAsyncComponent(AdminOrderReport)
@@ -95,7 +108,11 @@ describe('AdminOrderReport', () => {
     })
 
     it('should show no row without items', async () => {
-      apiReport.mockResolvedValue({ itemTotals: [], revenue: [] })
+      apiReport.mockResolvedValue({
+        itemTotals: [],
+        revenue: [],
+        balance: noBalance,
+      })
 
       await renderReport()
 
@@ -147,7 +164,11 @@ describe('AdminOrderReport', () => {
     })
 
     it('should sum to zero without payment methods', async () => {
-      apiReport.mockResolvedValue({ itemTotals: [], revenue: [] })
+      apiReport.mockResolvedValue({
+        itemTotals: [],
+        revenue: [],
+        balance: noBalance,
+      })
 
       await renderReport()
 
@@ -168,6 +189,7 @@ describe('AdminOrderReport', () => {
           { itemId: 1, name: 'Cola', ordered: 9, ready: 0, done: 0 },
         ],
         revenue: [],
+        balance: noBalance,
       })
 
       publishLiveUpdate(LiveUpdateTopic.ORDERS)

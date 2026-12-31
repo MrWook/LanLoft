@@ -109,6 +109,7 @@ useLiveUpdates(LiveUpdateTopic.ORDERS, refresh)
 const report = useLastLoaded<OrderReportPayload>(data, {
   itemTotals: [],
   revenue: [],
+  balance: { topUps: 0, payouts: 0, spent: 0, outstanding: 0 },
 })
 
 // the sum row adds up the payment methods

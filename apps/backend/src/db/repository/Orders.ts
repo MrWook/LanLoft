@@ -383,7 +383,7 @@ class OrdersRepository {
   // What to buy in and prepare, and what came in: per item how many the ordered, ready and done orders hold, a bundle
   // counted as the items it held when it was ordered; per payment method the done orders, their total and how much of
   // it is unpaid, sorted by the method's name
-  async report(): Promise<OrderReportPayload> {
+  async report(): Promise<Omit<OrderReportPayload, 'balance'>> {
     // the newest order first: an item's row takes the name of the first line itemTotals sees, so a renamed item's row
     // carries the name it was ordered under last
     const lines = await this.db

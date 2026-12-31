@@ -18,11 +18,22 @@ export const revenueTypebox = Type.Object({
   unpaidTotal: Type.Integer(),
 })
 
+// The balances of the users in cents: what came in as top-ups and went out as payouts, what the payments took without
+// the refunds, and what the users still hold
+export const balanceTotalsTypebox = Type.Object({
+  topUps: Type.Integer(),
+  payouts: Type.Integer(),
+  spent: Type.Integer(),
+  outstanding: Type.Integer(),
+})
+
 export const orderReportPayloadSchema = Type.Object({
   itemTotals: Type.Array(itemTotalTypebox),
   revenue: Type.Array(revenueTypebox),
+  balance: balanceTotalsTypebox,
 })
 
 export type ItemTotal = Static<typeof itemTotalTypebox>
 export type Revenue = Static<typeof revenueTypebox>
+export type BalanceTotals = Static<typeof balanceTotalsTypebox>
 export type OrderReportPayload = Static<typeof orderReportPayloadSchema>
