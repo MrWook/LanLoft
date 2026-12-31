@@ -31,6 +31,8 @@ describe('GET /general/help-desk/:id/image', () => {
         text: 'help',
         seatLabel: null,
         createdAt: new Date(),
+        queuedAt: new Date(),
+        reminderStage: 0,
         claimedByUserId: null,
         claimedAt: null,
         closedAt: null,

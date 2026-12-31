@@ -48,6 +48,8 @@ interface HelpDeskTicketBaseRow {
   text: string
   seatLabel: string | null
   createdAt: Date
+  queuedAt: Date
+  reminderStage: number
   claimedByUserId: number | null
   claimedAt: Date | null
   closedAt: Date | null
@@ -68,6 +70,8 @@ const rowColumns = {
   text: helpDeskTicketsTable.text,
   seatLabel: helpDeskTicketsTable.seatLabel,
   createdAt: helpDeskTicketsTable.createdAt,
+  queuedAt: helpDeskTicketsTable.queuedAt,
+  reminderStage: helpDeskTicketsTable.reminderStage,
   claimedByUserId: helpDeskTicketsTable.claimedByUserId,
   claimedAt: helpDeskTicketsTable.claimedAt,
   closedAt: helpDeskTicketsTable.closedAt,
@@ -144,7 +148,7 @@ class HelpDeskTicketsRepository {
   async create(fields: HelpDeskTicketFields): Promise<number> {
     const result = await this.db
       .insert(helpDeskTicketsTable)
-      .values(fields)
+      .values({ ...fields, queuedAt: fields.createdAt })
       .execute()
     return result[0].insertId
   }
@@ -291,11 +295,17 @@ class HelpDeskTicketsRepository {
   }
 
   // One conditional update on the claimer the caller read, so a ticket claimed again or closed in between stays as it
-  // is. False when the ticket is gone, closed or not held by this claimer.
-  async release(id: number, claimerId: number): Promise<boolean> {
+  // is. False when the ticket is gone, closed or not held by this claimer. The ticket joins the queue again, so the
+  // reminders start over.
+  async release(id: number, claimerId: number, now: Date): Promise<boolean> {
     const result = await this.db
       .update(helpDeskTicketsTable)
-      .set({ claimedByUserId: null, claimedAt: null })
+      .set({
+        claimedByUserId: null,
+        claimedAt: null,
+        queuedAt: now,
+        reminderStage: 0,
+      })
       .where(
         and(
           eq(helpDeskTicketsTable.id, id),

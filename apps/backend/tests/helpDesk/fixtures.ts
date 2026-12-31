@@ -11,6 +11,8 @@ export const ticketRow = (
   text: 'need a cable',
   seatLabel: 'A3',
   createdAt: new Date('2026-11-21T10:00:00.000Z'),
+  queuedAt: new Date('2026-11-21T10:00:00.000Z'),
+  reminderStage: 0,
   claimedByUserId: null,
   claimedAt: null,
   closedAt: null,

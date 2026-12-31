@@ -54,6 +54,7 @@ describe('notificationText', () => {
         game: 'Quake',
         seat: 'A1',
         title: 'Cable',
+        category: 'Network',
         time: '20:00',
         start: '20:00',
         end: '22:00',
@@ -220,5 +221,18 @@ describe('notificationPath', () => {
         foodRunId: '../admin',
       }),
     ).toBe('/general/food-runs/..%2Fadmin')
+  })
+})
+
+describe('help desk reminder', () => {
+  it('formats the reminder', () => {
+    const params = { category: 'Netzwerk', seat: 'A3' }
+
+    expect(
+      notificationText('de', NotificationKey.HELP_DESK_REMINDER, params),
+    ).toBe('Eine Anfrage (Netzwerk, Platz A3) wartet noch auf Hilfe.')
+    expect(
+      notificationText('en', NotificationKey.HELP_DESK_REMINDER, params),
+    ).toBe('A request (Netzwerk, seat A3) is still waiting for help.')
   })
 })

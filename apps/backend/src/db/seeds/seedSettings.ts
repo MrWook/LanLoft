@@ -76,6 +76,11 @@ export default async function seedSettings(db: MySql2Database) {
         name: 'quietHoursEnd',
         value: '09:00',
       },
+      {
+        // the minutes an open help request waits before it reminds the duty, the orga after twice as many; 0 is off
+        name: 'helpDeskReminderMinutes',
+        value: '10',
+      },
     ])
     .execute()
 }

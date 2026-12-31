@@ -493,6 +493,8 @@ describe('PUT /admin/settings/edit', () => {
     { setting: 'screenInterval', value: '4' },
     { setting: 'screenInterval', value: '301' },
     { setting: 'screenInterval', value: 'often' },
+    { setting: 'helpDeskReminderMinutes', value: '121' },
+    { setting: 'helpDeskReminderMinutes', value: '-1' },
   ])(
     'should save nothing with $setting "$value"',
     async ({ setting, value }) => {

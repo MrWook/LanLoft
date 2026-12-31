@@ -1,6 +1,7 @@
 import {
   mysqlTable,
   int,
+  tinyint,
   varchar,
   datetime,
   mysqlEnum,
@@ -32,6 +33,10 @@ const helpDeskTicketsTable = mysqlTable(
     // the seat of the asker when they filed the ticket, null without one
     seatLabel: varchar('seatLabel', { length: 16 }),
     createdAt: datetime('createdAt', { mode: 'date' }).notNull(),
+    // When the ticket joined the queue: the create, or the last release. The reminders count from it.
+    queuedAt: datetime('queuedAt', { mode: 'date' }).notNull(),
+    // The reminders sent since queuedAt: 0 none, 1 the duty, 2 the orga
+    reminderStage: tinyint('reminderStage').notNull().default(0),
     claimedByUserId: int('claimedByUserId').references(() => usersTable.id, {
       onDelete: 'set null',
       onUpdate: 'restrict',

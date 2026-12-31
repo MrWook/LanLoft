@@ -72,6 +72,11 @@ export const editableSettingsTypebox = Type.Object(
     quietHoursEnd: Type.Optional(Type.String({ pattern: QUIET_HOURS_PATTERN })),
     // whether every panel of the big screen shows a small QR code in its corner
     screenQrCorner: Type.Optional(flagTypebox),
+    // the minutes an open help request waits before it reminds the duty, the orga after twice as many; 0 switches the
+    // reminders off
+    helpDeskReminderMinutes: Type.Optional(
+      Type.Integer({ minimum: 0, maximum: 120 }),
+    ),
     screenInterval: Type.Optional(
       Type.Integer({
         minimum: SCREEN_INTERVAL_MIN,

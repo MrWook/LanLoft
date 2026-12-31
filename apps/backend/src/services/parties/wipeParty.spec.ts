@@ -354,6 +354,7 @@ describe('wipeParty', () => {
         text: 'need a cable',
         seatLabel: 'A1',
         createdAt: NOW,
+        queuedAt: NOW,
       })
       .execute()
     // The push keys outlive a party, or every browser would have to subscribe anew
@@ -562,6 +563,7 @@ describe('wipeParty', () => {
         seatLabel: null,
         imageFileId: fileId,
         createdAt: NOW,
+        queuedAt: NOW,
       })
       .execute()
 

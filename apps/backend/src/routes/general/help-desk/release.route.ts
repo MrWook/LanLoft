@@ -52,7 +52,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
 
       // The conditional update on the claimer read above decides a race with a close, a release or a new claim, so the
       // checks above only name the common cases.
-      const isReleased = await tickets.release(ticket.id, claimerId)
+      const isReleased = await tickets.release(ticket.id, claimerId, new Date())
       if (!isReleased) {
         const current = await tickets.findById(ticket.id)
         if (current !== null && current.closedAt !== null) {

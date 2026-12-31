@@ -1802,6 +1802,7 @@ const seedHelpDesk = async (
         text: "My network cable gets no link, the switch doesn't blink.",
         seatLabel: '24',
         createdAt: new Date('2019-11-22T12:40:00Z'),
+        queuedAt: new Date('2019-11-22T12:40:00Z'),
       },
       {
         id: 2,
@@ -1810,6 +1811,7 @@ const seedHelpDesk = async (
         text: 'We are running out of power strips.',
         seatLabel: null,
         createdAt: new Date('2019-11-22T12:15:00Z'),
+        queuedAt: new Date('2019-11-22T12:15:00Z'),
         claimedByUserId: userId('orga'),
         claimedAt: new Date('2019-11-22T12:20:00Z'),
       },
@@ -1820,6 +1822,7 @@ const seedHelpDesk = async (
         text: 'Where do I find the key to the storeroom?',
         seatLabel: '1',
         createdAt: new Date('2019-11-22T12:50:00Z'),
+        queuedAt: new Date('2019-11-22T12:50:00Z'),
       },
       {
         id: 4,
@@ -1828,6 +1831,7 @@ const seedHelpDesk = async (
         text: 'The mouse at my seat jumps across the screen.',
         seatLabel: '1',
         createdAt: new Date('2019-11-22T10:00:00Z'),
+        queuedAt: new Date('2019-11-22T10:00:00Z'),
         claimedByUserId: userId('orga'),
         claimedAt: new Date('2019-11-22T10:05:00Z'),
         closedAt: new Date('2019-11-22T10:30:00Z'),

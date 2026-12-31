@@ -188,11 +188,28 @@ describe('HelpDeskTicketsRepository', () => {
     const ticket = await seed(asker.id)
     await repository.claim(ticket.id, u1.id, at('11:00'))
 
-    expect(await repository.release(ticket.id, u1.id)).toBe(true)
+    expect(await repository.release(ticket.id, u1.id, at('12:00'))).toBe(true)
 
     expect(await repository.findById(ticket.id)).toMatchObject({
       claimedByUserId: null,
       claimedAt: null,
+    })
+  })
+
+  it('resets queuedAt and the stage at a release', async () => {
+    const asker = await seedUser()
+    const u1 = await seedUser()
+    const ticket = await seed(asker.id, {
+      queuedAt: at('10:00'),
+      reminderStage: 2,
+    })
+    await repository.claim(ticket.id, u1.id, at('11:00'))
+
+    await repository.release(ticket.id, u1.id, at('12:00'))
+
+    expect(await repository.findById(ticket.id)).toMatchObject({
+      queuedAt: at('12:00'),
+      reminderStage: 0,
     })
   })
 
@@ -203,7 +220,7 @@ describe('HelpDeskTicketsRepository', () => {
     const ticket = await seed(asker.id)
     await repository.claim(ticket.id, u1.id, at('11:00'))
 
-    expect(await repository.release(ticket.id, u2.id)).toBe(false)
+    expect(await repository.release(ticket.id, u2.id, at('12:00'))).toBe(false)
 
     expect((await repository.findById(ticket.id))?.claimedByUserId).toBe(u1.id)
   })
@@ -213,7 +230,7 @@ describe('HelpDeskTicketsRepository', () => {
     const u1 = await seedUser()
     const ticket = await seed(asker.id)
 
-    expect(await repository.release(ticket.id, u1.id)).toBe(false)
+    expect(await repository.release(ticket.id, u1.id, at('12:00'))).toBe(false)
   })
 
   it('does not release a closed ticket', async () => {
@@ -223,7 +240,7 @@ describe('HelpDeskTicketsRepository', () => {
     await repository.claim(ticket.id, u1.id, at('11:00'))
     await repository.close(ticket.id, at('11:05'), null)
 
-    expect(await repository.release(ticket.id, u1.id)).toBe(false)
+    expect(await repository.release(ticket.id, u1.id, at('12:00'))).toBe(false)
     expect((await repository.findById(ticket.id))?.claimedByUserId).toBe(u1.id)
   })
 
@@ -285,6 +302,25 @@ describe('HelpDeskTicketsRepository', () => {
     await seed(a.id, { closedAt: at('11:00') })
 
     expect(await repository.countUnclosedByUser(a.id)).toBe(2)
+  })
+
+  it('sets queuedAt at the create', async () => {
+    const a = await seedUser()
+
+    const id = await repository.create({
+      userId: a.id,
+      category: HelpDeskCategory.NETWORK,
+      text: 'No link',
+      seatLabel: null,
+      imageFileId: null,
+      createdAt: at('10:00'),
+    })
+    created.push(id)
+
+    expect(await repository.findById(id)).toMatchObject({
+      queuedAt: at('10:00'),
+      reminderStage: 0,
+    })
   })
 
   it('creates a ticket', async () => {

@@ -57,7 +57,7 @@ describe('POST /general/help-desk/:id/release', () => {
     const response = await send()
 
     expect(response.statusCode).toBe(200)
-    expect(releaseMock).toHaveBeenCalledExactlyOnceWith(9, 6)
+    expect(releaseMock).toHaveBeenCalledExactlyOnceWith(9, 6, expect.any(Date))
     expect(notifyMock).not.toHaveBeenCalled()
   })
 
@@ -70,7 +70,7 @@ describe('POST /general/help-desk/:id/release', () => {
     const response = await send()
 
     expect(response.statusCode).toBe(200)
-    expect(releaseMock).toHaveBeenCalledExactlyOnceWith(9, 7)
+    expect(releaseMock).toHaveBeenCalledExactlyOnceWith(9, 7, expect.any(Date))
     expect(notifyMock).toHaveBeenCalledExactlyOnceWith(
       [7],
       NotificationKey.HELP_DESK_HANDED_BACK,

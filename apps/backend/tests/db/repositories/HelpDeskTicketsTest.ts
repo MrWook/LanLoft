@@ -9,11 +9,14 @@ class HelpDeskTicketsTestRepository extends HelpDeskTicketsRepository {
   async seedEntry(
     overwriteEntry: Partial<HelpDeskTicketsTable> & { userId: number },
   ) {
+    const createdAt =
+      overwriteEntry.createdAt ?? new Date('2031-06-15T10:00:00.000Z')
     const values = {
       category: HelpDeskCategory.OTHER,
       text: 'someText',
       seatLabel: null,
-      createdAt: new Date('2031-06-15T10:00:00.000Z'),
+      createdAt,
+      queuedAt: createdAt,
       claimedByUserId: null,
       claimedAt: null,
       closedAt: null,
