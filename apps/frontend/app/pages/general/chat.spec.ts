@@ -2,12 +2,14 @@
 import { ref } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { screen } from '@testing-library/vue'
+import userEvent from '@testing-library/user-event'
 import {
   ChatConversationKind,
   type ChatConversation,
 } from '@repo/shared/src/api/general/chat/chat.schema'
 import { renderAsyncComponent } from '~~/tests/utils/renderComponent'
 import grantPermissions from '~~/tests/utils/grantPermissions'
+import useUser from '~/composables/useUser'
 import useChat from '~/composables/pages/general/useChat'
 import ChatPage from './chat.vue'
 
@@ -27,6 +29,7 @@ const room: ChatConversation = {
   lastReadMessageId: null,
 }
 
+const openDirect = vi.fn<(userId: number) => Promise<void>>()
 const open = vi.fn<(id: number) => Promise<void>>()
 const openId = ref<number | null>(null)
 
@@ -36,13 +39,18 @@ beforeEach(() => {
     return Promise.resolve()
   })
   openId.value = null
+  openDirect.mockReset().mockImplementation(() => {
+    openId.value = 9
+    return Promise.resolve()
+  })
   vi.mocked(useChat).mockReturnValue({
     conversations: ref([room]),
     openId,
     messages: ref([]),
     hasOlder: ref(false),
     onlineIds: ref(new Set<number>()),
-    users: ref([]),
+    users: ref([{ id: 3, nickname: 'Bob' }]),
+    viewer: ref(null),
     blockedIds: ref(new Set<number>()),
     totalUnread: computed(() => 0),
     ready: Promise.resolve(),
@@ -54,12 +62,14 @@ beforeEach(() => {
     edit: vi.fn(),
     remove: vi.fn(),
     toggleReaction: vi.fn(),
-    openDirect: vi.fn(),
+    openDirect,
     createGroup: vi.fn(),
     editGroup: vi.fn(),
     leave: vi.fn(),
     block: vi.fn(),
   })
+  vi.mocked(navigateTo).mockClear()
+  useUser().user.value.userId = 1
   grantPermissions('chatList', 'chatWrite')
 })
 
@@ -89,4 +99,40 @@ describe('chat page', () => {
     expect(screen.queryByTestId('chat-composer')).not.toBeInTheDocument()
     expect(screen.getByText('pages.chat.readOnly')).toBeVisible()
   })
+
+  it('follows a new direct message with ?c', async () => {
+    await renderAsyncComponent(ChatPage)
+
+    await userEvent.click(screen.getByTestId('chat-add-direct'))
+    await userEvent.click(await screen.findByTestId('chat-new-user-3'))
+
+    expect(openDirect).toHaveBeenCalledWith(3)
+    expect(navigateTo).toHaveBeenCalledWith({ query: { c: '9' } })
+  })
+
+  it.each([
+    ['the owner', 1, true],
+    ['another member', 4, false],
+  ])(
+    'shows the edit button of a group to %s: %s',
+    async (_who, ownerId, isShown) => {
+      const group: ChatConversation = {
+        ...room,
+        id: 8,
+        kind: ChatConversationKind.GROUP,
+        name: 'Crew',
+        ownerId,
+      }
+      vi.mocked(useChat).mockReturnValue({
+        ...vi.mocked(useChat)(),
+        conversations: ref([group]),
+      })
+      useRoute().query.c = '8'
+
+      await renderAsyncComponent(ChatPage)
+
+      expect(screen.queryByTestId('chat-edit-group') !== null).toBe(isShown)
+      expect(screen.getByTestId('chat-leave-group')).toBeVisible()
+    },
+  )
 })

@@ -30,6 +30,7 @@ describe('GET /general/chat/users', () => {
 
     expect(response.statusCode).toBe(200)
     expect(response.json<unknown>()).toEqual({
+      viewer: { id: 5, nickname: 'Me' },
       users: [
         { id: 6, nickname: 'Bob' },
         { id: 8, nickname: 'Cy' },

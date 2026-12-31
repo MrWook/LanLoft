@@ -103,7 +103,10 @@ const mockServer = () => {
       return Promise.resolve({ userIds: [2] })
     }
     if (url === '/general/chat/users') {
-      return Promise.resolve({ users: [{ id: 2, nickname: 'Gordon' }] })
+      return Promise.resolve({
+        users: [{ id: 2, nickname: 'Gordon' }],
+        viewer: { id: 1, nickname: 'Me' },
+      })
     }
     if (url === '/profile/chat-blocks' && method === 'get') {
       return Promise.resolve({ blocks: server.blocks })

@@ -78,6 +78,7 @@ export default function useChat() {
   const hasOlder = ref(false)
   const onlineIds = ref<ReadonlySet<number>>(new Set())
   const users = ref<ChatUser[]>([])
+  const viewer = ref<ChatUser | null>(null)
   const blockedIds = ref<ReadonlySet<number>>(new Set())
   const preferences = ref<NotificationPreferencesPayload | null>(null)
 
@@ -126,6 +127,7 @@ export default function useChat() {
     )
     if (payload) {
       users.value = payload.users
+      viewer.value = payload.viewer
     }
   }
 
@@ -623,6 +625,7 @@ export default function useChat() {
     hasOlder,
     onlineIds,
     users,
+    viewer,
     blockedIds,
     totalUnread,
     ready: loaded,

@@ -2011,7 +2011,6 @@
       "unknownUser": "unbekannt",
       "online": "Online",
       "unreadCount": "{count} ungelesene Chat-Nachrichten",
-      "mentionCount": "{count} Erwähnungen",
       "edited": "(bearbeitet)",
       "messageDeleted": "Nachricht gelöscht",
       "blockedMessage": "Chat-Nachricht eines blockierten Nutzers",
@@ -2044,9 +2043,7 @@
       "noUsers": "Niemand gefunden.",
       "groupName": "Name der Chat-Gruppe",
       "groupMembers": "Mitglieder",
-      "create": "Erstellen",
-      "emojiSearch": "Emojis suchen",
-      "emojiFailed": "Die Emoji-Auswahl konnte nicht geladen werden."
+      "create": "Erstellen"
     },
     "recap": {
       "header": "Party-Rückblick",

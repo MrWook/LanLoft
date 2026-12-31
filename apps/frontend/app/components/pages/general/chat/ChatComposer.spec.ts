@@ -102,7 +102,9 @@ describe('ChatComposer', () => {
     const user = userEvent.setup()
     const view = renderComposer(original)
 
-    expect(screen.getByTestId('chat-composer-reply')).toHaveTextContent('Anna')
+    expect(screen.getByTestId('chat-composer-reply')).toHaveTextContent(
+      'pages.chat.replyingTo',
+    )
     expect(screen.getByTestId('chat-composer-reply')).toHaveTextContent(
       'first line',
     )

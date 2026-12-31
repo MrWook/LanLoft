@@ -6,7 +6,7 @@ import requireRequestUser from '../../gaming/tournaments/helper/requireRequestUs
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   const schema = {
     description:
-      'The attendees a user can write to or mention, without the user themselves',
+      'The attendees a user can write to or mention, without the user themselves, who comes apart',
     tags: ['chat'],
     response: {
       200: chatUsersPayloadTypebox,
@@ -22,7 +22,9 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     async (request) => {
       const { userId } = requireRequestUser(fastify, request, 'chatList')
       const attendees = await new AttendeesRepository(fastify.db).findAll()
+      const viewer = attendees.find((attendee) => attendee.id === userId)
       return {
+        viewer: viewer ? { id: viewer.id, nickname: viewer.displayName } : null,
         users: attendees
           .filter((attendee) => attendee.id !== userId)
           .map((attendee) => ({

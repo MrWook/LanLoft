@@ -39,7 +39,10 @@ const renderMessage = (
       canWrite: true,
       canModerate: false,
       canBlock: true,
-      nicknameOf: (id: number) => (id === 5 ? 'Anna' : undefined),
+      nicknameOf: (id: number): string | undefined => {
+        const names: Record<number, string> = { 1: 'Me', 5: 'Anna' }
+        return names[id]
+      },
       ...props,
     },
     global: { stubs: { ChatEmojiPicker: true } },
@@ -83,9 +86,7 @@ describe('ChatMessage', () => {
     expect(screen.getByTestId('chat-message')).toHaveClass(
       'chat-message--mentioned',
     )
-    expect(screen.getByText('@pages.chat.unknownUser')).toHaveClass(
-      'chat-mention--self',
-    )
+    expect(screen.getByText('@Me')).toHaveClass('chat-mention--self')
   })
 
   it('does not highlight a message that mentions someone else', () => {

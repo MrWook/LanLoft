@@ -2011,7 +2011,6 @@
       "unknownUser": "unknown",
       "online": "Online",
       "unreadCount": "{count} unread chat messages",
-      "mentionCount": "{count} mentions",
       "edited": "(edited)",
       "messageDeleted": "Message deleted",
       "blockedMessage": "Chat message of a blocked user",
@@ -2044,9 +2043,7 @@
       "noUsers": "Nobody found.",
       "groupName": "Name of the chat group",
       "groupMembers": "Members",
-      "create": "Create",
-      "emojiSearch": "Search emojis",
-      "emojiFailed": "The emoji picker could not be loaded."
+      "create": "Create"
     },
     "recap": {
       "header": "Party recap",

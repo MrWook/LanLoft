@@ -11,7 +11,6 @@
     >
       <span class="chat-composer-reply-text">
         {{ $t('pages.chat.replyingTo', { name: replyTo.authorNickname }) }}
-        <strong>{{ replyTo.authorNickname }}</strong>
         <span class="text-medium-emphasis">{{ replyFirstLine }}</span>
       </span>
       <VSwitch

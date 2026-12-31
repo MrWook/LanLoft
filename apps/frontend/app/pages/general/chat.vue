@@ -38,6 +38,7 @@
             <h2 class="text-h6 chat-conversation-title">{{ openName }}</h2>
             <template v-if="isEditableGroup">
               <VBtn
+                v-if="isEditableByViewer"
                 icon
                 size="small"
                 variant="text"
@@ -108,7 +109,7 @@
       v-model="isDirectDialogOpen"
       :users="users"
       :online-ids="onlineIds"
-      @pick="openDirect"
+      @pick="openDirectAndSelect"
     />
     <ChatGroupDialog
       v-model="isGroupDialogOpen"
@@ -172,6 +173,7 @@ const {
   hasOlder,
   onlineIds,
   users,
+  viewer,
   blockedIds,
   ready,
   open,
@@ -252,7 +254,7 @@ const mentionCandidates = computed(() => {
   return users.value.filter(({ id }) => conversation.memberIds.includes(id))
 })
 
-// Nicknames of the users list, and of everyone who wrote in the open conversation (the viewer is not in the list)
+// Nicknames of the users list, the viewer and everyone who wrote in the open conversation
 const nicknames = computed(() => {
   const known = new Map<number, string>()
   messages.value.forEach(({ authorId, authorNickname }) => {
@@ -261,6 +263,9 @@ const nicknames = computed(() => {
   users.value.forEach(({ id, nickname }) => {
     known.set(id, nickname)
   })
+  if (viewer.value) {
+    known.set(viewer.value.id, viewer.value.nickname)
+  }
   return known
 })
 const nicknameOf = (userId: number) => nicknames.value.get(userId)
@@ -296,6 +301,19 @@ const isEditableGroup = computed(
     openConversation.value?.kind === ChatConversationKind.GROUP &&
     !openConversation.value.isFeatureOwned,
 )
+// Leaving is open to every member, but the backend lets only the owner change the name and the members
+const isEditableByViewer = computed(
+  () =>
+    isEditableGroup.value && openConversation.value?.ownerId === viewerId.value,
+)
+
+const openDirectAndSelect = async (userId: number) => {
+  await openDirect(userId)
+  // the new direct message is open, so the address follows
+  if (openId.value !== null) {
+    await selectConversation(openId.value)
+  }
+}
 
 const onSend = async (payload: {
   body: string

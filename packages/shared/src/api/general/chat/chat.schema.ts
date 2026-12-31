@@ -209,8 +209,11 @@ export const chatPresencePayloadTypebox = Type.Object({
 })
 export type ChatPresencePayload = Static<typeof chatPresencePayloadTypebox>
 
+// The viewer is not in the list of users to write to, but a mention of them needs their nickname, which no other source
+// of the frontend has.
 export const chatUsersPayloadTypebox = Type.Object({
   users: Type.Array(chatUserTypebox),
+  viewer: Type.Union([chatUserTypebox, Type.Null()]),
 })
 export type ChatUsersPayload = Static<typeof chatUsersPayloadTypebox>
 
