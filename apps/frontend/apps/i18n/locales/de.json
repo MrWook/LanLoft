@@ -648,6 +648,7 @@
         "generalDownloads": "Downloads",
         "generalPoll": "Abstimmungen",
         "generalRules": "Regeln",
+        "generalSeating": "Sitzplan",
         "markup": "FAQ und Texte"
       },
       "permissions": {
@@ -717,7 +718,9 @@
         "markupCreate": "Texte hinzufügen",
         "markupEdit": "Texte bearbeiten",
         "markupCreateFile": "Bilder in Texte einfügen",
-        "markupDelete": "Texte löschen"
+        "markupDelete": "Texte löschen",
+        "seatingCheckIn": "Sich selbst auf einen Platz setzen",
+        "seatingAssign": "Plätze vergeben (Check-in)"
       }
     },
     "ordersAdmin": {

@@ -698,6 +698,7 @@
         "generalDownloads": "Downloads",
         "generalPoll": "Polls",
         "generalRules": "Rules",
+        "generalSeating": "Seating plan",
         "markup": "FAQ and texts"
       },
       "permissions": {
@@ -767,7 +768,9 @@
         "markupCreate": "Add texts",
         "markupEdit": "Edit texts",
         "markupCreateFile": "Insert images into texts",
-        "markupDelete": "Delete texts"
+        "markupDelete": "Delete texts",
+        "seatingCheckIn": "Take a seat yourself",
+        "seatingAssign": "Assign seats (check-in desk)"
       }
     }
   },

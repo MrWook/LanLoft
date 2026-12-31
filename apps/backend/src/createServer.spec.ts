@@ -88,11 +88,11 @@ describe('routes', () => {
       )
       // a public route, and a seeded permission whose route doesn't exist yet
       expect(grantableNames).not.toContain('typeList')
-      expect(grantableNames).not.toContain('seatingCheckIn')
+      expect(grantableNames).not.toContain('profileUpdate')
       expect(permissionGroups).toContainEqual(
         expect.objectContaining({
           name: 'user',
-          routeNames: expect.arrayContaining(['pollVote', 'seatingCheckIn']),
+          routeNames: expect.arrayContaining(['pollVote', 'profileUpdate']),
         }),
       )
     })

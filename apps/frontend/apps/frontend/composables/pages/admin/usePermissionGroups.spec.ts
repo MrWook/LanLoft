@@ -115,7 +115,7 @@ describe('usePermissionGroups', () => {
   it('should label a permission and an area without a translation with their name', () => {
     const groups = usePermissionGroups()
 
-    expect(groups.permissionLabel('seatingCheckIn')).toBe('seatingCheckIn')
+    expect(groups.permissionLabel('profileUpdate')).toBe('profileUpdate')
     expect(groups.areaLabel('generalSeating')).toBe('generalSeating')
   })
 

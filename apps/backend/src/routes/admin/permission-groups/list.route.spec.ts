@@ -47,7 +47,7 @@ describe('GET /admin/permission-groups', () => {
       {
         id: 2,
         name: 'user',
-        routeNames: ['pollVote', 'seatingCheckIn'],
+        routeNames: ['pollVote', 'profileUpdate'],
         userCount: 30,
       },
     ]

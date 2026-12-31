@@ -148,12 +148,12 @@ describe('PermissionGroupsRepository', () => {
     // seeded for a route that does not exist yet
     await permissionsRepository.seedEntry({
       permissionGroupId: seeded.id,
-      routeName: 'seatingCheckIn',
+      routeName: 'profileUpdate',
     })
 
     await repository.update(seeded.id, { name: seeded.name }, [], ['pollVote'])
 
-    expect(await routeNamesOf(seeded.id)).toEqual(['seatingCheckIn'])
+    expect(await routeNamesOf(seeded.id)).toEqual(['profileUpdate'])
   })
 
   it('should not touch the permissions of other groups', async () => {

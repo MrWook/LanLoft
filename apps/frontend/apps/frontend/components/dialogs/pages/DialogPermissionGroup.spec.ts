@@ -44,11 +44,11 @@ const grantablePermissions = [
   },
 ]
 
-// seatingCheckIn was seeded for a route that does not exist yet
+// profileUpdate was seeded for a route that does not exist yet
 const helpers = {
   id: 5,
   name: 'Helpers',
-  routeNames: ['pollCreate', 'seatingCheckIn'],
+  routeNames: ['pollCreate', 'profileUpdate'],
   userCount: 0,
 }
 

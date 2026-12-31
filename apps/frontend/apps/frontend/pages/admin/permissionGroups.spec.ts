@@ -70,11 +70,11 @@ const grantablePermissions = [
 
 const permissionGroups = [
   { id: 1, name: 'admin', routeNames: [], userCount: 1 },
-  // seatingCheckIn was seeded for a route that does not exist yet
+  // profileUpdate was seeded for a route that does not exist yet
   {
     id: 2,
     name: 'user',
-    routeNames: ['pollVote', 'seatingCheckIn'],
+    routeNames: ['pollVote', 'profileUpdate'],
     userCount: 0,
   },
   {
