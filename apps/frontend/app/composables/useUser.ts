@@ -1,4 +1,7 @@
-import { resetHomeLayoutState } from '~/utils/homeLayoutState'
+import {
+  resetHomeLayoutState,
+  useHomeLayoutState,
+} from '~/utils/homeLayoutState'
 import useApiCall from '~/composables/utils/useApiCall'
 import {
   dropPushSubscription,
@@ -47,6 +50,9 @@ export default () => {
     }
   })
 
+  // captured here, since useState needs the Nuxt context, which is gone on the server after an await
+  const homeLayoutState = useHomeLayoutState()
+
   const resetState = () => {
     user.value.exp = null
     user.value.username = null
@@ -55,7 +61,7 @@ export default () => {
     user.value.mustChangePassword = false
     user.value.isSuper = false
     user.value.permissions = []
-    resetHomeLayoutState()
+    resetHomeLayoutState(homeLayoutState)
   }
 
   const checkExpiration = (date?: string | null) => {

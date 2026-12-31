@@ -241,6 +241,21 @@ describe('useUser', () => {
     })
   })
 
+  describe('resetState without a Nuxt context', () => {
+    it('should reset the home layout when the session ended after an await', async () => {
+      const { checkUser } = useUser()
+      // the context is gone once the request answered, like on the server
+      vi.mocked(useApiCall).mockImplementationOnce(() => {
+        vi.stubGlobal('useState', () => {
+          throw new Error('nuxt instance unavailable')
+        })
+        return Promise.resolve({ status: MeStatus.NOT_LOGGED_IN })
+      })
+
+      expect(await checkUser()).toBe(false)
+    })
+  })
+
   describe('logout', () => {
     it('should log the user out', async () => {
       vi.mocked(useApiCall).mockResolvedValue(true)

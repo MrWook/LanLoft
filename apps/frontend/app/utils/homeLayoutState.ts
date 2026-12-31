@@ -11,8 +11,12 @@ export const useHomeLayoutState = () => ({
   loadedFor: useState<number | null>('homeLayout:loadedFor', () => null),
 })
 
-export const resetHomeLayoutState = () => {
-  const { layout, loadedFor } = useHomeLayoutState()
+// Takes the refs of useHomeLayoutState, which a caller captures in its setup: useState needs the Nuxt context, which
+// is gone on the server after the first await.
+export const resetHomeLayoutState = ({
+  layout,
+  loadedFor,
+}: ReturnType<typeof useHomeLayoutState>) => {
   layout.value = defaultHomeLayout()
   loadedFor.value = null
 }
