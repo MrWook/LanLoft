@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import QRCode from 'qrcode'
 import { screen, waitFor } from '@testing-library/vue'
 import renderComponent from '~~/tests/utils/renderComponent'
 import useSettings from '~/composables/useSettings'
@@ -53,6 +54,29 @@ describe('screen QR code', () => {
         signUpCode,
       )
     })
+  })
+
+  it('should encode the sign-up address while sign-up is open and the origin after', async () => {
+    const toString = vi.spyOn(QRCode, 'toString')
+    const { settings } = useSettings()
+    settings.value.config.selfRegistration = true
+    renderComponent(ScreenQrCode, { props: { size: 'panel' } })
+    await waitFor(() => {
+      expect(toString).toHaveBeenLastCalledWith(
+        `${window.location.origin}/?signUp=1`,
+        expect.objectContaining({ type: 'svg' }) as unknown,
+      )
+    })
+
+    settings.value.config.selfRegistration = false
+
+    await waitFor(() => {
+      expect(toString).toHaveBeenLastCalledWith(
+        window.location.origin,
+        expect.objectContaining({ type: 'svg' }) as unknown,
+      )
+    })
+    toString.mockRestore()
   })
 
   it('should show the code alone in the corner', async () => {
