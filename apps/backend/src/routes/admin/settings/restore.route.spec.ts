@@ -22,6 +22,7 @@ import { scheduleRestart } from '../../../services/backup/restartServer'
 import {
   isRestoreRunning,
   releaseRestoreLock,
+  startBackup,
 } from '../../../services/backup/restoreLock'
 import restoreRoute from './restore.route'
 import type { ErrorBody } from '~/tests/utils/errorBody'
@@ -259,6 +260,20 @@ describe('POST /admin/settings/restore', () => {
     expect(second.statusCode).toBe(409)
     expect(second.json<ErrorBody>().code).toBe('restoreRunning')
     expect((await first).statusCode).toBe(200)
+    expect(restoreBackup).toHaveBeenCalledOnce()
+  })
+
+  it('should answer 409 backupRunning while a backup runs and restore once it finished', async () => {
+    vi.mocked(restoreBackup).mockResolvedValue(manifest)
+    const finishBackup = startBackup()
+
+    const refused = await restore()
+    finishBackup?.()
+    const response = await restore()
+
+    expect(refused.statusCode).toBe(409)
+    expect(refused.json<ErrorBody>().code).toBe('backupRunning')
+    expect(response.statusCode).toBe(200)
     expect(restoreBackup).toHaveBeenCalledOnce()
   })
 

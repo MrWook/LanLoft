@@ -94,6 +94,8 @@
 
 <script lang="ts" setup>
 import { mdiArrowDown, mdiArrowUp, mdiBullhornOutline } from '@mdi/js'
+import { onScopeDispose } from 'vue'
+import { useDebounceFn } from '@vueuse/core'
 import type { ChatRoom } from '@repo/shared/src/api/admin/chatRooms/chatRooms.schema'
 import type { ChatRoomsPayload } from '@repo/shared/src/api/admin/chatRooms/chatRooms.schema'
 import {
@@ -131,6 +133,30 @@ const { data: loaded, refresh } = await useAsyncData(
     return response?.rooms ?? null
   },
 )
+// The room routes publish no topic but a chat event per room, to every holder of chatList: another admin's change
+// reloads the list, since the reorder refuses a list that lacks or adds a room. A reorder sends one event per room, so
+// a burst of them loads once.
+const RELOAD_DELAY = 200
+if (!import.meta.server) {
+  const { $liveUpdates } = useNuxtApp()
+  const reload = useDebounceFn(refresh, RELOAD_DELAY)
+  const unsubscribes = [
+    $liveUpdates.onChat((event) => {
+      if (event.kind === 'conversation.changed') {
+        void reload()
+      }
+    }),
+    // the events sent while the socket was down are lost
+    $liveUpdates.onReconnect(() => {
+      void refresh()
+    }),
+  ]
+  onScopeDispose(() => {
+    unsubscribes.forEach((unsubscribe) => {
+      unsubscribe()
+    })
+  })
+}
 const all = useLastLoaded(loaded, [])
 const isLoadFailed = useLoadFailed(loaded)
 // A room that a feature owns is named and ordered by that feature, so the backend refuses every change to it.
@@ -186,6 +212,11 @@ const onSubmit = async () => {
   if (response) {
     isDialogOpen.value = false
     await refresh()
+    return
+  }
+  // An admin without chatList gets no events, and the room may be gone or renamed meanwhile
+  if (target) {
+    await refresh()
   }
 }
 
@@ -201,13 +232,13 @@ const onMove = async (target: ChatRoom, step: -1 | 1) => {
   ;[ids[from], ids[to]] = [ids[to], ids[from]]
   isMoving.value = true
   try {
-    const success = await useApiCall<true>(`${API_PATH}/order`, {
+    await useApiCall<true>(`${API_PATH}/order`, {
       method: 'put',
       body: { ids },
     })
-    if (success) {
-      await refresh()
-    }
+    // Loaded either way: a refused order most likely came from a list another admin changed meanwhile, and the next
+    // one needs the new list
+    await refresh()
   } finally {
     isMoving.value = false
   }
@@ -216,11 +247,10 @@ const onMove = async (target: ChatRoom, step: -1 | 1) => {
 const { isConfirmDialogOpen, confirmDialogData, onDelete } =
   useConfirmationDialog<ChatRoom>()
 const onConfirmRemove = async (target: ChatRoom) => {
-  const success = await useApiCall<true>(`${API_PATH}/${target.id}`, {
+  await useApiCall<true>(`${API_PATH}/${target.id}`, {
     method: 'delete',
   })
-  if (success) {
-    await refresh()
-  }
+  // a room deleted by another admin meanwhile answers 404 and leaves the page's list
+  await refresh()
 }
 </script>

@@ -144,6 +144,7 @@ describe('admin orders page', () => {
         'pages.ordersAdmin.tabs.items',
         'pages.ordersAdmin.tabs.bundles',
         'pages.ordersAdmin.tabs.paymentMethods',
+        'pages.ordersAdmin.tabs.discounts',
         'pages.ordersAdmin.tabs.report',
       ])
     })
@@ -228,7 +229,7 @@ describe('admin orders page', () => {
       ])
     })
 
-    it('should show the three catalog tabs with the permission to list the catalog', async () => {
+    it('should show the four catalog tabs with the permission to list the catalog', async () => {
       grantPermissions('ordersAdminList', 'ordersCatalogList')
 
       await renderPage()
@@ -238,11 +239,13 @@ describe('admin orders page', () => {
         'pages.ordersAdmin.tabs.items',
         'pages.ordersAdmin.tabs.bundles',
         'pages.ordersAdmin.tabs.paymentMethods',
+        'pages.ordersAdmin.tabs.discounts',
       ])
     })
 
-    it('should show the discounts after the payment methods to whoever may edit the catalog', async () => {
-      grantPermissions('ordersCatalogList', 'ordersCatalogEdit')
+    // the list of the discounts is a route of the catalog's readers, only its editing needs ordersCatalogEdit
+    it('should show the discounts after the payment methods to whoever may list the catalog', async () => {
+      grantPermissions('ordersCatalogList')
       useRoute().query.tab = 'discounts'
 
       await renderPage()
@@ -298,6 +301,7 @@ describe('admin orders page', () => {
         'pages.ordersAdmin.tabs.items',
         'pages.ordersAdmin.tabs.bundles',
         'pages.ordersAdmin.tabs.paymentMethods',
+        'pages.ordersAdmin.tabs.discounts',
         'pages.ordersAdmin.tabs.report',
       ])
       expect(screen.getByTestId('items-stub')).toBeInTheDocument()

@@ -16,6 +16,7 @@ import {
   checkManifest,
   type BackupManifest,
 } from './manifest'
+import { isTransientUploadEntry } from './transientUploadEntries'
 
 interface RestoreBackupOptions {
   connection: DatabaseConnection
@@ -73,15 +74,11 @@ const extract = async (archivePath: string, into: string) => {
   }
 }
 
-const swapUploads = async (
-  uploadDir: string,
-  restoreDir: string,
-  restoreName: string,
-) => {
-  // .incoming holds the upload of the running request, so it stays
-  const keep = new Set(['.incoming', restoreName])
+const swapUploads = async (uploadDir: string, restoreDir: string) => {
+  // .incoming holds the upload of the running request and the restore's own folder is read below, so both stay, and
+  // so does the snapshot of a backup the CLI writes in a process of its own, which would lose its files halfway
   const current = await fs.promises.readdir(uploadDir)
-  for (const entry of current.filter((name) => !keep.has(name))) {
+  for (const entry of current.filter((name) => !isTransientUploadEntry(name))) {
     await fs.promises.rm(path.join(uploadDir, entry), {
       recursive: true,
       force: true,
@@ -94,8 +91,8 @@ const swapUploads = async (
     return
   }
   for (const entry of await fs.promises.readdir(extractedUploads)) {
-    // An archived .incoming never takes the place of the running request's folder
-    if (entry === '.incoming') {
+    // An archived .incoming or snapshot never takes the place of a folder that is in use
+    if (isTransientUploadEntry(entry)) {
       continue
     }
     await fs.promises.rename(
@@ -153,7 +150,7 @@ export const restoreBackup = async ({
     setSessionEpoch(sessionEpoch)
 
     try {
-      await swapUploads(uploadDir, restoreDir, restoreName)
+      await swapUploads(uploadDir, restoreDir)
     } catch (error) {
       throw new RestoreIncompleteError(error)
     }

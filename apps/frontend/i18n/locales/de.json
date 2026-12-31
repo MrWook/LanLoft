@@ -3267,6 +3267,7 @@
       "backupInvalid": "Diese Datei ist kein brauchbares LanLoft-Backup.",
       "backupTooNew": "Dieses Backup stammt von einer neueren LanLoft-Version als der laufenden, aktualisiere zuerst.",
       "restoreRunning": "Ein Backup wird gerade eingespielt. Versuche es erneut, sobald die Seite neu geladen hat.",
+      "backupRunning": "Gerade wird ein Backup erstellt. Versuche es erneut, sobald es fertig ist.",
       "storageFull": "Dafür ist nicht genug Speicherplatz frei. Lösche nicht mehr benötigte Dateien oder schaffe zuerst Platz auf dem Datenträger.",
       "restoreIncomplete": "Das Einspielen ist auf halbem Weg abgebrochen. Spiele dasselbe Backup erneut ein, mit setup.sh restore, falls der Server nicht wiederkommt.",
       "foodRunNotOpen": "Die Sammelbestellung nimmt keine Bestellungen mehr an.",

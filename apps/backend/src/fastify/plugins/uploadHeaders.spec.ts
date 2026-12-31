@@ -58,6 +58,31 @@ describe('upload headers', () => {
     },
   )
 
+  it('should keep the attachment with a name a route set before sending the file', async () => {
+    fs.writeFileSync(path.join(uploadPath, 'files', 'patch.zip'), 'zip')
+    const app = await setupFastify()
+    await app.register(pluginStatic, {
+      root: uploadPath,
+      serve: false,
+      setHeaders: createUploadHeaders({
+        uploadPath,
+        imagesPath: path.join(uploadPath, 'images'),
+      }),
+    })
+    app.get('/download', (_request, reply) =>
+      reply
+        .header('content-disposition', `attachment; filename="patch.zip"`)
+        .sendFile('/files/patch.zip', uploadPath),
+    )
+
+    const response = await app.inject({ url: '/download' })
+
+    expect(response.statusCode).toBe(200)
+    expect(response.headers['content-disposition']).toBe(
+      'attachment; filename="patch.zip"',
+    )
+  })
+
   it.each(['cover.png', 'photo.JPG', 'banner.webp'])(
     'should show the uploaded picture %s in a sandbox',
     async (filename) => {

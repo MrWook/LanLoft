@@ -126,6 +126,24 @@ describe('restoreBackup', () => {
     ).toEqual([])
   })
 
+  it('keeps the snapshot of a running backup and takes none from the archive', async () => {
+    await writeUpload('.backup-running/old/a.txt', 'old')
+    await buildArchive({
+      'manifest.json': manifest(),
+      'lanloft.sql': 'CREATE TABLE `users`;',
+      'uploads/c.txt': 'c',
+      'uploads/.backup-archived/c.txt': 'c',
+    })
+
+    await restoreBackup(options())
+
+    expect(await listFiles(uploadDir)).toEqual([
+      '.backup-running/old/a.txt',
+      '.incoming/current.bin',
+      'c.txt',
+    ])
+  })
+
   // Backups made before the tournament templates have no such table, so the restore imports the dump as it is and
   // the migrations of the next start create the table
   it('restores a backup without templates', async () => {

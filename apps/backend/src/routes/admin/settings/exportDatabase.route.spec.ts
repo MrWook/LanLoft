@@ -3,7 +3,14 @@ import { describe, expect, it, vi } from 'vitest'
 import setupFastify from '../../../../tests/setup/setupFastify'
 import createTestConfig from '../../../../tests/setup/createTestConfig'
 import { dumpDatabase } from '../../../services/backup/databaseClient'
+import {
+  acquireRestoreLock,
+  isBackupRunning,
+  releaseRestoreLock,
+} from '../../../services/backup/restoreLock'
+import { ErrorCodes } from '../../../fastify/errors/customErrors'
 import exportDatabaseRoute from './exportDatabase.route'
+import type { ErrorBody } from '~/tests/utils/errorBody'
 
 vi.mock('../../../services/backup/databaseClient', async (importOriginal) => ({
   ...(await importOriginal<
@@ -91,5 +98,44 @@ describe('GET /admin/settings/export-database', () => {
     expect(response.statusCode).toBe(500)
     expect(response.body).not.toContain('Access denied')
     expect(fs.existsSync(getDumpDirectory())).toBe(false)
+    expect(isBackupRunning()).toBe(false)
+  })
+
+  it('should refuse the export while a restore runs and leave nothing behind', async () => {
+    vi.mocked(dumpDatabase).mockReset()
+    acquireRestoreLock()
+    const getDumpDirectory = spyOnDumpDirectory()
+    const app = await setupApp()
+
+    const response = await app.inject({
+      method: 'GET',
+      url: '/export-database',
+    })
+    releaseRestoreLock()
+
+    expect(response.statusCode).toBe(409)
+    expect(response.json<ErrorBody>().code).toBe(ErrorCodes.restoreRunning)
+    expect(dumpDatabase).not.toHaveBeenCalled()
+    expect(fs.existsSync(getDumpDirectory())).toBe(false)
+  })
+
+  it('should count as a running backup while the dump is written', async () => {
+    const running: boolean[] = []
+    vi.mocked(dumpDatabase).mockImplementation(
+      async (_connection, filePath) => {
+        running.push(isBackupRunning())
+        await fs.promises.writeFile(filePath, 'dump')
+      },
+    )
+    const app = await setupApp()
+
+    const response = await app.inject({
+      method: 'GET',
+      url: '/export-database',
+    })
+
+    expect(response.statusCode).toBe(200)
+    expect(running).toEqual([true])
+    expect(isBackupRunning()).toBe(false)
   })
 })

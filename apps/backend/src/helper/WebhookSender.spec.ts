@@ -423,6 +423,29 @@ describe('WebhookSender', () => {
     await sender.stop()
   })
 
+  it('sends nothing while paused, and what is due once the pause ended', async () => {
+    const rows = [delivery({ id: 1 }), delivery({ id: 2 })]
+    const fetchMock = answering(204)
+    const pause = { isPaused: true }
+    const sender = new WebhookSender({
+      deliveries: memoryStore(rows),
+      fetch: fetchMock,
+      assertPublic: async () => undefined,
+      now: () => START,
+      isPaused: () => pause.isPaused,
+      log: { warn: vi.fn(), error: vi.fn() },
+    })
+
+    await sender.runNow()
+    expect(fetchMock).not.toHaveBeenCalled()
+
+    pause.isPaused = false
+    await sender.runNow()
+
+    expect(rows).toEqual([])
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+  })
+
   it('does nothing on a wake before it started', async () => {
     const rows = [delivery()]
     const fetchMock = answering(204)

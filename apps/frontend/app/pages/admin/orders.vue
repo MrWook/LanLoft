@@ -137,9 +137,8 @@ const isAllowed = (tab: TabName) => {
       return $orders.isAllowedToReport.value
     case 'shoppingList':
       return $orders.isAllowedToShoppingList.value
-    // the discounts load a route of the catalog's editors, the tab shows their names from the catalog
-    case 'discounts':
-      return $catalog.isAllowedToList.value && $catalog.isAllowedToEdit.value
+    // The discounts' list is a route of the catalog's readers like the other catalog tabs, the tab itself shows its
+    // buttons and its dialog only to whoever may edit the catalog
     default:
       return $catalog.isAllowedToList.value
   }

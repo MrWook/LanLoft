@@ -7,6 +7,10 @@ import { createBackup } from '../../../services/backup/createBackup'
 import { toDatabaseConnection } from '../../../services/backup/databaseClient'
 import { backupFileName } from '../../../services/backup/manifest'
 import {
+  isRestoreRunning,
+  startBackup,
+} from '../../../services/backup/restoreLock'
+import {
   assertBackupFits,
   StorageFullError,
 } from '../../../services/storage/assertBackupFits'
@@ -19,6 +23,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     response: {
       200: backupPayloadSchema,
       404: { $ref: 'HttpError' },
+      409: { $ref: 'HttpError' },
       507: { $ref: 'HttpError' },
     },
   }
@@ -34,6 +39,12 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       },
     },
     async (request, reply) => {
+      // A restore drops the tables and swaps the uploads, so a backup taken meanwhile would look valid but hold a
+      // mix. The guard of the restore lets reads through, so the route checks itself; a restore asked for while the
+      // backup runs is refused in turn (startBackup below).
+      if (isRestoreRunning()) {
+        throw fastify.customErrors.restoreRunning({ origin: 'settingsBackup' })
+      }
       // The archive is written to the temporary folder, so that is the disk that has to hold it, checked before
       // anything is written
       try {
@@ -61,6 +72,13 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       const now = new Date()
       const target = path.join(backupDirectory, 'backup.tar.gz')
 
+      // Counted only while the dump and the snapshot are read: the finished archive lies in the temporary folder,
+      // which a restore never touches
+      const finishBackup = startBackup()
+      if (!finishBackup) {
+        await removeBackup()
+        throw fastify.customErrors.restoreRunning({ origin: 'settingsBackup' })
+      }
       try {
         await createBackup({
           connection: toDatabaseConnection(fastify.config),
@@ -72,6 +90,8 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       } catch (error) {
         await removeBackup()
         throw error
+      } finally {
+        finishBackup()
       }
 
       const archiveStream = fs.createReadStream(target)

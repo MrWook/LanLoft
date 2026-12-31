@@ -62,6 +62,9 @@ interface WebhookSenderOptions {
   // Rejects with a NotPublicAddressError when the host resolves into a private network
   assertPublic: (host: string) => Promise<void>
   now?: () => Date
+  // True while nothing may be sent, read before each delivery: a restore imports the backup's deliveries and deletes
+  // the ones on their way only after the dump, so the poll must not send them in between
+  isPaused?: () => boolean
   log: Pick<FastifyBaseLogger, 'warn' | 'error'>
 }
 
@@ -129,6 +132,10 @@ export default class WebhookSender {
 
   private now() {
     return (this.options.now ?? (() => new Date()))()
+  }
+
+  private isPaused() {
+    return this.options.isPaused?.() ?? false
   }
 
   // One POST of the body, without following a redirect, given up after 10 seconds
@@ -241,8 +248,8 @@ export default class WebhookSender {
   // Sends every delivery that is due, one after another; never rejects, a failure of the database is logged
   public async runNow(): Promise<void> {
     try {
-      // a stop during the run is read anew before each delivery
-      while (!this.isStopped) {
+      // a stop or a pause during the run is read anew before each delivery
+      while (!this.isStopped && !this.isPaused()) {
         const due = await this.options.deliveries.findOldestDue(this.now())
         if (due === null) {
           return

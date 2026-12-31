@@ -10,6 +10,7 @@ import { BackupRefusedError } from '../../../services/backup/manifest'
 import { scheduleRestart } from '../../../services/backup/restartServer'
 import {
   acquireRestoreLock,
+  isBackupRunning,
   releaseRestoreLock,
 } from '../../../services/backup/restoreLock'
 import {
@@ -58,6 +59,10 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       const archivePath = part ? fastify.receivedUploadPath(part) : undefined
       if (!archivePath) {
         throw fastify.customErrors.backupInvalid({ origin })
+      }
+      // A running backup would dump tables the import drops and tar a snapshot the swap removes
+      if (isBackupRunning()) {
+        throw fastify.customErrors.backupRunning({ origin })
       }
       const isLockAcquired = acquireRestoreLock()
       if (!isLockAcquired) {

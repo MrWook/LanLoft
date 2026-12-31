@@ -64,7 +64,11 @@ rest for the next start, rather than sending the whole backlog first. A delivery
 an inactive webhook waits and goes out once it is active again, to its URL as it is then (the payload was formatted
 when it was stored). The payload, with its envelope `sentAt`, is fixed when the delivery is stored, so every retry
 sends the same body. The archive's wipe (`services/parties/wipeParty.ts`) deletes the deliveries
-and keeps the webhooks.
+and keeps the webhooks. A restore deletes the deliveries the backup still had on their way (attempts left) right after
+the dump in the import session (`databaseClient.ts`, guarded by the table's existence, as an older backup lacks it), so
+days-old announcements and results don't go out late; the failed ones stay. The dump commits the backup's deliveries
+before that delete, so the sender pauses while the restore lock is held (`isPaused: isRestoreRunning` in
+`createServer.ts`, read before each delivery) and the poll can't send them in between.
 
 ## Frontend
 

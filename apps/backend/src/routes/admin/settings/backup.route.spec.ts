@@ -6,6 +6,11 @@ import { createBackup } from '../../../services/backup/createBackup'
 import { StorageFullError } from '../../../services/storage/assertBackupFits'
 import * as assertBackupFitsModule from '../../../services/storage/assertBackupFits'
 import { ErrorCodes } from '../../../fastify/errors/customErrors'
+import {
+  acquireRestoreLock,
+  isBackupRunning,
+  releaseRestoreLock,
+} from '../../../services/backup/restoreLock'
 import backupRoute from './backup.route'
 import type { ErrorBody } from '~/tests/utils/errorBody'
 
@@ -97,6 +102,35 @@ describe('GET /admin/settings/backup', () => {
     expect(createBackup).not.toHaveBeenCalled()
   })
 
+  it('should refuse a backup while a restore runs', async () => {
+    acquireRestoreLock()
+    const mkdtempSpy = vi.spyOn(fs.promises, 'mkdtemp')
+    const app = await setupApp()
+
+    const response = await app.inject({ method: 'GET', url: '/backup' })
+    releaseRestoreLock()
+
+    expect(response.statusCode).toBe(409)
+    expect(response.json<ErrorBody>().code).toBe(ErrorCodes.restoreRunning)
+    expect(mkdtempSpy).not.toHaveBeenCalled()
+    expect(createBackup).not.toHaveBeenCalled()
+  })
+
+  it('should count as a running backup while the archive is written', async () => {
+    const running: boolean[] = []
+    vi.mocked(createBackup).mockImplementation(async ({ target }) => {
+      running.push(isBackupRunning())
+      await fs.promises.writeFile(target, 'archive-bytes')
+    })
+    const app = await setupApp()
+
+    const response = await app.inject({ method: 'GET', url: '/backup' })
+
+    expect(response.statusCode).toBe(200)
+    expect(running).toEqual([true])
+    expect(isBackupRunning()).toBe(false)
+  })
+
   it('should answer 500 and leave nothing behind when the backup fails', async () => {
     vi.mocked(createBackup).mockRejectedValue(new Error('dump failed'))
     const getDirectory = spyOnDirectory()
@@ -106,5 +140,6 @@ describe('GET /admin/settings/backup', () => {
 
     expect(response.statusCode).toBe(500)
     expect(fs.existsSync(getDirectory())).toBe(false)
+    expect(isBackupRunning()).toBe(false)
   })
 })

@@ -7,6 +7,10 @@ import type { ChatRoom } from '@repo/shared/src/api/admin/chatRooms/chatRooms.sc
 import { renderAsyncComponent } from '~~/tests/utils/renderComponent'
 import useApiCall from '~/composables/utils/useApiCall'
 import grantPermissions from '~~/tests/utils/grantPermissions'
+import {
+  publishChatEvent,
+  publishLiveUpdatesReconnect,
+} from '~~/tests/utils/liveUpdates'
 import ChatRoomsAdmin from './chat-rooms.vue'
 
 vi.mock('~/composables/utils/useApiCall')
@@ -112,5 +116,87 @@ describe('chat rooms admin page', () => {
 
     expect(rowOf('Hall').getByTestId('chat-room-move-up')).toBeDisabled()
     expect(rowOf('Kitchen').getByTestId('chat-room-move-down')).toBeDisabled()
+  })
+
+  const listCalls = () =>
+    vi
+      .mocked(useApiCall)
+      .mock.calls.filter(([url]) => url === '/admin/chat-rooms').length
+
+  it('should load the rooms again once for the events of a reorder by another admin', async () => {
+    await renderAsyncComponent(ChatRoomsAdmin)
+    rooms = [...rooms, room(4, 'Lounge')]
+
+    publishChatEvent({ kind: 'conversation.changed', conversationId: 1 })
+    publishChatEvent({ kind: 'conversation.changed', conversationId: 2 })
+    publishChatEvent({
+      kind: 'message.deleted',
+      conversationId: 1,
+      messageId: 9,
+    })
+
+    expect(await table().findByText('Lounge')).toBeInTheDocument()
+    expect(listCalls()).toBe(2)
+  })
+
+  it('should load the rooms again after a reconnect', async () => {
+    await renderAsyncComponent(ChatRoomsAdmin)
+    rooms = [...rooms, room(4, 'Lounge')]
+
+    publishLiveUpdatesReconnect()
+    await flushPromises()
+
+    expect(table().getByText('Lounge')).toBeInTheDocument()
+  })
+
+  it('should load the rooms again after a refused reorder, so the next one sends the new list', async () => {
+    await renderAsyncComponent(ChatRoomsAdmin)
+    rooms = [...rooms, room(4, 'Lounge')]
+    vi.mocked(useApiCall).mockImplementation(async (url: string) => {
+      if (url === '/admin/chat-rooms') {
+        return { rooms }
+      }
+      return null
+    })
+
+    await userEvent.click(rowOf('Kitchen').getByTestId('chat-room-move-up'))
+    await flushPromises()
+
+    expect(table().getByText('Lounge')).toBeInTheDocument()
+    await userEvent.click(rowOf('Lounge').getByTestId('chat-room-move-up'))
+    expect(useApiCall).toHaveBeenCalledWith('/admin/chat-rooms/order', {
+      method: 'put',
+      body: { ids: [1, 4, 2] },
+    })
+  })
+
+  it('should load the rooms again after a failed edit or delete of a room gone meanwhile', async () => {
+    await renderAsyncComponent(ChatRoomsAdmin)
+    vi.mocked(useApiCall).mockImplementation(async (url: string) => {
+      if (url === '/admin/chat-rooms') {
+        return { rooms }
+      }
+      return null
+    })
+    rooms = [room(1, 'Hall')]
+
+    await userEvent.click(
+      rowOf('Kitchen').getByRole('button', { name: 'editNamed' }),
+    )
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'form.edit' }),
+    )
+    await flushPromises()
+    expect(table().queryByText('Kitchen')).toBeNull()
+
+    rooms = []
+    await userEvent.click(
+      rowOf('Hall').getByRole('button', { name: 'removeNamed' }),
+    )
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'form.delete' }),
+    )
+    await flushPromises()
+    expect(table().queryByText('Hall')).toBeNull()
   })
 })

@@ -60,6 +60,7 @@ import PartySimulation from './services/simulation/PartySimulation'
 import trustProxy from './helper/trustProxy'
 import { NotificationKey } from './services/notifications/messages'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
+import { isRestoreRunning } from './services/backup/restoreLock'
 
 interface CreateServerOptions {
   // Only the running app (src/startServer.ts) polls the game servers, the tests and the
@@ -232,6 +233,9 @@ const createServer = async ({
     deliveries: new WebhookDeliveriesRepository(fastify.db),
     fetch: createPublicFetch(),
     assertPublic: assertPublicAddress,
+    // A restore replaces the deliveries, see services/backup/databaseClient.ts; the lock stays until the restart
+    // unless the restore failed before it dropped a table
+    isPaused: isRestoreRunning,
     log: fastify.log,
   })
   fastify.decorate('webhook', webhookSender)

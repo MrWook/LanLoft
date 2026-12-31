@@ -34,7 +34,12 @@ const createUploadHeaders =
       'content-security-policy',
       typeof policy === 'string' ? `${policy};sandbox` : 'sandbox',
     )
-    if (!INLINE_EXTENSIONS.includes(path.extname(filePath).toLowerCase())) {
+    // A route that sends the file itself (the downloads' file route) set the attachment with the file's name already,
+    // which a bare one would replace, so the browser saved it under the last segment of the URL
+    if (
+      !INLINE_EXTENSIONS.includes(path.extname(filePath).toLowerCase()) &&
+      !reply.hasHeader('content-disposition')
+    ) {
       reply.header('content-disposition', 'attachment')
     }
   }

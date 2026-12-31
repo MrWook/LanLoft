@@ -160,6 +160,7 @@ export enum ErrorCodes {
   backupInvalid = 'backupInvalid',
   backupTooNew = 'backupTooNew',
   restoreRunning = 'restoreRunning',
+  backupRunning = 'backupRunning',
   restoreIncomplete = 'restoreIncomplete',
   storageFull = 'storageFull',
   foodRunNotOpen = 'foodRunNotOpen',
@@ -750,6 +751,12 @@ export const errors: Record<ErrorCodes, ErrorDefinition> = {
   // A restore is under way, which the server's restart ends: refuses a second restore and every other write
   [ErrorCodes.restoreRunning]: {
     message: 'A backup is being restored',
+    httpCode: 409,
+  },
+  // A backup or a database export of this server is reading the database and the uploads, which a restore would
+  // replace underneath it
+  [ErrorCodes.backupRunning]: {
+    message: 'A backup is being created',
     httpCode: 409,
   },
   // The restore stopped after it dropped the tables; the server restarts, and the same file restored again repairs it
