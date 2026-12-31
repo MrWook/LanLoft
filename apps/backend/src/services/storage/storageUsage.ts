@@ -13,6 +13,7 @@ import sponsorsTable from '../../db/schema/independent/sponsors'
 import itemsTable from '../../db/schema/orders/items'
 import itemGroupsTable from '../../db/schema/orders/itemGroups'
 import helpDeskTicketsTable from '../../db/schema/helpDeskTickets'
+import FilesRepository from '../../db/repository/Files'
 import escapeLike from '../../helper/escapeLike'
 import { isTransientUploadEntry } from '../backup/transientUploadEntries'
 
@@ -275,7 +276,13 @@ const findUse = async (
       .where(like(feedbackTable.feedback, `%/public${escapeLike(filePath)}%`))
       .limit(1),
   )
-  return isFeedback ? { usedBy: 'feedback', link: '/admin/feedback' } : UNUSED
+  if (isFeedback) {
+    return { usedBy: 'feedback', link: '/admin/feedback' }
+  }
+  // The other texts (a tournament's rules, a poll, a chat message, …) and the images of the screen's panels, the same
+  // columns the removal of an image checks, so no file shows as unused that a text or a panel still names
+  const isReferenced = await new FilesRepository(db).isReferenced(filePath, ids)
+  return isReferenced ? { usedBy: 'markup', link: null } : UNUSED
 }
 
 export const createFileUseFinder =

@@ -17,6 +17,7 @@ import FilesTestRepository from '~/tests/db/repositories/FilesTest'
 import FeedbackTestRepository from '~/tests/db/repositories/FeedbackTest'
 import GameInformationTestRepository from '~/tests/db/repositories/GameInformationTest'
 import MarkupContentTestRepository from '~/tests/db/repositories/MarkupContentTest'
+import ScreenPanelsTestRepository from '~/tests/db/repositories/ScreenPanelsTest'
 import SponsorsTestRepository from '~/tests/db/repositories/SponsorsTest'
 import getDrizzleClient, { DrizzleSetup } from '~/tests/setup/getDrizzleClient'
 import {
@@ -265,6 +266,7 @@ describe('storageUsage', () => {
     let markup: MarkupContentTestRepository
     let gameTexts: GameInformationTestRepository
     let feedback: FeedbackTestRepository
+    let panels: ScreenPanelsTestRepository
 
     beforeAll(async () => {
       drizzleSetup = await getDrizzleClient()
@@ -274,6 +276,7 @@ describe('storageUsage', () => {
       markup = new MarkupContentTestRepository(drizzleSetup.db)
       gameTexts = new GameInformationTestRepository(drizzleSetup.db)
       feedback = new FeedbackTestRepository(drizzleSetup.db)
+      panels = new ScreenPanelsTestRepository(drizzleSetup.db)
     })
 
     afterAll(async () => {
@@ -315,6 +318,29 @@ describe('storageUsage', () => {
       } finally {
         await gameTexts.deleteEntry(gameText.id)
         await feedback.deleteEntry(entry.id)
+      }
+    })
+
+    it('should not call a file unused that a panel of the screen or its text still names', async () => {
+      const unique = randomUUID()
+      const imagePath = `/images/${unique}-panel.png`
+      const textPath = `/images/${unique}-panel-text.png`
+      const image = await files.seedEntry({ filePath: imagePath })
+      const panel = await panels.seedEntry({
+        imageFileId: image.id,
+        markup: `![x](/public${textPath})`,
+      })
+
+      try {
+        const uses = await createFileUseFinder(drizzleSetup.db)([
+          imagePath,
+          textPath,
+        ])
+
+        expect(uses.get(imagePath)).toEqual({ usedBy: 'markup', link: null })
+        expect(uses.get(textPath)).toEqual({ usedBy: 'markup', link: null })
+      } finally {
+        await panels.remove(panel.id)
       }
     })
 

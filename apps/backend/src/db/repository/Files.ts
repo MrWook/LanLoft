@@ -122,21 +122,36 @@ class FilesRepository {
     if (ids.length === 0) {
       return false
     }
-    for (const { table, column } of FILE_ID_COLUMNS) {
-      const isUsed = await this.hasRow(table, inArray(column, ids))
-      if (isUsed) {
-        return false
+    const isReferenced = await this.isReferenced(filePath, ids)
+    if (isReferenced) {
+      return false
+    }
+    await this.db.delete(filesTable).where(inArray(filesTable.id, ids))
+    return true
+  }
+
+  // Whether a file column names one of the path's rows (ids) or a Markdown text names the path. The storage overview
+  // asks it too, so it calls no file unused that the removal of an image would keep.
+  async isReferenced(
+    filePath: string,
+    ids: readonly number[],
+  ): Promise<boolean> {
+    if (ids.length > 0) {
+      for (const { table, column } of FILE_ID_COLUMNS) {
+        const isUsed = await this.hasRow(table, inArray(column, ids))
+        if (isUsed) {
+          return true
+        }
       }
     }
     const pattern = `%/public${escapeLike(filePath)}%`
     for (const { table, column } of MARKDOWN_COLUMNS) {
       const isNamed = await this.hasRow(table, like(column, pattern))
       if (isNamed) {
-        return false
+        return true
       }
     }
-    await this.db.delete(filesTable).where(inArray(filesTable.id, ids))
-    return true
+    return false
   }
 
   private async hasRow(table: MySqlTable, condition: SQL): Promise<boolean> {
