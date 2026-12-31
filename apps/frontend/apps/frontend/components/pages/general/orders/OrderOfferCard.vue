@@ -7,8 +7,9 @@
     data-testid="order-offer-card"
   >
     <template #widget-content>
-      <!-- the name in the header describes the image -->
+      <!-- the name in the header describes the image; an entry without one keeps no room for it -->
       <ImageWithFallback
+        v-if="imageSrc"
         :src="imageSrc"
         alt=""
         cover
@@ -94,10 +95,11 @@ defineEmits<{
 
 const $config = useRuntimeConfig()
 
+// null without an image; one that fails to load shows the placeholder of ImageWithFallback
 const imageSrc = computed(() =>
   props.entry.imagePath
     ? $config.public.publicUrl + props.entry.imagePath
-    : $config.public.imageNotFound,
+    : null,
 )
 
 // An item has a stock, a bundle has as many as the stock of its items allows, null: unlimited

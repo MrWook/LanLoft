@@ -1,5 +1,5 @@
 <template>
-  <section data-testid="counter-sale">
+  <section class="counter-sale" data-testid="counter-sale">
     <h2 class="text-h6 mb-4">{{ $t('pages.ordersAdmin.counter.sale') }}</h2>
 
     <template v-if="rows.length">
@@ -30,7 +30,7 @@
       </div>
     </template>
 
-    <LayoutWidgetGrid>
+    <LayoutWidgetGrid class="counter-sale__offer">
       <OrderOfferCard
         v-for="bundle in offer.bundles"
         :key="`bundle-${bundle.id}`"
@@ -173,6 +173,17 @@ const onSell = async (method: OfferPaymentMethod) => {
 </script>
 
 <style lang="scss" scoped>
+// The sale's column is narrower than two widgets side by side with their min-width of 300px (LayoutWidget.vue), so the
+// counter's offer gets narrower columns: two or more per row, and the staff reaches every item without scrolling far
+.counter-sale .counter-sale__offer {
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+
+  // VCard sets the widget's min-width inline; in the grid the column keeps the card from getting any narrower
+  :deep(.order-offer-card) {
+    min-width: 0 !important;
+  }
+}
+
 .counter-sale__methods {
   display: flex;
   flex-wrap: wrap;

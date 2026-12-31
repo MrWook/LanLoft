@@ -1,6 +1,11 @@
 <template>
   <VRow>
-    <VCol v-if="$counter.isAllowedToView.value" cols="12" lg="5">
+    <VCol
+      v-if="$counter.isAllowedToView.value"
+      cols="12"
+      lg="5"
+      class="counter__lookup"
+    >
       <div class="counter__find">
         <!-- the USB reader types the uid of the card and Enter, like a keyboard -->
         <VTextField
@@ -368,6 +373,12 @@ watch([isBookingOpen, isCardOpen, isConfirmDialogOpen], (open) => {
 </script>
 
 <style lang="scss" scoped>
+// The row stretches its columns to the sale's height, and a widget fills its column (LayoutWidget.vue): the account
+// card keeps the height of its content
+.counter__lookup {
+  align-self: flex-start;
+}
+
 .counter__find {
   display: flex;
   flex-direction: column;

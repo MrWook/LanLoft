@@ -88,13 +88,12 @@ describe('OrderOfferCard', () => {
       )
     })
 
-    it('should show the placeholder for an entry without an image', () => {
+    it('should keep no room for the image of an entry without one', () => {
       renderCard({ ...cola, imagePath: null })
 
-      expect(screen.getByTestId('order-offer-image')).toHaveAttribute(
-        'src',
-        '/image-not-found.png',
-      )
+      expect(screen.queryByTestId('order-offer-image')).not.toBeInTheDocument()
+      // the rest of the card is there
+      expect(screen.getByTestId('order-offer-price')).toBeInTheDocument()
     })
   })
 

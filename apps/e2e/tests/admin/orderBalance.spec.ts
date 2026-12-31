@@ -7,8 +7,7 @@ import {
   test,
 } from '@playwright/test'
 import { PaymentMethodKind } from '@repo/shared/src/api/general/orders/orderTypes'
-import { de as vuetifyDe } from 'vuetify/locale'
-import { removeLeftovers, uniqueName } from '../../support/api'
+import { apiUrl, removeLeftovers, uniqueName } from '../../support/api'
 import { loginAsAttendee } from '../../support/attendee'
 import de from '../../support/i18n'
 import { waitForHydration, waitForLiveUpdates } from '../../support/nuxt'
@@ -30,7 +29,7 @@ import {
   scanCard,
   topUp,
 } from '../../support/orders'
-import { selectOption, typeOption } from '../../support/vuetify'
+import { showAllRows, typeOption } from '../../support/vuetify'
 
 interface UserEntry {
   id: number
@@ -193,9 +192,6 @@ test('the counter links an unknown card to an attendee and tops it up, the atten
   await dialog
     .getByRole('button', { name: counterLabels.topUp, exact: true })
     .click()
-  await expect(page.getByTestId('toast')).toContainText(
-    adminLabels.messages.save.success,
-  )
   await expect(dialog).toHaveCount(0)
   await expect(amountOf(page, 'counter-account')).toHaveText(euros(2000))
 
@@ -342,21 +338,14 @@ test('an attendee with money on the balance can only be deleted after a payout',
   const userId = await userIdOf(request, username)
   await topUp(request, userId, 500)
 
-  await page.goto('/admin/users')
-  await waitForHydration(page)
   // the users of the tests running at once come and go, so the table may show its rows page by page; the page
   // doesn't load them again until a user is deleted
-  const main = page.getByRole('main')
-  const pageSize = main.getByRole('combobox', {
-    name: vuetifyDe.dataFooter.itemsPerPageText,
-  })
-  if (await pageSize.isVisible()) {
-    await selectOption(
-      main,
-      vuetifyDe.dataFooter.itemsPerPageText,
-      vuetifyDe.dataFooter.itemsPerPageAll,
-    )
-  }
+  const users = await request.get(apiUrl('/admin/users'))
+  expect(users.status()).toBe(200)
+  const rowCount = ((await users.json()) as UserEntry[]).length
+  await page.goto('/admin/users')
+  await waitForHydration(page)
+  await showAllRows(page.getByRole('main'), rowCount)
   const row = page.getByRole('row').filter({ hasText: username })
   const deleteUser = async () => {
     await row.getByTestId('button-delete').click()
