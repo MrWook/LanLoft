@@ -4,8 +4,10 @@ import {
   TournamentMode,
 } from '@repo/shared/src/api/gaming/tournaments/tournamentTypes'
 import { resolveTournamentSettings } from '@repo/shared/src/api/gaming/tournaments/tournamentSettings'
+import { createMatch, createMatchTeam } from '~~/tests/utils/tournamentDetails'
 import {
   groupName,
+  matchLabel,
   roundLabel,
   settingsSummary,
   type TournamentLabel,
@@ -118,6 +120,59 @@ describe('roundLabel', () => {
     expect(roundLabel(TournamentMatchStage.ROUND, 4, 5, null)).toEqual({
       key: `${stages}.round`,
       params: { n: 4 },
+    })
+  })
+})
+
+describe('matchLabel', () => {
+  const { BRACKET, PLACEMENT, GROUP, GRAND_FINAL } = TournamentMatchStage
+
+  it('should count the rounds of the stage of the match', () => {
+    const matches = [
+      createMatch(1, { stage: BRACKET, round: 1 }),
+      createMatch(2, { stage: BRACKET, round: 2 }),
+      createMatch(3, { stage: BRACKET, round: 3 }),
+      createMatch(4, { stage: GRAND_FINAL, round: 9 }),
+    ]
+
+    expect(matchLabel(matches[1], matches)).toEqual({
+      key: `${stages}.semiFinal`,
+    })
+    expect(matchLabel(matches[2], matches)).toEqual({ key: `${stages}.final` })
+  })
+
+  it('should name the group of a group match', () => {
+    const match = createMatch(1, { stage: GROUP, group: 2, round: 1 })
+
+    expect(matchLabel(match, [match])).toEqual({
+      key: `${stages}.group`,
+      params: { name: 'B', n: 1 },
+    })
+  })
+
+  it('should name the places a placement match plays for', () => {
+    const matches = [
+      createMatch(1, {
+        stage: PLACEMENT,
+        group: 5,
+        teams: [createMatchTeam(1, 0), createMatchTeam(2, 1)],
+      }),
+      createMatch(2, {
+        stage: PLACEMENT,
+        group: 5,
+        teams: [createMatchTeam(3, 0), createMatchTeam(4, 1)],
+      }),
+      // another bracket, its teams do not count
+      createMatch(3, {
+        stage: PLACEMENT,
+        group: 3,
+        teams: [createMatchTeam(5, 0), createMatchTeam(6, 1)],
+      }),
+    ]
+
+    expect(matchLabel(matches[0], matches)).toEqual({
+      key: `${stages}.places`,
+      params: { from: 5, to: 8 },
     })
   })
 })

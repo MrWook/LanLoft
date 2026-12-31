@@ -428,6 +428,11 @@
         "disputedHint": "Das Ergebnis ist angefochten, ein Admin entscheidet.",
         "decideHint": "Das Ergebnis ist angefochten, trag das richtige Ergebnis ein.",
         "guestsHint": "Ein Admin bestätigt das Ergebnis",
+        "disputeDialog": {
+          "header": "Ergebnis anfechten",
+          "text": "Möchtest du das gemeldete Ergebnis wirklich anfechten? Ein Admin entscheidet dann über das Ergebnis.",
+          "confirm": "Anfechten"
+        },
         "validation": {
           "required": "Gib für jedes Team einen Wert ein.",
           "range": "Der Wert muss eine ganze Zahl zwischen {min} und {max} sein.",

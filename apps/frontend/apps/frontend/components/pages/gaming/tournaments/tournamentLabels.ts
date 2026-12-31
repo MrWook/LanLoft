@@ -1,4 +1,7 @@
-import { type TournamentDetails } from '@repo/shared/src/api/gaming/tournaments/tournamentDetails.schema'
+import {
+  type TournamentDetails,
+  type TournamentDetailsMatch,
+} from '@repo/shared/src/api/gaming/tournaments/tournamentDetails.schema'
 import {
   TournamentMatchStage,
   TournamentMatchStatus,
@@ -110,6 +113,32 @@ export const roundLabel = (
     default:
   }
   return { key: `${stageKey}.round`, params: { n: round } }
+}
+
+// What a match is called among the matches of its tournament: the rounds of its stage tell which one is the final, the
+// teams of a placement bracket which places it plays for
+export const matchLabel = (
+  match: TournamentDetailsMatch,
+  matches: TournamentDetailsMatch[],
+): TournamentLabel => {
+  const ofStage = matches.filter(({ stage }) => stage === match.stage)
+  const roundCount = Math.max(match.round, ...ofStage.map(({ round }) => round))
+
+  if (match.stage === TournamentMatchStage.PLACEMENT && match.group !== null) {
+    const teamIds = new Set(
+      ofStage
+        .filter(({ group }) => group === match.group)
+        .flatMap(({ teams }) => teams.map(({ teamId }) => teamId)),
+    )
+    return roundLabel(
+      match.stage,
+      match.round,
+      roundCount,
+      match.group,
+      match.group + teamIds.size - 1,
+    )
+  }
+  return roundLabel(match.stage, match.round, roundCount, match.group)
 }
 
 const ELIMINATION_MODES = [

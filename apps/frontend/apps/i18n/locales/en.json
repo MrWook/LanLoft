@@ -428,6 +428,11 @@
         "disputedHint": "The result is disputed, an admin decides.",
         "decideHint": "The result is disputed, enter the correct result.",
         "guestsHint": "An admin confirms the result",
+        "disputeDialog": {
+          "header": "Dispute result",
+          "text": "Do you really want to dispute the reported result? An admin then decides on the result.",
+          "confirm": "Dispute"
+        },
         "validation": {
           "required": "Enter a value for every team.",
           "range": "The value must be a whole number between {min} and {max}.",

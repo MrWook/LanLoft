@@ -51,6 +51,7 @@
       <TournamentMatches
         v-else-if="activeTab === 'matches'"
         :details="details"
+        @select="openMatch"
       />
       <TournamentStandings v-else :details="details" />
     </VCol>
@@ -81,6 +82,12 @@
       :teams="details.teams"
       @save="refresh()"
     />
+    <DialogTournamentMatch
+      v-model="isMatchDialogOpen"
+      :details="details"
+      :match="selectedMatch"
+      @changed="refresh()"
+    />
     <DialogConfirm
       v-model="isConfirmDialogOpen"
       :data="confirmDialogData"
@@ -96,6 +103,7 @@
 <script lang="ts" setup>
 import DialogConfirm from '~/components/dialogs/DialogConfirm.vue'
 import DialogTournament from '~/components/dialogs/pages/DialogTournament.vue'
+import DialogTournamentMatch from '~/components/dialogs/pages/DialogTournamentMatch.vue'
 import DialogTournamentMember from '~/components/dialogs/pages/DialogTournamentMember.vue'
 import DialogTournamentSeeds from '~/components/dialogs/pages/DialogTournamentSeeds.vue'
 import DialogTournamentTeam from '~/components/dialogs/pages/DialogTournamentTeam.vue'
@@ -110,6 +118,7 @@ import useLiveUpdates from '~/composables/utils/useLiveUpdates'
 import useUser from '~/composables/useUser'
 import {
   type TournamentDetails,
+  type TournamentDetailsMatch,
   type TournamentDetailsTeam,
 } from '@repo/shared/src/api/gaming/tournaments/tournamentDetails.schema'
 import { type TournamentStatusBodySchema } from '@repo/shared/src/api/gaming/tournaments/tournamentStatus.schema'
@@ -384,4 +393,18 @@ const openAddMember = (team: TournamentDetailsTeam) => {
 }
 
 const isSeedsDialogOpen = ref(false)
+
+// The dialog gets the match of the details, not the one that was clicked, so it follows a live update. A match that is
+// gone (e.g. after a reset) is no match, and the dialog closes.
+const isMatchDialogOpen = ref(false)
+const selectedMatchId = ref<number | null>(null)
+const selectedMatch = computed(
+  () =>
+    details.value.matches.find((match) => match.id === selectedMatchId.value) ??
+    null,
+)
+const openMatch = (match: TournamentDetailsMatch) => {
+  selectedMatchId.value = match.id
+  isMatchDialogOpen.value = true
+}
 </script>

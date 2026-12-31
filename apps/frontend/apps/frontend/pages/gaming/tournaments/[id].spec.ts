@@ -7,15 +7,20 @@ import userEvent from '@testing-library/user-event'
 import { flushPromises } from '@vue/test-utils'
 import {
   type TournamentDetails,
+  type TournamentDetailsMatch,
   type TournamentDetailsTeam,
 } from '@repo/shared/src/api/gaming/tournaments/tournamentDetails.schema'
-import { TournamentStatus } from '@repo/shared/src/api/gaming/tournaments/tournamentTypes'
+import {
+  TournamentMatchStatus,
+  TournamentStatus,
+} from '@repo/shared/src/api/gaming/tournaments/tournamentTypes'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import { renderAsyncComponent } from '~~/tests/utils/renderComponent'
 import { publishLiveUpdate } from '~~/tests/utils/liveUpdates'
 import grantPermissions from '~~/tests/utils/grantPermissions'
 import {
   createDetails,
+  createMatch,
   createMember,
   createTeam,
 } from '~~/tests/utils/tournamentDetails'
@@ -177,17 +182,23 @@ const TournamentTeams = defineComponent({
     },
 })
 
-// The tabs of the matches and the standings show that the page hands the details down
+// The tab of the matches shows that the page hands the details down and lets a test select the matches of the details
 const TournamentMatches = defineComponent({
   props: {
     details: { type: Object as PropType<TournamentDetails>, required: true },
   },
-  setup: (props) => () =>
-    h(
-      'div',
-      { 'data-testid': 'tournament-matches' },
-      props.details.tournament.name,
-    ),
+  emits: ['select'],
+  setup:
+    (props, { emit }) =>
+    () =>
+      h('div', { 'data-testid': 'tournament-matches' }, [
+        h('span', props.details.tournament.name),
+        ...props.details.matches.map((match) =>
+          button(`select match ${match.id}`, () => {
+            emit('select', match)
+          }),
+        ),
+      ]),
 })
 
 const TournamentStandings = defineComponent({
@@ -321,6 +332,40 @@ const DialogTournamentSeeds = defineComponent({
         : null,
 })
 
+const DialogTournamentMatch = defineComponent({
+  props: {
+    modelValue: { type: Boolean, default: false },
+    details: { type: Object as PropType<TournamentDetails>, required: true },
+    match: {
+      type: Object as PropType<TournamentDetailsMatch | null>,
+      default: null,
+    },
+  },
+  emits: ['changed', 'update:modelValue'],
+  setup:
+    (props, { emit }) =>
+    () =>
+      props.modelValue
+        ? h(
+            'div',
+            {
+              'data-testid': 'dialog-match',
+              'data-match-id': props.match?.id ?? '',
+              'data-match-status': props.match?.status ?? '',
+              'data-tournament': props.details.tournament.name,
+            },
+            [
+              button('dialog match changed', () => {
+                emit('changed')
+              }),
+              button('dialog match close', () => {
+                emit('update:modelValue', false)
+              }),
+            ],
+          )
+        : null,
+})
+
 const stubs = {
   TournamentHeader,
   TournamentOverview,
@@ -331,6 +376,7 @@ const stubs = {
   DialogTournamentTeam,
   DialogTournamentMember,
   DialogTournamentSeeds,
+  DialogTournamentMatch,
 }
 
 const renderPage = () =>
@@ -978,6 +1024,103 @@ describe('tournament page', () => {
         ),
       ).toHaveTextContent('Crowd,Team 4')
       await click('dialog seeds save')
+      expect(api.apiDetails).toHaveBeenCalledTimes(2)
+    })
+  })
+
+  describe('the matches', () => {
+    const { READY, REPORTED } = TournamentMatchStatus
+    const running = (matches: TournamentDetailsMatch[], name = 'CS2 Cup') =>
+      createDetails({ tournament: { status: RUNNING, name }, matches })
+
+    it('should not show the dialog before a match is selected', async () => {
+      api.apiDetails.mockResolvedValue(
+        running([createMatch(5, { status: READY })]),
+      )
+
+      await renderPage()
+
+      expect(screen.queryByTestId('dialog-match')).not.toBeInTheDocument()
+    })
+
+    it('should open the dialog for the match that was selected, with the details', async () => {
+      api.apiDetails.mockResolvedValue(
+        running([
+          createMatch(5, { status: READY }),
+          createMatch(6, { status: REPORTED }),
+        ]),
+      )
+      await renderPage()
+
+      await click('select match 6')
+
+      const dialog = screen.getByTestId('dialog-match')
+      expect(dialog).toHaveAttribute('data-match-id', '6')
+      expect(dialog).toHaveAttribute('data-match-status', 'reported')
+      expect(dialog).toHaveAttribute('data-tournament', 'CS2 Cup')
+    })
+
+    it('should open the dialog again for another match once it was closed', async () => {
+      api.apiDetails.mockResolvedValue(
+        running([createMatch(5, { status: READY }), createMatch(6)]),
+      )
+      await renderPage()
+      await click('select match 5')
+
+      await click('dialog match close')
+      expect(screen.queryByTestId('dialog-match')).not.toBeInTheDocument()
+      await click('select match 6')
+
+      expect(screen.getByTestId('dialog-match')).toHaveAttribute(
+        'data-match-id',
+        '6',
+      )
+    })
+
+    it('should hand the dialog the match as the live update has it', async () => {
+      api.apiDetails.mockResolvedValue(
+        running([createMatch(5, { status: READY })]),
+      )
+      await renderPage()
+      await click('select match 5')
+      api.apiDetails.mockResolvedValue(
+        running([createMatch(5, { status: REPORTED })], 'CS2 Cup 2'),
+      )
+
+      publishLiveUpdate(LiveUpdateTopic.TOURNAMENTS)
+      await flushPromises()
+
+      const dialog = screen.getByTestId('dialog-match')
+      expect(dialog).toHaveAttribute('data-match-status', 'reported')
+      expect(dialog).toHaveAttribute('data-tournament', 'CS2 Cup 2')
+    })
+
+    it('should hand the dialog no match once the match is gone', async () => {
+      api.apiDetails.mockResolvedValue(
+        running([createMatch(5, { status: READY })]),
+      )
+      await renderPage()
+      await click('select match 5')
+      api.apiDetails.mockResolvedValue(running([]))
+
+      publishLiveUpdate(LiveUpdateTopic.TOURNAMENTS)
+      await flushPromises()
+
+      expect(screen.getByTestId('dialog-match')).toHaveAttribute(
+        'data-match-id',
+        '',
+      )
+    })
+
+    it('should reload the tournament when the dialog changed the match', async () => {
+      api.apiDetails.mockResolvedValue(
+        running([createMatch(5, { status: READY })]),
+      )
+      await renderPage()
+      await click('select match 5')
+
+      await click('dialog match changed')
+
       expect(api.apiDetails).toHaveBeenCalledTimes(2)
     })
   })
