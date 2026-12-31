@@ -117,7 +117,7 @@ describe('UsersRepository', () => {
     const seeded = await usersRepository.seedEntry({
       permissionGroupId: permissionGroup.id,
     })
-    const passwordChangedAt = passwordChangedNow()
+    const passwordChangedAt = passwordChangedNow(null)
 
     await usersRepository.update(seeded.id, { passwordChangedAt })
 

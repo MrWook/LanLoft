@@ -103,7 +103,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       // the user is logged out everywhere, whoever knew the old password; hashed before the name lock, which other
       // claims wait for
       const passwordChangedAt = request.body.password
-        ? passwordChangedNow()
+        ? passwordChangedNow(userData.passwordChangedAt)
         : null
       const password = request.body.password
         ? await bcrypt.hash(
