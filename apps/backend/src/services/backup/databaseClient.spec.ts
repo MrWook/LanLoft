@@ -1,0 +1,217 @@
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { EventEmitter } from 'node:events'
+import { PassThrough, Writable } from 'node:stream'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import createTestConfig from '../../../tests/setup/createTestConfig'
+import {
+  dumpDatabase,
+  importDatabase,
+  toDatabaseConnection,
+} from './databaseClient'
+
+const spawnMock = vi.hoisted(() => vi.fn())
+vi.mock('node:child_process', () => ({ spawn: spawnMock }))
+
+const connection = toDatabaseConnection(createTestConfig())
+
+const createChild = () =>
+  Object.assign(new EventEmitter(), {
+    stdout: new PassThrough(),
+    stderr: new PassThrough(),
+    stdin: new PassThrough(),
+  })
+
+// A fake process that prints `output` and exits with `exitCode`
+const mockProcess = (output: string, exitCode = 0, stderr = '') => {
+  spawnMock.mockImplementationOnce(() => {
+    const child = createChild()
+    setImmediate(() => {
+      child.stderr.end(stderr)
+      child.stdout.end(output)
+      child.stdout.on('end', () => child.emit('close', exitCode))
+    })
+    return child
+  })
+}
+
+// The first spawn fails like a command that isn't installed, as spawn reports it
+const mockMissingCommandOnce = () => {
+  spawnMock.mockImplementationOnce(() => {
+    const child = createChild()
+    setImmediate(() => {
+      child.emit(
+        'error',
+        Object.assign(new Error('spawn ENOENT'), { code: 'ENOENT' }),
+      )
+      child.stdout.end()
+      child.stderr.end()
+      child.emit('close', -2)
+    })
+    return child
+  })
+}
+
+// A fake client that collects its stdin and exits once the stdin ended
+const mockSession = (exitCode = 0, stderr = '') => {
+  const session = { stdin: '' }
+  spawnMock.mockImplementationOnce(() => {
+    const child = createChild()
+    child.stdin.on('data', (chunk: Buffer) => {
+      session.stdin += chunk.toString()
+    })
+    child.stdin.on('end', () => {
+      child.stderr.end(stderr)
+      child.stdout.end()
+      setImmediate(() => child.emit('close', exitCode))
+    })
+    return child
+  })
+  return session
+}
+
+let directory: string
+
+beforeEach(async () => {
+  spawnMock.mockReset()
+  directory = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'db-client-'))
+})
+
+afterEach(async () => {
+  vi.restoreAllMocks()
+  await fs.promises.rm(directory, { recursive: true, force: true })
+})
+
+describe('dumpDatabase', () => {
+  it('should write the dump to the file', async () => {
+    mockProcess('CREATE TABLE `users`;')
+    const filePath = path.join(directory, 'dump.sql')
+
+    await dumpDatabase(connection, filePath)
+
+    expect(await fs.promises.readFile(filePath, 'utf8')).toBe(
+      'CREATE TABLE `users`;',
+    )
+  })
+
+  it('should pass the password via environment instead of the arguments', async () => {
+    mockProcess('')
+
+    await dumpDatabase(connection, path.join(directory, 'dump.sql'))
+
+    const [command, args, options] = spawnMock.mock.calls[0]
+    expect(command).toBe('mariadb-dump')
+    expect(args).toEqual([
+      '--single-transaction',
+      '--skip-lock-tables',
+      '--user=test',
+      '--host=127.0.0.1',
+      '--port=3306',
+      'test',
+    ])
+    expect(args.join(' ')).not.toContain('--password')
+    expect(options.env.MYSQL_PWD).toBe('test')
+  })
+
+  it('should fall back to mysqldump when mariadb-dump is not installed', async () => {
+    mockMissingCommandOnce()
+    mockProcess('CREATE TABLE `users`;')
+    const filePath = path.join(directory, 'dump.sql')
+
+    await dumpDatabase(connection, filePath)
+
+    expect(await fs.promises.readFile(filePath, 'utf8')).toBe(
+      'CREATE TABLE `users`;',
+    )
+    const [command, args] = spawnMock.mock.calls[1]
+    expect(command).toBe('mysqldump')
+    expect(args[0]).toBe('--column-statistics=0')
+  })
+
+  it('should reject with the stderr when the dump fails', async () => {
+    mockProcess('partial', 2, 'Access denied for user')
+
+    await expect(
+      dumpDatabase(connection, path.join(directory, 'dump.sql')),
+    ).rejects.toThrow('Access denied for user')
+  })
+
+  // Under load the dump file opens only after the dump tool has exited. Rejecting meanwhile lets the caller remove the
+  // directory, which would race with that open and could recreate the file inside it.
+  it('should reject only once its file is written', async () => {
+    mockProcess('partial', 2, 'Access denied for user')
+    let isWritten = false
+    vi.spyOn(fs, 'createWriteStream').mockImplementation(
+      () =>
+        new Writable({
+          write: (_chunk, _encoding, callback) => {
+            callback()
+          },
+          final: (callback) => {
+            setTimeout(() => {
+              isWritten = true
+              callback()
+            }, 20)
+          },
+        }) as unknown as fs.WriteStream,
+    )
+
+    await expect(
+      dumpDatabase(connection, path.join(directory, 'dump.sql')),
+    ).rejects.toThrow('Access denied')
+
+    expect(isWritten).toBe(true)
+  })
+})
+
+describe('importDatabase', () => {
+  it('should drop the listed tables and then run the dump inside one session', async () => {
+    mockProcess('users\nsettings\n')
+    const session = mockSession()
+    const sqlPath = path.join(directory, 'lanloft.sql')
+    await fs.promises.writeFile(sqlPath, 'CREATE TABLE `users`;')
+
+    await importDatabase(connection, sqlPath)
+
+    const [listCommand, listArgs, listOptions] = spawnMock.mock.calls[0]
+    expect(listCommand).toBe('mariadb')
+    expect(listArgs).toContain('-N')
+    expect(listArgs.join(' ')).toContain('information_schema.tables')
+    expect(listArgs.join(' ')).not.toContain('--password')
+    expect(listOptions.env.MYSQL_PWD).toBe('test')
+    expect(spawnMock.mock.calls[1][0]).toBe('mariadb')
+    expect(session.stdin.startsWith('SET FOREIGN_KEY_CHECKS=0;')).toBe(true)
+    expect(session.stdin).toContain('DROP TABLE IF EXISTS `users`, `settings`;')
+    expect(session.stdin.indexOf('DROP TABLE')).toBeLessThan(
+      session.stdin.indexOf('CREATE TABLE `users`;'),
+    )
+    expect(session.stdin.trimEnd().endsWith('SET FOREIGN_KEY_CHECKS=1;')).toBe(
+      true,
+    )
+  })
+
+  it('should fall back to mysql when mariadb is not installed', async () => {
+    mockMissingCommandOnce()
+    mockProcess('users\n')
+    mockSession()
+    const sqlPath = path.join(directory, 'lanloft.sql')
+    await fs.promises.writeFile(sqlPath, 'SELECT 1;')
+
+    await importDatabase(connection, sqlPath)
+
+    expect(spawnMock.mock.calls[1][0]).toBe('mysql')
+    expect(spawnMock.mock.calls[2][0]).toBe('mysql')
+  })
+
+  it('should reject with the stderr when the client exits with an error', async () => {
+    mockProcess('users\n')
+    mockSession(1, 'ERROR 1064 syntax')
+    const sqlPath = path.join(directory, 'lanloft.sql')
+    await fs.promises.writeFile(sqlPath, 'broken')
+
+    await expect(importDatabase(connection, sqlPath)).rejects.toThrow(
+      'ERROR 1064 syntax',
+    )
+  })
+})
