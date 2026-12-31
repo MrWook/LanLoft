@@ -6,6 +6,8 @@ import itemGroupsTable, {
   ItemGroupsTableNew,
 } from '../../../src/db/schema/orders/itemGroups'
 import itemGroupAssociationsTable from '../../../src/db/schema/orders/itemGroupAssociations'
+import itemTagsTable from '../../../src/db/schema/orders/itemTags'
+import { ITEM_TAGS } from '@repo/shared/src/api/general/orders/itemTags'
 import paymentMethodsTable, {
   PaymentMethodsTableNew,
 } from '../../../src/db/schema/orders/paymentMethods'
@@ -47,6 +49,15 @@ class OrderCatalogTestRepository extends OrderCatalogRepository {
         .execute()
     }
     return id
+  }
+
+  // The repository specs run on a migrated database that is never seeded, so the tags are missing there. The specs
+  // share it and run in parallel, so a tag that is already there is left alone.
+  async seedItemTags(): Promise<void> {
+    await this.db
+      .insert(itemTagsTable)
+      .ignore()
+      .values([...ITEM_TAGS])
   }
 
   async seedPaymentMethod(

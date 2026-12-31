@@ -13,6 +13,8 @@ import seatingPlansTable from '~/src/db/schema/seating/seatingPlans'
 import seatingSeatsTable from '~/src/db/schema/seating/seatingSeats'
 import gameServersTable from '~/src/db/schema/gameServers'
 import itemsTable from '~/src/db/schema/orders/items'
+import itemTagsTable from '~/src/db/schema/orders/itemTags'
+import itemTagAssociationsTable from '~/src/db/schema/orders/itemTagAssociations'
 import paymentMethodsTable from '~/src/db/schema/orders/paymentMethods'
 import balanceCardsTable from '~/src/db/schema/orders/balanceCards'
 import etiPlayersTable from '~/src/db/schema/independent/etiPlayers'
@@ -130,6 +132,8 @@ const KEPT: Record<string, MySqlTable> = {
   seatingSeats: seatingSeatsTable,
   gameServers: gameServersTable,
   items: itemsTable,
+  itemTags: itemTagsTable,
+  itemTagAssociations: itemTagAssociationsTable,
   paymentMethods: paymentMethodsTable,
   balanceCards: balanceCardsTable,
   etiPlayerLinks: etiPlayerLinksTable,

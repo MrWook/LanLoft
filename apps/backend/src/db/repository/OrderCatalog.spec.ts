@@ -1,10 +1,17 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
-import { inArray } from 'drizzle-orm'
+import { asc, inArray } from 'drizzle-orm'
 import { randomUUID } from 'node:crypto'
 import mysql, { type Pool } from 'mysql2/promise'
 import { drizzle } from 'drizzle-orm/mysql2'
 import OrderCatalogTestRepository from '~/tests/db/repositories/OrderCatalogTest'
 import FilesTestRepository from '~/tests/db/repositories/FilesTest'
+import createIsolatedDatabase, {
+  ISOLATED_DATABASE_TIMEOUT,
+  type IsolatedDatabase,
+} from '~/tests/setup/createIsolatedDatabase'
+import seedItemTags from '~/src/db/seeds/seedItemTags'
+import itemTagsTable from '~/src/db/schema/orders/itemTags'
+import { ITEM_TAGS } from '@repo/shared/src/api/general/orders/itemTags'
 import getDrizzleClient, { DrizzleSetup } from '~/tests/setup/getDrizzleClient'
 import ordersTable from '~/src/db/schema/orders/orders'
 import OrderError from '~/src/services/orders/OrderError'
@@ -1083,5 +1090,34 @@ describe('OrderCatalogRepository', () => {
         )
       })
     })
+  })
+})
+
+describe('item tags of a fresh database', () => {
+  let isolated: IsolatedDatabase
+
+  beforeAll(async () => {
+    isolated = await createIsolatedDatabase()
+  }, ISOLATED_DATABASE_TIMEOUT)
+
+  afterAll(async () => {
+    await isolated.stop()
+  })
+
+  // The migrations run before the seed and insert no tag into a database without settings, so the seed alone holds
+  // every tag, and a tag inserted by both would fail on the unique key
+  it('holds every tag of ITEM_TAGS', async () => {
+    const before = await isolated.db.select().from(itemTagsTable)
+    expect(before).toEqual([])
+
+    await isolated.db.transaction(async (tx) => {
+      await seedItemTags(tx)
+    })
+
+    const tags = await isolated.db
+      .select()
+      .from(itemTagsTable)
+      .orderBy(asc(itemTagsTable.id))
+    expect(tags).toEqual(ITEM_TAGS.map((tag) => ({ ...tag })))
   })
 })
