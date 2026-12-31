@@ -1,9 +1,21 @@
 import type { MySql2Database } from 'drizzle-orm/mysql2'
-import { and, asc, eq, inArray, isNotNull, lte } from 'drizzle-orm'
+import { alias } from 'drizzle-orm/mysql-core'
+import {
+  and,
+  asc,
+  between,
+  eq,
+  inArray,
+  isNotNull,
+  isNull,
+  lte,
+  sql,
+} from 'drizzle-orm'
 import {
   AnnouncementTargetKind,
   type AnnouncementTarget,
 } from '@repo/shared/src/api/general/announcements/announcementTargets.schema'
+import { SeatingElementKind } from '@repo/shared/src/api/general/seating/seatingTypes'
 import { UserStatus } from '@repo/shared/src/api/typeList.schema'
 import scheduledAnnouncementsTable, {
   scheduledAnnouncementTargetsTable,
@@ -16,6 +28,10 @@ import seatingPlansTable from '../schema/seating/seatingPlans'
 import seatingElementsTable from '../schema/seating/seatingElements'
 import seatingSeatsTable from '../schema/seating/seatingSeats'
 import seatingOccupantsTable from '../schema/seating/seatingOccupants'
+import gamesTable from '../schema/independent/games'
+import etiGameSessionsTable from '../schema/independent/etiGameSessions'
+import etiPlayersTable from '../schema/independent/etiPlayers'
+import etiPlayerLinksTable from '../schema/independent/etiPlayerLinks'
 import lockUnchangedScheduledAnnouncement, {
   settleScheduledAnnouncement,
   type ScheduledAnnouncementClaim,
@@ -272,7 +288,8 @@ class ScheduledAnnouncementsRepository {
   }
 
   // The active users the targets name now, sorted and without duplicates: the members of the teams of a tournament,
-  // the users of a group, the occupants of the seats of a plan and the picked users. A target whose row is gone adds
+  // the users of a group, the occupants of the seats of a plan, of a table or of the tables in an area, the users playing a game and the picked
+  // users. A target whose row is gone adds
   // nobody, and a blocked or registered user is left out whatever named them, as a public announcement reaches only the
   // active users too.
   async resolveRecipients(targets: AnnouncementTarget[]): Promise<number[]> {
@@ -328,6 +345,102 @@ class ScheduledAnnouncementsRepository {
           eq(seatingElementsTable.id, seatingSeatsTable.elementId),
         )
         .where(inArray(seatingElementsTable.planId, planIds))
+        .execute()
+      rows.forEach(({ id }) => recipients.add(id))
+    }
+
+    const tableIds = idsOfKind(targets, AnnouncementTargetKind.SEATING_TABLE)
+    if (tableIds.length > 0) {
+      const rows = await this.db
+        .select({ id: seatingOccupantsTable.userId })
+        .from(seatingOccupantsTable)
+        .innerJoin(
+          seatingSeatsTable,
+          eq(seatingSeatsTable.id, seatingOccupantsTable.seatId),
+        )
+        .innerJoin(
+          seatingElementsTable,
+          eq(seatingElementsTable.id, seatingSeatsTable.elementId),
+        )
+        .where(
+          and(
+            inArray(seatingElementsTable.id, tableIds),
+            eq(seatingElementsTable.kind, SeatingElementKind.TABLE),
+          ),
+        )
+        .execute()
+      rows.forEach(({ id }) => recipients.add(id))
+    }
+
+    const areaIds = idsOfKind(targets, AnnouncementTargetKind.SEATING_AREA)
+    if (areaIds.length > 0) {
+      // A footprint is stored rotated, so the test is a plain rectangle. Doubling both sides keeps the centre of a table
+      // (x + widthCm / 2) free of a division.
+      const area = alias(seatingElementsTable, 'area')
+      const rows = await this.db
+        .select({ id: seatingOccupantsTable.userId })
+        .from(area)
+        .innerJoin(
+          seatingElementsTable,
+          and(
+            eq(seatingElementsTable.planId, area.planId),
+            eq(seatingElementsTable.kind, SeatingElementKind.TABLE),
+            between(
+              sql`${seatingElementsTable.x} * 2 + ${seatingElementsTable.widthCm}`,
+              sql`${area.x} * 2`,
+              sql`(${area.x} + ${area.widthCm}) * 2`,
+            ),
+            between(
+              sql`${seatingElementsTable.y} * 2 + ${seatingElementsTable.depthCm}`,
+              sql`${area.y} * 2`,
+              sql`(${area.y} + ${area.depthCm}) * 2`,
+            ),
+          ),
+        )
+        .innerJoin(
+          seatingSeatsTable,
+          eq(seatingSeatsTable.elementId, seatingElementsTable.id),
+        )
+        .innerJoin(
+          seatingOccupantsTable,
+          eq(seatingOccupantsTable.seatId, seatingSeatsTable.id),
+        )
+        .where(
+          and(
+            inArray(area.id, areaIds),
+            eq(area.kind, SeatingElementKind.AREA),
+          ),
+        )
+        .execute()
+      rows.forEach(({ id }) => recipients.add(id))
+    }
+
+    const gameIds = idsOfKind(targets, AnnouncementTargetKind.GAME)
+    if (gameIds.length > 0) {
+      // Whoever has an open session of the game now; a player without a link has no user, a game without an ETI id
+      // matches no session.
+      const rows = await this.db
+        .select({ id: etiPlayerLinksTable.userId })
+        .from(gamesTable)
+        .innerJoin(
+          etiGameSessionsTable,
+          and(
+            eq(etiGameSessionsTable.etiGameId, gamesTable.etiId),
+            isNull(etiGameSessionsTable.endedAt),
+          ),
+        )
+        .innerJoin(
+          etiPlayersTable,
+          eq(etiPlayersTable.id, etiGameSessionsTable.playerId),
+        )
+        .innerJoin(
+          etiPlayerLinksTable,
+          and(
+            eq(etiPlayerLinksTable.source, etiPlayersTable.source),
+            eq(etiPlayerLinksTable.sourceKey, etiPlayersTable.sourceKey),
+          ),
+        )
+        .where(inArray(gamesTable.id, gameIds))
         .execute()
       rows.forEach(({ id }) => recipients.add(id))
     }

@@ -1,0 +1,2 @@
+ALTER TABLE `scheduledAnnouncementTargets` MODIFY COLUMN `kind` enum('user','tournament','permissionGroup','seatingPlan','seatingTable','seatingArea','game') NOT NULL;--> statement-breakpoint
+ALTER TABLE `games` ADD `id` int AUTO_INCREMENT NOT NULL, ADD CONSTRAINT `id_unique` UNIQUE(`id`);

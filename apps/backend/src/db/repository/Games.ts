@@ -41,13 +41,24 @@ class GamesRepository {
   }
 
   async findAll(): Promise<GamesTable[]> {
-    const result = await this.db.select().from(gamesTable).execute()
+    const result = await this.db
+      .select({
+        name: gamesTable.name,
+        gamedigId: gamesTable.gamedigId,
+        etiId: gamesTable.etiId,
+      })
+      .from(gamesTable)
+      .execute()
     return result
   }
 
   async findByName(name: string): Promise<GamesTable | null> {
     const result = await this.db
-      .select()
+      .select({
+        name: gamesTable.name,
+        gamedigId: gamesTable.gamedigId,
+        etiId: gamesTable.etiId,
+      })
       .from(gamesTable)
       .where(eq(gamesTable.name, name))
       .execute()

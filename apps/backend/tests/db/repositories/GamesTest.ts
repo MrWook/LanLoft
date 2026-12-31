@@ -1,13 +1,13 @@
 import GamesRepository from '../../../src/db/repository/Games'
 import gamesTable, {
-  GamesTable,
+  GamesTableNew,
 } from '../../../src/db/schema/independent/games'
 import { eq } from 'drizzle-orm'
 import { randomUUID } from 'node:crypto'
 
 class GamesTestRepository extends GamesRepository {
-  async seedEntry(overwriteEntry?: Partial<GamesTable>) {
-    const values: GamesTable = {
+  async seedEntry(overwriteEntry?: Partial<Omit<GamesTableNew, 'id'>>) {
+    const values = {
       name: randomUUID(),
       gamedigId: randomUUID(),
       etiId: randomUUID(),

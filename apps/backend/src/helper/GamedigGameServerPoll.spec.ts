@@ -31,6 +31,7 @@ const createServerRow = (
   },
   gameServerInfo,
   games: {
+    id: 1,
     name: 'Counter-Strike 2',
     gamedigId: 'counterstrike2',
     etiId: null,

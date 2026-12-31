@@ -1,18 +1,33 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { randomUUID } from 'node:crypto'
 import { eq } from 'drizzle-orm'
 import { AnnouncementTargetKind } from '@repo/shared/src/api/general/announcements/announcementTargets.schema'
 import { UserStatus } from '@repo/shared/src/api/typeList.schema'
-import { SeatingSide } from '@repo/shared/src/api/general/seating/seatingTypes'
+import {
+  SeatingElementKind,
+  SeatingSide,
+} from '@repo/shared/src/api/general/seating/seatingTypes'
 import ScheduledAnnouncementsTestRepository from '~/tests/db/repositories/ScheduledAnnouncementsTest'
 import UsersTestRepository from '~/tests/db/repositories/UsersTest'
 import PermissionGroupsTestRepository from '~/tests/db/repositories/PermissionGroupsTest'
 import TournamentTestRepository from '~/tests/db/repositories/TournamentTest'
 import SeatingTestRepository from '~/tests/db/repositories/SeatingTest'
+import GamesTestRepository from '~/tests/db/repositories/GamesTest'
+import EtiPlayersTestRepository from '~/tests/db/repositories/EtiPlayersTest'
+import EtiGameSessionsTestRepository from '~/tests/db/repositories/EtiGameSessionsTest'
+import EtiPlayerLinksTestRepository from '~/tests/db/repositories/EtiPlayerLinksTest'
 import getDrizzleClient, { DrizzleSetup } from '~/tests/setup/getDrizzleClient'
 import seatingOccupantsTable from '~/src/db/schema/seating/seatingOccupants'
 
-const { USER, TOURNAMENT, PERMISSION_GROUP, SEATING_PLAN } =
-  AnnouncementTargetKind
+const {
+  USER,
+  TOURNAMENT,
+  PERMISSION_GROUP,
+  SEATING_PLAN,
+  SEATING_TABLE,
+  SEATING_AREA,
+  GAME,
+} = AnnouncementTargetKind
 
 describe('ScheduledAnnouncementsRepository', () => {
   let drizzleSetup: DrizzleSetup
@@ -21,6 +36,10 @@ describe('ScheduledAnnouncementsRepository', () => {
   let tournaments: TournamentTestRepository
   let seating: SeatingTestRepository
   let permissionGroups: PermissionGroupsTestRepository
+  let games: GamesTestRepository
+  let etiPlayers: EtiPlayersTestRepository
+  let etiSessions: EtiGameSessionsTestRepository
+  let etiLinks: EtiPlayerLinksTestRepository
   let groupId: number
 
   const seedUser = async (overwrite: { status?: UserStatus } = {}) =>
@@ -49,6 +68,10 @@ describe('ScheduledAnnouncementsRepository', () => {
     tournaments = new TournamentTestRepository(db)
     seating = new SeatingTestRepository(db)
     permissionGroups = new PermissionGroupsTestRepository(db)
+    games = new GamesTestRepository(db)
+    etiPlayers = new EtiPlayersTestRepository(db)
+    etiSessions = new EtiGameSessionsTestRepository(db)
+    etiLinks = new EtiPlayerLinksTestRepository(db)
     groupId = (await permissionGroups.seedEntry()).id
   })
 
@@ -505,6 +528,122 @@ describe('ScheduledAnnouncementsRepository', () => {
       )
       expect(recipients).not.toContain(seatB)
       expect(planB.planId).not.toBe(planA.planId)
+    })
+
+    it('should reach the occupants of a table and nobody for an empty table', async () => {
+      const first = await seedUser()
+      const second = await seedUser()
+      const plan = await seating.seedPlan()
+      const occupied = await seating.seedTable(plan.id, {
+        seats: [
+          { side: SeatingSide.TOP, position: 0, label: 'A1' },
+          { side: SeatingSide.TOP, position: 1, label: 'A2' },
+        ],
+      })
+      const empty = await seating.seedTable(plan.id, {
+        seats: [{ side: SeatingSide.TOP, position: 0, label: 'B1' }],
+      })
+      await seating.seatUser(occupied.seatIds[0], first)
+      await seating.seatUser(occupied.seatIds[1], second)
+
+      await expect(
+        repository.resolveRecipients([
+          { kind: SEATING_TABLE, id: occupied.elementId },
+        ]),
+      ).resolves.toEqual([first, second].sort((a, b) => a - b))
+      await expect(
+        repository.resolveRecipients([
+          { kind: SEATING_TABLE, id: empty.elementId },
+        ]),
+      ).resolves.toEqual([])
+    })
+
+    it('should reach a table whose centre lies in the area but not a table of another plan', async () => {
+      const inside = await seedUser()
+      const outside = await seedUser()
+      const otherPlan = await seedUser()
+      const seat = [{ side: SeatingSide.TOP, position: 0, label: 'S' }]
+      const plan = await seating.seedPlan()
+      const area = await seating.seedTable(plan.id, {
+        kind: SeatingElementKind.AREA,
+        x: 0,
+        y: 0,
+        widthCm: 400,
+        depthCm: 200,
+      })
+      const tableInside = await seating.seedTable(plan.id, {
+        x: 300,
+        y: 50,
+        widthCm: 160,
+        depthCm: 80,
+        seats: seat,
+      })
+      const tableOutside = await seating.seedTable(plan.id, {
+        x: 350,
+        y: 50,
+        widthCm: 160,
+        depthCm: 80,
+        seats: seat,
+      })
+      const otherPlanRow = await seating.seedPlan()
+      const tableOfOtherPlan = await seating.seedTable(otherPlanRow.id, {
+        x: 300,
+        y: 50,
+        widthCm: 160,
+        depthCm: 80,
+        seats: seat,
+      })
+      await seating.seatUser(tableInside.seatIds[0], inside)
+      await seating.seatUser(tableOutside.seatIds[0], outside)
+      await seating.seatUser(tableOfOtherPlan.seatIds[0], otherPlan)
+
+      await expect(
+        repository.resolveRecipients([
+          { kind: SEATING_AREA, id: area.elementId },
+        ]),
+      ).resolves.toEqual([inside])
+    })
+
+    it('should reach only the active linked users playing the game', async () => {
+      const etiId = randomUUID()
+      const game = await games.seedEntry({ etiId })
+      const player = async (
+        userId: number | null,
+        session: { endedAt: Date | null },
+      ) => {
+        const { id, source, sourceKey } = await etiPlayers.seedEntry()
+        if (userId !== null) {
+          await etiLinks.seedEntry({ source, sourceKey, userId })
+        }
+        await etiSessions.seedEntry({
+          playerId: id,
+          etiGameId: etiId,
+          ...session,
+        })
+      }
+      const playing = await seedUser()
+      const blocked = await seedUser({ status: UserStatus.BLOCKED })
+      const stopped = await seedUser()
+      await player(playing, { endedAt: null })
+      await player(blocked, { endedAt: null })
+      await player(null, { endedAt: null })
+      await player(stopped, { endedAt: new Date() })
+
+      await expect(
+        repository.resolveRecipients([{ kind: GAME, id: game.id }]),
+      ).resolves.toEqual([playing])
+    })
+
+    it('should reach nobody for a game nobody plays or without an ETI id', async () => {
+      const unplayed = await games.seedEntry()
+      const withoutEtiId = await games.seedEntry({ etiId: null })
+
+      await expect(
+        repository.resolveRecipients([
+          { kind: GAME, id: unplayed.id },
+          { kind: GAME, id: withoutEtiId.id },
+        ]),
+      ).resolves.toEqual([])
     })
 
     it('should add nobody for a target that is gone', async () => {
