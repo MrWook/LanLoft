@@ -46,6 +46,33 @@ of the party, and cut to the length a chat group's name may have.
 - Renaming the tournament, merging games or changing the nickname of who searched doesn't rename the chat group of the
   teams or searches concerned; it follows at their next change.
 
+## Pinned messages
+
+A chat message can be pinned, so that it stays at the top of its conversation: the schedule of the evening, the
+password of the game server, the rule everybody forgets. The pinned messages show in a bar above the chat messages, the
+newest first; it expands to all of them, and a click on one jumps to it in the conversation, however far back it is.
+
+- Who may pin: in a chat room the `orga` group (everybody who may delete its chat messages), in a chat group the one
+  who made it, in a direct message either person. Whoever may pin may also unpin, from the menu of the chat message.
+- A conversation holds at most 5 pinned messages; unpin one to pin another.
+- Deleting a pinned chat message unpins it. A chat message that is already deleted can't be pinned.
+- The pins go with the conversation: the [archive](./after-the-party) empties them with the chat messages.
+- A chat group that a team or a game search owns has no owner, so nobody pins there.
+
+## Search
+
+The field above the list of conversations searches the whole chat. From 3 characters on it shows, as you type, the
+attendees (a click opens a direct message with them), the chat groups you are a member of and the chat messages. A
+chat message hit opens its conversation at that chat message and marks it for a moment; **Show more** loads the older
+hits, 20 at a time.
+
+- It finds the chat messages of every chat room and of your own chat groups and direct messages, never those of
+  anyone else's. Deleted chat messages, the chat messages of attendees you blocked and the blocked attendees themselves
+  are left out.
+- It finds parts of words too (a search for `lan` finds `Clan`) and doesn't care about upper and lower case.
+- Everybody who may read the chat may search; searching works while the **Chat** entry is switched off, as reading does.
+  Ten searches per 10 seconds are allowed, so a script can't load the database.
+
 ## Blocking
 
 An attendee blocks another one from the menu of one of their chat messages. In place of the blocked attendee's chat
@@ -72,7 +99,7 @@ the sound and the **Chat** area off in their profile, and the quiet hours apply.
 
 ## Switching it off
 
-**System → Settings**, tab **Menu**, switches the **Chat** entry off. Meanwhile nobody can send, edit or react to chat
+**System → Settings**, tab **Menu**, switches the **Chat** entry off. Meanwhile nobody can send, edit, react to or pin chat
 messages or start a conversation, and no notification goes out. Attendees can still delete their own chat messages.
 
 ::: warning After the party
