@@ -111,6 +111,11 @@ export enum ErrorCodes {
   foodRunEmpty = 'foodRunEmpty',
   foodRunChanged = 'foodRunChanged',
   foodRunPaidByBalance = 'foodRunPaidByBalance',
+  restaurantNameTaken = 'restaurantNameTaken',
+  restaurantMenuEmpty = 'restaurantMenuEmpty',
+  restaurantUnknown = 'restaurantUnknown',
+  foodRunRestaurantLinked = 'foodRunRestaurantLinked',
+  foodRunRestaurantMissing = 'foodRunRestaurantMissing',
   playerAlreadyLinked = 'playerAlreadyLinked',
   simulationUnavailable = 'simulationUnavailable',
   simulationRunning = 'simulationRunning',
@@ -474,6 +479,23 @@ export const errors: Record<ErrorCodes, ErrorDefinition> = {
   },
   [ErrorCodes.foodRunPaidByBalance]: {
     message: 'The share was paid from the balance',
+  },
+  [ErrorCodes.restaurantNameTaken]: {
+    message: 'Another restaurant already has this name',
+    httpCode: 409,
+  },
+  [ErrorCodes.restaurantMenuEmpty]: {
+    message: 'A restaurant needs at least one dish on its menu',
+  },
+  [ErrorCodes.restaurantUnknown]: {
+    message: "The restaurant doesn't exist anymore",
+  },
+  [ErrorCodes.foodRunRestaurantLinked]: {
+    message: 'The food run already belongs to a restaurant',
+    httpCode: 409,
+  },
+  [ErrorCodes.foodRunRestaurantMissing]: {
+    message: "The food run's restaurant doesn't exist anymore",
   },
   [ErrorCodes.permissionNotHeld]: {
     message:

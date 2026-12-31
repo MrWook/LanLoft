@@ -175,6 +175,7 @@ describe('FoodRunRepository', () => {
       title: 'Pizza night',
       description: 'From the corner',
       hostUserId: host.id,
+      restaurantId: null,
       deadline: new Date(DEADLINE),
       status: FoodRunStatus.OPEN,
       createdAt: NOW,
