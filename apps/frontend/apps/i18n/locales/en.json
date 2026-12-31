@@ -72,7 +72,7 @@
       "strip": {
         "label": "Announcement",
         "close": "Close announcement",
-        "waiting": "{count} more announcements waiting"
+        "waiting": "{count} more announcement waiting | {count} more announcements waiting"
       }
     },
     "games": {

@@ -19,6 +19,8 @@ export default defineNuxtPlugin((nuxtApp) => {
         dark: {
           colors: {
             background: '#161618',
+            // the announcement strip, amber to stand out from the app bar and the toasts
+            announcement: '#FFB300',
           },
         },
       },

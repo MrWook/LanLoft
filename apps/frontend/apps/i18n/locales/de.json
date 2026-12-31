@@ -72,7 +72,7 @@
       "strip": {
         "label": "Ansage",
         "close": "Ansage schließen",
-        "waiting": "{count} weitere Ansagen warten"
+        "waiting": "{count} weitere Ansage wartet | {count} weitere Ansagen warten"
       }
     },
     "games": {

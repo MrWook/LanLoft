@@ -16,8 +16,12 @@ const renderLayout = () => {
   return renderComponent(DefaultLayout, {
     slots: { default: () => h('p', 'page content') },
     global: {
-      // The dialogs bring their own api calls and are covered by their own specs
-      stubs: { DialogLogin: true, DialogFeedback: true },
+      // The dialogs and the strip bring their own api calls and are covered by their own specs
+      stubs: {
+        DialogLogin: true,
+        DialogFeedback: true,
+        AnnouncementStrip: true,
+      },
     },
   })
 }
