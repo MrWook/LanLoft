@@ -23,6 +23,7 @@ vi.mock('~/composables/pages/general/useProfile', () => ({
       epic: null,
     }),
     nicknameTaken: ref(false),
+    isLoadFailed: ref(false),
     isAllowedToEdit: ref(true),
     load: vi.fn(),
     save: vi.fn(),
@@ -52,7 +53,7 @@ const save = async () => {
   // the profile card has a save button too
   await userEvent.click(
     within(screen.getByTestId('profile-password')).getByRole('button', {
-      name: 'form.save',
+      name: 'pages.profile.passwordTitle',
     }),
   )
 }
@@ -63,6 +64,7 @@ describe('profile page', () => {
     const { user } = useUser()
     user.value.isLoggedIn = true
     user.value.username = 'gordon'
+    user.value.mustChangePassword = false
   })
 
   it('should set the page title', () => {
@@ -114,22 +116,66 @@ describe('profile page', () => {
     renderComponent(Profile)
 
     const password = screen.getByTestId('profile-password')
-    const profileColumn = screen.getByTestId('profile-card').closest('.v-col')
-    expect(profileColumn).not.toHaveClass('order-1')
     expect(
-      profileColumn!.compareDocumentPosition(password) &
+      screen.getByTestId('profile-card').compareDocumentPosition(password) &
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy()
   })
 
-  it('should move the profile card behind the password card while the password has to be changed', () => {
+  it('should show only the password card while the password has to be changed', () => {
+    grantPermissions('profileExport')
     useUser().user.value.mustChangePassword = true
 
     renderComponent(Profile)
 
-    expect(screen.getByTestId('profile-card').closest('.v-col')).toHaveClass(
-      'order-1',
-    )
+    expect(screen.getByTestId('profile-password')).toBeVisible()
+    expect(screen.queryByTestId('profile-card')).not.toBeInTheDocument()
+    expect(
+      screen.queryByTestId('profile-notifications'),
+    ).not.toBeInTheDocument()
+    expect(screen.queryByTestId('profile-account')).not.toBeInTheDocument()
+  })
+
+  it('should name the password button after what it does', () => {
+    renderComponent(Profile)
+
+    expect(
+      within(screen.getByTestId('profile-password')).queryByRole('button', {
+        name: 'form.save',
+      }),
+    ).not.toBeInTheDocument()
+    expect(
+      within(screen.getByTestId('profile-password')).getByRole('button', {
+        name: 'pages.profile.passwordTitle',
+      }),
+    ).toBeVisible()
+  })
+
+  it('should name the minimum length of the new password up front', () => {
+    renderComponent(Profile)
+
+    expect(
+      screen.getByText('pages.profile.newPasswordHint'),
+    ).toBeInTheDocument()
+  })
+
+  it('should clear the mismatch once the new password is corrected to match', async () => {
+    renderComponent(Profile)
+
+    await fillForm({ newPassword: 'new-secrex', confirmPassword: 'new-secret' })
+    expect(
+      await screen.findByText('pages.profile.passwordMismatch'),
+    ).toBeInTheDocument()
+
+    const newPassword = screen.getByLabelText('pages.profile.newPassword')
+    await userEvent.clear(newPassword)
+    await userEvent.type(newPassword, 'new-secret')
+
+    await waitFor(() => {
+      expect(
+        screen.queryByText('pages.profile.passwordMismatch'),
+      ).not.toBeInTheDocument()
+    })
   })
 
   it('should hide the passwords and let password managers fill them', () => {
@@ -232,6 +278,7 @@ describe('profile page', () => {
     expect(
       screen.queryByText('form.validation.required'),
     ).not.toBeInTheDocument()
+    expect(await screen.findByTestId('profile-card')).toBeInTheDocument()
   })
 
   it('should keep the form when the change fails', async () => {

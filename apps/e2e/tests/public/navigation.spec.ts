@@ -83,14 +83,22 @@ test('an unknown page shows the not found page with a link home', async ({
   await expect(page).toHaveURL('/')
 })
 
-test('anonymous visitors are redirected from admin pages to home', async ({
+test('anonymous visitors get the access denied page with a login on admin pages', async ({
   page,
 }) => {
   const response = await page.goto('/admin/users')
 
-  expect(response?.status()).toBeLessThan(400)
-  await expect(page).toHaveURL('/')
+  expect(response?.status()).toBe(403)
+  await expect(page).toHaveURL('/admin/users')
+  await expect(
+    page.getByRole('heading', { name: de.errorPage.accessDenied.title }),
+  ).toBeVisible()
   await expect(page.getByRole('table')).toBeHidden()
+
+  await waitForHydration(page)
+  await page.getByTestId('error-page-login').click()
+
+  await expect(page.getByLabel(de.login.username)).toBeVisible()
 })
 
 test('anonymous visitors are redirected from the profile to home', async ({

@@ -3,9 +3,9 @@
     <VCol cols="12">
       <LayoutWidgetPageHeader name="profile" />
     </VCol>
-    <!-- what a visitor changes most sits on top, but a password that has to be changed comes first, as nothing
-         else can be saved meanwhile -->
-    <VCol cols="12" :order="user.mustChangePassword ? 1 : 0">
+    <!-- the server refuses everything but the password change while the password has to be changed, so the cards
+         that would offer more stay away until then -->
+    <VCol v-if="!user.mustChangePassword" cols="12">
       <ProfileCard />
     </VCol>
     <VCol cols="12">
@@ -13,6 +13,7 @@
       <LayoutWidgetForm
         :key="formKey"
         :title="$t('pages.profile.passwordTitle')"
+        :btn-primary-text="$t('pages.profile.passwordTitle')"
         :btn-secondary-show="false"
         :enable-content-actions="true"
         :is-loading="isLoading"
@@ -57,12 +58,19 @@
               type="password"
               autocomplete="new-password"
               :label="$t('pages.profile.newPassword')"
+              :hint="
+                $t('pages.profile.newPasswordHint', {
+                  min: PASSWORD_MIN_LENGTH,
+                })
+              "
+              persistent-hint
               :rules="[ruleRequire, ruleMinLength(PASSWORD_MIN_LENGTH)]"
               :maxlength="PASSWORD_MAX_LENGTH"
             />
           </VCol>
           <VCol cols="12" md="6">
             <VTextField
+              ref="confirmField"
               v-model="model.confirmPassword"
               name="confirmPassword"
               type="password"
@@ -75,12 +83,14 @@
         </VRow>
       </LayoutWidgetForm>
     </VCol>
-    <VCol cols="12">
-      <NotificationCard />
-    </VCol>
-    <VCol cols="12">
-      <AccountCard />
-    </VCol>
+    <template v-if="!user.mustChangePassword">
+      <VCol cols="12">
+        <NotificationCard />
+      </VCol>
+      <VCol cols="12">
+        <AccountCard />
+      </VCol>
+    </template>
   </VRow>
 </template>
 
@@ -121,6 +131,20 @@ const ruleMatchesNewPassword = (value: string) => {
     ? true
     : $i18n.t('pages.profile.passwordMismatch')
 }
+
+// A field is validated when its own text changes, so a mismatch shown under the repetition would stay after the new
+// password is corrected to match it.
+const confirmField = useTemplateRef<{ validate: () => Promise<string[]> }>(
+  'confirmField',
+)
+watch(
+  () => model.value.newPassword,
+  () => {
+    if (model.value.confirmPassword) {
+      void confirmField.value?.validate()
+    }
+  },
+)
 
 const isLoading = ref(false)
 const save = async () => {

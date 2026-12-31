@@ -14,14 +14,35 @@
             {{ $t(`errorPage.${type}.text`) }}
           </p>
           <div class="error-page-actions">
+            <!-- a guest following a link to a page that needs an account gets to it by logging in -->
             <VBtn
-              :prepend-icon="mdiHome"
+              v-if="isLoginOffered"
+              :prepend-icon="mdiLogin"
               color="primary"
               variant="flat"
+              data-testid="error-page-login"
+              @click="openLogin"
+            >
+              {{ $t('login.login') }}
+            </VBtn>
+            <VBtn
+              :prepend-icon="mdiHome"
+              :color="isLoginOffered ? undefined : 'primary'"
+              :variant="isLoginOffered ? 'text' : 'flat'"
               to="/"
               data-testid="error-page-home"
             >
               {{ $t('errorPage.toHome') }}
+            </VBtn>
+            <!-- only after a navigation inside the app, a link opened anew has no page of LanLoft to go back to -->
+            <VBtn
+              v-if="hasPreviousPage"
+              :prepend-icon="mdiArrowLeft"
+              variant="text"
+              data-testid="error-page-back"
+              @click="goBack"
+            >
+              {{ $t('errorPage.back') }}
             </VBtn>
             <!-- a server error is often gone a moment later, unlike a missing page -->
             <VBtn
@@ -41,8 +62,10 @@
 </template>
 
 <script lang="ts" setup>
-import { mdiHome, mdiRefresh } from '@mdi/js'
+import { mdiArrowLeft, mdiHome, mdiLogin, mdiRefresh } from '@mdi/js'
 import type { NuxtError } from '#app'
+import useLoginDialog from '~/composables/useLoginDialog'
+import useUser from '~/composables/useUser'
 
 interface Props {
   error: NuxtError
@@ -67,6 +90,58 @@ const route = useRoute()
 // loads the page that failed again, from the server like the first time
 const retry = () => {
   reloadNuxtApp({ path: route.fullPath, force: true })
+}
+
+// The page the visitor wanted, which the auth middleware passes along, as a refused client navigation leaves the route
+// where it was
+const isPathData = (data: unknown): data is { path: string } =>
+  typeof data === 'object' &&
+  data !== null &&
+  'path' in data &&
+  typeof data.path === 'string'
+const wantedPath = computed(() =>
+  isPathData(props.error.data) ? props.error.data.path : route.fullPath,
+)
+
+const { user } = useUser()
+const { openLogin } = useLoginDialog()
+const isLoginOffered = computed(
+  () => type.value === 'accessDenied' && !user.value.isLoggedIn,
+)
+const router = useRouter()
+// Tries the page again once the login is done. Forced, so the auth middleware checks it also when the route is still
+// the wanted one (a page load), and shows this page again when the account lacks the permission too.
+watch(
+  () => user.value.isLoggedIn,
+  (isLoggedIn) => {
+    if (!isLoggedIn || type.value !== 'accessDenied') {
+      return
+    }
+    const { path, query, hash } = router.resolve(wantedPath.value)
+    void router.replace({ path, query, hash, force: true })
+  },
+)
+
+// A page the guard refused in the app keeps the route on the page before, and Nuxt adds the refused URL to the history
+// only after this page mounted, so the history entry read below is still the one of the page before then.
+const isRefusedInApp = computed(() => wantedPath.value !== route.fullPath)
+const hasHistoryBack = ref(false)
+// The router keeps the page it came from in the state of the history entry, read on the client only
+// The History API types its state as any, so it is read as unknown and narrowed
+const readHistoryState = (): unknown => window.history.state
+onMounted(() => {
+  const state = readHistoryState()
+  hasHistoryBack.value =
+    typeof state === 'object' &&
+    state !== null &&
+    'back' in state &&
+    typeof state.back === 'string'
+})
+const hasPreviousPage = computed(
+  () => isRefusedInApp.value || hasHistoryBack.value,
+)
+const goBack = () => {
+  window.history.back()
 }
 
 const $i18n = useI18n()

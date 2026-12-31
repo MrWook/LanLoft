@@ -75,10 +75,9 @@ const changePassword = async (
     .getByLabel(de.pages.profile.newPassword, { exact: true })
     .fill(chosenPassword)
   await page.getByLabel(de.pages.profile.confirmPassword).fill(chosenPassword)
-  // the profile card below has a save button as well
   await page
     .getByTestId('profile-password')
-    .getByRole('button', { name: de.form.save })
+    .getByRole('button', { name: de.pages.profile.passwordTitle })
     .click()
 }
 

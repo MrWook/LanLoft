@@ -2,6 +2,8 @@ import useSettings from './useSettings'
 import type { MenuRoutes } from './useSettings'
 import useUser from './useUser'
 
+export type RouteAccess = 'allowed' | 'off' | 'denied'
+
 export default () => {
   const { user } = useUser()
   const { menu } = useSettings()
@@ -84,29 +86,35 @@ export default () => {
   // change of the permissions too, and a call per navigation (the auth middleware) leaves no watcher behind
   const userMenu = computed(() => parseMenuWithPermissions(menu.value))
 
-  const checkIfRouteIsAllowed = (pathTo: string) => {
+  // Tells a page switched off in the menu ('off', missing for everyone) apart from one the user lacks the permission
+  // for ('denied'), so the auth middleware can answer them with a 404 and a 403
+  const checkRouteAccess = (pathTo: string): RouteAccess => {
     // home is always allowed
     if (pathTo === '/') {
-      return true
+      return 'allowed'
     }
     const found = getMenuEntry(menu.value, pathTo)
     // if route doesn't exist it won't navigate there
     if (!found) {
-      return true
+      return 'allowed'
     }
     // a page switched off in the menu is off for everyone, also by its URL
     if (!found.isActive) {
-      return false
+      return 'off'
     }
     if (!found.entry.needPermission) {
-      return true
+      return 'allowed'
     }
 
-    return checkMenuEntryPermission(found.entry)
+    return checkMenuEntryPermission(found.entry) ? 'allowed' : 'denied'
   }
+
+  const checkIfRouteIsAllowed = (pathTo: string) =>
+    checkRouteAccess(pathTo) === 'allowed'
 
   return {
     userMenu,
+    checkRouteAccess,
     checkIfRouteIsAllowed,
     checkPermissionByRouteName,
   }

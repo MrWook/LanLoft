@@ -302,9 +302,12 @@ test.describe('the entrance desk', () => {
         .getByTestId('layout-sidebar')
         .getByText(de.menu.admin.checkIn, { exact: true }),
     ).toBeHidden()
-    await attendee.goto('/admin/check-in')
+    const response = await attendee.goto('/admin/check-in')
 
-    await expect(attendee).toHaveURL('/')
+    expect(response?.status()).toBe(403)
+    await expect(
+      attendee.getByRole('heading', { name: de.errorPage.accessDenied.title }),
+    ).toBeVisible()
     await context.close()
   })
 })

@@ -1690,6 +1690,7 @@
       "mustChangePassword": "Dein Passwort hat jemand anderes festgelegt. Wähle ein eigenes, bevor es weitergeht.",
       "currentPassword": "Aktuelles Passwort",
       "newPassword": "Neues Passwort",
+      "newPasswordHint": "Mindestens {min} Zeichen.",
       "confirmPassword": "Neues Passwort wiederholen",
       "passwordMismatch": "Die Passwörter stimmen nicht überein.",
       "changePassword": {
@@ -1699,7 +1700,7 @@
         "title": "Benachrichtigungen",
         "label": "Benachrichtigungen aktivieren",
         "hint": "Neue Ansagen für dich erscheinen als Hinweis, solange dieser Tab im Hintergrund ist.",
-        "push": "Du bekommst Hinweise zu deinen Bestellungen, Spielen, Plätzen und Ansagen auch bei geschlossenem Browser.",
+        "push": "Die Benachrichtigungen der Bereiche unten bekommst du auch bei geschlossenem Browser.",
         "unsupported": "Dein Browser unterstützt keine Benachrichtigungen.",
         "insecure": "Benachrichtigungen funktionieren nur, wenn die Seite über HTTPS geöffnet wird. Frag die Orga nach der gesicherten Adresse.",
         "blocked": "Der Browser blockiert Benachrichtigungen für diese Seite. Erlaube sie in den Seiteneinstellungen des Browsers.",
@@ -1713,7 +1714,7 @@
         "quietCustomHint": "Dieselbe Uhrzeit bei Von und Bis bedeutet: keine Nacht.",
         "quietStart": "Von",
         "quietEnd": "Bis",
-        "quietOff": "Keine Nacht",
+        "quietOff": "Immer benachrichtigen",
         "areas": {
           "orders": "Bestellungen",
           "tournaments": "Turniere",
@@ -2457,6 +2458,7 @@
     "status": "Fehler {code}",
     "toHome": "Zur Startseite",
     "retry": "Erneut versuchen",
+    "back": "Zurück",
     "notFound": {
       "title": "Seite nicht gefunden",
       "text": "Diese Seite gibt es nicht oder nicht mehr. Prüf die Adresse oder starte auf der Startseite neu."

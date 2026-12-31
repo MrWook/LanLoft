@@ -66,18 +66,7 @@ const elements = [
       maxEntries: 5,
     },
   },
-  // where to start for a guest who just arrived, until they hide it
-  {
-    name: 'firstSteps',
-    component: FirstStepsSection,
-    props: {},
-  },
-  // the viewer's own part of the weekend, which hides itself without any
-  {
-    name: 'weekend',
-    component: MyWeekendSection,
-    props: {},
-  },
+  // before the viewer's own sections, which would push it down by a screen and more on a phone
   {
     name: 'nowNext',
     component: TimetableNowNext,
@@ -85,6 +74,19 @@ const elements = [
       showMoreLink: '/gaming/timetable',
       maxEntries: 3,
     },
+  },
+  // the viewer's own part of the weekend, which hides itself without any, before the first steps as
+  // a match to play is more urgent
+  {
+    name: 'weekend',
+    component: MyWeekendSection,
+    props: {},
+  },
+  // where to start for a guest who just arrived, until they hide it
+  {
+    name: 'firstSteps',
+    component: FirstStepsSection,
+    props: {},
   },
   {
     name: 'gameSearch',

@@ -61,22 +61,63 @@ describe('auth.global middleware', () => {
     expect(abortNavigation).not.toHaveBeenCalled()
   })
 
-  it('should abort navigating to a protected page without permission', async () => {
+  it.each([
+    ['a click in the app', '/general/rules'],
+    ['a page load', '/admin/users?tab=1'],
+  ])(
+    'should show the error page for a protected page without permission on %s',
+    async (_, from) => {
+      await authMiddleware(route('/admin/users?tab=1'), route(from))
+
+      expect(createError).toHaveBeenCalledWith({
+        status: 403,
+        fatal: true,
+        data: { path: '/admin/users?tab=1' },
+      })
+      expect(abortNavigation).toHaveBeenCalledWith(
+        vi.mocked(createError).mock.results[0].value,
+      )
+      expect(navigateTo).not.toHaveBeenCalled()
+    },
+  )
+
+  it('should replace the error shown for a page refused before', async () => {
+    useError().value = createError({ status: 403 })
+
     await authMiddleware(route('/admin/users'), route('/general/rules'))
 
+    expect(clearError).toHaveBeenCalledOnce()
+    expect(useError().value).toBeUndefined()
     expect(abortNavigation).toHaveBeenCalled()
-    expect(navigateTo).not.toHaveBeenCalled()
   })
 
-  it('should send a protected page without permission home on page load', async () => {
-    // on page load (or a reload) from and to are the same route
-    await authMiddleware(
-      route('/admin/users?tab=1'),
-      route('/admin/users?tab=1'),
-    )
+  it('should leave the errors alone when nothing was shown', async () => {
+    await authMiddleware(route('/admin/users'), route('/'))
 
-    expect(navigateTo).toHaveBeenCalledWith('/')
-    expect(abortNavigation).not.toHaveBeenCalled()
+    expect(clearError).not.toHaveBeenCalled()
+  })
+
+  it('should answer a page switched off in the menu as missing, also with the permission', async () => {
+    grantPermissions('usersList')
+    setMenu([
+      {
+        id: 2,
+        key: 'users',
+        isActive: false,
+        needPermission: true,
+        permissionRouteName: 'usersList',
+        props: { to: '/admin/users' },
+      },
+    ])
+
+    await authMiddleware(route('/admin/users'), route('/'))
+
+    expect(createError).toHaveBeenCalledWith({
+      status: 404,
+      fatal: true,
+      data: { path: '/admin/users' },
+    })
+    expect(abortNavigation).toHaveBeenCalled()
   })
 
   describe('with a password to change', () => {

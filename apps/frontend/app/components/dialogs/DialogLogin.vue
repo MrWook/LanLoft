@@ -63,10 +63,11 @@ import DialogRegister from '~/components/dialogs/DialogRegister.vue'
 import useFormRules from '~/composables/utils/useFormRules'
 import useUser from '~/composables/useUser'
 import useSettings from '~/composables/useSettings'
+import useLoginDialog from '~/composables/useLoginDialog'
 
 const { ruleRequire } = useFormRules()
 
-const isDialogOpen = ref(false)
+const { isLoginOpen: isDialogOpen } = useLoginDialog()
 const dialogClose = () => {
   isDialogOpen.value = false
 }

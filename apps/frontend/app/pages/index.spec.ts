@@ -10,8 +10,8 @@ vi.mock('~/utils/getMenu')
 
 const sections = [
   'announcements',
-  'weekend',
   'nowNext',
+  'weekend',
   'gameSearch',
   'tournaments',
   'playing',
@@ -74,9 +74,12 @@ const renderPage = (menuRoutes: MenuRoutes[]) => {
   })
 }
 
-const shownSections = () => {
-  return sections.filter((name) => screen.queryByTestId(`home-${name}`))
-}
+// In the order of the page
+const shownSections = () =>
+  screen
+    .getAllByTestId(/^home-/)
+    .map((section) => section.dataset.testid?.replace('home-', ''))
+    .filter((name) => name !== undefined && sections.includes(name))
 
 describe('home page', () => {
   it('should name the event in the level 1 heading', async () => {
@@ -124,8 +127,8 @@ describe('home page', () => {
 
     expect(shownSections()).toEqual([
       'announcements',
-      'weekend',
       'nowNext',
+      'weekend',
       'playing',
       'sponsors',
     ])
@@ -146,8 +149,8 @@ describe('home page', () => {
 
     expect(shownSections()).toEqual([
       'announcements',
-      'weekend',
       'nowNext',
+      'weekend',
       'gameSearch',
       'tournaments',
       'playing',
@@ -168,8 +171,8 @@ describe('home page', () => {
 
     expect(shownSections()).toEqual([
       'announcements',
-      'weekend',
       'nowNext',
+      'weekend',
       'sponsors',
     ])
   })
@@ -183,8 +186,8 @@ describe('home page', () => {
 
     expect(shownSections()).toEqual([
       'announcements',
-      'weekend',
       'nowNext',
+      'weekend',
       'tournaments',
       'playing',
       'sponsors',
@@ -204,8 +207,8 @@ describe('home page', () => {
 
     expect(shownSections()).toEqual([
       'announcements',
-      'weekend',
       'nowNext',
+      'weekend',
       'sponsors',
     ])
   })

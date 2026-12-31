@@ -1,175 +1,190 @@
 <template>
-  <!-- nothing for a logged-out viewer or one without a part in the weekend yet, so the home page doesn't head an empty block -->
-  <LayoutWidget
-    v-if="isShown"
-    :title="$t('pages.weekend.title')"
-    data-testid="weekend-section"
-  >
-    <template #widget-content>
-      <ul class="weekend-rows">
-        <li
-          v-if="matches.length"
-          data-testid="weekend-match"
-          class="weekend-row"
-        >
-          <VIcon :icon="mdiTrophyOutline" class="weekend-row__icon" />
-          <div class="weekend-row__body">
-            <!-- a link per match, they belong to different tournaments -->
-            <NuxtLink
-              v-for="entry in matches"
-              :key="entry.key"
-              :to="entry.link"
-              class="weekend-link"
+  <!-- nothing for a logged-out viewer or one without a part in the weekend yet, so the home page doesn't head an empty
+       block; a header like the other sections of the home page, so it doesn't read as a part of the announcements -->
+  <VRow v-if="isShown" data-testid="weekend-section">
+    <VCol cols="12">
+      <LayoutWidgetPageHeader
+        name="weekend"
+        is-section
+        :title="$t('pages.weekend.title')"
+      />
+    </VCol>
+    <VCol cols="12">
+      <LayoutWidget :enable-header="false">
+        <template #widget-content>
+          <ul class="weekend-rows">
+            <li
+              v-if="matches.length"
+              data-testid="weekend-match"
+              class="weekend-row"
             >
-              <span class="weekend-row__label">
-                {{ $t('pages.weekend.match') }}
-              </span>
-              <span>
-                <strong>{{ entry.tournamentName }}</strong>
-                <!-- the template drops the space between the name and the round, which would run them together -->
-                {{ ' ' }}
-                <span class="text-medium-emphasis">
-                  {{ $t(entry.round.key, entry.round.params ?? {}) }}
-                </span>
-              </span>
-              <span v-if="entry.opponents">
-                {{
-                  $t('pages.tournaments.home.against', {
-                    names: entry.opponents,
-                  })
-                }}
-              </span>
-              <span class="weekend-row__footer">
-                <VChip
-                  :color="entry.statusColor"
-                  size="x-small"
-                  variant="tonal"
+              <VIcon :icon="mdiTrophyOutline" class="weekend-row__icon" />
+              <div class="weekend-row__body">
+                <!-- a link per match, they belong to different tournaments -->
+                <NuxtLink
+                  v-for="entry in matches"
+                  :key="entry.key"
+                  :to="entry.link"
+                  class="weekend-link"
                 >
-                  {{ $t(`pages.tournaments.matchStatuses.${entry.status}`) }}
-                </VChip>
+                  <span class="weekend-row__label">
+                    {{ $t('pages.weekend.match') }}
+                  </span>
+                  <span>
+                    <strong>{{ entry.tournamentName }}</strong>
+                    <!-- the template drops the space between the name and the round, which would run them together -->
+                    {{ ' ' }}
+                    <span class="text-medium-emphasis">
+                      {{ $t(entry.round.key, entry.round.params ?? {}) }}
+                    </span>
+                  </span>
+                  <span v-if="entry.opponents">
+                    {{
+                      $t('pages.tournaments.home.against', {
+                        names: entry.opponents,
+                      })
+                    }}
+                  </span>
+                  <span class="weekend-row__footer">
+                    <VChip
+                      :color="entry.statusColor"
+                      size="x-small"
+                      variant="tonal"
+                    >
+                      {{
+                        $t(`pages.tournaments.matchStatuses.${entry.status}`)
+                      }}
+                    </VChip>
+                    <span
+                      v-if="entry.server"
+                      class="text-body-2 text-medium-emphasis"
+                    >
+                      {{
+                        $t('pages.weekend.server', { address: entry.server })
+                      }}
+                    </span>
+                  </span>
+                </NuxtLink>
+              </div>
+            </li>
+
+            <li
+              v-if="reminders.length"
+              data-testid="weekend-reminders"
+              class="weekend-row"
+            >
+              <VIcon :icon="mdiBellOutline" class="weekend-row__icon" />
+              <NuxtLink to="/gaming/timetable" class="weekend-link">
+                <span class="weekend-row__label">
+                  {{ $t('pages.weekend.reminders') }}
+                </span>
+                <span v-for="entry in reminders" :key="entry.id">
+                  <span class="text-medium-emphasis">
+                    {{ $d(new Date(entry.start), 'weekDayShort') }}
+                    {{ time(entry.start) }}
+                  </span>
+                  {{ entry.title }}
+                </span>
+              </NuxtLink>
+            </li>
+
+            <li
+              v-if="hasOrdersRow"
+              data-testid="weekend-orders"
+              class="weekend-row"
+            >
+              <VIcon :icon="mdiFoodOutline" class="weekend-row__icon" />
+              <NuxtLink to="/general/orders" class="weekend-link">
+                <span v-if="orders.length" class="weekend-row__footer">
+                  <span>
+                    {{
+                      $t(
+                        'pages.weekend.orders',
+                        { count: orders.length },
+                        orders.length,
+                      )
+                    }}
+                  </span>
+                  <!-- the first is the one to pick up, or the next to be made -->
+                  <OrderStatusChip
+                    v-if="nextOrder"
+                    :status="nextOrder.status"
+                    :is-locked="nextOrder.isLocked"
+                  />
+                </span>
+                <span v-if="showBalance">
+                  <span class="text-medium-emphasis">
+                    {{ $t('pages.weekend.balance') }}
+                  </span>
+                  {{ $n((balance ?? 0) / 100, 'currency') }}
+                </span>
+              </NuxtLink>
+            </li>
+
+            <li v-if="shift" data-testid="weekend-shift" class="weekend-row">
+              <VIcon :icon="mdiAccountClockOutline" class="weekend-row__icon" />
+              <NuxtLink to="/general/duty" class="weekend-link">
+                <span class="weekend-row__label">
+                  {{
+                    isShiftRunning
+                      ? $t('pages.weekend.shiftNow')
+                      : $t('pages.weekend.shift')
+                  }}
+                </span>
+                <span>
+                  {{ shift.title }}
+                  <span class="text-medium-emphasis">
+                    {{ $d(new Date(shift.start), 'weekDayShort') }}
+                    {{ time(shift.start) }} – {{ time(shift.end) }}
+                  </span>
+                </span>
+              </NuxtLink>
+            </li>
+
+            <li v-if="hasLoans" data-testid="weekend-loans" class="weekend-row">
+              <VIcon :icon="mdiSwapHorizontal" class="weekend-row__icon" />
+              <NuxtLink to="/general/board" class="weekend-link">
                 <span
-                  v-if="entry.server"
-                  class="text-body-2 text-medium-emphasis"
+                  v-for="post in loans.borrowed"
+                  :key="`borrowed-${post.id}`"
                 >
-                  {{ $t('pages.weekend.server', { address: entry.server }) }}
+                  {{
+                    $t('pages.weekend.borrowed', {
+                      title: post.title,
+                      name: post.author.displayName,
+                    })
+                  }}
                 </span>
-              </span>
-            </NuxtLink>
-          </div>
-        </li>
+                <span v-for="post in loans.lent" :key="`lent-${post.id}`">
+                  {{
+                    $t('pages.weekend.lent', {
+                      title: post.title,
+                      name: post.borrower?.displayName ?? '',
+                    })
+                  }}
+                </span>
+              </NuxtLink>
+            </li>
 
-        <li
-          v-if="reminders.length"
-          data-testid="weekend-reminders"
-          class="weekend-row"
-        >
-          <VIcon :icon="mdiBellOutline" class="weekend-row__icon" />
-          <NuxtLink to="/gaming/timetable" class="weekend-link">
-            <span class="weekend-row__label">
-              {{ $t('pages.weekend.reminders') }}
-            </span>
-            <span v-for="entry in reminders" :key="entry.id">
-              <span class="text-medium-emphasis">
-                {{ $d(new Date(entry.start), 'weekDayShort') }}
-                {{ time(entry.start) }}
-              </span>
-              {{ entry.title }}
-            </span>
-          </NuxtLink>
-        </li>
-
-        <li
-          v-if="hasOrdersRow"
-          data-testid="weekend-orders"
-          class="weekend-row"
-        >
-          <VIcon :icon="mdiFoodOutline" class="weekend-row__icon" />
-          <NuxtLink to="/general/orders" class="weekend-link">
-            <span v-if="orders.length" class="weekend-row__footer">
-              <span>
+            <li v-if="seat" data-testid="weekend-seat" class="weekend-row">
+              <VIcon :icon="mdiSeatOutline" class="weekend-row__icon" />
+              <NuxtLink to="/general/seating" class="weekend-link">
+                <!-- a table needs no name, a seat at one without it names only the seat -->
                 {{
-                  $t(
-                    'pages.weekend.orders',
-                    { count: orders.length },
-                    orders.length,
-                  )
+                  seat.elementLabel
+                    ? $t('pages.weekend.seat', {
+                        seat: seat.seatLabel,
+                        element: seat.elementLabel,
+                      })
+                    : $t('pages.weekend.seatOnly', { seat: seat.seatLabel })
                 }}
-              </span>
-              <!-- the first is the one to pick up, or the next to be made -->
-              <OrderStatusChip
-                v-if="nextOrder"
-                :status="nextOrder.status"
-                :is-locked="nextOrder.isLocked"
-              />
-            </span>
-            <span v-if="showBalance">
-              <span class="text-medium-emphasis">
-                {{ $t('pages.weekend.balance') }}
-              </span>
-              {{ $n((balance ?? 0) / 100, 'currency') }}
-            </span>
-          </NuxtLink>
-        </li>
-
-        <li v-if="shift" data-testid="weekend-shift" class="weekend-row">
-          <VIcon :icon="mdiAccountClockOutline" class="weekend-row__icon" />
-          <NuxtLink to="/general/duty" class="weekend-link">
-            <span class="weekend-row__label">
-              {{
-                isShiftRunning
-                  ? $t('pages.weekend.shiftNow')
-                  : $t('pages.weekend.shift')
-              }}
-            </span>
-            <span>
-              {{ shift.title }}
-              <span class="text-medium-emphasis">
-                {{ $d(new Date(shift.start), 'weekDayShort') }}
-                {{ time(shift.start) }} – {{ time(shift.end) }}
-              </span>
-            </span>
-          </NuxtLink>
-        </li>
-
-        <li v-if="hasLoans" data-testid="weekend-loans" class="weekend-row">
-          <VIcon :icon="mdiSwapHorizontal" class="weekend-row__icon" />
-          <NuxtLink to="/general/board" class="weekend-link">
-            <span v-for="post in loans.borrowed" :key="`borrowed-${post.id}`">
-              {{
-                $t('pages.weekend.borrowed', {
-                  title: post.title,
-                  name: post.author.displayName,
-                })
-              }}
-            </span>
-            <span v-for="post in loans.lent" :key="`lent-${post.id}`">
-              {{
-                $t('pages.weekend.lent', {
-                  title: post.title,
-                  name: post.borrower?.displayName ?? '',
-                })
-              }}
-            </span>
-          </NuxtLink>
-        </li>
-
-        <li v-if="seat" data-testid="weekend-seat" class="weekend-row">
-          <VIcon :icon="mdiSeatOutline" class="weekend-row__icon" />
-          <NuxtLink to="/general/seating" class="weekend-link">
-            <!-- a table needs no name, a seat at one without it names only the seat -->
-            {{
-              seat.elementLabel
-                ? $t('pages.weekend.seat', {
-                    seat: seat.seatLabel,
-                    element: seat.elementLabel,
-                  })
-                : $t('pages.weekend.seatOnly', { seat: seat.seatLabel })
-            }}
-          </NuxtLink>
-        </li>
-      </ul>
-    </template>
-  </LayoutWidget>
+              </NuxtLink>
+            </li>
+          </ul>
+        </template>
+      </LayoutWidget>
+    </VCol>
+  </VRow>
 </template>
 
 <script lang="ts" setup>

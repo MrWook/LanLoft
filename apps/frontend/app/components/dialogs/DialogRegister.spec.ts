@@ -88,6 +88,25 @@ describe('DialogRegister', () => {
     expect(useApiCall).not.toHaveBeenCalled()
   })
 
+  it('should clear the mismatch once the password is corrected to match', async () => {
+    await renderDialog()
+
+    await fillForm('newbie', 'secrte', 'secret')
+    expect(
+      await screen.findByText('register.passwordMismatch'),
+    ).toBeInTheDocument()
+
+    const password = screen.getByLabelText('login.password')
+    await userEvent.clear(password)
+    await userEvent.type(password, 'secret')
+
+    await waitFor(() => {
+      expect(
+        screen.queryByText('register.passwordMismatch'),
+      ).not.toBeInTheDocument()
+    })
+  })
+
   it('should sign up without the confirmation and close', async () => {
     vi.mocked(useApiCall).mockResolvedValue({ status: UserStatus.REGISTERED })
     const view = await renderDialog()

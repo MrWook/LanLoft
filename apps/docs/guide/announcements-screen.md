@@ -26,9 +26,9 @@ gets it too.
 
 ## Push notifications
 
-Announcements show in LanLoft's bell at the top. Attendees can also get them as a notification on their phone or PC,
-even with LanLoft closed. Each attendee picks what to get under **Profile → Notifications**, and can set quiet hours for
-the night.
+A new announcement shows in a strip at the top of LanLoft, and the newest ones stay on the home page. Attendees can also
+get them as a notification on their phone or PC, even with LanLoft closed. Each attendee picks what to get under **Profile → Notifications**, which lists the kinds of
+notifications of the pages they can open, and can set quiet hours for the night.
 
 Push notifications need LanLoft to run over **HTTPS**. Browsers don't allow them over plain `http://` (except on
 `localhost`). The keys need no setup: LanLoft makes them on its first start and keeps them in the database. A
@@ -45,7 +45,7 @@ VAPID_SUBJECT=mailto:orga@example.com
 ```
 :::
 
-A LAN party without internet or HTTPS works fine without it: the bell still shows every announcement.
+A LAN party without internet or HTTPS works fine without it: the strip and the home page still show the announcements.
 
 ## The big screen
 

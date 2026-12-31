@@ -35,6 +35,7 @@
         </VCol>
         <VCol cols="12" md="6">
           <VTextField
+            ref="confirmField"
             v-model="model.confirmPassword"
             name="confirmPassword"
             type="password"
@@ -83,6 +84,20 @@ const ruleMatchesPassword = (value: string) => {
     ? true
     : $i18n.t('register.passwordMismatch')
 }
+
+// A field is validated when its own text changes, so a mismatch shown under the repetition would stay after the
+// password is corrected to match it.
+const confirmField = useTemplateRef<{ validate: () => Promise<string[]> }>(
+  'confirmField',
+)
+watch(
+  () => model.value.password,
+  () => {
+    if (model.value.confirmPassword) {
+      void confirmField.value?.validate()
+    }
+  },
+)
 
 const save = async () => {
   const status = await register(

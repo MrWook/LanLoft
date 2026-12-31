@@ -86,10 +86,15 @@ import type {
   NotificationPreferencesPayload,
 } from '@repo/shared/src/api/profile/notificationPreferences.schema'
 import {
+  NOTIFICATION_AREAS,
   NotificationArea,
   QUIET_TIME_PATTERN,
   QuietHoursMode,
 } from '@repo/shared/src/api/notificationAreas'
+import {
+  NOTIFICATION_PATHS,
+  NotificationKey,
+} from '@repo/shared/src/api/notificationPaths'
 import useNewestRequest from '~/composables/utils/useNewestRequest'
 import useApiCall from '~/composables/utils/useApiCall'
 import usePermissions from '~/composables/usePermissions'
@@ -97,7 +102,7 @@ import useUser from '~/composables/useUser'
 
 const $i18n = useI18n()
 const { user } = useUser()
-const { checkPermissionByRouteName } = usePermissions()
+const { checkPermissionByRouteName, checkIfRouteIsAllowed } = usePermissions()
 const canRead = computed(() =>
   checkPermissionByRouteName('profileNotificationsDetail'),
 )
@@ -108,7 +113,22 @@ const canEdit = computed(() =>
 const apiPath = '/profile/notifications'
 // No success text under this path: the switches show the saved state themselves.
 const messagePath = 'pages.profile.notifications.preferences'
-const areas = Object.values(NotificationArea)
+// An area shows only while a page its pushes open is open to the user: the others send them nothing, and a switch for
+// them would only be noise. An area without such a page (the announcements) always shows. A muted area that is hidden
+// stays muted, as the saves send the whole list.
+const areaPaths = (area: NotificationArea) => {
+  return Object.values(NotificationKey)
+    .filter((key) => NOTIFICATION_AREAS[key] === area)
+    .map((key) => NOTIFICATION_PATHS[key].split('?')[0] ?? '')
+}
+const areas = computed(() => {
+  return Object.values(NotificationArea).filter((area) => {
+    const paths = areaPaths(area)
+    return (
+      paths.length === 0 || paths.some((path) => checkIfRouteIsAllowed(path))
+    )
+  })
+})
 const timePattern = new RegExp(QUIET_TIME_PATTERN)
 
 const stored = ref<NotificationPreferencesPayload | null>(null)

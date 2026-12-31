@@ -6,6 +6,7 @@ import renderComponent from '~~/tests/utils/renderComponent'
 import useApiCall from '~/composables/utils/useApiCall'
 import useUser from '~/composables/useUser'
 import useSettings from '~/composables/useSettings'
+import useLoginDialog from '~/composables/useLoginDialog'
 import DialogLogin from './DialogLogin.vue'
 
 vi.mock('~/composables/utils/useApiCall')
@@ -48,6 +49,14 @@ describe('DialogLogin', () => {
     await userEvent.hover(screen.getByRole('button', { name: /login.login/ }))
 
     expect(await screen.findByText('login.hintSignUp')).toBeInTheDocument()
+  })
+
+  it('should open when another part of the app asks for the login', async () => {
+    renderComponent(DialogLogin)
+
+    useLoginDialog().openLogin()
+
+    expect(await screen.findByText('login.title')).toBeInTheDocument()
   })
 
   it('should offer no sign-up while it is off', async () => {

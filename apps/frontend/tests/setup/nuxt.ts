@@ -154,6 +154,16 @@ beforeEach(() => {
   // a spec runs the guard it registered: vi.mocked(onBeforeRouteLeave).mock.calls
   vi.stubGlobal('onBeforeRouteLeave', vi.fn())
   vi.stubGlobal('abortNavigation', vi.fn())
+  // the error the error page shows, none while a page shows
+  const shownError = ref<Error | undefined>()
+  vi.stubGlobal('useError', () => shownError)
+  vi.stubGlobal(
+    'clearError',
+    vi.fn(() => {
+      shownError.value = undefined
+      return Promise.resolve()
+    }),
+  )
   vi.stubGlobal('reloadNuxtApp', vi.fn())
   vi.stubGlobal(
     'createError',

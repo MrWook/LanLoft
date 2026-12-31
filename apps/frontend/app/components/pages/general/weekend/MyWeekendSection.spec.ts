@@ -170,6 +170,17 @@ describe('MyWeekendSection', () => {
     expect(screen.queryByTestId('layout-widget')).not.toBeInTheDocument()
   })
 
+  it('should head the section like the other sections of the home page, not as a card', async () => {
+    mockWeekend({ reminders: [reminder] })
+
+    await renderSection()
+
+    expect(screen.getByTestId('page-header-title')).toHaveTextContent(
+      'pages.weekend.title',
+    )
+    expect(screen.queryByTestId('widget-header')).not.toBeInTheDocument()
+  })
+
   it('should show only the rows with content', async () => {
     mockWeekend({
       reminders: [reminder],

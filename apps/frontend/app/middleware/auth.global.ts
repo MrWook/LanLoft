@@ -3,8 +3,8 @@ import useUser from '~/composables/useUser'
 
 const PROFILE_PATH = '/profile'
 
-export default defineNuxtRouteMiddleware((to, from) => {
-  const { checkIfRouteIsAllowed } = usePermissions()
+export default defineNuxtRouteMiddleware((to) => {
+  const { checkRouteAccess } = usePermissions()
   const { user, isExpired, logout } = useUser()
   const { path } = to
   if (isExpired.value) {
@@ -27,11 +27,22 @@ export default defineNuxtRouteMiddleware((to, from) => {
   if (!user.value.isLoggedIn && path === PROFILE_PATH) {
     return navigateTo('/')
   }
-  const isAllowedToNavigate = checkIfRouteIsAllowed(path)
-  if (!isAllowedToNavigate) {
-    if (to.fullPath === from.fullPath) {
-      return navigateTo('/')
+  const access = checkRouteAccess(path)
+  if (access !== 'allowed') {
+    // Nuxt keeps an error that is already shown over a new one, so a second refused page would show the first one's
+    // status and path, and a login would open the first page.
+    const shownError = useError()
+    if (shownError.value) {
+      void clearError()
     }
-    return abortNavigation()
+    // The error page says why the page didn't open, a switched-off page is missing for everyone, while a guest is
+    // offered the login there. The path lets it open the page once the login grants it.
+    return abortNavigation(
+      createError({
+        status: access === 'off' ? 404 : 403,
+        fatal: true,
+        data: { path: to.fullPath },
+      }),
+    )
   }
 })

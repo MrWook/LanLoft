@@ -44,6 +44,36 @@ describe('useProfile', () => {
     expect($profile.profile.value).toEqual(detail)
   })
 
+  it('should report a load that failed before a profile arrived', async () => {
+    grantPermissions('profileDetail')
+    vi.mocked(useApiCall).mockResolvedValue(null)
+
+    const $profile = useProfile()
+    await $profile.load()
+
+    expect($profile.isLoadFailed.value).toBe(true)
+    expect($profile.profile.value).toBeNull()
+
+    vi.mocked(useApiCall).mockResolvedValue(detail)
+    await $profile.load()
+
+    expect($profile.isLoadFailed.value).toBe(false)
+    expect($profile.profile.value).toEqual(detail)
+  })
+
+  it('should keep the shown profile when a reload fails', async () => {
+    grantPermissions('profileDetail')
+    vi.mocked(useApiCall).mockResolvedValue(detail)
+    const $profile = useProfile()
+    await $profile.load()
+
+    vi.mocked(useApiCall).mockResolvedValue(null)
+    await $profile.load()
+
+    expect($profile.isLoadFailed.value).toBe(false)
+    expect($profile.profile.value).toEqual(detail)
+  })
+
   it('should not load the profile without the permission', async () => {
     const $profile = useProfile()
     await $profile.load()

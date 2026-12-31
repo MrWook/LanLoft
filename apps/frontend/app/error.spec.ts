@@ -1,11 +1,20 @@
 // @vitest-environment jsdom
-import { describe, expect, it, vi } from 'vitest'
-import { defineComponent, h, toValue, type MaybeRefOrGetter } from 'vue'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import {
+  defineComponent,
+  h,
+  nextTick,
+  toValue,
+  type MaybeRefOrGetter,
+} from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import renderComponent from '~~/tests/utils/renderComponent'
 import type { NuxtError } from '#app'
+import useUser from '~/composables/useUser'
+import useLoginDialog from '~/composables/useLoginDialog'
+import grantPermissions from '~~/tests/utils/grantPermissions'
 import ErrorPage from './error.vue'
 
 // Renders the page without the layout around it
@@ -16,13 +25,15 @@ const NuxtLayout = defineComponent({
       h('div', slots.default?.()),
 })
 
-const renderPage = (error: { status?: number }) => {
+const renderPage = (error: { status?: number; data?: unknown }) => {
   // the home button is a link only with a router
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [{ path: '/:path(.*)*', component: { render: () => null } }],
   })
-  return renderComponent(ErrorPage, {
+  const replace = vi.spyOn(router, 'replace').mockResolvedValue(undefined)
+  vi.stubGlobal('useRouter', () => router)
+  const view = renderComponent(ErrorPage, {
     // only the status of the error matters to the page
     props: { error: error as NuxtError },
     global: {
@@ -35,6 +46,7 @@ const renderPage = (error: { status?: number }) => {
       },
     },
   })
+  return { ...view, replace }
 }
 
 describe('error page', () => {
@@ -124,4 +136,116 @@ describe('error page', () => {
       expect(screen.queryByTestId('error-page-retry')).not.toBeInTheDocument()
     },
   )
+
+  it('should offer a guest the login on a page that needs one', async () => {
+    renderPage({ status: 403 })
+
+    await userEvent.click(screen.getByRole('button', { name: 'login.login' }))
+
+    expect(useLoginDialog().isLoginOpen.value).toBe(true)
+  })
+
+  it('should offer no login to a logged in user', () => {
+    grantPermissions()
+    renderPage({ status: 403 })
+
+    expect(screen.queryByTestId('error-page-login')).not.toBeInTheDocument()
+  })
+
+  it.each([404, 500])(
+    'should offer no login for the status code %s',
+    (statusCode) => {
+      renderPage({ status: statusCode })
+
+      expect(screen.queryByTestId('error-page-login')).not.toBeInTheDocument()
+    },
+  )
+
+  it('should try the wanted page again once the guest logged in', async () => {
+    useRoute().fullPath = '/general/rules'
+    const { replace } = renderPage({
+      status: 403,
+      data: { path: '/admin/users?tab=2#list' },
+    })
+
+    useUser().user.value.isLoggedIn = true
+    await nextTick()
+
+    expect(replace).toHaveBeenCalledWith({
+      path: '/admin/users',
+      query: { tab: '2' },
+      hash: '#list',
+      force: true,
+    })
+  })
+
+  it('should try the open route again after a login when the error names no page', async () => {
+    useRoute().fullPath = '/admin/users'
+    const { replace } = renderPage({ status: 403 })
+
+    useUser().user.value.isLoggedIn = true
+    await nextTick()
+
+    expect(replace).toHaveBeenCalledWith(
+      expect.objectContaining({ path: '/admin/users', force: true }) as unknown,
+    )
+  })
+
+  it('should stay on a missing page after a login', async () => {
+    const { replace } = renderPage({ status: 404, data: { path: '/nope' } })
+
+    useUser().user.value.isLoggedIn = true
+    await nextTick()
+
+    expect(replace).not.toHaveBeenCalled()
+  })
+
+  describe('back', () => {
+    afterEach(() => {
+      window.history.replaceState(null, '')
+    })
+
+    it('should go back to the page before after a navigation in the app', async () => {
+      window.history.replaceState({ back: '/general/rules' }, '')
+      const back = vi.spyOn(window.history, 'back').mockReturnValue()
+      renderPage({ status: 404 })
+
+      await userEvent.click(
+        await screen.findByRole('button', { name: 'errorPage.back' }),
+      )
+
+      expect(back).toHaveBeenCalledOnce()
+    })
+
+    it('should go back after a page refused in the app, also when the page before was opened anew', async () => {
+      // the history entry is still the one of the page before, which was the first
+      window.history.replaceState({ back: null }, '')
+      useRoute().fullPath = '/'
+      const back = vi.spyOn(window.history, 'back').mockReturnValue()
+      renderPage({ status: 403, data: { path: '/admin/users' } })
+
+      await userEvent.click(
+        await screen.findByRole('button', { name: 'errorPage.back' }),
+      )
+
+      expect(back).toHaveBeenCalledOnce()
+    })
+
+    it('should offer no way back on a page opened anew', async () => {
+      window.history.replaceState({ back: null }, '')
+      useRoute().fullPath = '/admin/users'
+      renderPage({ status: 403, data: { path: '/admin/users' } })
+      await nextTick()
+
+      expect(screen.queryByTestId('error-page-back')).not.toBeInTheDocument()
+    })
+
+    it('should offer no way back on a missing page opened anew', async () => {
+      window.history.replaceState({ back: null }, '')
+      renderPage({ status: 404 })
+      await nextTick()
+
+      expect(screen.queryByTestId('error-page-back')).not.toBeInTheDocument()
+    })
+  })
 })

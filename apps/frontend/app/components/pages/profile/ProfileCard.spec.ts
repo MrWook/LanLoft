@@ -3,7 +3,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
 import { screen, waitFor } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
-import useUser from '~/composables/useUser'
 import renderComponent from '~~/tests/utils/renderComponent'
 import {
   PROFILE_FIELD_MAX_LENGTHS,
@@ -13,6 +12,7 @@ import ProfileCard from './ProfileCard.vue'
 
 const profile = ref<ProfileDetail | null>(null)
 const nicknameTaken = ref(false)
+const isLoadFailed = ref(false)
 const isAllowedToEdit = ref(true)
 const save = vi.fn()
 const load = vi.fn()
@@ -20,6 +20,7 @@ vi.mock('~/composables/pages/general/useProfile', () => ({
   default: () => ({
     profile,
     nicknameTaken,
+    isLoadFailed,
     isAllowedToEdit,
     load,
     save,
@@ -38,10 +39,10 @@ describe('ProfileCard', () => {
       epic: null,
     }
     nicknameTaken.value = false
+    isLoadFailed.value = false
     isAllowedToEdit.value = true
     save.mockReset()
     load.mockReset()
-    useUser().user.value.mustChangePassword = false
     save.mockResolvedValue(true)
   })
 
@@ -79,6 +80,28 @@ describe('ProfileCard', () => {
     renderComponent(ProfileCard)
 
     expect(screen.queryByTestId('profile-card')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('load-failed')).not.toBeInTheDocument()
+  })
+
+  it('should offer a retry instead of the card when the load failed', async () => {
+    profile.value = null
+    isLoadFailed.value = true
+    load.mockResolvedValue(undefined)
+    renderComponent(ProfileCard)
+    load.mockClear()
+
+    expect(screen.queryByTestId('profile-card')).not.toBeInTheDocument()
+    await userEvent.click(screen.getByTestId('load-failed-retry'))
+
+    expect(load).toHaveBeenCalledOnce()
+  })
+
+  it('should keep the nickname hint in view', () => {
+    renderComponent(ProfileCard)
+
+    expect(
+      screen.getByText('pages.profile.fields.nicknameHint'),
+    ).toBeInTheDocument()
   })
 
   it('should save the edited fields', async () => {
@@ -133,17 +156,5 @@ describe('ProfileCard', () => {
     expect(
       screen.queryByRole('button', { name: 'form.save' }),
     ).not.toBeInTheDocument()
-  })
-
-  it('should load once the forced password change is done', async () => {
-    useUser().user.value.mustChangePassword = true
-    renderComponent(ProfileCard)
-    load.mockClear()
-
-    useUser().user.value.mustChangePassword = false
-
-    await waitFor(() => {
-      expect(load).toHaveBeenCalledOnce()
-    })
   })
 })

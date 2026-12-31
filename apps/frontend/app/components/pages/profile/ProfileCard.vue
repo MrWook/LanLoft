@@ -1,6 +1,7 @@
 <template>
+  <LoadFailed v-if="isLoadFailed" :on-retry="load" />
   <LayoutWidgetForm
-    v-if="profile"
+    v-else-if="profile"
     :key="formKey"
     :title="$t('pages.profile.fields.title')"
     :btn-secondary-show="false"
@@ -17,6 +18,7 @@
           name="nickname"
           :label="$t('pages.profile.fields.nickname')"
           :hint="$t('pages.profile.fields.nicknameHint')"
+          persistent-hint
           :maxlength="PROFILE_FIELD_MAX_LENGTHS.nickname"
           :counter="PROFILE_FIELD_MAX_LENGTHS.nickname"
           :readonly="!isAllowedToEdit"
@@ -51,8 +53,8 @@
 <script lang="ts" setup>
 import { useI18n } from 'vue-i18n'
 import LayoutWidgetForm from '~/components/layout/Widget/LayoutWidgetForm.vue'
+import LoadFailed from '~/components/common/LoadFailed.vue'
 import useProfile from '~/composables/pages/general/useProfile'
-import useUser from '~/composables/useUser'
 import {
   PROFILE_FIELD_MAX_LENGTHS,
   type ProfileFields,
@@ -61,8 +63,8 @@ import {
 const handleFields = ['steam', 'discord', 'battleNet', 'epic'] as const
 
 const $i18n = useI18n()
-const { user } = useUser()
-const { profile, nicknameTaken, isAllowedToEdit, load, save } = useProfile()
+const { profile, nicknameTaken, isLoadFailed, isAllowedToEdit, load, save } =
+  useProfile()
 
 const model = ref<ProfileFields>({
   nickname: null,
@@ -83,16 +85,8 @@ const fillModel = () => {
   model.value = { nickname, clanTag, steam, discord, battleNet, epic }
 }
 watch(profile, fillModel, { immediate: true })
+// the page mounts the card only once the password needs no change, so this load is never the skipped one
 onMounted(load)
-// the load is skipped while the password has to change, so it follows once the change is done
-watch(
-  () => user.value.mustChangePassword,
-  (mustChangePassword) => {
-    if (!mustChangePassword) {
-      void load()
-    }
-  },
-)
 
 const nicknameErrors = computed(() => {
   return nicknameTaken.value ? [$i18n.t('fetch.errors.nicknameTaken')] : []

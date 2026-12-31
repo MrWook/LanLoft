@@ -322,9 +322,13 @@ test.describe('logging in as a created user', () => {
 
     // the settings page loads its data from a public route, every visitor needs the settings
     for (const path of ['/admin/users', '/admin/settings']) {
-      await page.goto(path)
+      const response = await page.goto(path)
 
-      await expect(page).toHaveURL('/')
+      expect(response?.status()).toBe(403)
+      await expect(page).toHaveURL(path)
+      await expect(
+        page.getByRole('heading', { name: de.errorPage.accessDenied.title }),
+      ).toBeVisible()
     }
   })
 

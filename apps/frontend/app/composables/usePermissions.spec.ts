@@ -216,4 +216,24 @@ describe('usePermissions', () => {
       )
     })
   })
+
+  describe('checkRouteAccess', () => {
+    it.each([
+      ['/', 'allowed'],
+      ['/gaming/unknown', 'allowed'],
+      ['/general/rules', 'allowed'],
+      ['/general/poll', 'off'],
+      ['/admin/users', 'denied'],
+    ])('should answer %s with %s for a guest', (path, access) => {
+      expect(usePermissions().checkRouteAccess(path)).toBe(access)
+    })
+
+    it('should tell a page switched off apart from one without permission, also when the user holds it', () => {
+      grantPermissions('feedbackList', 'usersList')
+      const { checkRouteAccess } = usePermissions()
+
+      expect(checkRouteAccess('/admin/feedback')).toBe('off')
+      expect(checkRouteAccess('/admin/users')).toBe('allowed')
+    })
+  })
 })

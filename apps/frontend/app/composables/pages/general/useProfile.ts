@@ -21,13 +21,20 @@ export default function useProfile() {
   const profile = ref<ProfileDetail | null>(null)
   // the field shows it instead of a toast, as a toast does not say which input is meant
   const nicknameTaken = ref(false)
+  // useApiCall answers a failed request with null, which would leave the card away without a word
+  const isLoadFailed = ref(false)
 
   const load = async () => {
     // the backend refuses everything but the password change until then, and the toast of that refusal would be noise
     if (!isAllowedToView.value || user.value.mustChangePassword) {
       return
     }
-    profile.value = await useApiCall<ProfileDetail>(apiBasePath, {})
+    const response = await useApiCall<ProfileDetail>(apiBasePath, {})
+    // A failed reload keeps the profile it showed, so only a profile that never arrived counts as failed.
+    if (response) {
+      profile.value = response
+    }
+    isLoadFailed.value = !profile.value
   }
 
   const save = async (fields: ProfileFields) => {
@@ -48,5 +55,5 @@ export default function useProfile() {
     return true
   }
 
-  return { profile, nicknameTaken, isAllowedToEdit, load, save }
+  return { profile, nicknameTaken, isLoadFailed, isAllowedToEdit, load, save }
 }

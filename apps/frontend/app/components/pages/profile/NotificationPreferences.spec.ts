@@ -12,9 +12,11 @@ import renderComponent from '~~/tests/utils/renderComponent'
 import grantPermissions from '~~/tests/utils/grantPermissions'
 import useApiCall from '~/composables/utils/useApiCall'
 import useUser from '~/composables/useUser'
+import setMenu from '~~/tests/utils/setMenu'
 import NotificationPreferences from './NotificationPreferences.vue'
 
 vi.mock('~/composables/utils/useApiCall')
+vi.mock('~/utils/getMenu')
 
 const payload = (
   overrides: Partial<NotificationPreferencesPayload> = {},
@@ -51,6 +53,7 @@ describe('NotificationPreferences', () => {
     vi.mocked(useApiCall).mockReset()
     useUser().user.value.mustChangePassword = false
     grantPermissions('profileNotificationsDetail', 'profileNotificationsEdit')
+    setMenu([])
   })
 
   it('should list a switch per area from the stored preferences', async () => {
@@ -72,6 +75,75 @@ describe('NotificationPreferences', () => {
         name: 'pages.profile.notifications.areas.tournaments',
       }),
     ).toBeChecked()
+  })
+
+  it('should leave out the areas whose pages the user cannot open', async () => {
+    setMenu([
+      {
+        id: 1,
+        key: 'helpDesk',
+        isActive: false,
+        props: { to: '/general/help-desk' },
+      },
+      {
+        id: 2,
+        key: 'duty',
+        isActive: true,
+        needPermission: true,
+        permissionRouteName: 'dutyList',
+        props: { to: '/general/duty' },
+      },
+      {
+        id: 3,
+        key: 'orders',
+        isActive: true,
+        props: { to: '/general/orders' },
+      },
+    ])
+
+    await render()
+
+    expect(screen.getAllByRole('checkbox')).toHaveLength(10)
+    for (const area of ['helpDesk', 'duty']) {
+      expect(
+        screen.queryByRole('checkbox', {
+          name: `pages.profile.notifications.areas.${area}`,
+        }),
+      ).not.toBeInTheDocument()
+    }
+    for (const area of ['orders', 'account', 'announcements']) {
+      expect(
+        screen.getByRole('checkbox', {
+          name: `pages.profile.notifications.areas.${area}`,
+        }),
+      ).toBeInTheDocument()
+    }
+  })
+
+  it('should keep a hidden muted area muted when another one is toggled', async () => {
+    setMenu([
+      {
+        id: 1,
+        key: 'helpDesk',
+        isActive: false,
+        props: { to: '/general/help-desk' },
+      },
+    ])
+    await render(payload({ mutedAreas: [NotificationArea.HELP_DESK] }))
+    vi.mocked(useApiCall).mockResolvedValue(payload())
+
+    await userEvent.click(
+      screen.getByRole('checkbox', {
+        name: 'pages.profile.notifications.areas.orders',
+      }),
+    )
+
+    await waitFor(() => {
+      expect(lastPut()).toEqual({
+        mutedAreas: [NotificationArea.HELP_DESK, NotificationArea.ORDERS],
+        quietHours: { mode: QuietHoursMode.DEFAULT },
+      })
+    })
   })
 
   it('should save a muted area with the current night', async () => {

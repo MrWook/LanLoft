@@ -1,34 +1,42 @@
 <template>
-  <LayoutWidget
-    v-if="isShown"
-    :title="$t('pages.firstSteps.title')"
-    data-testid="first-steps-section"
-  >
-    <template #widget-header-action>
-      <VBtn
-        :icon="mdiClose"
-        :aria-label="$t('pages.firstSteps.dismiss')"
-        variant="text"
-        size="small"
-        data-testid="first-steps-dismiss"
-        @click="isDismissed = true"
-      />
-    </template>
-    <template #widget-content>
-      <ol class="first-steps">
-        <li
-          v-for="step in steps"
-          :key="step.key"
-          :data-testid="`first-steps-${step.key}`"
-        >
-          <NuxtLink :to="step.to" class="first-steps__link">
-            <VIcon :icon="step.icon" />
-            {{ $t(`pages.firstSteps.steps.${step.key}`) }}
-          </NuxtLink>
-        </li>
-      </ol>
-    </template>
-  </LayoutWidget>
+  <!-- a header like the other sections of the home page, so the steps don't read as a part of the announcements -->
+  <VRow v-if="isShown" data-testid="first-steps-section">
+    <VCol cols="12">
+      <LayoutWidgetPageHeader
+        name="firstSteps"
+        is-section
+        :title="$t('pages.firstSteps.title')"
+      >
+        <template #actions>
+          <VBtn
+            :icon="mdiClose"
+            :aria-label="$t('pages.firstSteps.dismiss')"
+            size="small"
+            data-testid="first-steps-dismiss"
+            @click="isDismissed = true"
+          />
+        </template>
+      </LayoutWidgetPageHeader>
+    </VCol>
+    <VCol cols="12">
+      <LayoutWidget :enable-header="false">
+        <template #widget-content>
+          <ol class="first-steps">
+            <li
+              v-for="step in steps"
+              :key="step.key"
+              :data-testid="`first-steps-${step.key}`"
+            >
+              <NuxtLink :to="step.to" class="first-steps__link">
+                <VIcon :icon="step.icon" />
+                {{ $t(`pages.firstSteps.steps.${step.key}`) }}
+              </NuxtLink>
+            </li>
+          </ol>
+        </template>
+      </LayoutWidget>
+    </VCol>
+  </VRow>
 </template>
 
 <script lang="ts" setup>
