@@ -103,6 +103,8 @@ export default defineNuxtConfig({
     registerType: 'autoUpdate',
     manifest,
     workbox: {
+      // shows the notifications of the web push, see apps/public/push-sw.js
+      importScripts: ['/push-sw.js'],
       navigateFallback: '/',
       // behind the proxy of docker-compose.yml the backend shares the origin, so opening a download must reach it
       // instead of the cached app
