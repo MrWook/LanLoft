@@ -1,4 +1,4 @@
-import { Type } from '@fastify/type-provider-typebox'
+import { Type, type Static } from '@fastify/type-provider-typebox'
 
 export const editGameServerParamsSchema = Type.Object({
   id: Type.Number(),
@@ -12,3 +12,11 @@ export const editGameServerBodySchema = Type.Object({
 })
 
 export const editGameServerPayloadSchema = Type.Object({ id: Type.Number() })
+
+export type EditGameServerParamsSchema = Static<
+  typeof editGameServerParamsSchema
+>
+export type EditGameServerBodySchema = Static<typeof editGameServerBodySchema>
+export type EditGameServerPayloadSchema = Static<
+  typeof editGameServerPayloadSchema
+>

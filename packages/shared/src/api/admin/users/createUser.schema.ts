@@ -1,4 +1,4 @@
-import { Type } from '@fastify/type-provider-typebox'
+import { Type, type Static } from '@fastify/type-provider-typebox'
 import { insertUsersSchema, UserStatus } from '../../../db/schema/users'
 
 export const createUserBodySchema = Type.Object({
@@ -9,3 +9,6 @@ export const createUserBodySchema = Type.Object({
 })
 
 export const createUserPayloadSchema = insertUsersSchema
+
+export type CreateUserBodySchema = Static<typeof createUserBodySchema>
+export type CreateUserPayloadSchema = Static<typeof createUserPayloadSchema>

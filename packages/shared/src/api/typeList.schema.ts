@@ -5,4 +5,4 @@ export const typeListPayloadSchema = Type.Object({
   permissionGroups: selectPermissionGroupsSchema,
 })
 
-export type TypeListPayload = Static<typeof typeListPayloadSchema>
+export type TypeListPayloadSchema = Static<typeof typeListPayloadSchema>

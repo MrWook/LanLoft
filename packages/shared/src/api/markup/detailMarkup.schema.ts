@@ -1,4 +1,4 @@
-import { Type } from '@fastify/type-provider-typebox'
+import { Type, type Static } from '@fastify/type-provider-typebox'
 
 export const detailMarkupQuerystringSchema = Type.Object({
   name: Type.String(),
@@ -9,3 +9,8 @@ export const detailMarkupPayloadSchema = Type.Object({
   id: Type.Number(),
   content: Type.String(),
 })
+
+export type DetailMarkupQuerystringSchema = Static<
+  typeof detailMarkupQuerystringSchema
+>
+export type DetailMarkupPayloadSchema = Static<typeof detailMarkupPayloadSchema>

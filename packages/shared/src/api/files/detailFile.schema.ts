@@ -1,4 +1,4 @@
-import { Type } from '@fastify/type-provider-typebox'
+import { Type, type Static } from '@fastify/type-provider-typebox'
 import { selectFilesSchema } from '../../db/schema/independent/files'
 
 export const detailFileParamsSchema = Type.Object({
@@ -6,3 +6,6 @@ export const detailFileParamsSchema = Type.Object({
 })
 
 export const detailFilePayloadSchema = selectFilesSchema
+
+export type DetailFileParamsSchema = Static<typeof detailFileParamsSchema>
+export type DetailFilePayloadSchema = Static<typeof detailFilePayloadSchema>

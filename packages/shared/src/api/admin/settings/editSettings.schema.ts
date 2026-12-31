@@ -1,4 +1,4 @@
-import { Type } from '@fastify/type-provider-typebox'
+import { Type, type Static } from '@fastify/type-provider-typebox'
 import { emptyResponseTypebox } from '../../emptyResponse.schema'
 
 export const editSettingsBodySchema = Type.Object({
@@ -7,3 +7,6 @@ export const editSettingsBodySchema = Type.Object({
 })
 
 export const editSettingsPayloadSchema = emptyResponseTypebox
+
+export type EditSettingsBodySchema = Static<typeof editSettingsBodySchema>
+export type EditSettingsPayloadSchema = typeof editSettingsPayloadSchema

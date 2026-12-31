@@ -1,4 +1,4 @@
-import { Type } from '@fastify/type-provider-typebox'
+import { Type, type Static } from '@fastify/type-provider-typebox'
 
 export const createDownloadsBodySchema = Type.Object({
   file: Type.Ref('#multipartSharedSchema', {
@@ -18,3 +18,8 @@ export const createDownloadsPayloadSchema = Type.Object({
   fileName: Type.String(),
   imageName: Type.String(),
 })
+
+export type CreateDownloadsBodySchema = Static<typeof createDownloadsBodySchema>
+export type CreateDownloadsPayloadSchema = Static<
+  typeof createDownloadsPayloadSchema
+>

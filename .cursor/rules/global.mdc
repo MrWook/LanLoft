@@ -149,6 +149,8 @@ Backend Testing:
 - Test database operations
 - Test API endpoints
 - Test error handling
+- buildFastify comes from apps/backend/src/server.ts and is called createServer
+- if db mocks are needed, the repositories should be mocked instead of the db itself
 
 Frontend Testing:
 - Use Vitest for unit testing

@@ -1,4 +1,4 @@
-import { Type } from '@fastify/type-provider-typebox'
+import { Type, type Static } from '@fastify/type-provider-typebox'
 import { UserStatus } from '../../../db/schema/users'
 import { emptyResponseTypebox } from '../../emptyResponse.schema'
 
@@ -14,3 +14,7 @@ export const editUserBodySchema = Type.Object({
 })
 
 export const editUserPayloadSchema = emptyResponseTypebox
+
+export type EditUserParamsSchema = Static<typeof editUserParamsSchema>
+export type EditUserBodySchema = Static<typeof editUserBodySchema>
+export type EditUserPayloadSchema = typeof editUserPayloadSchema

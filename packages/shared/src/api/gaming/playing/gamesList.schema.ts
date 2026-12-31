@@ -1,4 +1,4 @@
-import { Type } from '@fastify/type-provider-typebox'
+import { Type, type Static } from '@fastify/type-provider-typebox'
 
 export const gamesListResponseDataType = Type.Object({
   name: Type.String(),
@@ -7,3 +7,6 @@ export const gamesListResponseDataType = Type.Object({
 })
 
 export const gamesListPayloadSchema = Type.Array(gamesListResponseDataType)
+
+export type GamesListResponseDataType = Static<typeof gamesListResponseDataType>
+export type GamesListPayloadSchema = Static<typeof gamesListPayloadSchema>

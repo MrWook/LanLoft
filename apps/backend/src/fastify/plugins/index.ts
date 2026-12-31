@@ -77,7 +77,7 @@ const pluginRegister: FastifyPluginAsync = async (fastify) => {
     sharedSchemaId: '#multipartSharedSchema',
   })
   await fastify.register(pluginStatic, {
-    root: path.join(__dirname, '..', 'public'),
+    root: path.join(__dirname, '..', '..', 'public'),
     prefix: '/public/',
   })
 

@@ -3,4 +3,4 @@ import { listFeedbackPayload } from '../../../db/schema/independent/feedback'
 
 export const listFeedbackPayloadSchema = listFeedbackPayload
 
-export type ListFeedbackPayload = Static<typeof listFeedbackPayloadSchema>
+export type ListFeedbackPayloadSchema = Static<typeof listFeedbackPayloadSchema>

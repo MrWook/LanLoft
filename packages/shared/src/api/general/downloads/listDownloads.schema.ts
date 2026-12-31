@@ -1,4 +1,4 @@
-import { Type } from '@fastify/type-provider-typebox'
+import { Type, type Static } from '@fastify/type-provider-typebox'
 
 export const listDownloadsPayloadSchema = Type.Array(
   Type.Object({
@@ -10,3 +10,7 @@ export const listDownloadsPayloadSchema = Type.Array(
     imageName: Type.String(),
   }),
 )
+
+export type ListDownloadsPayloadSchema = Static<
+  typeof listDownloadsPayloadSchema
+>

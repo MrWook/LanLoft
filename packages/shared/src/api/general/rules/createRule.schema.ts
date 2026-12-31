@@ -1,4 +1,4 @@
-import { Type } from '@fastify/type-provider-typebox'
+import { Type, type Static } from '@fastify/type-provider-typebox'
 
 export const createRuleBodySchema = Type.Object({
   language: Type.String(),
@@ -6,3 +6,6 @@ export const createRuleBodySchema = Type.Object({
 })
 
 export const createRulePayloadSchema = Type.Object({ id: Type.Number() })
+
+export type CreateRuleBodySchema = Static<typeof createRuleBodySchema>
+export type CreateRulePayloadSchema = Static<typeof createRulePayloadSchema>

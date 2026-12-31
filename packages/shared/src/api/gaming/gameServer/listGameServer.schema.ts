@@ -1,4 +1,4 @@
-import { Type } from '@fastify/type-provider-typebox'
+import { Type, type Static } from '@fastify/type-provider-typebox'
 
 export const gameServerPlayerTypeBox = Type.Object({
   name: Type.Optional(Type.String()),
@@ -26,3 +26,9 @@ export const gameServerResponseTypeBox = Type.Object({
 })
 
 export const listGameServerPayloadSchema = Type.Array(gameServerResponseTypeBox)
+
+export type GameServerPlayerTypeBox = Static<typeof gameServerPlayerTypeBox>
+export type GameServerResponseTypeBox = Static<typeof gameServerResponseTypeBox>
+export type ListGameServerPayloadSchema = Static<
+  typeof listGameServerPayloadSchema
+>

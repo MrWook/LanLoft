@@ -33,12 +33,12 @@ const createServer = async () => {
 
   await fastify.register(pluginRegister)
 
-  fastify.decorate(
+  await fastify.decorate(
     'playingService',
     new PlayingService(new PlayingRepository(fastify.db)),
   )
 
-  fastify.register(pluginAutoload, {
+  await fastify.register(pluginAutoload, {
     dir: path.join(__dirname, 'routes'),
     matchFilter: /.*.route.ts/,
     options: {
