@@ -1290,13 +1290,14 @@ describe('OrdersRepository', () => {
       const colaName = uniqueName('Cola')
       const colaId = await seedItem({ name: colaName, price: 250, stock: 5 })
 
-      const { id, balance } = await sell(
+      const { id, balance, isCharged } = await sell(
         staff.id,
         { paymentMethodId, lines: [item(colaId, 2)] },
         now,
       )
 
       expect(balance).toBeNull()
+      expect(isCharged).toBe(false)
       expect(await repository.findOrder(id)).toEqual({
         id,
         userId: null,
@@ -1331,7 +1332,7 @@ describe('OrdersRepository', () => {
       const paymentMethodId = await seedPaymentMethod()
       const colaId = await seedItem({ price: 250 })
 
-      const { id, balance } = await sell(
+      const { id, balance, isCharged } = await sell(
         staff.id,
         {
           paymentMethodId,
@@ -1342,6 +1343,7 @@ describe('OrdersRepository', () => {
       )
 
       expect(balance).toBe(700)
+      expect(isCharged).toBe(false)
       expect(await repository.findOrder(id)).toMatchObject({
         userId: user.id,
         status: OrderStatus.DONE,
@@ -1361,13 +1363,14 @@ describe('OrdersRepository', () => {
       })
       const colaId = await seedItem({ price: 300, stock: 5 })
 
-      const { id, balance } = await sell(
+      const { id, balance, isCharged } = await sell(
         staff.id,
         { paymentMethodId, lines: [item(colaId, 2)], cardUid: uid },
         now,
       )
 
       expect(balance).toBe(400)
+      expect(isCharged).toBe(true)
       expect(await repository.findOrder(id)).toMatchObject({
         userId: user.id,
         status: OrderStatus.DONE,

@@ -44,7 +44,7 @@ describe('POST /admin/orders/sales', () => {
   it('should sell as the staff user who asks and answer the order with the balance', async () => {
     const sellMock = vi
       .spyOn(OrdersRepository.prototype, 'sell')
-      .mockResolvedValue({ id: 12, balance: 350 })
+      .mockResolvedValue({ id: 12, balance: 350, isCharged: true })
 
     const response = await sell({ ...payload, cardUid: 'a1:b2:c3:d4' })
 
@@ -65,6 +65,7 @@ describe('POST /admin/orders/sales', () => {
     vi.spyOn(OrdersRepository.prototype, 'sell').mockResolvedValue({
       id: 12,
       balance: 350,
+      isCharged: true,
     })
     const { audits, prepare } = captureAudits()
 
@@ -78,6 +79,7 @@ describe('POST /admin/orders/sales', () => {
     vi.spyOn(OrdersRepository.prototype, 'sell').mockResolvedValue({
       id: 12,
       balance: null,
+      isCharged: false,
     })
     const { audits, prepare } = captureAudits()
 
@@ -87,10 +89,25 @@ describe('POST /admin/orders/sales', () => {
     expect(audits[0]?.change).toBeUndefined()
   })
 
+  it('audits no balance for a card sale paid another way', async () => {
+    vi.spyOn(OrdersRepository.prototype, 'sell').mockResolvedValue({
+      id: 12,
+      balance: 700,
+      isCharged: false,
+    })
+    const { audits, prepare } = captureAudits()
+
+    const response = await sell({ ...payload, cardUid: 'a1:b2:c3:d4' }, prepare)
+
+    expect(response.statusCode).toBe(200)
+    expect(response.json()).toEqual({ id: 12, balance: 700 })
+    expect(audits[0]?.change).toBeUndefined()
+  })
+
   it('should answer a null balance for a sale without a card', async () => {
     const sellMock = vi
       .spyOn(OrdersRepository.prototype, 'sell')
-      .mockResolvedValue({ id: 12, balance: null })
+      .mockResolvedValue({ id: 12, balance: null, isCharged: false })
 
     const response = await sell()
 
@@ -102,7 +119,7 @@ describe('POST /admin/orders/sales', () => {
   it('should leave a price sent with a line out of the sale', async () => {
     const sellMock = vi
       .spyOn(OrdersRepository.prototype, 'sell')
-      .mockResolvedValue({ id: 12, balance: null })
+      .mockResolvedValue({ id: 12, balance: null, isCharged: false })
 
     const response = await sell({ ...payload, lines: [{ ...line, price: 1 }] })
 

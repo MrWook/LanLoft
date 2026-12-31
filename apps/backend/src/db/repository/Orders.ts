@@ -125,7 +125,7 @@ class OrdersRepository {
       cardUid?: string
     },
     now: Date,
-  ): Promise<{ id: number; balance: number | null }> {
+  ): Promise<{ id: number; balance: number | null; isCharged: boolean }> {
     const balances = new BalanceRepository(this.db)
     const userId =
       sale.cardUid === undefined
@@ -173,10 +173,11 @@ class OrdersRepository {
           now,
         )
         if (userId === null) {
-          return { id, balance: null }
+          return { id, balance: null, isCharged: false }
         }
         return {
           id,
+          isCharged,
           balance: isCharged
             ? await this.chargeBalance(
                 transaction,

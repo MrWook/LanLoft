@@ -40,11 +40,11 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
           request.body,
           new Date(),
         )
-        // A cash sale has no balance to report.
-        if (sale.balance !== null) {
+        // Only a charge moved a balance: a cash sale has none, and a card paid another way leaves it as it was.
+        if (sale.isCharged && sale.balance !== null) {
           auditRequest(request, { change: { balance: { to: sale.balance } } })
         }
-        return sale
+        return { id: sale.id, balance: sale.balance }
       } catch (error) {
         return rethrowOrderError(fastify, error, 'ordersAdminSell')
       }
