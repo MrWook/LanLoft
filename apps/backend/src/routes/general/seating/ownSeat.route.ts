@@ -25,7 +25,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       config: {
         isPermissionNeeded: true,
         name: 'seatingCheckIn',
-        liveUpdateTopics: [LiveUpdateTopic.SEATING],
+        liveUpdateTopics: [LiveUpdateTopic.SEATING, LiveUpdateTopic.ATTENDEES],
       },
     },
     async (request) => {

@@ -21,7 +21,10 @@ describe('POST /gaming/tournaments/:id/teams/:teamId/join', () => {
         config: {
           name: 'tournamentTeamJoin',
           isPermissionNeeded: true,
-          liveUpdateTopics: [LiveUpdateTopic.TOURNAMENTS],
+          liveUpdateTopics: [
+            LiveUpdateTopic.TOURNAMENTS,
+            LiveUpdateTopic.ATTENDEES,
+          ],
         },
       },
     ])

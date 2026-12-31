@@ -50,7 +50,10 @@ describe('PUT /general/seating/own-seat', () => {
         config: {
           name: 'seatingCheckIn',
           isPermissionNeeded: true,
-          liveUpdateTopics: [LiveUpdateTopic.SEATING],
+          liveUpdateTopics: [
+            LiveUpdateTopic.SEATING,
+            LiveUpdateTopic.ATTENDEES,
+          ],
         },
       },
     ])

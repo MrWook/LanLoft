@@ -42,7 +42,10 @@ describe('PUT /general/seating/seats/:seatId/occupant', () => {
         config: {
           name: 'seatingAssign',
           isPermissionNeeded: true,
-          liveUpdateTopics: [LiveUpdateTopic.SEATING],
+          liveUpdateTopics: [
+            LiveUpdateTopic.SEATING,
+            LiveUpdateTopic.ATTENDEES,
+          ],
         },
       },
     ])

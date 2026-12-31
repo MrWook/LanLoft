@@ -46,6 +46,7 @@ describe('DELETE /admin/users/remove/:id', () => {
             LiveUpdateTopic.POLLS,
             LiveUpdateTopic.ANNOUNCEMENTS,
             LiveUpdateTopic.ORDERS,
+            LiveUpdateTopic.ATTENDEES,
           ],
         },
       },

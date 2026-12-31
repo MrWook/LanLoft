@@ -21,7 +21,10 @@ describe('POST /gaming/tournaments/:id/leave', () => {
         config: {
           name: 'tournamentLeave',
           isPermissionNeeded: true,
-          liveUpdateTopics: [LiveUpdateTopic.TOURNAMENTS],
+          liveUpdateTopics: [
+            LiveUpdateTopic.TOURNAMENTS,
+            LiveUpdateTopic.ATTENDEES,
+          ],
         },
       },
     ])

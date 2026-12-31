@@ -24,7 +24,10 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       config: {
         isPermissionNeeded: true,
         name: 'tournamentTeamJoin',
-        liveUpdateTopics: [LiveUpdateTopic.TOURNAMENTS],
+        liveUpdateTopics: [
+          LiveUpdateTopic.TOURNAMENTS,
+          LiveUpdateTopic.ATTENDEES,
+        ],
       },
     },
     async (request) => {

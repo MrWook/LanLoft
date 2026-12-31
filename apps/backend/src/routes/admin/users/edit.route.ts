@@ -1,4 +1,5 @@
 import { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox'
+import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import bcrypt from 'bcrypt'
 import {
   editUserParamsSchema,
@@ -28,7 +29,15 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
 
   fastify.put(
     '/:id',
-    { schema, config: { isPermissionNeeded: true, name: 'usersEdit' } },
+    {
+      schema,
+      config: {
+        isPermissionNeeded: true,
+        name: 'usersEdit',
+        // a changed status decides whether the user is listed among the attendees
+        liveUpdateTopics: [LiveUpdateTopic.ATTENDEES],
+      },
+    },
     async (request, reply) => {
       const usersRepository = new UsersRepository(fastify.db)
 
