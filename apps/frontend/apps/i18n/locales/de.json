@@ -1029,6 +1029,15 @@
         "noGames": "Es gibt noch keine Spielinformationen."
       }
     },
+    "checkIn": {
+      "header": "Einlass",
+      "search": "Nach Name suchen",
+      "checkedIn": "Eingecheckt",
+      "paid": "Bezahlt",
+      "noEntries": "Niemand gefunden.",
+      "success": "Gespeichert.",
+      "error": "Das Speichern ist fehlgeschlagen."
+    },
     "attendees": {
       "header": "Teilnehmer",
       "search": "Nach Name, Clan-Tag oder Handle suchen",
@@ -1344,7 +1353,8 @@
       "games": "Spiele",
       "permissionGroups": "Berechtigungen",
       "announcementsAdmin": "Ansagen",
-      "seatingAdmin": "Sitzpläne"
+      "seatingAdmin": "Sitzpläne",
+      "checkIn": "Einlass"
     },
     "orderSystem": "Wampenpflege",
     "logout": "Abmelden",

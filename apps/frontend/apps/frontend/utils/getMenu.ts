@@ -1,5 +1,6 @@
 import {
   mdiAccount,
+  mdiAccountCheck,
   mdiAccountCog,
   mdiAccountGroup,
   mdiAccountSearch,
@@ -187,6 +188,13 @@ export default () => {
           props: { to: '/admin/seating', prependIcon: mdiFloorPlan },
           needPermission: true,
           permissionRouteName: 'seatingPlansList',
+        },
+        {
+          id: 30,
+          key: 'checkIn',
+          props: { to: '/admin/check-in', prependIcon: mdiAccountCheck },
+          needPermission: true,
+          permissionRouteName: 'attendanceList',
         },
       ],
     },

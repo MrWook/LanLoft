@@ -114,6 +114,9 @@ export default async function seedExampleData(
         clanTag: 'LAN',
         discord: 'olli#4711',
         steam: 'orga_olli',
+        // the entrance desk shows him paid and checked in
+        paidAt: new Date('2019-11-22T08:00:00Z'),
+        checkedInAt: new Date('2019-11-22T08:30:00Z'),
       },
       {
         username: 'anna',
@@ -124,6 +127,8 @@ export default async function seedExampleData(
         // the user dialog shows the flag ticked, and the profile its warning once anna logs in
         mustChangePassword: true,
         battleNet: 'Anna#2026',
+        // the entrance desk shows her paid and not yet checked in
+        paidAt: new Date('2019-11-22T09:00:00Z'),
       },
       {
         username: 'ben',

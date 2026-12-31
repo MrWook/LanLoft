@@ -111,6 +111,19 @@ describe('getMenu', () => {
     })
   })
 
+  it('the menu has the check-in entry with id 30 under admin', () => {
+    // the id of the menu row of the backend
+    const admin = getMenu().find((entry) => entry.id === 18)
+    expect(
+      admin?.children?.find((entry) => entry.key === 'checkIn'),
+    ).toMatchObject({
+      id: 30,
+      props: { to: '/admin/check-in' },
+      needPermission: true,
+      permissionRouteName: 'attendanceList',
+    })
+  })
+
   it('should only name a permission route for protected entries', () => {
     // usePermissions ignores the route name of entries without needPermission
     const ignoredRouteNames = entries.filter(

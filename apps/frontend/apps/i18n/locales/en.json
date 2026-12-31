@@ -1029,6 +1029,15 @@
         }
       }
     },
+    "checkIn": {
+      "header": "Check-in",
+      "search": "Search by name",
+      "checkedIn": "Checked in",
+      "paid": "Paid",
+      "noEntries": "Nobody found.",
+      "success": "Saved.",
+      "error": "Saving failed."
+    },
     "attendees": {
       "header": "Attendees",
       "search": "Search by name, clan tag or handle",
@@ -1344,7 +1353,8 @@
       "games": "Games",
       "permissionGroups": "Permission groups",
       "announcementsAdmin": "Announcements",
-      "seatingAdmin": "Seating plans"
+      "seatingAdmin": "Seating plans",
+      "checkIn": "Check-in"
     },
     "orderSystem": "Order",
     "logout": "Log out",

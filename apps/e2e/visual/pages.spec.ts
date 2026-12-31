@@ -58,6 +58,15 @@ const pages: {
   { name: 'admin-permission-groups', path: '/admin/permissionGroups' },
   { name: 'admin-announcements', path: '/admin/announcements' },
   { name: 'admin-seating', path: '/admin/seating' },
+  // the entrance desk of seedExampleData.ts: orga paid and checked in, anna paid, the admin neither
+  {
+    name: 'admin-check-in',
+    path: '/admin/check-in',
+    // the list loads in the browser, once hydrated
+    prepare: async (page) => {
+      await expect(page.getByTestId('check-in-entry')).toHaveCount(3)
+    },
+  },
   // the counter's queue: the open orders of seedExampleData.ts, one of them locked
   { name: 'admin-orders', path: '/admin/orders' },
   // the counter after the admin's card was scanned, with a Club-Mate in the sale's cart, which shows a button per
