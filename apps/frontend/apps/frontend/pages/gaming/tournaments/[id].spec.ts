@@ -445,11 +445,11 @@ describe('tournament page', () => {
       })
 
       expect(createError).toHaveBeenCalledExactlyOnceWith({
-        statusCode: 404,
+        status: 404,
         fatal: true,
       })
       expect(errorHandler).toHaveBeenCalledWith(
-        expect.objectContaining({ statusCode: 404, fatal: true }),
+        expect.objectContaining({ status: 404, fatal: true }),
         expect.anything(),
         expect.anything(),
       )
@@ -468,7 +468,7 @@ describe('tournament page', () => {
 
         expect(api.apiDetails).not.toHaveBeenCalled()
         expect(createError).toHaveBeenCalledWith({
-          statusCode: 404,
+          status: 404,
           fatal: true,
         })
         expect(errorHandler).toHaveBeenCalled()

@@ -32,6 +32,7 @@
 </template>
 
 <script lang="ts" setup>
+import { format } from 'date-fns'
 import FormTimetableEventMenu from '~/components/pages/gaming/timetable/formTimetable/FormTimetableEventMenu.vue'
 import type { TimetableEvent } from '~/components/pages/gaming/timetable/formTimetable/formTimetable.props'
 import getShownHours from '~/components/pages/gaming/timetable/formTimetable/getShownHours'
@@ -54,11 +55,12 @@ interface Calendar {
 
 const { settings } = useSettings()
 
+// VCalendar types start as a day string (Vuetify 4.3), so both days go in as one
 const start = computed(() => {
-  return settings.value.config.lanPartyStart ?? new Date()
+  return format(settings.value.config.lanPartyStart ?? new Date(), 'yyyy-MM-dd')
 })
 const end = computed(() => {
-  return settings.value.config.lanPartyEnd ?? new Date()
+  return format(settings.value.config.lanPartyEnd ?? new Date(), 'yyyy-MM-dd')
 })
 const props = defineProps<Props>()
 

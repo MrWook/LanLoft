@@ -145,7 +145,7 @@ const $tournaments = useTournaments()
 // shows the error page on client side navigation as well.
 const idParam = String(route.params.id)
 if (!/^\d+$/.test(idParam) || Number(idParam) < 1) {
-  throw createError({ statusCode: 404, fatal: true })
+  throw createError({ status: 404, fatal: true })
 }
 const id = Number(idParam)
 
@@ -153,7 +153,7 @@ const { data, refresh } = await useAsyncData(`tournament-${id}`, async () => {
   return await $tournaments.apiDetails(id)
 })
 if (!data.value) {
-  throw createError({ statusCode: 404, fatal: true })
+  throw createError({ status: 404, fatal: true })
 }
 useLiveUpdates(LiveUpdateTopic.TOURNAMENTS, refresh)
 // the own team comes with the details, it changes with the login

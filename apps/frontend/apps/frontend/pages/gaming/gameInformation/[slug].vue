@@ -53,7 +53,7 @@ const { data } = await useAsyncData(`game-details-${slug}`, async () => {
 })
 // e.g. the old url of a renamed game, fatal so it shows the error page on client side navigation as well
 if (!data.value) {
-  throw createError({ statusCode: 404, fatal: true })
+  throw createError({ status: 404, fatal: true })
 }
 
 useHead({

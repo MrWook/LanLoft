@@ -127,11 +127,11 @@ describe('game information details page', () => {
     })
 
     expect(createError).toHaveBeenCalledExactlyOnceWith({
-      statusCode: 404,
+      status: 404,
       fatal: true,
     })
     expect(errorHandler).toHaveBeenCalledWith(
-      expect.objectContaining({ statusCode: 404, fatal: true }),
+      expect.objectContaining({ status: 404, fatal: true }),
       expect.anything(),
       expect.anything(),
     )
