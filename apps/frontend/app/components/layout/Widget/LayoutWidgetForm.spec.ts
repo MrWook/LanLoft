@@ -164,4 +164,46 @@ describe('LayoutWidgetForm', () => {
 
     expect(view.emitted('primary')).toBeUndefined()
   })
+
+  it('should hide the header when it is disabled', () => {
+    renderComponent(LayoutWidgetForm, {
+      props: { title: 'Edit game', enableHeader: false },
+    })
+
+    expect(screen.queryByTestId('widget-header')).not.toBeInTheDocument()
+  })
+
+  it('should show the primary button as loading while loading', () => {
+    renderComponent(LayoutWidgetForm, {
+      props: { enableContentActions: true, isLoading: true },
+    })
+
+    expect(screen.getByRole('button', { name: 'form.save' })).toHaveClass(
+      'v-btn--loading',
+    )
+  })
+
+  it('should show the primary button in the given variant', () => {
+    renderComponent(LayoutWidgetForm, {
+      props: { enableContentActions: true, btnPrimaryVariant: 'flat' },
+    })
+
+    expect(screen.getByRole('button', { name: 'form.save' })).toHaveClass(
+      'v-btn--variant-flat',
+    )
+  })
+
+  it('should disable the primary button and ignore a submit while the primary is disabled', async () => {
+    const view = renderComponent(LayoutWidgetForm, {
+      props: { enableContentActions: true, isPrimaryDisabled: true },
+      slots: { default: requiredField },
+    })
+    const field = screen.getByRole('textbox', { name: 'Name' })
+
+    expect(screen.getByRole('button', { name: 'form.save' })).toBeDisabled()
+    await userEvent.type(field, 'Doom{Enter}')
+    await flushPromises()
+
+    expect(view.emitted('primary')).toBeUndefined()
+  })
 })

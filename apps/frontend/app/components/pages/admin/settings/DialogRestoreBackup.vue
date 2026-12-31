@@ -34,20 +34,37 @@
             v-model="file"
             :label="$t('pages.settings.maintenance.restoreFile')"
             accept=".gz,.tgz,application/gzip"
+            :hint="$t('pages.settings.maintenance.restoreFileHint')"
+            persistent-hint
+            show-size
+            :disabled="isLoading"
+            class="mb-2"
             data-testid="restore-file"
           />
-          <p class="mb-2">
-            {{
-              $t('pages.settings.maintenance.restoreConfirm', {
-                word: confirmWord,
-              })
-            }}
-          </p>
           <VTextField
             v-model="typedWord"
             :label="$t('pages.settings.maintenance.restoreConfirmLabel')"
+            :hint="
+              $t('pages.settings.maintenance.restoreConfirm', {
+                word: confirmWord,
+              })
+            "
+            persistent-hint
+            :disabled="isLoading"
+            autocomplete="off"
             data-testid="restore-confirm"
           />
+          <!-- A backup can be gigabytes, and the request offers no progress, so the dialog says what it waits for. -->
+          <div v-if="isLoading && chosenFile" class="mt-4">
+            <p class="mb-2" data-testid="restore-uploading">
+              {{
+                $t('pages.settings.maintenance.restoreUploading', {
+                  name: chosenFile.name,
+                })
+              }}
+            </p>
+            <VProgressLinear indeterminate />
+          </div>
         </VCardText>
         <VCardActions>
           <VSpacer />
@@ -92,7 +109,9 @@ const canSubmit = computed(() => {
   return (
     !isLoading.value &&
     chosenFile.value !== null &&
-    typedWord.value === confirmWord.value
+    // The word is a safeguard, not a password, so its case and stray spaces don't matter.
+    typedWord.value.trim().toLocaleUpperCase() ===
+      confirmWord.value.toLocaleUpperCase()
   )
 })
 

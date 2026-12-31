@@ -15,13 +15,15 @@ next one".
 
 ## Archive
 
-1. Open **System → Settings**, then the tab **Close party**, and click **Archive party**.
-2. Enter the **Name**, **Start** and **End** of the next party.
+1. Open **System → Settings**, then the tab **Archive party**, and click **Archive party**.
+2. Enter the **Name**, **Start** and **End** of the next party. The name starts as the current one, the days start
+   empty.
 3. If money is still open, confirm with **I know this money is deleted by archiving.**
-4. Type the name of the party to confirm, and click **Export and archive**.
+4. Type the name of the current party under **Name of the current party** to confirm, and click **Export and archive**.
 
-LanLoft first downloads the database as an SQL file (`lanloft-<date>.sql`), then archives. The file can't be restored
-in LanLoft, so take a full [backup](./backup) as well.
+LanLoft first downloads the database as an SQL file (`lanloft-<date>.sql`), then archives. That file is a copy of the
+database for your records, not a backup: LanLoft can't restore it, so take a full [backup](./backup) under
+**Maintenance** before you archive.
 
 ![The recap](../../e2e/visual/__screenshots__/darwin/pages/recap.png)
 

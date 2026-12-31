@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { screen, waitFor } from '@testing-library/vue'
+import { screen, waitFor, within } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import renderComponent from '~~/tests/utils/renderComponent'
 import useSettings from '~/composables/useSettings'
@@ -77,7 +77,19 @@ const archiveCalls = () =>
     .mocked(useApiCall)
     .mock.calls.filter((c) => c[0] === '/admin/parties/archive')
 
-const renderDialog = async () => {
+// The next party's days start empty, so most specs fill them as the admin would.
+const fillDates = async () => {
+  await userEvent.type(
+    screen.getByLabelText('pages.settings.archive.nextStart'),
+    '2026-10-16',
+  )
+  await userEvent.type(
+    screen.getByLabelText('pages.settings.archive.nextEnd'),
+    '2026-10-18',
+  )
+}
+
+const renderDialog = async ({ withDates = true } = {}) => {
   const { settings } = useSettings()
   settings.value.config = {
     lanPartyStart: new Date('2026-10-16T00:00:00Z'),
@@ -96,6 +108,9 @@ const renderDialog = async () => {
   }
   renderComponent(DialogArchiveParty, { props: { modelValue: true } })
   await screen.findByText('pages.settings.archive.title')
+  if (withDates) {
+    await fillDates()
+  }
 }
 
 const submit = () =>
@@ -133,19 +148,61 @@ describe('DialogArchiveParty', () => {
     expect(screen.queryByTestId('archive-export-needed')).toBeNull()
   })
 
-  it('prefills the next name and dates from the current settings', async () => {
+  it('prefills the next name but leaves the days of the next party empty', async () => {
     mockApi()
-    await renderDialog()
+    await renderDialog({ withDates: false })
 
     expect(
       screen.getByLabelText('pages.settings.archive.nextName'),
     ).toHaveValue('LanLoft')
     expect(
       screen.getByLabelText('pages.settings.archive.nextStart'),
-    ).toHaveValue('2026-10-16')
+    ).toHaveValue('')
     expect(screen.getByLabelText('pages.settings.archive.nextEnd')).toHaveValue(
-      '2026-10-18',
+      '',
     )
+  })
+
+  it('keeps the confirm button disabled until the days of the next party are set', async () => {
+    mockApi()
+    await renderDialog({ withDates: false })
+    await typeName()
+
+    expect(submit()).toBeDisabled()
+
+    await fillDates()
+
+    await waitFor(() => {
+      expect(submit()).toBeEnabled()
+    })
+  })
+
+  it('lists what the archive deletes and says what stays', async () => {
+    mockApi()
+    await renderDialog()
+
+    const items = within(screen.getByTestId('archive-deleted')).getAllByRole(
+      'listitem',
+    )
+    expect(items.map((item) => item.textContent.trim())).toContain(
+      'pages.settings.archive.deleted.tournaments',
+    )
+    expect(items).toHaveLength(14)
+    expect(screen.getByTestId('archive-warning')).toHaveTextContent(
+      'pages.settings.archive.kept',
+    )
+  })
+
+  it('names the field of the confirmation and tells what to type as its hint', async () => {
+    mockApi()
+    await renderDialog()
+
+    expect(
+      screen.getByLabelText('pages.settings.archive.confirmLabel'),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText('pages.settings.archive.confirm'),
+    ).toBeInTheDocument()
   })
 
   it('the confirm button needs the party name typed in', async () => {

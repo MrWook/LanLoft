@@ -50,7 +50,7 @@ const renderPage = async (
   setMenu(menu)
   renderComponent(Settings)
   // The menu tree is filled on mount
-  await screen.findByText('pages.settings.menuSelection')
+  await screen.findByTestId('tree-menu-hint')
   // the page loads the settings with the rights of the admin on mount, which the tests below don't count
   await waitFor(() => {
     expect(useApiCall).toHaveBeenCalledWith('/admin/settings', {
@@ -105,6 +105,11 @@ const toggleMenuEntry = async (name: string) => {
       hidden: true,
     }),
   )
+}
+
+// Save stays disabled while the form holds the stored settings, so a test that saves edits a field first.
+const editName = async () => {
+  await userEvent.type(screen.getByLabelText('pages.settings.name'), '!')
 }
 
 const tabNames = () =>
@@ -173,9 +178,20 @@ describe('settings page', () => {
     expect(sentBody().settings.language).toBe(Language.DE)
   })
 
+  it('should keep Save disabled while nothing changed', async () => {
+    await renderPage()
+
+    expect(screen.getByRole('button', { name: 'form.save' })).toBeDisabled()
+
+    await editName()
+
+    expect(screen.getByRole('button', { name: 'form.save' })).toBeEnabled()
+  })
+
   it('should save the settings', async () => {
     await renderPage()
 
+    await editName()
     await save()
 
     expect(useApiCall).toHaveBeenCalledExactlyOnceWith('/admin/settings', {
@@ -185,7 +201,7 @@ describe('settings page', () => {
           lanPartyStart: '2026-10-16',
           lanPartyEnd: '2026-10-18',
           language: Language.EN,
-          name: 'LanLoft',
+          name: 'LanLoft!',
           livestreamUrl: 'http://stream.lan/live/lanloft.flv',
           timeZone: 'Europe/Berlin',
           selfRegistration: 'false',
@@ -318,6 +334,7 @@ describe('settings page', () => {
   it('should save no default night with both fields empty', async () => {
     await renderPage(undefined, { quietHoursStart: '', quietHoursEnd: '' })
 
+    await editName()
     await save()
 
     expect(sentBody().settings).toMatchObject({
@@ -348,6 +365,7 @@ describe('settings page', () => {
       ).toHaveValue('01:00')
     })
 
+    await editName()
     await userEvent.click(screen.getByRole('button', { name: 'form.save' }))
 
     await waitFor(() => {
@@ -367,6 +385,7 @@ describe('settings page', () => {
   it('should not save a night with only one time', async () => {
     await renderPage(undefined, { quietHoursStart: '01:00', quietHoursEnd: '' })
 
+    await editName()
     await userEvent.click(screen.getByRole('button', { name: 'form.save' }))
 
     expect(
@@ -376,6 +395,25 @@ describe('settings page', () => {
       '/admin/settings',
       expect.objectContaining({ method: 'put' }),
     )
+  })
+
+  it('should clear the error of the other time once both are empty', async () => {
+    await renderPage(undefined, { quietHoursStart: '01:00', quietHoursEnd: '' })
+    await editName()
+    await userEvent.click(screen.getByRole('button', { name: 'form.save' }))
+    expect(
+      await screen.findAllByText('pages.settings.quietHoursPair'),
+    ).toHaveLength(2)
+
+    await userEvent.clear(
+      screen.getByLabelText('pages.settings.quietHoursStart'),
+    )
+
+    await waitFor(() => {
+      expect(
+        screen.queryByText('pages.settings.quietHoursPair'),
+      ).not.toBeInTheDocument()
+    })
   })
 
   it('should keep the approval switch disabled while signing up is off', async () => {
@@ -495,6 +533,7 @@ describe('settings page', () => {
   it('should not save without a time zone', async () => {
     await renderPage([], { timeZone: '' })
 
+    await editName()
     await userEvent.click(screen.getByRole('button', { name: 'form.save' }))
 
     expect(
@@ -510,6 +549,75 @@ describe('settings page', () => {
     await save()
 
     expect(sentBody().settings.livestreamUrl).toBe('')
+  })
+
+  it('should head the general settings in the groups of the docs', async () => {
+    await renderPage()
+
+    expect(
+      screen
+        .getAllByRole('heading', { level: 2 })
+        .map((heading) => heading.dataset.testid),
+    ).toEqual([
+      'settings-group-party',
+      'settings-group-accounts',
+      'settings-group-screen',
+      'settings-group-notifications',
+      'settings-group-integrations',
+    ])
+  })
+
+  it('should not save without a start of the party', async () => {
+    await renderPage()
+
+    await userEvent.clear(screen.getByLabelText('pages.settings.lanPartyStart'))
+    await userEvent.click(screen.getByRole('button', { name: 'form.save' }))
+
+    expect(
+      await screen.findByText('form.validation.required'),
+    ).toBeInTheDocument()
+    expect(useApiCall).not.toHaveBeenCalled()
+  })
+
+  it('should not save an end before the start', async () => {
+    await renderPage()
+
+    await userEvent.clear(screen.getByLabelText('pages.settings.lanPartyEnd'))
+    await userEvent.type(
+      screen.getByLabelText('pages.settings.lanPartyEnd'),
+      '2026-10-15',
+    )
+    await userEvent.click(screen.getByRole('button', { name: 'form.save' }))
+
+    expect(
+      await screen.findAllByText('pages.settings.lanPartyEndBeforeStart'),
+    ).not.toHaveLength(0)
+    expect(useApiCall).not.toHaveBeenCalled()
+  })
+
+  it('should clear the error of the end once an earlier start fixes the days', async () => {
+    await renderPage()
+    await userEvent.clear(screen.getByLabelText('pages.settings.lanPartyEnd'))
+    await userEvent.type(
+      screen.getByLabelText('pages.settings.lanPartyEnd'),
+      '2026-10-15',
+    )
+    await userEvent.click(screen.getByRole('button', { name: 'form.save' }))
+    expect(
+      await screen.findAllByText('pages.settings.lanPartyEndBeforeStart'),
+    ).toHaveLength(2)
+
+    await userEvent.clear(screen.getByLabelText('pages.settings.lanPartyStart'))
+    await userEvent.type(
+      screen.getByLabelText('pages.settings.lanPartyStart'),
+      '2026-10-14',
+    )
+
+    await waitFor(() => {
+      expect(
+        screen.queryByText('pages.settings.lanPartyEndBeforeStart'),
+      ).not.toBeInTheDocument()
+    })
   })
 
   it.each<[string, MenuRoutes[], number[]]>([
@@ -583,6 +691,7 @@ describe('settings page', () => {
   ])('should save the menu with %s', async (_, menu, menuIds) => {
     await renderPage(menu)
 
+    await editName()
     await save()
 
     expect(sentBody().menu).toEqual(menuIds)
@@ -856,6 +965,7 @@ describe('settings page', () => {
           ...settings.value.config,
           name: 'Next party',
           lanPartyStart: new Date('2027-04-02T00:00:00Z'),
+          lanPartyEnd: new Date('2027-04-04T00:00:00Z'),
         }
       }
 
@@ -907,6 +1017,10 @@ describe('settings page', () => {
         await userEvent.clear(
           screen.getByLabelText('pages.settings.livestreamUrl'),
         )
+        await userEvent.type(
+          screen.getByLabelText('pages.settings.livestreamUrl'),
+          'http://stream.lan/live/next.flv',
+        )
         archive(settings)
         await screen.findByTestId('settings-changed-meanwhile')
 
@@ -915,7 +1029,7 @@ describe('settings page', () => {
         expect(sentBody().settings).toMatchObject({
           name: 'Next party',
           lanPartyStart: '2027-04-02',
-          livestreamUrl: '',
+          livestreamUrl: 'http://stream.lan/live/next.flv',
         })
       })
 
@@ -1240,6 +1354,20 @@ describe('settings page', () => {
       expect(await screen.findByTestId('settings-maintenance')).toBeVisible()
     })
 
+    // the button of the notice is hidden with the general tab, so the focus would be left nowhere
+    it('should move the focus to the maintenance tab', async () => {
+      grantPermissions('settingsEdit', 'settingsVersion')
+      answerVersion(outdated)
+      await renderPage()
+      await screen.findByTestId('settings-update-notice')
+
+      await userEvent.click(
+        screen.getByRole('button', { name: 'pages.settings.updateNoticeOpen' }),
+      )
+
+      expect(screen.getByTestId('settings-tab-maintenance')).toHaveFocus()
+    })
+
     it('should show no update notice without an update', async () => {
       grantPermissions('settingsEdit', 'settingsVersion')
       const urls = answerVersion(upToDate)
@@ -1321,6 +1449,30 @@ describe('settings page', () => {
     })
   })
 
+  it('should reset the menu to the stored selection', async () => {
+    await renderPage([
+      { id: 1, key: 'home', isActive: true },
+      { id: 2, key: 'faq', isActive: false },
+    ])
+    await openTab('menu')
+    expect(
+      screen.queryByRole('button', { name: 'pages.settings.menuReset' }),
+    ).not.toBeInTheDocument()
+
+    await toggleMenuEntry('menu.faq')
+    await userEvent.click(
+      screen.getByRole('button', { name: 'pages.settings.menuReset' }),
+    )
+
+    expect(screen.getByRole('treeitem', { name: 'menu.faq' })).toHaveAttribute(
+      'aria-selected',
+      'false',
+    )
+    expect(
+      screen.queryByTestId('settings-tab-unsaved-menu'),
+    ).not.toBeInTheDocument()
+  })
+
   it('should save the stored menu with the general settings', async () => {
     await renderPage([
       { id: 1, key: 'home', isActive: true },
@@ -1330,13 +1482,17 @@ describe('settings page', () => {
     await openTab('menu')
     await toggleMenuEntry('menu.faq')
     await openTab('general')
+    await editName()
     await save()
 
     expect(sentBody().menu).toEqual([1])
   })
 
   it('should keep unsaved general edits when the menu is saved', async () => {
-    await renderPage()
+    await renderPage([
+      { id: 1, key: 'home', isActive: true },
+      { id: 2, key: 'faq', isActive: false },
+    ])
     // the menu's save succeeds and reloads the stored settings, which still hold the old name
     vi.mocked(useApiCall)
       .mockResolvedValueOnce(true)
@@ -1355,6 +1511,7 @@ describe('settings page', () => {
     await userEvent.clear(screen.getByLabelText('pages.settings.name'))
     await userEvent.type(screen.getByLabelText('pages.settings.name'), 'Frag')
     await openTab('menu')
+    await toggleMenuEntry('menu.faq')
     await save()
     await waitFor(() => {
       expect(useApiCall).toHaveBeenLastCalledWith('/admin/settings', {
@@ -1402,6 +1559,53 @@ describe('settings page', () => {
     expect(
       screen.getByLabelText('pages.settings.gameServerPollAgentToken'),
     ).toHaveValue(token)
+  })
+
+  it('should ask before replacing the stored token', async () => {
+    const stored = 's'.repeat(43)
+    await renderPage([], { gameServerPollAgentToken: stored })
+
+    await userEvent.click(
+      screen.getByRole('button', {
+        name: 'pages.settings.gameServerPollAgentTokenGenerate',
+      }),
+    )
+
+    const dialog = within(await screen.findByRole('dialog'))
+    expect(dialog.getByTestId('dialog-confirm-text')).toHaveTextContent(
+      'pages.settings.gameServerPollAgentTokenReplaceText',
+    )
+    expect(
+      screen.getByLabelText('pages.settings.gameServerPollAgentToken'),
+    ).toHaveValue(stored)
+
+    await userEvent.click(
+      dialog.getByRole('button', {
+        name: 'pages.settings.gameServerPollAgentTokenGenerate',
+      }),
+    )
+
+    expect(
+      screen.getByLabelText('pages.settings.gameServerPollAgentToken'),
+    ).not.toHaveValue(stored)
+  })
+
+  it('should replace a token that is not saved yet without asking', async () => {
+    await renderPage()
+    const button = screen.getByRole('button', {
+      name: 'pages.settings.gameServerPollAgentTokenGenerate',
+    })
+
+    await userEvent.click(button)
+    const first = screen.getByLabelText<HTMLInputElement>(
+      'pages.settings.gameServerPollAgentToken',
+    ).value
+    await userEvent.click(button)
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(
+      screen.getByLabelText('pages.settings.gameServerPollAgentToken'),
+    ).not.toHaveValue(first)
   })
 
   it('should save a pasted token of the length the backend demands', async () => {
@@ -1581,7 +1785,7 @@ describe('settings page', () => {
     await renderPage()
     await openTab('archive')
     const section = screen.getByTestId('settings-archive-party')
-    expect(section).toHaveTextContent('pages.settings.archivePartyHeader')
+    expect(section).toHaveTextContent('pages.settings.archiveParty')
 
     await userEvent.click(
       within(section).getByRole('button', {

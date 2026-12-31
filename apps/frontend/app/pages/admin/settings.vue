@@ -49,14 +49,24 @@
         class="mb-4"
         data-testid="settings-update-notice"
       >
-        {{
-          $t('pages.settings.updateNotice', { version: version.payload.latest })
-        }}
-        <template #append>
-          <VBtn variant="text" @click="selectTab('maintenance')">
-            {{ $t('pages.settings.updateNoticeOpen') }}
-          </VBtn>
-        </template>
+        <p>
+          {{
+            $t('pages.settings.updateNotice', {
+              version: version.payload.latest,
+              current: version.payload.current,
+            })
+          }}
+        </p>
+        <!-- below the text rather than next to it, where a phone squeezes both -->
+        <VBtn
+          class="mt-2"
+          variant="tonal"
+          size="small"
+          data-testid="settings-update-notice-open"
+          @click="openMaintenance"
+        >
+          {{ $t('pages.settings.updateNoticeOpen') }}
+        </VBtn>
       </VAlert>
       <!-- the edits are kept, so the admin decides whether to save them over the newer values or to drop them -->
       <VAlert
@@ -73,29 +83,50 @@
           </VBtn>
         </template>
       </VAlert>
+      <!-- The tab names the form, so a card title would only repeat it. The groups follow the docs (guide/settings.md). -->
       <LayoutWidgetForm
-        :title="$t(`pages.settings.general`)"
+        :enable-header="false"
         :btn-secondary-show="false"
         :enable-content-actions="true"
         :is-loading="isLoading"
+        :is-primary-disabled="!isGeneralUnsaved"
+        btn-primary-variant="flat"
         @primary="save"
       >
         <VRow>
+          <VCol cols="12">
+            <h2 class="settings-group" data-testid="settings-group-party">
+              {{ $t('pages.settings.groups.party') }}
+            </h2>
+          </VCol>
+          <VCol cols="12">
+            <VTextField
+              v-model="form.name"
+              name="name"
+              :label="$t('pages.settings.name')"
+              :rules="[ruleRequire]"
+              :counter="PARTY_NAME_MAX_LENGTH"
+              :maxlength="PARTY_NAME_MAX_LENGTH"
+            />
+          </VCol>
           <!-- side by side on wide screens, a single date needs no full width -->
           <VCol cols="12" md="6">
             <VTextField
+              ref="lanPartyStartField"
               v-model="form.lanPartyStart"
               name="lanPartyStart"
               :label="$t('pages.settings.lanPartyStart')"
+              :rules="[ruleRequire, partyDaysRule]"
               type="date"
             />
           </VCol>
           <VCol cols="12" md="6">
             <VTextField
+              ref="lanPartyEndField"
               v-model="form.lanPartyEnd"
               name="lanPartyEnd"
               :label="$t('pages.settings.lanPartyEnd')"
-              :rules="[ruleRequire]"
+              :rules="[ruleRequire, partyDaysRule]"
               type="date"
             />
           </VCol>
@@ -109,16 +140,6 @@
             />
           </VCol>
           <VCol cols="12" md="6">
-            <VTextField
-              v-model="form.name"
-              name="name"
-              :label="$t('pages.settings.name')"
-              :rules="[ruleRequire]"
-              :counter="PARTY_NAME_MAX_LENGTH"
-              :maxlength="PARTY_NAME_MAX_LENGTH"
-            />
-          </VCol>
-          <VCol cols="12">
             <VAutocomplete
               v-model="form.timeZone"
               name="timeZone"
@@ -128,6 +149,117 @@
               :items="timeZones"
               persistent-hint
             />
+          </VCol>
+          <VCol cols="12">
+            <h2 class="settings-group" data-testid="settings-group-accounts">
+              {{ $t('pages.settings.groups.accounts') }}
+            </h2>
+          </VCol>
+          <VCol cols="12" md="6">
+            <VSwitch
+              v-model="form.selfRegistration"
+              name="selfRegistration"
+              color="primary"
+              :label="$t('pages.settings.selfRegistration')"
+              :hint="$t('pages.settings.selfRegistrationHint')"
+              persistent-hint
+            />
+          </VCol>
+          <VCol cols="12" md="6">
+            <VSwitch
+              v-model="form.selfRegistrationApproval"
+              name="selfRegistrationApproval"
+              color="primary"
+              :label="$t('pages.settings.selfRegistrationApproval')"
+              :hint="$t('pages.settings.selfRegistrationApprovalHint')"
+              :disabled="!form.selfRegistration"
+              persistent-hint
+            />
+          </VCol>
+          <VCol cols="12">
+            <h2 class="settings-group" data-testid="settings-group-screen">
+              {{ $t('pages.settings.groups.screen') }}
+            </h2>
+            <!-- navigator.wakeLock needs a secure context, see useWakeLock -->
+            <p class="settings-group-intro">
+              {{ $t('pages.settings.openScreenHint') }}
+            </p>
+          </VCol>
+          <VCol cols="12" md="8">
+            <VSelect
+              v-model="form.screenPanels"
+              name="screenPanels"
+              :label="$t('pages.settings.screenPanels')"
+              :hint="$t('pages.settings.screenPanelsHint')"
+              :items="screenPanelItems"
+              :rules="[screenPanelsRule]"
+              multiple
+              chips
+              persistent-hint
+            />
+          </VCol>
+          <VCol cols="12" md="4">
+            <VTextField
+              v-model.number="form.screenInterval"
+              name="screenInterval"
+              :label="$t('pages.settings.screenInterval')"
+              :hint="$t('pages.settings.screenIntervalHint')"
+              :rules="[screenIntervalRule]"
+              type="number"
+              min="5"
+              max="300"
+              persistent-hint
+            />
+          </VCol>
+          <VCol cols="12">
+            <!-- a plain link: the page is public and uses its own layout, so a full page load is right -->
+            <VBtn
+              href="/screen"
+              target="_blank"
+              :prepend-icon="mdiMonitor"
+              variant="tonal"
+            >
+              {{ $t('pages.settings.openScreen') }}
+            </VBtn>
+          </VCol>
+          <VCol cols="12">
+            <h2
+              class="settings-group"
+              data-testid="settings-group-notifications"
+            >
+              {{ $t('pages.settings.groups.notifications') }}
+            </h2>
+            <p class="settings-group-intro">
+              {{ $t('pages.settings.quietHoursHint') }}
+            </p>
+          </VCol>
+          <VCol cols="12" md="6">
+            <VTextField
+              ref="quietHoursStartField"
+              v-model="form.quietHoursStart"
+              name="quietHoursStart"
+              :label="$t('pages.settings.quietHoursStart')"
+              :rules="[quietHoursRule, quietHoursPairRule]"
+              type="time"
+            />
+          </VCol>
+          <VCol cols="12" md="6">
+            <VTextField
+              ref="quietHoursEndField"
+              v-model="form.quietHoursEnd"
+              name="quietHoursEnd"
+              :label="$t('pages.settings.quietHoursEnd')"
+              :rules="[quietHoursRule, quietHoursPairRule]"
+              type="time"
+            />
+          </VCol>
+          <VCol cols="12">
+            <h2
+              class="settings-group"
+              data-testid="settings-group-integrations"
+            >
+              {{ $t('pages.settings.groups.integrations') }}
+            </h2>
           </VCol>
           <VCol cols="12">
             <VTextField
@@ -159,7 +291,7 @@
                   :title="$t('pages.settings.gameServerPollAgentTokenGenerate')"
                   variant="text"
                   size="small"
-                  @click="generateToken"
+                  @click="askGenerateToken"
                 />
                 <VBtn
                   :icon="mdiContentCopy"
@@ -186,88 +318,6 @@
               </template>
             </VTextField>
           </VCol>
-          <VCol cols="12" md="6">
-            <VSwitch
-              v-model="form.selfRegistration"
-              name="selfRegistration"
-              color="primary"
-              :label="$t('pages.settings.selfRegistration')"
-              :hint="$t('pages.settings.selfRegistrationHint')"
-              persistent-hint
-            />
-          </VCol>
-          <VCol cols="12" md="6">
-            <VSwitch
-              v-model="form.selfRegistrationApproval"
-              name="selfRegistrationApproval"
-              color="primary"
-              :label="$t('pages.settings.selfRegistrationApproval')"
-              :hint="$t('pages.settings.selfRegistrationApprovalHint')"
-              :disabled="!form.selfRegistration"
-              persistent-hint
-            />
-          </VCol>
-          <VCol cols="12" md="8">
-            <VSelect
-              v-model="form.screenPanels"
-              name="screenPanels"
-              :label="$t('pages.settings.screenPanels')"
-              :hint="$t('pages.settings.screenPanelsHint')"
-              :items="screenPanelItems"
-              :rules="[screenPanelsRule]"
-              multiple
-              chips
-              persistent-hint
-            />
-          </VCol>
-          <VCol cols="12" md="4">
-            <VTextField
-              v-model.number="form.screenInterval"
-              name="screenInterval"
-              :label="$t('pages.settings.screenInterval')"
-              :hint="$t('pages.settings.screenIntervalHint')"
-              :rules="[screenIntervalRule]"
-              type="number"
-              min="5"
-              max="300"
-              persistent-hint
-            />
-          </VCol>
-          <VCol cols="12" md="6">
-            <VTextField
-              v-model="form.quietHoursStart"
-              name="quietHoursStart"
-              :label="$t('pages.settings.quietHoursStart')"
-              :hint="$t('pages.settings.quietHoursHint')"
-              :rules="[quietHoursRule, quietHoursPairRule]"
-              type="time"
-              persistent-hint
-            />
-          </VCol>
-          <VCol cols="12" md="6">
-            <VTextField
-              v-model="form.quietHoursEnd"
-              name="quietHoursEnd"
-              :label="$t('pages.settings.quietHoursEnd')"
-              :rules="[quietHoursRule, quietHoursPairRule]"
-              type="time"
-            />
-          </VCol>
-          <VCol cols="12">
-            <!-- a plain link: the page is public and uses its own layout, so a full page load is right -->
-            <VBtn
-              href="/screen"
-              target="_blank"
-              :prepend-icon="mdiMonitor"
-              variant="tonal"
-            >
-              {{ $t('pages.settings.openScreen') }}
-            </VBtn>
-            <!-- navigator.wakeLock needs a secure context, see useWakeLock -->
-            <p class="text-caption text-medium-emphasis mt-2">
-              {{ $t('pages.settings.openScreenHint') }}
-            </p>
-          </VCol>
         </VRow>
       </LayoutWidgetForm>
     </VCol>
@@ -286,16 +336,19 @@
           </VBtn>
         </template>
       </VAlert>
+      <!-- the tab names the form; the reset goes back to the stored menu, as the tree has no other undo -->
       <LayoutWidgetForm
-        :title="$t('pages.settings.tabs.menu')"
-        :btn-secondary-show="false"
+        :enable-header="false"
+        :btn-secondary-show="isMenuUnsaved"
+        :btn-secondary-text="$t('pages.settings.menuReset')"
         :enable-content-actions="true"
         :is-loading="isLoading"
+        :is-primary-disabled="!isMenuUnsaved"
+        btn-primary-variant="flat"
         @primary="saveMenu"
+        @secondary="loadMenu"
       >
-        <VRow>
-          <TreeMenu v-model="selectedMenuEntries" />
-        </VRow>
+        <TreeMenu v-model="selectedMenuEntries" />
       </LayoutWidgetForm>
     </VCol>
     <!-- the version, the full backup and the SQL export, the restore is for super users only -->
@@ -305,7 +358,7 @@
     <!-- not a setting either: it empties the data of the party and starts the next one -->
     <VCol v-if="activeTab === 'archive'" cols="12">
       <LayoutWidget
-        :title="$t('pages.settings.archivePartyHeader')"
+        :title="$t('pages.settings.archiveParty')"
         :enable-content-actions="true"
         data-testid="settings-archive-party"
       >
@@ -332,6 +385,15 @@
       />
     </VCol>
     <DialogArchiveParty v-if="canArchive" v-model="isArchiveDialogOpen" />
+    <DialogConfirm
+      v-model="isTokenConfirmOpen"
+      :data="null"
+      :title="$t('pages.settings.gameServerPollAgentTokenReplaceTitle')"
+      :text="$t('pages.settings.gameServerPollAgentTokenReplaceText')"
+      :confirm-text="$t('pages.settings.gameServerPollAgentTokenGenerate')"
+      confirm-color="warning"
+      @confirm="generateToken"
+    />
   </VRow>
 </template>
 
@@ -350,6 +412,7 @@ import LayoutWidgetForm from '~/components/layout/Widget/LayoutWidgetForm.vue'
 import LayoutWidgetPageHeader from '~/components/layout/Widget/LayoutWidgetPageHeader.vue'
 import useFormRules from '~/composables/utils/useFormRules'
 import { Language } from '~/types'
+import DialogConfirm from '~/components/dialogs/DialogConfirm.vue'
 import DialogArchiveParty from '~/components/pages/admin/settings/DialogArchiveParty.vue'
 import useSettings from '~/composables/useSettings'
 import usePermissions from '~/composables/usePermissions'
@@ -502,7 +565,15 @@ const screenIntervalRule = (value: unknown) =>
   (Number.isInteger(value) && Number(value) >= 5 && Number(value) <= 300) ||
   $i18n.t('pages.settings.screenIntervalRange')
 
-// Empty means no default night, else a time of day, as the backend checks it.
+// Both party days are calendar days as YYYY-MM-DD, which compare as text. The backend refuses an end before the start
+// as well, but only as a toast after the save; here both fields show it.
+const partyDaysRule = () =>
+  form.value.lanPartyStart === '' ||
+  form.value.lanPartyEnd === '' ||
+  form.value.lanPartyEnd >= form.value.lanPartyStart ||
+  $i18n.t('pages.settings.lanPartyEndBeforeStart')
+
+// Empty means no quiet hours by default, else a time of day, as the backend checks it.
 const quietHoursRule = (value: string) =>
   value === '' ||
   new RegExp(QUIET_TIME_PATTERN).test(value) ||
@@ -517,7 +588,7 @@ const agentTokenRule = (value: string) =>
     min: AGENT_TOKEN_MIN_LENGTH,
   })
 
-// With only one of the two times there would silently be no night, so both are set or both are empty.
+// With only one of the two times there would silently be no quiet hours, so both are set or both are empty.
 const quietHoursPairRule = () =>
   (form.value.quietHoursStart === '') === (form.value.quietHoursEnd === '') ||
   $i18n.t('pages.settings.quietHoursPair')
@@ -538,6 +609,47 @@ type SettingsForm = Omit<Config, 'lanPartyStart' | 'lanPartyEnd'> & {
   lanPartyEnd: string
 }
 const form = ref<SettingsForm>(copySettings())
+
+// A rule that compares two fields runs only on the field that changed, so the other one would keep its stale error
+// until the save. Once the other field has been checked, a change of its partner checks it again.
+interface ValidatedField {
+  isValid: boolean | null
+  validate: () => Promise<readonly string[]>
+}
+const lanPartyStartField = ref<ValidatedField | null>(null)
+const lanPartyEndField = ref<ValidatedField | null>(null)
+const quietHoursStartField = ref<ValidatedField | null>(null)
+const quietHoursEndField = ref<ValidatedField | null>(null)
+const revalidatePartner = (field: ValidatedField | null) => {
+  if (field !== null && field.isValid !== null) {
+    void field.validate()
+  }
+}
+watch(
+  () => form.value.lanPartyStart,
+  () => {
+    revalidatePartner(lanPartyEndField.value)
+  },
+)
+watch(
+  () => form.value.lanPartyEnd,
+  () => {
+    revalidatePartner(lanPartyStartField.value)
+  },
+)
+watch(
+  () => form.value.quietHoursStart,
+  () => {
+    revalidatePartner(quietHoursEndField.value)
+  },
+)
+watch(
+  () => form.value.quietHoursEnd,
+  () => {
+    revalidatePartner(quietHoursStartField.value)
+  },
+)
+
 // The stored values the form started from. The unsaved marker compares the form with them rather than with the stored
 // settings, which an archive or another admin may change meanwhile: that change is no edit of this admin's.
 const loadedSettings = ref<SettingsForm>(copySettings())
@@ -549,7 +661,7 @@ const loadForm = () => {
   loadedSettings.value = copySettings()
   isChangedMeanwhile.value = false
 }
-// The default night is no public setting, so settings loaded before this admin logged in (as a guest, in the login
+// The quiet hours are no public setting, so settings loaded before this admin logged in (as a guest, in the login
 // dialog) lack it, and saving the form would send it empty and erase it. The page therefore loads the settings with
 // the rights of the admin before the form is used.
 onMounted(async () => {
@@ -559,6 +671,24 @@ onMounted(async () => {
 })
 const generateToken = () => {
   form.value.gameServerPollAgentToken = generateAgentToken()
+}
+// The stored token may be in a running poll agent's config, which the server refuses once a new one is saved, so its
+// replacement is confirmed. A token that is not saved yet is no one's, and is replaced without asking.
+const isTokenConfirmOpen = ref(false)
+const askGenerateToken = () => {
+  const token = form.value.gameServerPollAgentToken.trim()
+  if (token !== '' && token === loadedSettings.value.gameServerPollAgentToken) {
+    isTokenConfirmOpen.value = true
+    return
+  }
+  generateToken()
+}
+// The tab button is focused, since the button of the notice is hidden with the general tab.
+const openMaintenance = () => {
+  selectTab('maintenance')
+  document
+    .querySelector<HTMLElement>('[data-testid="settings-tab-maintenance"]')
+    ?.focus()
 }
 // A pasted token often brings a space or a line break along, which the copy button and the agent's config would keep.
 const trimToken = () => {
@@ -757,3 +887,16 @@ const saveMenu = async () => {
   isLoading.value = false
 }
 </script>
+
+<style scoped>
+/* below the card's title size, as the tab above names the form */
+.settings-group {
+  font-size: 1rem;
+  font-weight: 600;
+}
+.settings-group-intro {
+  margin-top: 4px;
+  font-size: 0.875rem;
+  color: rgba(var(--v-theme-on-surface), var(--v-medium-emphasis-opacity));
+}
+</style>

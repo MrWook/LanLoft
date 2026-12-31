@@ -132,6 +132,22 @@ describe('SimulationCard', () => {
     expect(screen.getByTestId('simulation-counts')).toBeInTheDocument()
   })
 
+  // a fresh run has counted nothing before its first tick
+  it('says that no action ran yet instead of an empty list', async () => {
+    vi.mocked(useApiCall).mockResolvedValue({ ...running, counts: {} })
+    renderComponent(SimulationCard)
+
+    expect(
+      await screen.findByTestId('simulation-counts-empty'),
+    ).toHaveTextContent('pages.settings.simulation.noActionsYet')
+    expect(screen.queryByTestId('simulation-counts')).not.toBeInTheDocument()
+    expect(
+      screen.getByRole('heading', {
+        name: 'pages.settings.simulation.actionsHeader',
+      }),
+    ).toBeInTheDocument()
+  })
+
   it('says the status could not be loaded when no poll succeeded yet', async () => {
     vi.mocked(useApiCall).mockResolvedValue(null)
     renderComponent(SimulationCard)
@@ -238,13 +254,20 @@ describe('SimulationCard', () => {
         name: 'pages.settings.simulation.stop',
       }),
     ).toBeInTheDocument()
-    expect(screen.getByTestId('simulation-counts')).toHaveTextContent(
-      'pages.settings.simulation.actions.checkIn: 3',
+    const rows = within(screen.getByTestId('simulation-counts')).getAllByRole(
+      'row',
     )
-    // an action without a label falls back to its key
-    expect(screen.getByTestId('simulation-counts')).toHaveTextContent(
-      'unknownAction: 2',
-    )
+    expect(
+      rows.map((row) =>
+        within(row)
+          .getAllByRole('cell')
+          .map((cell) => cell.textContent.trim()),
+      ),
+    ).toEqual([
+      ['pages.settings.simulation.actions.checkIn:', '3'],
+      // an action without a label falls back to its key
+      ['unknownAction:', '2'],
+    ])
     expect(screen.getByTestId('simulation-refused')).toHaveTextContent('4')
     expect(screen.getByTestId('simulation-errors')).toHaveTextContent('1')
     expect(screen.getByTestId('simulation-started-at')).toHaveTextContent(

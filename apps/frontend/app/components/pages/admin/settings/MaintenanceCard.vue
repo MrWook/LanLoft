@@ -57,6 +57,10 @@
                 data-testid="maintenance-release-link"
               >
                 {{ $t('pages.settings.maintenance.releaseNotes') }}
+                <VIcon :icon="mdiOpenInNew" size="x-small" aria-hidden="true" />
+                <span class="d-sr-only">
+                  {{ $t('pages.settings.maintenance.opensInNewTab') }}
+                </span>
               </a>
             </p>
             <p class="mt-2">
@@ -76,8 +80,16 @@
                   :icon="mdiContentCopy"
                   variant="text"
                   size="small"
-                  :title="$t('pages.settings.maintenance.copy')"
-                  :aria-label="$t('pages.settings.maintenance.copy')"
+                  :title="
+                    $t('pages.settings.maintenance.copy', {
+                      system: command.label,
+                    })
+                  "
+                  :aria-label="
+                    $t('pages.settings.maintenance.copy', {
+                      system: command.label,
+                    })
+                  "
                   :data-testid="`${command.testId}-copy`"
                   @click="copy(command.text)"
                 />
@@ -170,6 +182,7 @@ import {
   mdiContentCopy,
   mdiDatabaseExport,
   mdiDownload,
+  mdiOpenInNew,
 } from '@mdi/js'
 import { useI18n } from 'vue-i18n'
 import LayoutWidget from '~/components/layout/Widget/LayoutWidget.vue'

@@ -49,11 +49,25 @@
           </span>
         </div>
         <template v-if="status.running">
-          <ul class="mt-2" data-testid="simulation-counts">
-            <li v-for="[name, count] in countEntries" :key="name">
-              {{ actionLabel(name) }}: {{ count }}
-            </li>
-          </ul>
+          <h3 class="text-subtitle-1 mt-4">
+            {{ $t('pages.settings.simulation.actionsHeader') }}
+          </h3>
+          <!-- a run counts its first action only after its first tick, so a fresh run says so instead of an empty list -->
+          <p
+            v-if="countEntries.length === 0"
+            class="text-medium-emphasis"
+            data-testid="simulation-counts-empty"
+          >
+            {{ $t('pages.settings.simulation.noActionsYet') }}
+          </p>
+          <VTable v-else density="compact" data-testid="simulation-counts">
+            <tbody>
+              <tr v-for="[name, count] in countEntries" :key="name">
+                <td>{{ actionLabel(name) }}:</td>
+                <td class="text-end">{{ count }}</td>
+              </tr>
+            </tbody>
+          </VTable>
           <p class="mt-2" data-testid="simulation-refused">
             {{ $t('pages.settings.simulation.refused') }}: {{ status.refused }}
           </p>

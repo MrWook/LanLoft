@@ -130,19 +130,22 @@ test('admin archives the party in the dialog, which lists the open loans and ask
   await expect(loan).toContainText(`${title}: `)
   await expect(loan).toContainText(borrower)
 
-  // the next party starts out as the current one, whose name is also the one to type
+  // the next party starts out with the current one's name, which is also the one to type, and with no days, since
+  // the current days would be wrong for it
   const name = dialog.getByLabel(labels.nextName, { exact: true })
   const currentName = await name.inputValue()
   expect(currentName).not.toBe('')
   const submit = dialog.getByRole('button', { name: labels.submit })
   await expect(submit).toBeDisabled()
   await name.fill(nextName)
-  const start = await dialog
-    .getByLabel(labels.nextStart, { exact: true })
-    .inputValue()
-  const end = await dialog
-    .getByLabel(labels.nextEnd, { exact: true })
-    .inputValue()
+  const startField = dialog.getByLabel(labels.nextStart, { exact: true })
+  const endField = dialog.getByLabel(labels.nextEnd, { exact: true })
+  await expect(startField).toHaveValue('')
+  await expect(endField).toHaveValue('')
+  const start = '2030-04-05'
+  const end = '2030-04-07'
+  await startField.fill(start)
+  await endField.fill(end)
 
   const confirmName = dialog.getByLabel(labels.confirmLabel, { exact: true })
   await confirmName.fill(`${currentName}-wrong`)

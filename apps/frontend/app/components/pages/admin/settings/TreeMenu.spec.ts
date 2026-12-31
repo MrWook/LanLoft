@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import { defineComponent, h, ref, type PropType } from 'vue'
-import { describe, expect, it, vi } from 'vitest'
+import { defineComponent, h, nextTick, ref, type PropType } from 'vue'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { screen, within } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import renderComponent from '~~/tests/utils/renderComponent'
@@ -63,11 +63,28 @@ const getCheckbox = (title: string | RegExp) => {
   )
 }
 
+// jsdom's window is 1024px wide, at Vuetify's md breakpoint where the sections start open, so the specs that open a
+// section by hand run at the width of a phone.
+const jsdomWidth = window.innerWidth
+const setWindowWidth = (width: number) => {
+  Object.defineProperty(window, 'innerWidth', {
+    value: width,
+    configurable: true,
+  })
+}
+
 describe('TreeMenu', () => {
+  beforeEach(() => {
+    setWindowWidth(600)
+  })
+
+  afterEach(() => {
+    setWindowWidth(jsdomWidth)
+  })
+
   it('should show the top level menu entries with their children collapsed', async () => {
     await renderTreeMenu()
 
-    expect(screen.getByText('pages.settings.menuSelection')).toBeVisible()
     expect(screen.getByTestId('tree-menu-hint')).toHaveTextContent(
       'pages.settings.menuSelectionHint',
     )
@@ -262,5 +279,79 @@ describe('TreeMenu', () => {
     await userEvent.click(getCheckbox('menu.empty.title'))
 
     expect(onChange).toHaveBeenLastCalledWith(['home', 'rules', 'empty'])
+  })
+
+  // Vuetify hides the boxes from screen readers and lets the entry itself carry the name and the selection, which
+  // Space toggles.
+  it('should select an entry by its name with the keyboard', async () => {
+    const { onChange } = await renderTreeMenu()
+    const home = screen.getByRole('treeitem', { name: 'menu.home' })
+
+    home.focus()
+    await userEvent.keyboard(' ')
+
+    expect(home).toHaveAttribute('aria-selected', 'false')
+    expect(onChange).toHaveBeenLastCalledWith(['rules'])
+  })
+
+  describe('on a wide screen', () => {
+    beforeEach(() => {
+      setWindowWidth(1024)
+    })
+
+    it('should open every section', async () => {
+      await renderTreeMenu()
+
+      expect(
+        screen.getByRole('treeitem', { name: 'menu.general.title' }),
+      ).toHaveAttribute('aria-expanded', 'true')
+      expect(
+        screen.getAllByRole('treeitem').map((item) => item.textContent),
+      ).toEqual([
+        'menu.home',
+        'menu.general.title',
+        'menu.general.rules',
+        'menu.general.faq',
+        'menu.empty.title',
+      ])
+    })
+  })
+
+  describe('when the screen turns wide after the mount', () => {
+    // A server-rendered page hydrates with Vuetify's width of 0 and measures the real one afterwards, which the
+    // resize stands in for
+    const widenWindow = async () => {
+      setWindowWidth(1024)
+      window.dispatchEvent(new Event('resize'))
+      await nextTick()
+    }
+
+    it('should open every section once measured', async () => {
+      await renderTreeMenu()
+
+      await widenWindow()
+
+      expect(
+        await screen.findByRole('treeitem', { name: 'menu.general.rules' }),
+      ).toBeVisible()
+      expect(
+        screen.getByRole('treeitem', { name: 'menu.general.title' }),
+      ).toHaveAttribute('aria-expanded', 'true')
+    })
+
+    it('should not reopen a section the admin closed', async () => {
+      await renderTreeMenu()
+      await widenWindow()
+      await screen.findByRole('treeitem', { name: 'menu.general.rules' })
+
+      await userEvent.click(screen.getByText('menu.general.title'))
+      setWindowWidth(600)
+      window.dispatchEvent(new Event('resize'))
+      await widenWindow()
+
+      expect(
+        screen.getByRole('treeitem', { name: 'menu.general.title' }),
+      ).toHaveAttribute('aria-expanded', 'false')
+    })
   })
 })

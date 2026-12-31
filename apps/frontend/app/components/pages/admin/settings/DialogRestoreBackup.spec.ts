@@ -69,4 +69,54 @@ describe('DialogRestoreBackup', () => {
       expect.any(String),
     )
   })
+
+  it('takes the word in any case and with stray spaces', async () => {
+    const user = userEvent.setup()
+    open()
+    const submit = await screen.findByTestId('restore-submit')
+    await user.upload(
+      screen.getByTestId('restore-file').querySelector('input')!,
+      new File(['gz'], 'backup.tar.gz'),
+    )
+
+    await user.type(
+      screen.getByTestId('restore-confirm').querySelector('input')!,
+      ` ${WORD.toLowerCase()} `,
+    )
+
+    expect(submit).toBeEnabled()
+  })
+
+  it('tells the word to type and the file to choose as the hints of their fields', async () => {
+    open()
+
+    expect(await screen.findByTestId('restore-confirm')).toHaveTextContent(
+      'pages.settings.maintenance.restoreConfirm',
+    )
+    expect(screen.getByTestId('restore-file')).toHaveTextContent(
+      'pages.settings.maintenance.restoreFileHint',
+    )
+  })
+
+  it('says which file it uploads while the upload runs', async () => {
+    // The upload never answers, so the dialog stays in its waiting state.
+    vi.mocked(useApiCall).mockReturnValue(new Promise(() => undefined))
+    const user = userEvent.setup()
+    open()
+    await user.upload(
+      (await screen.findByTestId('restore-file')).querySelector('input')!,
+      new File(['gz'], 'lanloft-backup.tar.gz'),
+    )
+    await user.type(
+      screen.getByTestId('restore-confirm').querySelector('input')!,
+      WORD,
+    )
+    expect(screen.queryByTestId('restore-uploading')).toBeNull()
+
+    await user.click(screen.getByTestId('restore-submit'))
+
+    expect(await screen.findByTestId('restore-uploading')).toHaveTextContent(
+      'pages.settings.maintenance.restoreUploading',
+    )
+  })
 })

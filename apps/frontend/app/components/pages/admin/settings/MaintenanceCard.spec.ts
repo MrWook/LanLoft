@@ -125,6 +125,39 @@ describe('MaintenanceCard', () => {
     ).toBeInTheDocument()
   })
 
+  // Two buttons named alike leave a screen reader guessing which command each copies.
+  it('names the system in the label of each copy button', async () => {
+    // A $t that shows its parameters, so the two labels differ as they do in the app.
+    const t = (key: string, params?: Record<string, string>) =>
+      params ? `${key} ${JSON.stringify(params)}` : key
+    renderComponent(MaintenanceCard, {
+      props: {
+        version: { status: 'ok', payload: outdated },
+        reloadVersion: () => Promise.resolve(),
+      },
+      global: { mocks: { $t: t } },
+    })
+
+    expect(
+      await screen.findByTestId('maintenance-command-unix-copy'),
+    ).toHaveAccessibleName(
+      'pages.settings.maintenance.copy {"system":"pages.settings.maintenance.commandUnix"}',
+    )
+    expect(
+      screen.getByTestId('maintenance-command-windows-copy'),
+    ).toHaveAccessibleName(
+      'pages.settings.maintenance.copy {"system":"pages.settings.maintenance.commandWindows"}',
+    )
+  })
+
+  it('announces that the release notes open in a new tab', async () => {
+    await renderCard(outdated)
+
+    expect(
+      await screen.findByTestId('maintenance-release-link'),
+    ).toHaveTextContent('pages.settings.maintenance.opensInNewTab')
+  })
+
   // useCopy falls back to execCommand over plain http, where the browser has no clipboard api
   it('copies a command through the copy that works without the clipboard api', async () => {
     const copy = vi.fn().mockResolvedValue(true)

@@ -1,11 +1,24 @@
 <template>
-  <VDialog v-model="isOpen" max-width="600px" persistent>
+  <VDialog
+    v-model="isOpen"
+    max-width="600px"
+    :fullscreen="xs"
+    scrollable
+    persistent
+  >
     <VCard data-testid="archive-party-dialog">
       <VCardTitle>{{ $t('pages.settings.archive.title') }}</VCardTitle>
 
       <VCardText>
-        <VAlert type="warning" class="mb-4">
-          {{ $t('pages.settings.archive.warning') }}
+        <VAlert type="warning" class="mb-4" data-testid="archive-warning">
+          <div>{{ $t('pages.settings.archive.warning') }}</div>
+          <ul class="ml-4 my-1" data-testid="archive-deleted">
+            <li v-for="item in DELETED_ITEMS" :key="item">
+              {{ $t(`pages.settings.archive.deleted.${item}`) }}
+            </li>
+          </ul>
+          <div class="mb-1">{{ $t('pages.settings.archive.kept') }}</div>
+          <div>{{ $t('pages.settings.archive.export') }}</div>
         </VAlert>
 
         <VAlert
@@ -103,13 +116,13 @@
           </VCol>
         </VRow>
 
-        <div class="mb-2">
-          {{ $t('pages.settings.archive.confirm', { name: currentName }) }}
-        </div>
         <VTextField
           v-model="typedName"
           :label="$t('pages.settings.archive.confirmLabel')"
+          :hint="$t('pages.settings.archive.confirm', { name: currentName })"
+          persistent-hint
           autocomplete="off"
+          data-testid="archive-confirm-name"
         />
       </VCardText>
 
@@ -132,6 +145,7 @@
 </template>
 
 <script lang="ts" setup>
+import { useDisplay } from 'vuetify'
 import useDatabaseExport from '~/composables/admin/useDatabaseExport'
 import useParties from '~/composables/pages/general/useParties'
 import usePermissions from '~/composables/usePermissions'
@@ -147,6 +161,25 @@ import {
 import type { OpenLoansPayload } from '@repo/shared/src/api/admin/parties/openLoans.schema'
 
 const { ruleRequire } = useFormRules()
+const { xs } = useDisplay()
+
+// What the wipe takes with it, in the order of the list (`wipeParty.ts` on the server).
+const DELETED_ITEMS = [
+  'playing',
+  'tournaments',
+  'orders',
+  'polls',
+  'announcements',
+  'timetable',
+  'seats',
+  'gameSearch',
+  'board',
+  'duty',
+  'helpDesk',
+  'feedback',
+  'serverHistory',
+  'attendance',
+] as const
 
 const isOpen = defineModel<boolean>()
 
@@ -173,11 +206,6 @@ const nextEnd = ref('')
 // The name to type is the one of the party at the time the dialog opened.
 const currentName = ref('')
 const openLoans = ref<OpenLoansPayload['loans']>([])
-
-// The party days are midnight UTC, so the calendar day is read in UTC too.
-const toDay = (date: Date | null) => {
-  return date ? date.toISOString().slice(0, 10) : ''
-}
 
 const outstanding = computed(() => {
   return live.value?.money?.balance.outstanding ?? 0
@@ -255,8 +283,9 @@ watch(
     isOpenMoneyRefused.value = false
     currentName.value = settings.value.config.name
     nextName.value = settings.value.config.name
-    nextStart.value = toDay(settings.value.config.lanPartyStart)
-    nextEnd.value = toDay(settings.value.config.lanPartyEnd)
+    // The next party has days of its own, so the fields start empty instead of with the days that are ending.
+    nextStart.value = ''
+    nextEnd.value = ''
     // The recap of an earlier opening may hold money that was settled since, so it does not count until it reloaded.
     live.value = null
     openLoans.value = []

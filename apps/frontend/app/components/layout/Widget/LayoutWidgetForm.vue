@@ -1,5 +1,9 @@
 <template>
-  <LayoutWidget :title="title" :enable-content-actions="enableContentActions">
+  <LayoutWidget
+    :title="title"
+    :enable-header="enableHeader"
+    :enable-content-actions="enableContentActions"
+  >
     <template #widget-content>
       <VForm
         ref="form"
@@ -19,7 +23,9 @@
       <VBtn
         v-if="btnPrimaryShow"
         :color="btnPrimaryColor"
-        :disabled="isLoading"
+        :variant="btnPrimaryVariant"
+        :loading="isLoading"
+        :disabled="isLoading || isPrimaryDisabled"
         @click="primaryFn"
       >
         {{ primaryText }}
@@ -38,6 +44,7 @@ const props = withDefaults(defineProps<LayoutWidgetFormProps>(), {
   btnPrimaryColor: 'primary',
   btnPrimaryShow: true,
   btnSecondaryShow: true,
+  enableHeader: true,
 })
 const form = ref<VFormRef | null>(null)
 
@@ -51,7 +58,8 @@ const primaryText = computed(() => {
   return $i18n.t('form.save')
 })
 const primaryFn = async () => {
-  if (props.isLoading) {
+  // Enter in a field submits the form past the disabled button.
+  if (props.isLoading || props.isPrimaryDisabled) {
     return
   }
   if (!form.value) {

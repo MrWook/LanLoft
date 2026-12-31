@@ -53,7 +53,7 @@ The big screen is the page `/screen`, e.g. `http://192.168.1.10/screen`. It need
 the other.
 
 1. Open **System → Settings** and scroll to the big screen.
-2. Pick the **Screen panels** in the order they should show: Now and next, Announcement, Tournaments, Who plays what,
+2. Pick the **Big screen panels** in the order they should show: Now and next, Announcement, Tournaments, Who plays what,
    Livestream, Duty rota, Poll, Seating plan, Sponsors. A panel without content is skipped.
 3. Set the **Seconds per panel** (5 to 300).
 4. Save, then click **Open big screen** on the PC connected to the TV and switch the browser to full screen (F11).
