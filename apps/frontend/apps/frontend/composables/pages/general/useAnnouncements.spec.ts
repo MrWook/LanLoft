@@ -29,6 +29,28 @@ describe('useAnnouncements', () => {
     expect(await useAnnouncements().apiList()).toBeNull()
   })
 
+  it('should list every announcement with its recipients for the admin page', async () => {
+    const payload = [
+      {
+        id: 1,
+        ...body,
+        createdAt: '2019-11-22T12:59:00.000Z',
+        isTargeted: true,
+        recipients: [{ id: 5, username: 'anna' }],
+      },
+    ]
+    vi.mocked(useApiCall).mockResolvedValue(payload)
+
+    expect(await useAnnouncements().apiAdminList()).toEqual(payload)
+    expect(useApiCall).toHaveBeenCalledWith('/admin/announcements', {})
+  })
+
+  it('should list no announcements for the admin page when the request failed', async () => {
+    vi.mocked(useApiCall).mockResolvedValue(null)
+
+    expect(await useAnnouncements().apiAdminList()).toEqual([])
+  })
+
   it.each([
     [
       'create',
@@ -50,6 +72,7 @@ describe('useAnnouncements', () => {
   })
 
   it.each([
+    ['isAllowedToList', 'announcementsAdminList'],
     ['isAllowedToAdd', 'announcementsCreate'],
     ['isAllowedToDelete', 'announcementsDelete'],
   ] as const)('should grant %s with %s', (permission, routeName) => {

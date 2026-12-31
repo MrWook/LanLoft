@@ -30,10 +30,16 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     async (request) => {
       const announcementsRepository = new AnnouncementsRepository(fastify.db)
 
-      return await announcementsRepository.create({
-        message: request.body.message.trim(),
-        createdAt: new Date(),
-      })
+      const created = await announcementsRepository.create(
+        { message: request.body.message.trim(), createdAt: new Date() },
+        request.body.userIds ?? [],
+      )
+      if (!created) {
+        throw fastify.customErrors.announcementRecipientNotFound({
+          origin: 'announcementsCreate',
+        })
+      }
+      return created
     },
   )
 }

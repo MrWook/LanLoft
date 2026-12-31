@@ -4,6 +4,7 @@ import {
   datetime,
   int,
   index,
+  boolean,
 } from 'drizzle-orm/mysql-core'
 
 const announcementsTable = mysqlTable(
@@ -12,6 +13,8 @@ const announcementsTable = mysqlTable(
     id: int('id').autoincrement().primaryKey(),
     message: varchar('message', { length: 280 }).notNull(),
     createdAt: datetime('createdAt', { mode: 'date' }).notNull(),
+    // only its recipients in `announcementUsers` see a targeted announcement, everyone sees the others
+    isTargeted: boolean('isTargeted').notNull().default(false),
   },
   (table) => [index('announcements_createdAt_idx').on(table.createdAt)],
 )

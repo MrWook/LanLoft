@@ -4,6 +4,7 @@ import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.sc
 import useAnnouncements from '~/composables/pages/general/useAnnouncements'
 import useAnnouncementSound from '~/composables/utils/useAnnouncementSound'
 import useLiveUpdates from '~/composables/utils/useLiveUpdates'
+import useUser from '~/composables/useUser'
 
 export const ANNOUNCEMENT_DISPLAY_MS = 10_000
 export const ANNOUNCEMENT_MAX_AGE_MS = 600_000
@@ -19,6 +20,7 @@ export default function useAnnouncementStrip() {
   const { apiList } = useAnnouncements()
   const { announce } = useAnnouncementSound()
   const { $liveUpdates } = useNuxtApp()
+  const { user } = useUser()
   const visibility = useDocumentVisibility()
 
   const current = useState<AnnouncementEntry | null>(
@@ -182,6 +184,12 @@ export default function useAnnouncementStrip() {
   })
 
   useLiveUpdates(LiveUpdateTopic.ANNOUNCEMENTS, refresh)
+  // The list holds the announcements targeted at the logged in user: after logging in, a fresh one shows like one that
+  // arrived while the tab was hidden, after logging out they drop out like deleted ones
+  watch(
+    () => user.value.userId,
+    () => void refresh(),
+  )
   // An announcement posted between the first request and the connection opening reached no listener
   if (!$liveUpdates.isConnected.value) {
     watch($liveUpdates.isConnected, () => void refresh(), { once: true })

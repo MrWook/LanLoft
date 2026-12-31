@@ -9,6 +9,10 @@ export const createAnnouncementBodySchema = Type.Object({
     // At least one character that is not whitespace
     pattern: '\\S',
   }),
+  // only these users see the announcement, everyone does without any
+  userIds: Type.Optional(
+    Type.Array(Type.Integer({ minimum: 1 }), { uniqueItems: true }),
+  ),
 })
 export const createAnnouncementPayloadSchema = Type.Object({
   id: Type.Number(),

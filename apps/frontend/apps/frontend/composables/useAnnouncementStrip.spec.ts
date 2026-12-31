@@ -6,6 +6,7 @@ import { type AnnouncementEntry } from '@repo/shared/src/api/general/announcemen
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import useAnnouncementSound from '~/composables/utils/useAnnouncementSound'
 import useApiCall from '~/composables/utils/useApiCall'
+import useUser from '~/composables/useUser'
 import {
   publishLiveUpdate,
   setLiveUpdatesConnected,
@@ -530,6 +531,41 @@ describe('useAnnouncementStrip', () => {
     setLiveUpdatesConnected(true)
     await flushPromises()
     expect(useApiCall).toHaveBeenCalledTimes(2)
+  })
+
+  // The list holds the announcements targeted at the logged in user, so it changes with the login
+  it('should show a fresh announcement targeted at the user once they log in', async () => {
+    respond(entry(1, 1))
+    const strip = await setup()
+    respond(entry(2, 5), entry(1, 1))
+
+    useUser().user.value.userId = 5
+    await flushPromises()
+
+    expect(strip.current.value?.id).toBe(2)
+  })
+
+  it('should not show an announcement targeted at the user that is too old once they log in', async () => {
+    respond(entry(1, 1))
+    const strip = await setup()
+    respond(entry(2, 11), entry(1, 1))
+
+    useUser().user.value.userId = 5
+    await flushPromises()
+
+    expect(strip.current.value).toBeNull()
+  })
+
+  it('should drop the announcements targeted at the user once they log out', async () => {
+    useUser().user.value.userId = 5
+    const strip = await setupShowingWithWaiting()
+    respond(entry(1, 1))
+
+    useUser().user.value.userId = null
+    await flushPromises()
+
+    expect(strip.current.value).toBeNull()
+    expect(strip.waitingCount.value).toBe(0)
   })
 
   describe('sound', () => {

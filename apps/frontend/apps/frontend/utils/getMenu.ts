@@ -4,6 +4,7 @@ import {
   mdiAccountGroup,
   mdiAccountSearch,
   mdiBookOpenPageVariant,
+  mdiBullhorn,
   mdiCart,
   mdiClipboardList,
   mdiClock,
@@ -178,6 +179,13 @@ export default () => {
           needPermission: true,
           // the page loads its data from /admin/permission-groups, not from its own path
           permissionRouteName: 'permissionGroupsList',
+        },
+        {
+          id: 28,
+          key: 'announcementsAdmin',
+          props: { to: '/admin/announcements', prependIcon: mdiBullhorn },
+          needPermission: true,
+          permissionRouteName: 'announcementsAdminList',
         },
       ],
     },

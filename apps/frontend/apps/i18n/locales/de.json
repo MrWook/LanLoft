@@ -67,7 +67,9 @@
       "empty": "Noch keine Ansagen",
       "dialog": {
         "header": "Ansage senden",
-        "message": "Nachricht"
+        "message": "Nachricht",
+        "recipients": "Empfänger",
+        "recipientsHint": "Leer lassen, um die Ansage an alle zu senden"
       },
       "strip": {
         "label": "Ansage",
@@ -75,6 +77,17 @@
         "waiting": "{count} weitere Ansage wartet | {count} weitere Ansagen warten"
       },
       "sound": "Ton bei neuen Ansagen"
+    },
+    "announcementsAdmin": {
+      "header": "Ansagen",
+      "table": {
+        "createdAt": "Datum",
+        "message": "Nachricht",
+        "recipients": "Empfänger",
+        "actions": "Aktionen"
+      },
+      "everyone": "Alle",
+      "noRecipientsLeft": "Keine Empfänger mehr"
     },
     "games": {
       "header": "Spielinformationen",
@@ -619,6 +632,7 @@
         "allOfArea": "Alle Berechtigungen für {area}"
       },
       "areas": {
+        "adminAnnouncements": "Ansagen-Übersicht",
         "adminFeedback": "Feedback",
         "adminGames": "Spiele",
         "adminPermissionGroups": "Berechtigungsgruppen",
@@ -689,6 +703,7 @@
         "tournamentDisputeResult": "Gemeldete Ergebnisse anfechten",
         "announcementsCreate": "Ansagen senden",
         "announcementsDelete": "Ansagen löschen",
+        "announcementsAdminList": "Alle Ansagen mit Empfängern ansehen",
         "downloadsCreate": "Downloads hinzufügen",
         "downloadsDelete": "Downloads löschen",
         "pollCreate": "Abstimmungen hinzufügen",
@@ -875,7 +890,8 @@
       "orders": "Bestellungen",
       "ordersAdmin": "Bestellungen",
       "games": "Spiele",
-      "permissionGroups": "Berechtigungen"
+      "permissionGroups": "Berechtigungen",
+      "announcementsAdmin": "Ansagen"
     },
     "orderSystem": "Wampenpflege",
     "logout": "Abmelden",
@@ -928,7 +944,8 @@
       "tournamentLimitBelowSignUps": "Es nehmen schon mehr Teams teil oder ein Team hat mehr Mitglieder, als die neuen Grenzen zulassen.",
       "permissionGroupAlreadyExists": "Eine Berechtigungsgruppe mit diesem Namen gibt es schon.",
       "permissionGroupInUse": "Die Berechtigungsgruppe hat noch Benutzer. Verschiebe sie zuerst in eine andere Gruppe.",
-      "permissionGroupProtected": "Die Berechtigungsgruppe der Teilnehmer lässt sich nicht umbenennen oder löschen."
+      "permissionGroupProtected": "Die Berechtigungsgruppe der Teilnehmer lässt sich nicht umbenennen oder löschen.",
+      "announcementRecipientNotFound": "Einer der Empfänger existiert nicht mehr."
     }
   },
   "server": {

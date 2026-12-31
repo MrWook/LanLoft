@@ -52,10 +52,74 @@ describe('POST /general/announcements', () => {
     expect(response.statusCode).toBe(200)
     expect(response.json()).toEqual({ id: 7 })
     expect(createMock).toHaveBeenCalledOnce()
-    expect(createMock).toHaveBeenCalledWith({
-      message: 'Pizza ist da',
-      createdAt: new Date('2019-11-22T13:00:00.000Z'),
+    expect(createMock).toHaveBeenCalledWith(
+      {
+        message: 'Pizza ist da',
+        createdAt: new Date('2019-11-22T13:00:00.000Z'),
+      },
+      [],
+    )
+  })
+
+  it('should create an announcement for the given users', async () => {
+    const createMock = vi
+      .spyOn(AnnouncementsRepository.prototype, 'create')
+      .mockResolvedValue({ id: 9 })
+
+    const app = await setupFastify()
+    app.register(createAnnouncementRoute, { prefix: '/announcements' })
+    const response = await app.inject({
+      method: 'POST',
+      url: '/announcements',
+      payload: { message: 'Deine Pizza ist fertig', userIds: [3, 5] },
     })
+
+    expect(response.statusCode).toBe(200)
+    expect(response.json()).toEqual({ id: 9 })
+    expect(createMock).toHaveBeenCalledWith(
+      {
+        message: 'Deine Pizza ist fertig',
+        createdAt: new Date('2019-11-22T13:00:00.000Z'),
+      },
+      [3, 5],
+    )
+  })
+
+  it('should refuse a user that does not exist', async () => {
+    vi.spyOn(AnnouncementsRepository.prototype, 'create').mockResolvedValue(
+      null,
+    )
+
+    const app = await setupFastify()
+    app.register(createAnnouncementRoute, { prefix: '/announcements' })
+    const response = await app.inject({
+      method: 'POST',
+      url: '/announcements',
+      payload: { message: 'Deine Pizza ist fertig', userIds: [404] },
+    })
+
+    expect(response.statusCode).toBe(400)
+    expect(response.json()).toMatchObject({
+      code: 'announcementRecipientNotFound',
+    })
+  })
+
+  it.each([
+    ['the same user twice', [3, 3]],
+    ['a user id that is no number', ['anna']],
+  ])('should reject %s', async (_name, userIds) => {
+    const createMock = vi.spyOn(AnnouncementsRepository.prototype, 'create')
+
+    const app = await setupFastify()
+    app.register(createAnnouncementRoute, { prefix: '/announcements' })
+    const response = await app.inject({
+      method: 'POST',
+      url: '/announcements',
+      payload: { message: 'Deine Pizza ist fertig', userIds },
+    })
+
+    expect(response.statusCode).toBe(400)
+    expect(createMock).not.toHaveBeenCalled()
   })
 
   it('should accept 280 characters', async () => {

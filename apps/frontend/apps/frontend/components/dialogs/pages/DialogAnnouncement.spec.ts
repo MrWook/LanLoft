@@ -4,13 +4,32 @@ import { defineComponent, h, ref } from 'vue'
 import { screen, waitFor } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { ANNOUNCEMENT_MAX_LENGTH } from '@repo/shared/src/api/general/announcements/createAnnouncement.schema'
+import { UserStatus } from '@repo/shared/src/api/typeList.schema'
 import renderComponent from '~~/tests/utils/renderComponent'
 import DialogAnnouncement from './DialogAnnouncement.vue'
 
-const { apiCreate } = vi.hoisted(() => ({ apiCreate: vi.fn() }))
+const { apiCreate, apiListUsers, isAllowedToListUsers } = vi.hoisted(() => ({
+  apiCreate: vi.fn(),
+  apiListUsers: vi.fn(),
+  isAllowedToListUsers: { value: false },
+}))
 vi.mock('~/composables/pages/general/useAnnouncements', () => ({
   default: () => ({ apiCreate }),
 }))
+vi.mock('~/composables/pages/admin/useUsers', () => ({
+  default: () => ({
+    apiList: apiListUsers,
+    isAllowedToList: isAllowedToListUsers,
+  }),
+}))
+
+const userOf = (id: number, username: string, status: UserStatus) => ({
+  id,
+  username,
+  status,
+  isSuper: false,
+  permissionGroupId: 2,
+})
 
 // Holds the open state like a page does, so the dialog really closes
 const Host = defineComponent({
@@ -34,9 +53,29 @@ const getMessageField = () => {
   return screen.getByLabelText('pages.announcements.dialog.message')
 }
 
+const getRecipientsField = () => {
+  return screen.getByRole('combobox', {
+    name: 'pages.announcements.dialog.recipients',
+  })
+}
+
+const pickRecipient = async (username: string) => {
+  await userEvent.click(getRecipientsField())
+  await userEvent.click(await screen.findByRole('option', { name: username }))
+}
+
 describe('DialogAnnouncement', () => {
   beforeEach(() => {
     apiCreate.mockReset()
+    apiListUsers.mockReset()
+    apiListUsers.mockResolvedValue([
+      userOf(3, 'gordon', UserStatus.ACTIVE),
+      userOf(4, 'alyx', UserStatus.ACTIVE),
+      userOf(5, 'barney', UserStatus.BLOCKED),
+      userOf(6, 'eli', UserStatus.REGISTERED),
+      userOf(7, 'breen', UserStatus.DELETED),
+    ])
+    isAllowedToListUsers.value = false
   })
 
   it('should show an empty message field limited to the length the server accepts', async () => {
@@ -66,6 +105,7 @@ describe('DialogAnnouncement', () => {
 
     expect(apiCreate).toHaveBeenCalledExactlyOnceWith({
       message: 'Pizza ist da',
+      userIds: [],
     })
     expect(view.emitted('save')).toHaveLength(1)
     await waitFor(() => {
@@ -102,5 +142,57 @@ describe('DialogAnnouncement', () => {
     expect(view.emitted('save')).toBeUndefined()
     expect(view.emitted('update:modelValue')).toBeUndefined()
     expect(getMessageField()).toHaveValue('Pizza ist da')
+  })
+
+  describe('recipients', () => {
+    it('should not offer recipients without the permission to list the users', async () => {
+      renderComponent(DialogAnnouncement, { props: { modelValue: true } })
+      await screen.findByText('pages.announcements.dialog.header')
+
+      expect(
+        screen.queryByRole('combobox', {
+          name: 'pages.announcements.dialog.recipients',
+        }),
+      ).not.toBeInTheDocument()
+      expect(apiListUsers).not.toHaveBeenCalled()
+    })
+
+    it('should offer the active users sorted by name', async () => {
+      isAllowedToListUsers.value = true
+      renderComponent(DialogAnnouncement, { props: { modelValue: true } })
+      await screen.findByText('pages.announcements.dialog.header')
+
+      await userEvent.click(getRecipientsField())
+
+      const options = await screen.findAllByRole('option')
+      expect(options.map((option) => option.textContent)).toEqual([
+        'alyx',
+        'gordon',
+      ])
+    })
+
+    it('should send the message to the picked users and start empty again', async () => {
+      isAllowedToListUsers.value = true
+      apiCreate.mockResolvedValue({ id: 9 })
+      // the prop stays true, so the dialog stays open for the next one
+      renderComponent(DialogAnnouncement, { props: { modelValue: true } })
+      await screen.findByText('pages.announcements.dialog.header')
+
+      await userEvent.type(getMessageField(), 'Deine Pizza ist fertig')
+      await pickRecipient('gordon')
+      await pickRecipient('alyx')
+      await userEvent.click(screen.getByRole('button', { name: 'form.submit' }))
+      await userEvent.type(getMessageField(), 'Pizza ist da')
+      await userEvent.click(screen.getByRole('button', { name: 'form.submit' }))
+
+      expect(apiCreate).toHaveBeenNthCalledWith(1, {
+        message: 'Deine Pizza ist fertig',
+        userIds: [3, 4],
+      })
+      expect(apiCreate).toHaveBeenNthCalledWith(2, {
+        message: 'Pizza ist da',
+        userIds: [],
+      })
+    })
   })
 })

@@ -14,6 +14,7 @@ import gameServersInfoTable from '../../src/db/schema/gameServersInfo'
 import playingTable from '../../src/db/schema/independent/playing'
 import feedbackTable from '../../src/db/schema/independent/feedback'
 import announcementsTable from '../../src/db/schema/independent/announcements'
+import announcementUsersTable from '../../src/db/schema/announcementUsers'
 import pollTable from '../../src/db/schema/poll/poll'
 import pollItemsTable from '../../src/db/schema/poll/pollItems'
 import pollVotesTable from '../../src/db/schema/poll/pollVotes'
@@ -337,6 +338,41 @@ export default async function seedExampleData(
     .execute()
   const userId = (username: string) =>
     users.find((user) => user.username === username)!.id
+
+  // Announcements targeted at attendees, which the admin's home page leaves out and /admin/announcements lists with
+  // their recipients: one for a single attendee, one for two, and one whose only recipient was deleted since
+  await db
+    .insert(announcementsTable)
+    .values([
+      {
+        id: 5,
+        message:
+          'Deine Pizza Margherita ist fertig. Bitte am Orga-Tisch abholen.',
+        createdAt: new Date('2019-11-22T12:05:00Z'),
+        isTargeted: true,
+      },
+      {
+        id: 6,
+        message: 'Euer Match auf Server 2 beginnt in 5 Minuten.',
+        createdAt: new Date('2019-11-22T12:40:00Z'),
+        isTargeted: true,
+      },
+      {
+        id: 7,
+        message: 'Dein Ticket liegt am Einlass bereit.',
+        createdAt: new Date('2019-11-21T19:00:00Z'),
+        isTargeted: true,
+      },
+    ])
+    .execute()
+  await db
+    .insert(announcementUsersTable)
+    .values([
+      { announcementId: 5, userId: userId('anna') },
+      { announcementId: 6, userId: userId('anna') },
+      { announcementId: 6, userId: userId('ben') },
+    ])
+    .execute()
 
   await db
     .insert(pollTable)

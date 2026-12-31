@@ -57,6 +57,7 @@ describe('useUsers', () => {
   })
 
   it.each([
+    ['isAllowedToList', 'usersList'],
     ['isAllowedToAdd', 'usersCreate'],
     ['isAllowedToUpdate', 'usersEdit'],
     ['isAllowedToDelete', 'usersDelete'],

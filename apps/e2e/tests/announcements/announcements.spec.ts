@@ -1,7 +1,9 @@
 import { expect, test } from '@playwright/test'
-import { apiUrl, uniqueName } from '../../support/api'
+import { apiUrl, removeLeftovers, uniqueName } from '../../support/api'
+import { loginAsAttendee } from '../../support/attendee'
 import de from '../../support/i18n'
 import { waitForHydration, waitForLiveUpdates } from '../../support/nuxt'
+import { typeOption } from '../../support/vuetify'
 import { chimesOf, countTones } from '../../support/sound'
 
 interface AnnouncementEntry {
@@ -9,30 +11,37 @@ interface AnnouncementEntry {
   message: string
 }
 
-interface AnnouncementList {
-  announcements: AnnouncementEntry[]
+interface UserEntry {
+  id: number
+  username: string
 }
 
 // The strip of an announcement covers the top of every open page for 10 seconds, so these tests post one at a time
 test.describe.configure({ mode: 'serial' })
 
 let message: string
+// the prefix of the users a test creates
+let usernames: string
 
 test.beforeEach(() => {
   message = uniqueName('announcement')
+  usernames = uniqueName('recipient')
 })
 
 test.afterEach(async ({ request }) => {
-  // the list is no plain array, so this can't use removeLeftovers
-  const response = await request.get(apiUrl('/general/announcements'))
-  expect(response.status()).toBe(200)
-  const { announcements } = (await response.json()) as AnnouncementList
-
-  for (const announcement of announcements.filter((entry) =>
-    entry.message.startsWith(message),
-  )) {
-    await request.delete(apiUrl(`/general/announcements/${announcement.id}`))
-  }
+  // the admin list, the public one leaves out the announcements targeted at others
+  await removeLeftovers<AnnouncementEntry>(
+    request,
+    '/admin/announcements',
+    (entry) => entry.message.startsWith(message),
+    (entry) => `/general/announcements/${entry.id}`,
+  )
+  await removeLeftovers<UserEntry>(
+    request,
+    '/admin/users',
+    (entry) => entry.username.startsWith(usernames),
+    (entry) => `/admin/users/${entry.id}`,
+  )
 })
 
 test('an announcement pops up for everyone and is listed on the home page', async ({
@@ -137,4 +146,94 @@ test('only one of the open tabs chimes for a new announcement', async ({
   expect((await chimesOf(first)) + (await chimesOf(second))).toBe(
     chimesBefore + 1,
   )
+})
+
+test('an announcement for specific users pops up only for them', async ({
+  page,
+  browser,
+  request,
+}) => {
+  const recipientName = `${usernames}-anna`
+  const recipient = await loginAsAttendee(
+    browser,
+    request,
+    '/general/faq',
+    recipientName,
+  )
+  const other = await loginAsAttendee(
+    browser,
+    request,
+    '/general/faq',
+    `${usernames}-bert`,
+  )
+  const visitorContext = await browser.newContext({
+    storageState: { cookies: [], origins: [] },
+  })
+  const visitor = await visitorContext.newPage()
+  await visitor.goto('/general/faq')
+  await waitForHydration(visitor)
+  for (const tab of [recipient.attendee, other.attendee, visitor]) {
+    await waitForLiveUpdates(tab)
+  }
+
+  await page.goto('/admin/announcements')
+  await waitForHydration(page)
+  await page.getByTestId('dialog-open-add').click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByLabel(de.pages.announcements.dialog.message).fill(message)
+  await typeOption(
+    dialog.getByRole('combobox', {
+      name: de.pages.announcements.dialog.recipients,
+    }),
+    recipientName,
+  )
+  await dialog.getByRole('button', { name: de.form.submit }).click()
+
+  await expect(
+    recipient.attendee.getByTestId('announcement-strip'),
+  ).toContainText(message)
+  await expect(
+    page.getByRole('row').filter({ hasText: message }),
+  ).toContainText(recipientName)
+
+  // An announcement for everyone afterwards: had the targeted one reached them, it would show first for 10 seconds
+  const publicMessage = `${message}-public`
+  const response = await request.post(apiUrl('/general/announcements'), {
+    data: { message: publicMessage },
+  })
+  expect(response.status()).toBe(200)
+  for (const tab of [other.attendee, visitor]) {
+    const strip = tab.getByTestId('announcement-strip')
+    await expect(strip).toContainText(publicMessage)
+    // the public message starts with the targeted one, only the exact text tells them apart
+    await expect(tab.getByText(message, { exact: true })).toHaveCount(0)
+  }
+
+  await recipient.context.close()
+  await other.context.close()
+  await visitorContext.close()
+})
+
+test('the admin page lists every announcement and deletes one', async ({
+  page,
+  request,
+}) => {
+  // posted before the page loads, so no strip covers it
+  const response = await request.post(apiUrl('/general/announcements'), {
+    data: { message },
+  })
+  expect(response.status()).toBe(200)
+
+  await page.goto('/admin/announcements')
+  await waitForHydration(page)
+  const row = page.getByRole('row').filter({ hasText: message })
+  await expect(row).toContainText(de.pages.announcementsAdmin.everyone)
+
+  await row.getByTestId('button-delete').click()
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: de.form.delete })
+    .click()
+
+  await expect(row).toBeHidden()
 })

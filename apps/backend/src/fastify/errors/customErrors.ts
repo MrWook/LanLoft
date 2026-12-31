@@ -45,6 +45,7 @@ export enum ErrorCodes {
   permissionGroupAlreadyExists = 'permissionGroupAlreadyExists',
   permissionGroupInUse = 'permissionGroupInUse',
   permissionGroupProtected = 'permissionGroupProtected',
+  announcementRecipientNotFound = 'announcementRecipientNotFound',
 }
 
 interface ErrorDefinition {
@@ -192,6 +193,9 @@ export const errors: Record<ErrorCodes, ErrorDefinition> = {
   [ErrorCodes.permissionGroupProtected]: {
     message:
       'The permission group of the attendees cannot be renamed or removed',
+  },
+  [ErrorCodes.announcementRecipientNotFound]: {
+    message: 'One of the recipients of the announcement does not exist',
   },
 }
 

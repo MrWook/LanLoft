@@ -42,6 +42,9 @@ export default function useUsers() {
   }
 
   const $permissions = usePermissions()
+  const isAllowedToList = computed(() => {
+    return $permissions.checkPermissionByRouteName('usersList')
+  })
   const isAllowedToUpdate = computed(() => {
     return $permissions.checkPermissionByRouteName('usersEdit')
   })
@@ -57,6 +60,7 @@ export default function useUsers() {
     apiCreate,
     apiUpdate,
     apiDelete,
+    isAllowedToList,
     isAllowedToUpdate,
     isAllowedToDelete,
     isAllowedToAdd,

@@ -69,6 +69,7 @@ const mockUsers = (permissions: Permissions = {}) => {
     apiCreate: vi.fn(),
     apiUpdate: vi.fn(),
     apiDelete: vi.fn().mockResolvedValue({}),
+    isAllowedToList: computed(() => true),
     isAllowedToAdd: computed(() => permissions.isAllowedToAdd ?? false),
     isAllowedToUpdate: computed(() => permissions.isAllowedToUpdate ?? false),
     isAllowedToDelete: computed(() => permissions.isAllowedToDelete ?? false),

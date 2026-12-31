@@ -1,0 +1,198 @@
+// @vitest-environment jsdom
+import { describe, expect, it, vi } from 'vitest'
+import { computed, defineComponent, h } from 'vue'
+import { screen, within } from '@testing-library/vue'
+import userEvent from '@testing-library/user-event'
+import { flushPromises } from '@vue/test-utils'
+import { type ListAdminAnnouncementsPayloadSchema } from '@repo/shared/src/api/admin/announcements/listAdminAnnouncements.schema'
+import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
+import { renderAsyncComponent } from '~~/tests/utils/renderComponent'
+import { publishLiveUpdate } from '~~/tests/utils/liveUpdates'
+import useAnnouncements from '~/composables/pages/general/useAnnouncements'
+import Announcements from './announcements.vue'
+
+vi.mock('~/composables/pages/general/useAnnouncements', () => ({
+  default: vi.fn(),
+}))
+
+// Shows whether it is mounted and open, and lets a test emit its save
+const DialogAnnouncement = defineComponent({
+  props: { modelValue: { type: Boolean, default: false } },
+  emits: ['save'],
+  setup: (props, { emit }) => {
+    const save = () => {
+      emit('save')
+    }
+    return () =>
+      h('div', [
+        'announcement dialog mounted',
+        props.modelValue
+          ? h('div', { 'data-testid': 'dialog-announcement' }, [
+              h('button', { onClick: save }, 'dialog save'),
+            ])
+          : null,
+      ])
+  },
+})
+
+const announcements: ListAdminAnnouncementsPayloadSchema = [
+  {
+    id: 3,
+    message: 'Deine Pizza ist fertig',
+    createdAt: '2019-11-22T13:00:00.000Z',
+    isTargeted: true,
+    recipients: [
+      { id: 5, username: 'anna' },
+      { id: 6, username: 'bert' },
+    ],
+  },
+  {
+    id: 2,
+    message: 'Für niemanden mehr',
+    createdAt: '2019-11-22T12:00:00.000Z',
+    isTargeted: true,
+    recipients: [],
+  },
+  {
+    id: 1,
+    message: 'Pizza ist da',
+    createdAt: '2019-11-21T12:00:00.000Z',
+    isTargeted: false,
+    recipients: [],
+  },
+]
+
+interface Permissions {
+  isAllowedToAdd?: boolean
+  isAllowedToDelete?: boolean
+}
+
+const mockAnnouncements = (permissions: Permissions = {}) => {
+  const $announcements = {
+    apiList: vi.fn(),
+    apiAdminList: vi.fn().mockResolvedValue(announcements),
+    apiCreate: vi.fn(),
+    apiDelete: vi.fn().mockResolvedValue({}),
+    isAllowedToList: computed(() => true),
+    isAllowedToAdd: computed(() => permissions.isAllowedToAdd ?? false),
+    isAllowedToDelete: computed(() => permissions.isAllowedToDelete ?? false),
+  }
+  vi.mocked(useAnnouncements).mockReturnValue($announcements)
+  return $announcements
+}
+
+const renderPage = () =>
+  renderAsyncComponent(Announcements, {
+    global: { stubs: { DialogAnnouncement } },
+  })
+
+const getRow = (message: string) => {
+  return screen.getByRole('cell', { name: message }).closest('tr')!
+}
+
+describe('announcements admin page', () => {
+  it('should set the page title', async () => {
+    mockAnnouncements()
+
+    await renderPage()
+
+    expect(useHead).toHaveBeenCalledWith({
+      title: 'menu.admin.announcementsAdmin',
+    })
+  })
+
+  it('should show every announcement newest first with its recipients', async () => {
+    mockAnnouncements()
+
+    await renderPage()
+
+    expect(
+      screen
+        .getAllByRole('columnheader')
+        .map((header) => header.textContent.trim()),
+    ).toEqual([
+      'pages.announcementsAdmin.table.createdAt',
+      'pages.announcementsAdmin.table.message',
+      'pages.announcementsAdmin.table.recipients',
+      'pages.announcementsAdmin.table.actions',
+    ])
+    const rows = screen.getAllByRole<HTMLTableRowElement>('row').slice(1)
+    expect(
+      rows.map((row) =>
+        Array.from(row.cells)
+          .slice(0, 3)
+          .map((cell) => cell.textContent.trim()),
+      ),
+    ).toEqual([
+      [
+        'dateDayTime 2019-11-22T13:00:00.000Z',
+        'Deine Pizza ist fertig',
+        'anna, bert',
+      ],
+      [
+        'dateDayTime 2019-11-22T12:00:00.000Z',
+        'Für niemanden mehr',
+        'pages.announcementsAdmin.noRecipientsLeft',
+      ],
+      [
+        'dateDayTime 2019-11-21T12:00:00.000Z',
+        'Pizza ist da',
+        'pages.announcementsAdmin.everyone',
+      ],
+    ])
+  })
+
+  it('should not show any actions without permissions', async () => {
+    mockAnnouncements()
+
+    await renderPage()
+
+    expect(getRow('Pizza ist da')).toBeInTheDocument()
+    expect(screen.queryByTestId('dialog-open-add')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('button-delete')).not.toBeInTheDocument()
+    expect(
+      screen.queryByText('announcement dialog mounted'),
+    ).not.toBeInTheDocument()
+  })
+
+  it('should open the dialog to add an announcement and reload after saving', async () => {
+    const $announcements = mockAnnouncements({ isAllowedToAdd: true })
+    await renderPage()
+
+    await userEvent.click(screen.getByTestId('dialog-open-add'))
+    await userEvent.click(screen.getByRole('button', { name: 'dialog save' }))
+
+    expect($announcements.apiAdminList).toHaveBeenCalledTimes(2)
+  })
+
+  it('should delete an announcement after the confirmation and reload', async () => {
+    const $announcements = mockAnnouncements({ isAllowedToDelete: true })
+    await renderPage()
+    expect(screen.getAllByTestId('button-delete')).toHaveLength(3)
+
+    await userEvent.click(
+      within(getRow('Pizza ist da')).getByTestId('button-delete'),
+    )
+    expect(
+      await screen.findByText('dialog.confirm.textNamed'),
+    ).toBeInTheDocument()
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'form.delete' }),
+    )
+
+    expect($announcements.apiDelete).toHaveBeenCalledExactlyOnceWith(1)
+    expect($announcements.apiAdminList).toHaveBeenCalledTimes(2)
+  })
+
+  it('should reload the announcements on a live update', async () => {
+    const $announcements = mockAnnouncements()
+    await renderPage()
+    $announcements.apiAdminList.mockResolvedValue([announcements[0]])
+
+    publishLiveUpdate(LiveUpdateTopic.ANNOUNCEMENTS)
+    await flushPromises()
+
+    expect(screen.queryByText('Pizza ist da')).not.toBeInTheDocument()
+    expect(screen.getByText('Deine Pizza ist fertig')).toBeInTheDocument()
+  })
+})

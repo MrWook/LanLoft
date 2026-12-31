@@ -128,10 +128,12 @@ const dialogs: Dialog[] = [
   {
     name: 'announcement-add',
     path: '/',
+    // loads the users to pick the recipients from
     open: (page) =>
-      openDialog(
+      openDialogLoading(
         page,
         page.getByTestId('home-announcements').getByTestId('dialog-open-add'),
+        '/api/admin/users',
       ),
   },
   {

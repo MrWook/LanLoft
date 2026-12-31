@@ -78,6 +78,7 @@ import LayoutWidgetList from '~/components/layout/Widget/LayoutWidgetList.vue'
 import useAnnouncements from '~/composables/pages/general/useAnnouncements'
 import useConfirmationDialog from '~/composables/utils/useConfirmationDialog'
 import useLiveUpdates from '~/composables/utils/useLiveUpdates'
+import useUser from '~/composables/useUser'
 import pollInterval from '~/utils/pollInterval'
 
 // Only rendered for organizers, async so that its form fields stay out of the bundle of everyone else
@@ -99,6 +100,14 @@ const { data, refresh } = await useAsyncData('announcements', () => {
   return $announcements.apiList()
 })
 useLiveUpdates(LiveUpdateTopic.ANNOUNCEMENTS, refresh)
+// the ones targeted at the user come with the list, they change with the login
+const { user } = useUser()
+watch(
+  () => user.value.userId,
+  () => {
+    void refresh()
+  },
+)
 // Whether an announcement is from today follows the clock, so the weekday appears after midnight without a reload
 const now = useNow({
   scheduler: (callback) => useIntervalFn(callback, pollInterval),

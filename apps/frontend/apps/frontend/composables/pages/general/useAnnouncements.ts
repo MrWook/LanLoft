@@ -6,6 +6,7 @@ import {
   type CreateAnnouncementPayloadSchema,
 } from '@repo/shared/src/api/general/announcements/createAnnouncement.schema'
 import { type RemoveAnnouncementPayloadSchema } from '@repo/shared/src/api/general/announcements/removeAnnouncement.schema'
+import { type ListAdminAnnouncementsPayloadSchema } from '@repo/shared/src/api/admin/announcements/listAdminAnnouncements.schema'
 
 export default function useAnnouncements() {
   const apiBasePath = '/general/announcements'
@@ -13,6 +14,16 @@ export default function useAnnouncements() {
   const apiList = async () => {
     return await useApiCall<ListAnnouncementsPayloadSchema>(apiBasePath, {})
   }
+
+  // every announcement with its recipients, for the admin page
+  const apiAdminList =
+    async (): Promise<ListAdminAnnouncementsPayloadSchema> => {
+      const response = await useApiCall<ListAdminAnnouncementsPayloadSchema>(
+        '/admin/announcements',
+        {},
+      )
+      return response ?? []
+    }
 
   const apiCreate = async (body: CreateAnnouncementBodySchema) => {
     return await useApiCall<CreateAnnouncementPayloadSchema>(apiBasePath, {
@@ -31,6 +42,9 @@ export default function useAnnouncements() {
   }
 
   const $permissions = usePermissions()
+  const isAllowedToList = computed(() => {
+    return $permissions.checkPermissionByRouteName('announcementsAdminList')
+  })
   const isAllowedToAdd = computed(() => {
     return $permissions.checkPermissionByRouteName('announcementsCreate')
   })
@@ -40,8 +54,10 @@ export default function useAnnouncements() {
 
   return {
     apiList,
+    apiAdminList,
     apiCreate,
     apiDelete,
+    isAllowedToList,
     isAllowedToAdd,
     isAllowedToDelete,
   }

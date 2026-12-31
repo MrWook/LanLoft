@@ -16,6 +16,7 @@ import {
   setLiveUpdatesConnected,
 } from '~~/tests/utils/liveUpdates'
 import pollInterval from '~/utils/pollInterval'
+import useUser from '~/composables/useUser'
 import AnnouncementsSection from './AnnouncementsSection.vue'
 
 const { apiList, apiCreate, apiDelete } = vi.hoisted(() => ({
@@ -432,4 +433,24 @@ describe('AnnouncementsSection', () => {
 
     expect(screen.queryByTestId('button-delete')).not.toBeInTheDocument()
   })
+
+  it.each([
+    ['logs in', null, 5],
+    ['logs out', 5, null],
+  ])(
+    'should reload the announcements when the user %s',
+    async (_name, userIdBefore, userIdAfter) => {
+      // the ones targeted at the user come with the list
+      const { user } = useUser()
+      user.value.userId = userIdBefore
+      await renderSection()
+      apiList.mockResolvedValue(payload([announcements[1]]))
+
+      user.value.userId = userIdAfter
+      await flushPromises()
+
+      expect(apiList).toHaveBeenCalledTimes(2)
+      expect(getEntries()).toHaveLength(1)
+    },
+  )
 })

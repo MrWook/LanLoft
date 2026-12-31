@@ -67,7 +67,9 @@
       "empty": "No announcements yet",
       "dialog": {
         "header": "Send announcement",
-        "message": "Message"
+        "message": "Message",
+        "recipients": "Recipients",
+        "recipientsHint": "Leave empty to send the announcement to everyone"
       },
       "strip": {
         "label": "Announcement",
@@ -75,6 +77,17 @@
         "waiting": "{count} more announcement waiting | {count} more announcements waiting"
       },
       "sound": "Sound for new announcements"
+    },
+    "announcementsAdmin": {
+      "header": "Announcements",
+      "table": {
+        "createdAt": "Date",
+        "message": "Message",
+        "recipients": "Recipients",
+        "actions": "Actions"
+      },
+      "everyone": "Everyone",
+      "noRecipientsLeft": "No recipients left"
     },
     "games": {
       "header": "Game information",
@@ -669,6 +682,7 @@
         "allOfArea": "All permissions of {area}"
       },
       "areas": {
+        "adminAnnouncements": "Announcement overview",
         "adminFeedback": "Feedback",
         "adminGames": "Games",
         "adminPermissionGroups": "Permission groups",
@@ -739,6 +753,7 @@
         "tournamentDisputeResult": "Dispute reported results",
         "announcementsCreate": "Send announcements",
         "announcementsDelete": "Delete announcements",
+        "announcementsAdminList": "See all announcements with their recipients",
         "downloadsCreate": "Add downloads",
         "downloadsDelete": "Delete downloads",
         "pollCreate": "Add polls",
@@ -807,7 +822,8 @@
       "feedback": "Feedback",
       "ordersAdmin": "Orders",
       "games": "Games",
-      "permissionGroups": "Permission groups"
+      "permissionGroups": "Permission groups",
+      "announcementsAdmin": "Announcements"
     },
     "orderSystem": "Order",
     "logout": "Log out",
@@ -860,7 +876,8 @@
       "tournamentLimitBelowSignUps": "More teams have signed up, or a team has more members, than the new limits allow.",
       "permissionGroupAlreadyExists": "A permission group with this name already exists.",
       "permissionGroupInUse": "The permission group still has users. Move them to another group first.",
-      "permissionGroupProtected": "The permission group of the attendees cannot be renamed or deleted."
+      "permissionGroupProtected": "The permission group of the attendees cannot be renamed or deleted.",
+      "announcementRecipientNotFound": "One of the recipients no longer exists."
     }
   },
   "server": {

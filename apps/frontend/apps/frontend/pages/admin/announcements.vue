@@ -1,0 +1,151 @@
+<template>
+  <VRow>
+    <VCol cols="12">
+      <LayoutWidgetPageHeader
+        name="announcementsAdmin"
+        :allowed="$announcements.isAllowedToAdd.value"
+        @add="isDialogOpen = true"
+      />
+    </VCol>
+    <VCol cols="12" class="entry-row">
+      <!-- no loading bar: the list reloads on every live update, it would flash each time -->
+      <VDataTable
+        v-model:sort-by="sortBy"
+        :headers="headers"
+        :items="data"
+        item-value="id"
+        :items-per-page="itemsPerPage"
+        :hide-default-footer="fitsOnFirstPage(data)"
+      >
+        <template #[`item.createdAt`]="{ item }">
+          <!-- in the time zone of the browser, which the server does not know -->
+          <ClientOnly>
+            <span class="text-no-wrap">
+              {{ $d(new Date(item.createdAt), 'dateDayTime') }}
+            </span>
+          </ClientOnly>
+        </template>
+        <template #[`item.message`]="{ item }">
+          <!-- typed into a textarea, so it keeps its line breaks -->
+          <span class="announcement-message">{{ item.message }}</span>
+        </template>
+        <template #[`item.recipients`]="{ item }">
+          <span
+            :class="{ 'text-medium-emphasis': !item.recipients.length }"
+            data-testid="announcement-recipients"
+          >
+            {{ getRecipients(item) }}
+          </span>
+        </template>
+        <template #[`item.actions`]="{ item }">
+          <ButtonDelete
+            v-if="$announcements.isAllowedToDelete.value"
+            @click.stop="onDelete(item)"
+          />
+        </template>
+      </VDataTable>
+    </VCol>
+    <DialogAnnouncement
+      v-if="$announcements.isAllowedToAdd.value"
+      v-model="isDialogOpen"
+      @save="refresh"
+    />
+    <DialogConfirm
+      v-model="isConfirmDialogOpen"
+      :data="confirmDialogData"
+      :item-name="confirmDialogData?.message"
+      @confirm="onConfirmRemove"
+    />
+  </VRow>
+</template>
+
+<script lang="ts" setup>
+import type { DataTableHeader } from '~/types'
+import { type AdminAnnouncementEntry } from '@repo/shared/src/api/admin/announcements/listAdminAnnouncements.schema'
+import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
+import ButtonDelete from '~/components/common/buttons/ButtonDelete.vue'
+import DialogAnnouncement from '~/components/dialogs/pages/DialogAnnouncement.vue'
+import DialogConfirm from '~/components/dialogs/DialogConfirm.vue'
+import useAnnouncements from '~/composables/pages/general/useAnnouncements'
+import useConfirmationDialog from '~/composables/utils/useConfirmationDialog'
+import useLiveUpdates from '~/composables/utils/useLiveUpdates'
+import fitsOnFirstPage, { itemsPerPage } from '~/utils/fitsOnFirstPage'
+
+const $i18n = useI18n()
+useHead({
+  title: $i18n.t('menu.admin.announcementsAdmin'),
+})
+
+const $announcements = useAnnouncements()
+const { data, refresh } = await useAsyncData(
+  'announcements-admin-list',
+  async () => {
+    return await $announcements.apiAdminList()
+  },
+  {
+    default() {
+      return []
+    },
+  },
+)
+useLiveUpdates(LiveUpdateTopic.ANNOUNCEMENTS, refresh)
+
+// the columns next to the message get a fixed width, so the message takes the rest of the row
+const headers: DataTableHeader[] = [
+  {
+    title: $i18n.t('pages.announcementsAdmin.table.createdAt'),
+    key: 'createdAt',
+    width: 180,
+  },
+  {
+    title: $i18n.t('pages.announcementsAdmin.table.message'),
+    key: 'message',
+  },
+  {
+    title: $i18n.t('pages.announcementsAdmin.table.recipients'),
+    key: 'recipients',
+    width: 240,
+    sortable: false,
+  },
+  {
+    title: $i18n.t('pages.announcementsAdmin.table.actions'),
+    key: 'actions',
+    width: 80,
+    sortable: false,
+  },
+]
+// newest first
+const sortBy = ref<{ key: string; order: 'asc' | 'desc' }[]>([
+  { key: 'createdAt', order: 'desc' },
+])
+
+// a targeted one whose recipients were all deleted reaches nobody, it doesn't turn into one for everyone
+const getRecipients = (announcement: AdminAnnouncementEntry) => {
+  if (!announcement.isTargeted) {
+    return $i18n.t('pages.announcementsAdmin.everyone')
+  }
+  if (!announcement.recipients.length) {
+    return $i18n.t('pages.announcementsAdmin.noRecipientsLeft')
+  }
+  return announcement.recipients.map(({ username }) => username).join(', ')
+}
+
+const isDialogOpen = ref(false)
+
+const { isConfirmDialogOpen, confirmDialogData, onDelete } =
+  useConfirmationDialog<AdminAnnouncementEntry>()
+const onConfirmRemove = async (announcement: AdminAnnouncementEntry) => {
+  const success = await $announcements.apiDelete(announcement.id)
+  if (success) {
+    await refresh()
+  }
+}
+</script>
+
+<style lang="scss" scoped>
+.announcement-message {
+  // a long word does not widen the table
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+</style>

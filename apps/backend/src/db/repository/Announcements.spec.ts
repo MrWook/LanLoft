@@ -1,14 +1,31 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { randomUUID } from 'node:crypto'
 import AnnouncementsTestRepository from '~/tests/db/repositories/AnnouncementsTest'
+import UsersTestRepository from '~/tests/db/repositories/UsersTest'
+import PermissionGroupsTestRepository from '~/tests/db/repositories/PermissionGroupsTest'
 import getDrizzleClient, { DrizzleSetup } from '~/tests/setup/getDrizzleClient'
 
 describe('AnnouncementsRepository', () => {
   let drizzleSetup: DrizzleSetup
   let repository: AnnouncementsTestRepository
+  let usersRepository: UsersTestRepository
+  let permissionGroupId: number
+
+  const seedUser = async (username?: string) => {
+    return await usersRepository.seedEntry({
+      permissionGroupId,
+      ...(username ? { username } : {}),
+    })
+  }
 
   beforeAll(async () => {
     drizzleSetup = await getDrizzleClient()
     repository = new AnnouncementsTestRepository(drizzleSetup.db)
+    usersRepository = new UsersTestRepository(drizzleSetup.db)
+    const permissionGroup = await new PermissionGroupsTestRepository(
+      drizzleSetup.db,
+    ).seedEntry()
+    permissionGroupId = permissionGroup.id
   })
 
   beforeEach(async () => {
@@ -33,7 +50,7 @@ describe('AnnouncementsRepository', () => {
       createdAt: new Date('2025-10-10T12:00:00.000Z'),
     })
 
-    const entries = await repository.findNewest(null, 10)
+    const entries = await repository.findNewest(null, 10, null)
 
     expect(entries.map((entry) => entry.message)).toEqual(['c', 'b', 'a'])
   })
@@ -51,6 +68,7 @@ describe('AnnouncementsRepository', () => {
     const entries = await repository.findNewest(
       new Date('2019-11-21T00:00:00.000Z'),
       10,
+      null,
     )
 
     expect(entries.map((entry) => entry.message)).toEqual(['after'])
@@ -61,9 +79,124 @@ describe('AnnouncementsRepository', () => {
     await repository.seedEntry()
     await repository.seedEntry()
 
-    const entries = await repository.findNewest(null, 2)
+    const entries = await repository.findNewest(null, 2, null)
 
     expect(entries).toHaveLength(2)
+  })
+
+  describe('targeted announcements', () => {
+    it('should list a targeted announcement only for its recipients', async () => {
+      const recipient = await seedUser()
+      const otherRecipient = await seedUser()
+      const someoneElse = await seedUser()
+      await repository.seedEntry({ message: 'public' })
+      await repository.create(
+        { message: 'targeted', createdAt: new Date('2025-10-10T11:00:00Z') },
+        [recipient.id, otherRecipient.id],
+      )
+
+      const messagesFor = async (userId: number | null) => {
+        const entries = await repository.findNewest(null, 10, userId)
+        return entries.map((entry) => entry.message)
+      }
+
+      expect(await messagesFor(recipient.id)).toEqual(['targeted', 'public'])
+      expect(await messagesFor(otherRecipient.id)).toEqual([
+        'targeted',
+        'public',
+      ])
+      expect(await messagesFor(someoneElse.id)).toEqual(['public'])
+      expect(await messagesFor(null)).toEqual(['public'])
+    })
+
+    it('should apply the limit after leaving out the announcements of others', async () => {
+      const user = await seedUser()
+      const otherUser = await seedUser()
+      await repository.seedEntry({
+        message: 'public',
+        createdAt: new Date('2025-10-10T09:00:00Z'),
+      })
+      for (const minute of [1, 2, 3]) {
+        await repository.create(
+          {
+            message: 'for someone else',
+            createdAt: new Date(`2025-10-10T10:0${minute}:00Z`),
+          },
+          [otherUser.id],
+        )
+      }
+
+      const entries = await repository.findNewest(null, 1, user.id)
+
+      expect(entries.map((entry) => entry.message)).toEqual(['public'])
+    })
+
+    it('should keep an announcement targeted when its recipients are deleted', async () => {
+      const recipient = await seedUser()
+      const someoneElse = await seedUser()
+      const { id } = (await repository.create(
+        { message: 'targeted', createdAt: new Date() },
+        [recipient.id],
+      ))!
+
+      await usersRepository.deleteEntry(recipient.id)
+
+      expect(await repository.findNewest(null, 10, someoneElse.id)).toEqual([])
+      expect(await repository.findNewest(null, 10, null)).toEqual([])
+      const [entry] = await repository.findAllWithRecipients()
+      expect(entry).toMatchObject({ id, isTargeted: true, recipients: [] })
+    })
+
+    it('should create nothing when a recipient does not exist', async () => {
+      const recipient = await seedUser()
+      const deleted = await seedUser()
+      await usersRepository.deleteEntry(deleted.id)
+
+      const created = await repository.create(
+        { message: 'targeted', createdAt: new Date() },
+        [recipient.id, deleted.id],
+      )
+
+      expect(created).toBeNull()
+      expect(await repository.findAllWithRecipients()).toEqual([])
+    })
+  })
+
+  describe('findAllWithRecipients', () => {
+    it('should list every announcement newest first with its recipients by username', async () => {
+      const bert = await seedUser(`bert-${randomUUID()}`)
+      const anna = await seedUser(`anna-${randomUUID()}`)
+      const old = await repository.seedEntry({
+        message: 'old',
+        createdAt: new Date('2019-11-22T10:00:00Z'),
+      })
+      const targeted = (await repository.create(
+        { message: 'targeted', createdAt: new Date('2025-10-10T10:00:00Z') },
+        [bert.id, anna.id],
+      ))!
+
+      const entries = await repository.findAllWithRecipients()
+
+      expect(entries).toEqual([
+        {
+          id: targeted.id,
+          message: 'targeted',
+          createdAt: new Date('2025-10-10T10:00:00Z'),
+          isTargeted: true,
+          recipients: [
+            { id: anna.id, username: anna.username },
+            { id: bert.id, username: bert.username },
+          ],
+        },
+        {
+          id: old.id,
+          message: 'old',
+          createdAt: new Date('2019-11-22T10:00:00Z'),
+          isTargeted: false,
+          recipients: [],
+        },
+      ])
+    })
   })
 
   it('should create an announcement', async () => {
@@ -74,8 +207,8 @@ describe('AnnouncementsRepository', () => {
       createdAt,
     })
 
-    const [entry] = await repository.findNewest(null, 10)
-    expect(entry.id).toBe(created.id)
+    const [entry] = await repository.findNewest(null, 10, null)
+    expect(entry.id).toBe(created!.id)
     expect(entry.message).toBe('Pizza ist da')
     expect(entry.createdAt).toEqual(createdAt)
   })
@@ -85,7 +218,7 @@ describe('AnnouncementsRepository', () => {
 
     await repository.create({ message, createdAt: new Date() })
 
-    const [entry] = await repository.findNewest(null, 10)
+    const [entry] = await repository.findNewest(null, 10, null)
     expect(entry.message).toBe(message)
   })
 
@@ -94,5 +227,16 @@ describe('AnnouncementsRepository', () => {
 
     expect(await repository.remove(seeded.id)).toBe(true)
     expect(await repository.remove(seeded.id)).toBe(false)
+  })
+
+  it('should remove a targeted announcement with its recipients', async () => {
+    const recipient = await seedUser()
+    const { id } = (await repository.create(
+      { message: 'targeted', createdAt: new Date() },
+      [recipient.id],
+    ))!
+
+    expect(await repository.remove(id)).toBe(true)
+    expect(await repository.findAllWithRecipients()).toEqual([])
   })
 })

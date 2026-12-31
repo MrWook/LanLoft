@@ -89,6 +89,18 @@ describe('getMenu', () => {
     })
   })
 
+  it('should allow the announcements admin page with the route that lists every announcement', () => {
+    // the id of the menu row of the backend
+    expect(
+      entries.find((entry) => entry.key === 'announcementsAdmin'),
+    ).toMatchObject({
+      id: 28,
+      props: { to: '/admin/announcements' },
+      needPermission: true,
+      permissionRouteName: 'announcementsAdminList',
+    })
+  })
+
   it('should only name a permission route for protected entries', () => {
     // usePermissions ignores the route name of entries without needPermission
     const ignoredRouteNames = entries.filter(

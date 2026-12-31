@@ -2,6 +2,7 @@ import { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox'
 import { listAnnouncementsPayloadSchema } from '@repo/shared/src/api/general/announcements/listAnnouncements.schema'
 import AnnouncementsRepository from '../../../db/repository/Announcements'
 import SettingsRepository from '../../../db/repository/Settings'
+import getRequestUser from '../../gaming/tournaments/helper/getRequestUser'
 import getAnnouncementsSince from './helper/getAnnouncementsSince'
 
 const ANNOUNCEMENTS_LIMIT = 10
@@ -21,7 +22,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       schema,
       config: { isPermissionNeeded: false, name: 'announcementsList' },
     },
-    async () => {
+    async (request) => {
       const settingsRepository = new SettingsRepository(fastify.db)
       const announcementsRepository = new AnnouncementsRepository(fastify.db)
 
@@ -30,10 +31,13 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         (setting) => setting.name === 'lanPartyStart',
       )?.value
 
+      // the public ones, and for a logged in user the ones targeted at them as well
+      const user = await getRequestUser(request)
       const now = new Date()
       const announcements = await announcementsRepository.findNewest(
         getAnnouncementsSince(lanPartyStart, now),
         ANNOUNCEMENTS_LIMIT,
+        user?.userId ?? null,
       )
 
       return { serverTime: now.toISOString(), announcements }
