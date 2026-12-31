@@ -249,7 +249,12 @@
             :key="shopWindowKey(window)"
             cols="12"
           >
-            <div class="shop-window" data-testid="shop-window">
+            <div
+              class="shop-window"
+              role="group"
+              :aria-label="$t('pages.settings.shopWindowRow', { n: index + 1 })"
+              data-testid="shop-window"
+            >
               <VTextField
                 v-model="window.from"
                 :name="`shopWindowFrom${index}`"

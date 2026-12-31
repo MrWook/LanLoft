@@ -7,6 +7,7 @@ import {
   SCREEN_INTERVAL_MAX,
   SCREEN_INTERVAL_MIN,
   SCREEN_PANELS,
+  TIME_PATTERN,
   type ScreenPanel,
 } from './settingsTypes'
 
@@ -32,7 +33,7 @@ export const AGENT_TOKEN_PATTERN = `^$|^[\\x21-\\x7E]{${AGENT_TOKEN_MIN_LENGTH},
 
 const flagTypebox = Type.Union([Type.Literal('true'), Type.Literal('false')])
 
-const QUIET_HOURS_PATTERN = '^$|^([01]\\d|2[0-3]):[0-5]\\d$'
+const QUIET_HOURS_PATTERN = `^$|^${TIME_PATTERN}$`
 
 const screenPanelPattern = `(${SCREEN_PANELS.join('|')})`
 

@@ -119,6 +119,19 @@ describe('ShopReopener', () => {
     )
   })
 
+  it('does not announce a window start again after a restart inside the grace', async () => {
+    const { notify, reopener } = setup({
+      shopOpeningHours: '11:58-14:00',
+      // the counter closed the shop at the window start and reopened it a minute later
+      shopOpenNotifiedAt: new Date(START.getTime() - 60_000).toISOString(),
+    })
+
+    await reopener.start()
+    await reopener.stop()
+
+    expect(notify).not.toHaveBeenCalled()
+  })
+
   it('does not notify at a window start that adjoins the previous window', async () => {
     const { notify, reopener } = setup({
       shopOpeningHours: '12:30-13:00,13:00-14:00',

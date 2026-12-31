@@ -1124,6 +1124,7 @@
       "shopWindowFrom": "From",
       "shopWindowUntil": "Until",
       "shopWindowAdd": "Add window",
+      "shopWindowRow": "Window {n}",
       "shopWindowRemove": "Remove window",
       "shopWindowInvalid": "Enter both times, they must differ.",
       "shopWindowOverlap": "The windows overlap."

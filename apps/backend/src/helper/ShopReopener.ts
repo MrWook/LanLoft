@@ -105,7 +105,13 @@ export default class ShopReopener {
           new Date(start.getTime() - 1),
           settings.timeZone,
         )
-        if (!wasOpen) {
+        // A restart inside the grace may find a window already announced, e.g. by the counter reopening the shop after
+        // it closed it at the window start.
+        const isAnnounced =
+          settings.shopOpenNotifiedAt !== '' &&
+          new Date(settings.shopOpenNotifiedAt).getTime() >=
+            toSecond(start).getTime()
+        if (!wasOpen && !isAnnounced) {
           await this.announceReopening(start, now)
         }
       }

@@ -408,6 +408,12 @@ describe('settings page', () => {
   it('should not save while a window is empty', async () => {
     await renderPage()
 
+    // another unsaved edit, so the button isn't disabled for lack of changes alone
+    await fireEvent.update(
+      screen.getByLabelText('pages.settings.helpDeskReminderMinutes'),
+      '5',
+    )
+    expect(screen.getByRole('button', { name: 'form.save' })).toBeEnabled()
     await userEvent.click(screen.getByTestId('shop-window-add'))
 
     expect(screen.getByRole('button', { name: 'form.save' })).toBeDisabled()

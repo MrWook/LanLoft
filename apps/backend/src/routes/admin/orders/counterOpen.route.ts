@@ -59,10 +59,16 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       const isReopened = await settings.change('shopClosed', 'false')
       await settings.update('shopClosedReason', '')
       await settings.update('shopReopensAt', '')
-      if (isReopened) {
-        await fastify.shopReopener.announceReopening(now, now)
-      }
+      // Re-armed first, so a failing announcement can't leave the timer on the closed state
       await fastify.shopReopener.rearm()
+      if (isReopened) {
+        try {
+          await fastify.shopReopener.announceReopening(now, now)
+        } catch (error) {
+          // The switch is already changed, so the answer stays a success and only the announcement is lost
+          request.log.error({ err: error }, 'Announcing the reopening failed')
+        }
+      }
       return { isClosed: false, reason: '', reopensAt: null }
     },
   )

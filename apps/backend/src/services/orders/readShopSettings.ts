@@ -7,6 +7,8 @@ export interface ShopSettings {
   // an ISO UTC time, empty for none
   shopReopensAt: string
   shopOpeningHours: string
+  // an ISO UTC time, empty for none
+  shopOpenNotifiedAt: string
   timeZone: string
 }
 
@@ -22,6 +24,7 @@ const readShopSettings = async (
     shopClosedReason: values.get('shopClosedReason') ?? '',
     shopReopensAt: values.get('shopReopensAt') ?? '',
     shopOpeningHours: values.get('shopOpeningHours') ?? '',
+    shopOpenNotifiedAt: values.get('shopOpenNotifiedAt') ?? '',
     timeZone: values.get('timeZone') ?? DEFAULT_TIME_ZONE,
   }
 }

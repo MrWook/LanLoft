@@ -65,8 +65,10 @@ export const nextWindowStart = (
     [today, addDays(today, 1)].map((day) => atTime(day, window.from).getTime()),
   )
   const upcoming = starts.filter((start) => start > now.getTime())
-  const first = Math.min(...upcoming)
-  return upcoming.length === 0 ? null : new Date(first)
+  if (upcoming.length === 0) {
+    return null
+  }
+  return new Date(Math.min(...upcoming))
 }
 
 export default isShopOpen

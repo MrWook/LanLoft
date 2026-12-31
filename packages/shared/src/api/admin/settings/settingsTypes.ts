@@ -20,7 +20,7 @@ export type ScreenPanel = (typeof SCREEN_PANELS)[number]
 export const SCREEN_INTERVAL_MIN = 5
 export const SCREEN_INTERVAL_MAX = 300
 
-const TIME_PATTERN = '([01]\\d|2[0-3]):[0-5]\\d'
+export const TIME_PATTERN = '([01]\\d|2[0-3]):[0-5]\\d'
 
 const WINDOW_PATTERN = `${TIME_PATTERN}-${TIME_PATTERN}`
 

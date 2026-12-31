@@ -160,4 +160,19 @@ describe('PUT /admin/orders/counter/open', () => {
     expect(response.statusCode).toBe(200)
     expect(announceReopening).not.toHaveBeenCalled()
   })
+
+  it('answers 200 and re-arms when the announcement fails', async () => {
+    const { rearm, announceReopening, change, put } = setup()
+    change.mockResolvedValue(true)
+    announceReopening.mockRejectedValue(new Error('push down'))
+
+    const response = await put({
+      isClosed: false,
+      reason: '',
+      reopensAt: null,
+    })
+
+    expect(response.statusCode).toBe(200)
+    expect(rearm).toHaveBeenCalledOnce()
+  })
 })

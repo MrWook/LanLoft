@@ -52,6 +52,17 @@ describe('isShopOpen', () => {
     expect(openAt('10:00-12:00', '2026-03-29T09:59:00Z')).toBe(true)
     expect(openAt('10:00-12:00', '2026-03-29T10:00:00Z')).toBe(false)
   })
+
+  it('keeps the window on wall-clock time on the night the clock falls back', () => {
+    // 2026-10-25 is the day Berlin moves from UTC+2 to UTC+1 at 03:00, so 02:30 happens twice
+    expect(openAt('18:00-04:00', '2026-10-24T22:30:00Z')).toBe(true)
+    expect(openAt('18:00-04:00', '2026-10-25T01:30:00Z')).toBe(true)
+    expect(openAt('18:00-04:00', '2026-10-25T02:59:00Z')).toBe(true)
+    // 04:00 in Berlin, now UTC+1
+    expect(openAt('18:00-04:00', '2026-10-25T03:00:00Z')).toBe(false)
+    expect(openAt('10:00-12:00', '2026-10-25T08:59:00Z')).toBe(false)
+    expect(openAt('10:00-12:00', '2026-10-25T09:00:00Z')).toBe(true)
+  })
 })
 
 describe('nextWindowStart', () => {
@@ -79,5 +90,22 @@ describe('nextWindowStart', () => {
     expect(nextWindowStart('', new Date('2026-12-01T12:00:00Z'), ZONE)).toBe(
       null,
     )
+  })
+
+  it('keeps the wall-clock start across the DST changes', () => {
+    const spring = nextWindowStart(
+      '10:00-12:00',
+      new Date('2026-03-28T12:00:00Z'),
+      ZONE,
+    )
+    const autumn = nextWindowStart(
+      '10:00-12:00',
+      new Date('2026-10-24T12:00:00Z'),
+      ZONE,
+    )
+
+    // 10:00 in Berlin is UTC+2 after the spring change and UTC+1 after the autumn one
+    expect(spring?.toISOString()).toBe('2026-03-29T08:00:00.000Z')
+    expect(autumn?.toISOString()).toBe('2026-10-25T09:00:00.000Z')
   })
 })
