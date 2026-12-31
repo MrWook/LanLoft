@@ -52,7 +52,7 @@
       <VBtn
         v-if="scope === OrderScope.OPEN && $orders.isAllowedToUpdate.value"
         :prepend-icon="mdiLockOutline"
-        :disabled="lockableCount === 0"
+        :disabled="lockableCount === 0 || isBusy"
         variant="tonal"
         data-testid="admin-order-lock-open"
         @click="askLockOpen"
@@ -115,6 +115,7 @@
               :label="$t('pages.ordersAdmin.queue.paid')"
               color="primary"
               density="compact"
+              :disabled="isBusy"
               hide-details
               data-testid="admin-order-paid"
               @update:model-value="onPaid(order, Boolean($event))"
@@ -125,6 +126,7 @@
               :label="$t('pages.ordersAdmin.queue.locked')"
               color="primary"
               density="compact"
+              :disabled="isBusy"
               hide-details
               data-testid="admin-order-locked"
               @update:model-value="onLocked(order, Boolean($event))"
@@ -149,6 +151,7 @@
               :key="status"
               :color="status === OrderStatus.REJECTED ? 'error' : 'primary'"
               :variant="status === OrderStatus.READY ? 'flat' : 'text'"
+              :disabled="isBusy"
               :data-testid="`admin-order-status-${status}`"
               @click="onStatus(order, status)"
             >
@@ -160,6 +163,7 @@
             v-if="$orders.isAllowedToRemove.value"
             color="error"
             variant="text"
+            :disabled="isBusy"
             data-testid="admin-order-remove"
             @click="askRemove(order)"
           >
@@ -168,6 +172,15 @@
         </template>
       </LayoutWidget>
     </LayoutWidgetGrid>
+
+    <!-- the orders of the scope just chosen are on their way, which is not the same as having none -->
+    <VProgressLinear
+      v-else-if="isSwitching"
+      indeterminate
+      color="primary"
+      aria-hidden="true"
+      data-testid="admin-orders-loading"
+    />
 
     <div v-else class="text-center py-8" data-testid="admin-orders-empty">
       <VIcon
@@ -230,19 +243,44 @@ interface Confirmation {
 const $i18n = useI18n()
 const $orders = useOrdersAdmin()
 
+// The orders come with the scope they were loaded for: the orders of the other scope must not stand in for them while
+// they are on their way, or when their load fails
+interface ScopedOrders {
+  scope: OrderScope
+  orders: OrderListPayload
+}
+
 // The open orders are the queue, the closed ones the history
 const scope = ref<OrderScope>(OrderScope.OPEN)
-const { data, refresh } = await useAsyncData('admin-orders-queue', async () => {
-  return await $orders.apiList(scope.value)
-})
+const { data, refresh } = await useAsyncData<ScopedOrders | null>(
+  'admin-orders-queue',
+  async () => {
+    // the scope may be another one by the time the answer arrives
+    const requestedScope = scope.value
+    const orders = await $orders.apiList(requestedScope)
+    return orders && { scope: requestedScope, orders }
+  },
+)
 useLiveUpdates(LiveUpdateTopic.ORDERS, refresh)
-watch(scope, () => {
-  void refresh()
+
+// Until the orders of the chosen scope arrive nothing is shown, and a bar says so. When their load fails there is
+// nothing to show, like for a first load that fails.
+const isSwitching = ref(false)
+watch(scope, async () => {
+  isSwitching.value = true
+  try {
+    await refresh()
+  } finally {
+    isSwitching.value = false
+  }
 })
 
 // a failed reload keeps the orders shown, so that it neither empties the queue nor claims it is empty. The route sends
 // the open orders oldest first and the closed ones newest first.
-const orders = useLastLoaded<OrderListPayload>(data, [])
+const loaded = useLastLoaded<ScopedOrders | null>(data, null)
+const orders = computed(() =>
+  loaded.value?.scope === scope.value ? loaded.value.orders : [],
+)
 
 // Both statuses of an open order are on, the counter turns off the one it does not work on right now
 const shownStatuses = ref<OrderStatus[]>([...OPEN_ORDER_STATUSES])
@@ -271,15 +309,27 @@ const onConfirm = async (confirmation: Confirmation) => {
   await confirmation.action()
 }
 
+// A second click while a change is on its way would send the same change again, which the backend refuses with an error
+// after the success of the first. So all the controls wait for the change, also the ones of other orders.
+const isBusy = ref(false)
+
 // Every change loads the orders again, also a refused one: another counter may have moved the order meanwhile, so what
 // is shown is out of date. The live update arrives as well, but only for the ones who are connected.
 // A switch the counter clicked has flipped itself in the browser. When the change was refused the order stays as it
 // was, nothing re-renders the switch and it would keep showing the refused state, so it is created anew after a change.
 const changeCount = ref(0)
-const reloadAfter = async (request: Promise<unknown>) => {
-  await request
-  await refresh()
-  changeCount.value++
+const reloadAfter = async (change: () => Promise<unknown>) => {
+  if (isBusy.value) {
+    return
+  }
+  isBusy.value = true
+  try {
+    await change()
+    await refresh()
+    changeCount.value++
+  } finally {
+    isBusy.value = false
+  }
 }
 
 const onStatus = async (order: OrderEntry, status: OrderStatus) => {
@@ -289,27 +339,27 @@ const onStatus = async (order: OrderEntry, status: OrderStatus) => {
       text: $i18n.t('pages.ordersAdmin.queue.confirmReject'),
       confirmText: $i18n.t('pages.ordersAdmin.queue.to.rejected'),
       action: async () => {
-        await reloadAfter($orders.apiUpdateStatus(order.id, status))
+        await reloadAfter(() => $orders.apiUpdateStatus(order.id, status))
       },
     })
     return
   }
-  await reloadAfter($orders.apiUpdateStatus(order.id, status))
+  await reloadAfter(() => $orders.apiUpdateStatus(order.id, status))
 }
 
 const onPaid = async (order: OrderEntry, isPaid: boolean) => {
-  await reloadAfter($orders.apiSetPaid(order.id, isPaid))
+  await reloadAfter(() => $orders.apiSetPaid(order.id, isPaid))
 }
 
 const onLocked = async (order: OrderEntry, isLocked: boolean) => {
-  await reloadAfter($orders.apiSetLocked(order.id, isLocked))
+  await reloadAfter(() => $orders.apiSetLocked(order.id, isLocked))
 }
 
 const askRemove = (order: OrderEntry) => {
   ask({
     itemName: `#${order.id}`,
     action: async () => {
-      await reloadAfter($orders.apiRemove(order.id))
+      await reloadAfter(() => $orders.apiRemove(order.id))
     },
   })
 }
@@ -323,7 +373,7 @@ const askLockOpen = () => {
     confirmText: $i18n.t('pages.ordersAdmin.queue.lockOpen'),
     confirmColor: 'primary',
     action: async () => {
-      await reloadAfter($orders.apiLockOpen())
+      await reloadAfter(() => $orders.apiLockOpen())
     },
   })
 }

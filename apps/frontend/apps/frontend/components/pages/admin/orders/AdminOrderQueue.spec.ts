@@ -1,9 +1,13 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { screen, within } from '@testing-library/vue'
+import { ref, type Ref } from 'vue'
+import { fireEvent, screen, within } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { flushPromises } from '@vue/test-utils'
-import { type OrderEntry } from '@repo/shared/src/api/general/orders/orderList.schema'
+import {
+  type OrderEntry,
+  type OrderListPayload,
+} from '@repo/shared/src/api/general/orders/orderList.schema'
 import {
   OrderLineKind,
   OrderScope,
@@ -86,6 +90,16 @@ const permissions = [
 ] as const
 
 const renderQueue = () => renderAsyncComponent(AdminOrderQueue)
+
+// A request that stays open until the spec ends it
+const holdRequest = <Response>() => {
+  let finish: (response: Response) => void = () => undefined
+  // eslint-disable-next-line compat/compat
+  const request = new Promise<Response>((resolve) => {
+    finish = resolve
+  })
+  return { request, finish }
+}
 
 const orderIds = () =>
   screen
@@ -340,6 +354,171 @@ describe('AdminOrderQueue', () => {
     })
   })
 
+  describe('while the orders of another scope are on their way', () => {
+    const toggle = async (scope: 'open' | 'closed') => {
+      await userEvent.click(screen.getByTestId(`admin-orders-scope-${scope}`))
+    }
+    // nothing of the other scope is shown, and nothing that would change one of its orders
+    const expectNoOrderShown = () => {
+      expect(orderIds()).toEqual([])
+      expect(
+        screen.queryByTestId(/^admin-order-status-/),
+      ).not.toBeInTheDocument()
+      expect(screen.queryByTestId('admin-order-paid')).not.toBeInTheDocument()
+      expect(screen.queryByTestId('admin-order-locked')).not.toBeInTheDocument()
+      expect(screen.queryByTestId('admin-order-remove')).not.toBeInTheDocument()
+    }
+
+    it('should show none of the open orders under the closed toggle until the closed ones arrive', async () => {
+      await renderQueue()
+      const { request, finish } = holdRequest<OrderListPayload>()
+      api.apiList.mockReturnValueOnce(request)
+
+      await toggle('closed')
+
+      expectNoOrderShown()
+      expect(screen.getByTestId('admin-orders-loading')).toBeInTheDocument()
+      // the queue is not empty, it is not known yet
+      expect(screen.queryByTestId('admin-orders-empty')).not.toBeInTheDocument()
+
+      finish(closedOrders)
+      await flushPromises()
+
+      expect(orderIds()).toEqual(['#3', '#2', '#1'])
+      expect(
+        screen.queryByTestId('admin-orders-loading'),
+      ).not.toBeInTheDocument()
+    })
+
+    it('should show none of the closed orders under the open toggle until the open ones arrive', async () => {
+      await renderQueue()
+      await toggle('closed')
+      await flushPromises()
+      const { request, finish } = holdRequest<OrderListPayload>()
+      api.apiList.mockReturnValueOnce(request)
+
+      await toggle('open')
+
+      expectNoOrderShown()
+      expect(screen.getByTestId('admin-orders-loading')).toBeInTheDocument()
+      // not "no orders" either, as the status chips would have said about the closed ones
+      expect(screen.queryByTestId('admin-orders-empty')).not.toBeInTheDocument()
+      expect(screen.getByTestId('admin-order-lock-open')).toBeDisabled()
+
+      finish(openOrders)
+      await flushPromises()
+
+      expect(orderIds()).toEqual(['#4', '#5', '#6', '#7'])
+      expect(screen.getByTestId('admin-order-lock-open')).toBeEnabled()
+    })
+
+    it('should show none of the open orders when the closed ones could not be loaded', async () => {
+      await renderQueue()
+      api.apiList.mockResolvedValueOnce(null)
+
+      await toggle('closed')
+      await flushPromises()
+
+      expectNoOrderShown()
+      expect(
+        screen.queryByTestId('admin-orders-loading'),
+      ).not.toBeInTheDocument()
+      expect(screen.getByTestId('admin-orders-empty')).toBeInTheDocument()
+    })
+
+    it('should show none of the closed orders when the open ones could not be loaded', async () => {
+      await renderQueue()
+      await toggle('closed')
+      await flushPromises()
+      api.apiList.mockResolvedValueOnce(null)
+
+      await toggle('open')
+      await flushPromises()
+
+      expectNoOrderShown()
+      expect(
+        screen.queryByTestId('admin-orders-loading'),
+      ).not.toBeInTheDocument()
+      expect(screen.getByTestId('admin-orders-empty')).toBeInTheDocument()
+    })
+
+    it('should show the orders of the scope again once a later load succeeds', async () => {
+      await renderQueue()
+      api.apiList.mockResolvedValueOnce(null)
+      await toggle('closed')
+      await flushPromises()
+
+      publishLiveUpdate(LiveUpdateTopic.ORDERS)
+      await flushPromises()
+
+      expect(orderIds()).toEqual(['#3', '#2', '#1'])
+    })
+
+    it('should keep the closed orders shown when a reload of them fails', async () => {
+      await renderQueue()
+      await toggle('closed')
+      await flushPromises()
+      api.apiList.mockResolvedValue(null)
+
+      publishLiveUpdate(LiveUpdateTopic.ORDERS)
+      await flushPromises()
+
+      expect(orderIds()).toEqual(['#3', '#2', '#1'])
+    })
+
+    describe('in a queue that is opened after another one', () => {
+      // Nuxt shares the data of a key between the components using it and keeps it when a load fails
+      beforeEach(() => {
+        const dataOfKey = new Map<string, Ref<unknown>>()
+        vi.stubGlobal(
+          'useAsyncData',
+          vi.fn(async (key: string, handler: () => Promise<unknown>) => {
+            const data = dataOfKey.get(key) ?? ref(null)
+            dataOfKey.set(key, data)
+            const load = async () => {
+              const result = await handler()
+              if (result !== null) {
+                data.value = result
+              }
+            }
+            await load()
+            return { data, status: ref('success'), refresh: load }
+          }),
+        )
+      })
+
+      const leaveOnClosed = async () => {
+        const first = await renderQueue()
+        await toggle('closed')
+        await flushPromises()
+        first.unmount()
+      }
+
+      it('should start with the open orders', async () => {
+        await leaveOnClosed()
+
+        await renderQueue()
+
+        expect(api.apiList).toHaveBeenLastCalledWith(OrderScope.OPEN)
+        expect(screen.getByTestId('admin-orders-scope-open')).toHaveAttribute(
+          'aria-pressed',
+          'true',
+        )
+        expect(orderIds()).toEqual(['#4', '#5', '#6', '#7'])
+      })
+
+      it('should show none of the closed orders when the open ones could not be loaded', async () => {
+        await leaveOnClosed()
+        api.apiList.mockResolvedValue(null)
+
+        await renderQueue()
+
+        expectNoOrderShown()
+        expect(screen.getByTestId('admin-orders-empty')).toBeInTheDocument()
+      })
+    })
+  })
+
   describe('the status chips', () => {
     const chip = (status: 'ordered' | 'ready') =>
       screen.getByTestId(`admin-orders-filter-${status}`)
@@ -528,6 +707,107 @@ describe('AdminOrderQueue', () => {
 
       expect(api.apiUpdateStatus).not.toHaveBeenCalled()
       expect(api.apiList).toHaveBeenCalledOnce()
+    })
+  })
+
+  describe('while a change is on its way', () => {
+    // the request of the first change, which stays open until the spec ends it
+    const holdStatusChange = () => {
+      const { request, finish } = holdRequest<unknown>()
+      api.apiUpdateStatus.mockReturnValueOnce(request)
+      return finish
+    }
+
+    it('should send a second click on the same button only once', async () => {
+      // the second request would be refused as a change that is no change, with an error toast
+      const finish = holdStatusChange()
+      await renderQueue()
+      const ready = order(4).getByTestId('admin-order-status-ready')
+
+      // both clicks come before the page rendered anything new
+      await fireEvent.click(ready)
+      await fireEvent.click(ready)
+      finish({})
+      await flushPromises()
+
+      expect(api.apiUpdateStatus).toHaveBeenCalledExactlyOnceWith(4, READY)
+      expect(api.apiList).toHaveBeenCalledTimes(2)
+    })
+
+    it('should send no change of another order either', async () => {
+      const finish = holdStatusChange()
+      await renderQueue()
+
+      await fireEvent.click(order(4).getByTestId('admin-order-status-ready'))
+      await fireEvent.click(order(7).getByTestId('admin-order-status-done'))
+      finish({})
+      await flushPromises()
+
+      expect(api.apiUpdateStatus).toHaveBeenCalledExactlyOnceWith(4, READY)
+    })
+
+    it('should send a second toggle of the paid switch only once', async () => {
+      const { request, finish } = holdRequest<unknown>()
+      api.apiSetPaid.mockReturnValueOnce(request)
+      await renderQueue()
+
+      await fireEvent.click(switchOf(4, 'paid'))
+      await fireEvent.click(switchOf(4, 'paid'))
+      finish({})
+      await flushPromises()
+
+      expect(api.apiSetPaid).toHaveBeenCalledExactlyOnceWith(4, true)
+    })
+
+    it('should disable the buttons, the switches and the lock button until the change is over', async () => {
+      const finish = holdStatusChange()
+      await renderQueue()
+
+      await userEvent.click(order(4).getByTestId('admin-order-status-ready'))
+
+      for (const id of [4, 5, 6, 7]) {
+        expect(switchOf(id, 'paid')).toBeDisabled()
+        expect(switchOf(id, 'locked')).toBeDisabled()
+        expect(order(id).getByTestId('admin-order-remove')).toBeDisabled()
+        for (const button of order(id).getAllByTestId(/^admin-order-status-/)) {
+          expect(button).toBeDisabled()
+        }
+      }
+      expect(screen.getByTestId('admin-order-lock-open')).toBeDisabled()
+
+      finish({})
+      await flushPromises()
+
+      expect(switchOf(4, 'paid')).toBeEnabled()
+      expect(switchOf(4, 'locked')).toBeEnabled()
+      expect(order(4).getByTestId('admin-order-remove')).toBeEnabled()
+      expect(order(4).getByTestId('admin-order-status-ready')).toBeEnabled()
+      expect(screen.getByTestId('admin-order-lock-open')).toBeEnabled()
+    })
+
+    it('should disable the controls while a rejection or a delete that was confirmed runs', async () => {
+      const finish = holdStatusChange()
+      await renderQueue()
+      await userEvent.click(order(4).getByTestId('admin-order-status-rejected'))
+
+      await confirm('pages.ordersAdmin.queue.to.rejected')
+
+      expect(order(5).getByTestId('admin-order-remove')).toBeDisabled()
+      finish({})
+      await flushPromises()
+      expect(order(5).getByTestId('admin-order-remove')).toBeEnabled()
+    })
+
+    it('should send a change again once the request is over, also a refused one', async () => {
+      const finish = holdStatusChange()
+      await renderQueue()
+      await userEvent.click(order(4).getByTestId('admin-order-status-ready'))
+
+      finish(null)
+      await flushPromises()
+      await userEvent.click(order(4).getByTestId('admin-order-status-ready'))
+
+      expect(api.apiUpdateStatus).toHaveBeenCalledTimes(2)
     })
   })
 
