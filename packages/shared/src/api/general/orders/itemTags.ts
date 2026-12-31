@@ -44,8 +44,8 @@ const tagIdOf = (key: ItemTagKey): ItemTagId => {
 export const VEGETARIAN_TAG_ID = tagIdOf('vegetarian')
 export const VEGAN_TAG_ID = tagIdOf('vegan')
 
-// A union of literals built from an array would be typed `never`, since TypeBox only types a tuple of schemas. The ids
-// are plain numbers in the type, like the offer's tagIds that the item dialog sends back.
+// TypeBox can't type a union mapped from an array as the union of the literals, since it only types a tuple of schemas.
+// The ids therefore stay plain numbers in the type, like the offer's tagIds that the item dialog sends back.
 export const itemTagIdsTypebox = Type.Array(
   Type.Unsafe<number>({
     type: 'integer',
