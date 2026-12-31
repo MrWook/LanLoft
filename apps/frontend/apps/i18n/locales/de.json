@@ -750,6 +750,7 @@
         "adminPermissionGroups": "Berechtigungsgruppen",
         "adminSeating": "Sitzpläne",
         "adminSettings": "Einstellungen",
+        "adminSimulation": "Party-Simulation",
         "adminUsers": "Benutzer",
         "files": "Dateien",
         "gamingGameInformation": "Spielinformationen",
@@ -901,7 +902,10 @@
         "helpDeskClose": "Eigene Hilfeanfragen schließen oder zurückziehen",
         "helpDeskQueue": "Die Warteschlange des Helpdesks ansehen",
         "helpDeskClaim": "Hilfeanfragen übernehmen",
-        "partiesArchive": "Eine Party archivieren und die nächste anlegen"
+        "partiesArchive": "Eine Party archivieren und die nächste anlegen",
+        "simulationStatus": "Den Stand der Party-Simulation ansehen",
+        "simulationStart": "Die Party-Simulation starten",
+        "simulationStop": "Die Party-Simulation stoppen"
       }
     },
     "ordersAdmin": {

@@ -811,6 +811,7 @@
         "adminPermissionGroups": "Permission groups",
         "adminSeating": "Seating plans",
         "adminSettings": "Settings",
+        "adminSimulation": "Party simulation",
         "adminUsers": "Users",
         "files": "Files",
         "gamingGameInformation": "Game information",
@@ -962,7 +963,10 @@
         "helpDeskClose": "Close or withdraw own help requests",
         "helpDeskQueue": "View the help desk queue",
         "helpDeskClaim": "Take care of help requests",
-        "partiesArchive": "Archive a party and set up the next one"
+        "partiesArchive": "Archive a party and set up the next one",
+        "simulationStatus": "See the state of the party simulation",
+        "simulationStart": "Start the party simulation",
+        "simulationStop": "Stop the party simulation"
       }
     },
     "ordersAdmin": {
