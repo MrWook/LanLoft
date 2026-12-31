@@ -24,6 +24,8 @@
           @select="selectConversation"
           @new-direct="isDirectDialogOpen = true"
           @new-group="openGroupDialog(null)"
+          @pick-user="openDirectAndSelect"
+          @pick-message="openSearchHit"
         />
       </aside>
 
@@ -76,6 +78,14 @@
             </template>
           </header>
 
+          <ChatPinBar
+            :pins="pins"
+            :can-pin="canPinHere"
+            :nickname-of="nicknameOf"
+            @jump="showPinned"
+            @unpin="unpin"
+          />
+
           <ChatMessageList
             ref="list"
             :conversation-id="openConversation.id"
@@ -87,6 +97,9 @@
             :can-write="canWrite"
             :can-moderate="canModerate"
             :can-block="canBlock"
+            :can-pin="canPinHere"
+            :pinned-ids="pinnedIds"
+            :focus-id="focusId"
             :is-room="isRoom"
             :nickname-of="nicknameOf"
             @at-bottom="setAtBottom"
@@ -96,6 +109,8 @@
             @remove="onDelete"
             @block="onBlock"
             @jump="onJump"
+            @pin="pin"
+            @unpin="unpin"
           />
 
           <ChatComposer
@@ -157,6 +172,7 @@
 
 <script lang="ts" setup>
 import { mdiArrowLeft, mdiExitToApp, mdiPencil, mdiPound } from '@mdi/js'
+import { useTimeoutFn } from '@vueuse/core'
 import { useDisplay } from 'vuetify'
 import {
   ChatConversationKind,
@@ -168,6 +184,7 @@ import ChatComposer from '~/components/pages/general/chat/ChatComposer.vue'
 import ChatGroupDialog from '~/components/pages/general/chat/ChatGroupDialog.vue'
 import ChatMessageList from '~/components/pages/general/chat/ChatMessageList.vue'
 import ChatNewConversationDialog from '~/components/pages/general/chat/ChatNewConversationDialog.vue'
+import ChatPinBar from '~/components/pages/general/chat/ChatPinBar.vue'
 import ChatOnlineDot from '~/components/pages/general/chat/ChatOnlineDot.vue'
 import ChatSidebar from '~/components/pages/general/chat/ChatSidebar.vue'
 import useChat from '~/composables/pages/general/useChat'
@@ -182,6 +199,7 @@ const {
   conversations,
   openId,
   messages,
+  pins,
   hasOlder,
   onlineIds,
   users,
@@ -189,6 +207,7 @@ const {
   blockedIds,
   ready,
   open,
+  openAt,
   loadOlder,
   jumpTo,
   setAtBottom,
@@ -196,6 +215,9 @@ const {
   edit,
   remove,
   toggleReaction,
+  pin,
+  unpin,
+  canPin,
   openDirect,
   createGroup,
   editGroup,
@@ -222,17 +244,6 @@ const selectedId = computed(() => {
   return Number.isInteger(value) ? value : null
 })
 
-watch(
-  selectedId,
-  async (id) => {
-    replyTo.value = null
-    if (id !== null) {
-      await open(id)
-    }
-  },
-  { immediate: true },
-)
-
 // A conversation of the link that the viewer can't read (or doesn't have any more) leaves the address clean.
 void ready.then(async () => {
   const id = selectedId.value
@@ -251,6 +262,14 @@ const closeConversation = async () => {
 
 const openConversation = computed(
   () => conversations.value.find(({ id }) => id === openId.value) ?? null,
+)
+
+const canPinHere = computed(() => {
+  const conversation = openConversation.value
+  return conversation !== null && canPin(conversation)
+})
+const pinnedIds = computed(
+  () => new Set(pins.value.map((pinned) => pinned.messageId)),
 )
 
 const isRoom = computed(
@@ -347,6 +366,68 @@ const onSend = async (payload: {
     replyTo.value = null
   }
   return isSent
+}
+
+const HIGHLIGHT_MS = 3000
+
+// The message that a pin or a search hit jumped to, marked for a moment
+const focusId = ref<number | null>(null)
+const { start: startHighlightTimer } = useTimeoutFn(
+  () => {
+    focusId.value = null
+  },
+  HIGHLIGHT_MS,
+  { immediate: false },
+)
+
+// Opens the conversation at the message when it isn't loaded, and scrolls to it. The null in between lets the same
+// message be jumped to twice.
+const showMessage = async (conversationId: number, messageId: number) => {
+  focusId.value = null
+  await nextTick()
+  focusId.value = messageId
+  await openAt(conversationId, messageId)
+  startHighlightTimer()
+}
+
+const showPinned = async (messageId: number) => {
+  const id = openId.value
+  if (id !== null) {
+    await showMessage(id, messageId)
+  }
+}
+
+// A search hit in another conversation than the open one: the address changes first, and the watcher below opens the
+// conversation at the message instead of at its end.
+const searchHit: {
+  value: { conversationId: number; messageId: number } | null
+} = { value: null }
+
+watch(
+  selectedId,
+  async (id) => {
+    replyTo.value = null
+    if (id === null) {
+      return
+    }
+    const hit = searchHit.value
+    searchHit.value = null
+    if (hit !== null && hit.conversationId === id) {
+      await showMessage(id, hit.messageId)
+    } else {
+      await open(id)
+    }
+  },
+  { immediate: true },
+)
+
+const openSearchHit = async (conversationId: number, messageId: number) => {
+  if (openId.value === conversationId) {
+    await showMessage(conversationId, messageId)
+    return
+  }
+  searchHit.value = { conversationId, messageId }
+  await selectConversation(conversationId)
 }
 
 const list = ref<InstanceType<typeof ChatMessageList> | null>(null)

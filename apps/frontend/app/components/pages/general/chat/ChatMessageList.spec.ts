@@ -31,6 +31,9 @@ const baseProps = {
   canWrite: true,
   canModerate: false,
   canBlock: true,
+  canPin: false,
+  pinnedIds: new Set<number>(),
+  focusId: null,
   isRoom: true,
   nicknameOf: (): string | undefined => undefined,
 }

@@ -4,6 +4,7 @@
     :class="{
       'chat-message--first': hasHeader,
       'chat-message--mentioned': isMentioned,
+      'chat-message--highlighted': isHighlighted,
     }"
     :data-message-id="message.id"
     tabindex="0"
@@ -178,6 +179,17 @@
         <VIcon :icon="mdiDelete" />
       </VBtn>
       <VBtn
+        v-if="canPin"
+        size="x-small"
+        variant="text"
+        icon
+        :aria-label="isPinned ? $t('pages.chat.unpin') : $t('pages.chat.pin')"
+        data-testid="chat-message-pin"
+        @click="togglePin"
+      >
+        <VIcon :icon="isPinned ? mdiPinOff : mdiPin" />
+      </VBtn>
+      <VBtn
         v-if="canBlock && !isOwn"
         size="x-small"
         variant="text"
@@ -200,6 +212,8 @@ import {
   mdiDelete,
   mdiEmoticonOutline,
   mdiPencil,
+  mdiPin,
+  mdiPinOff,
   mdiReply,
 } from '@mdi/js'
 import { differenceInMinutes } from 'date-fns'
@@ -222,6 +236,11 @@ interface Props {
   canWrite: boolean
   canModerate: boolean
   canBlock: boolean
+  // whether the viewer may pin and unpin in this conversation
+  canPin?: boolean
+  isPinned?: boolean
+  // the message that a pin or a search hit jumped to
+  isHighlighted?: boolean
   // moderators delete in chat rooms only, so the page says whether this conversation is one
   isRoom?: boolean
   nicknameOf: (userId: number) => string | undefined
@@ -229,6 +248,9 @@ interface Props {
 
 const props = withDefaults(defineProps<Props>(), {
   previous: undefined,
+  canPin: false,
+  isPinned: false,
+  isHighlighted: false,
   isRoom: true,
 })
 
@@ -239,6 +261,8 @@ interface Emits {
   remove: [message: ChatMessageEntry]
   block: [userId: number]
   jump: [messageId: number]
+  pin: [messageId: number]
+  unpin: [messageId: number]
 }
 
 const emit = defineEmits<Emits>()
@@ -295,6 +319,14 @@ const render = computed(() =>
 )
 const html = computed(() => render.value(props.message.body))
 
+const togglePin = () => {
+  if (props.isPinned) {
+    emit('unpin', props.message.id)
+  } else {
+    emit('pin', props.message.id)
+  }
+}
+
 const pickEmoji = (emoji: string) => {
   isPickerOpen.value = false
   emit('react', emoji)
@@ -338,6 +370,12 @@ const saveEdit = () => {
 .chat-message--mentioned:hover,
 .chat-message--mentioned:focus-within {
   background: rgba(var(--v-theme-warning), 0.1);
+}
+
+.chat-message--highlighted,
+.chat-message--highlighted:hover,
+.chat-message--highlighted:focus-within {
+  background: rgba(var(--v-theme-primary), 0.18);
 }
 
 .chat-message-header {

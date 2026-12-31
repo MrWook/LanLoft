@@ -2181,6 +2181,18 @@
       }
     },
     "chat": {
+      "search": "Search people, groups and messages",
+      "searching": "Searching",
+      "searchPeople": "People",
+      "searchMessages": "Messages",
+      "searchMore": "Show more",
+      "searchEmpty": "Nothing found.",
+      "searchHint": "Type at least {count} characters to search.",
+      "pin": "Pin message",
+      "unpin": "Unpin message",
+      "jumpToPin": "Show the pinned message",
+      "showAllPins": "Show all {count} pinned messages",
+      "showFewerPins": "Show fewer pinned messages",
       "header": "Chat",
       "conversations": "Conversations",
       "sectionRooms": "Chat rooms",

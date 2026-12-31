@@ -2181,6 +2181,18 @@
       }
     },
     "chat": {
+      "search": "Personen, Gruppen und Nachrichten suchen",
+      "searching": "Suche läuft",
+      "searchPeople": "Personen",
+      "searchMessages": "Nachrichten",
+      "searchMore": "Mehr anzeigen",
+      "searchEmpty": "Nichts gefunden.",
+      "searchHint": "Gib mindestens {count} Zeichen ein, um zu suchen.",
+      "pin": "Nachricht anheften",
+      "unpin": "Nachricht lösen",
+      "jumpToPin": "Angeheftete Nachricht anzeigen",
+      "showAllPins": "Alle {count} angehefteten Nachrichten anzeigen",
+      "showFewerPins": "Weniger angeheftete Nachrichten anzeigen",
       "header": "Chat",
       "conversations": "Unterhaltungen",
       "sectionRooms": "Chat-Räume",

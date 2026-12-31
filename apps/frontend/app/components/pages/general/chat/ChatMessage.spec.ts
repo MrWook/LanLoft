@@ -29,6 +29,8 @@ const renderMessage = (
     previous?: ChatMessageEntry
     isBlocked?: boolean
     viewerId?: number
+    canPin?: boolean
+    isPinned?: boolean
   } = {},
 ) =>
   renderComponent(ChatMessage, {
@@ -127,5 +129,18 @@ describe('ChatMessage', () => {
     renderMessage()
 
     expect(screen.getByTestId('chat-message-header')).toHaveTextContent('Anna')
+  })
+
+  it('shows Pin only when allowed', () => {
+    const plain = renderMessage()
+    expect(screen.queryByTestId('chat-message-pin')).toBeNull()
+    plain.unmount()
+
+    const pinnable = renderMessage({ canPin: true })
+    expect(screen.getByLabelText('pages.chat.pin')).toBeVisible()
+    pinnable.unmount()
+
+    renderMessage({ canPin: true, isPinned: true })
+    expect(screen.getByLabelText('pages.chat.unpin')).toBeVisible()
   })
 })

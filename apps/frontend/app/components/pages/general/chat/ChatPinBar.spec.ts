@@ -1,0 +1,69 @@
+// @vitest-environment jsdom
+import { describe, expect, it, vi } from 'vitest'
+import { screen } from '@testing-library/vue'
+import userEvent from '@testing-library/user-event'
+import type { ChatPin } from '@repo/shared/src/api/general/chat/chat.schema'
+import renderComponent from '~~/tests/utils/renderComponent'
+import ChatPinBar from './ChatPinBar.vue'
+
+const pin = (messageId: number, overrides: Partial<ChatPin> = {}): ChatPin => ({
+  messageId,
+  body: `pinned ${messageId}`,
+  authorName: 'Anna',
+  pinnedAt: '2026-12-25T10:00:00.000Z',
+  pinnedByName: 'orga',
+  ...overrides,
+})
+
+const renderBar = (
+  pins: ChatPin[],
+  props: { canPin?: boolean; onJump?: (id: number) => void } = {},
+) =>
+  renderComponent(ChatPinBar, {
+    props: {
+      pins,
+      canPin: false,
+      nicknameOf: () => undefined,
+      ...props,
+    },
+  })
+
+describe('ChatPinBar', () => {
+  it('shows the newest pin and expands to all', async () => {
+    const user = userEvent.setup()
+    renderBar([pin(3), pin(2), pin(1)])
+
+    expect(screen.getAllByTestId('chat-pin')).toHaveLength(1)
+    expect(screen.getByText('pinned 3')).toBeVisible()
+
+    await user.click(screen.getByTestId('chat-pin-toggle'))
+
+    expect(screen.getAllByTestId('chat-pin')).toHaveLength(3)
+    expect(screen.getByText('pinned 1')).toBeVisible()
+  })
+
+  it('jumps to the message on click', async () => {
+    const user = userEvent.setup()
+    const onJump = vi.fn<(id: number) => void>()
+    renderBar([pin(3), pin(2)], { onJump })
+
+    await user.click(screen.getByTestId('chat-pin-jump'))
+
+    expect(onJump).toHaveBeenCalledWith(3)
+  })
+
+  it('hides with no pins', () => {
+    renderBar([])
+
+    expect(screen.queryByTestId('chat-pin-bar')).not.toBeInTheDocument()
+  })
+
+  it('offers the unpin only to who may pin', () => {
+    const plain = renderBar([pin(1)])
+    expect(screen.queryByTestId('chat-pin-unpin')).not.toBeInTheDocument()
+    plain.unmount()
+
+    renderBar([pin(1)], { canPin: true })
+    expect(screen.getByTestId('chat-pin-unpin')).toBeVisible()
+  })
+})

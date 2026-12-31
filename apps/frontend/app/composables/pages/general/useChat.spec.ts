@@ -6,6 +6,7 @@ import {
   ChatConversationKind,
   type ChatConversation,
   type ChatMessage,
+  type ChatPin,
 } from '@repo/shared/src/api/general/chat/chat.schema'
 import {
   NotificationArea,
@@ -86,6 +87,7 @@ interface Server {
   preferences: NotificationPreferencesPayload
   // answers of a message query by its key, e.g. "10 latest", "10 after=51"
   pages: Partial<Record<string, ChatMessage[]>>
+  pins: ChatPin[]
 }
 
 let server: Server
@@ -119,7 +121,9 @@ const mockServer = () => {
     }
     if (method === 'get' && url.endsWith('/messages')) {
       const page = server.pages[queryKey(url, options.query)]
-      return Promise.resolve(page ? { messages: page } : null)
+      return Promise.resolve(
+        page ? { messages: page, pins: server.pins } : null,
+      )
     }
     return Promise.resolve(true)
   })
@@ -176,6 +180,7 @@ describe('useChat', () => {
       blocks: [],
       preferences: preferences(),
       pages: { '10 latest': range(1, 3) },
+      pins: [],
     }
     mockServer()
   })
@@ -720,5 +725,109 @@ describe('useChat', () => {
     expect(
       callsTo('/general/chat/10/messages/1/reactions/b', 'put'),
     ).toHaveLength(1)
+  })
+
+  const pinOf = (messageId: number, body = `body ${messageId}`): ChatPin => ({
+    messageId,
+    body,
+    authorName: 'Gordon',
+    pinnedAt: '2026-01-01T10:00:00.000Z',
+    pinnedByName: 'Me',
+  })
+
+  it('adds a pin on message.pinned', async () => {
+    const $chat = await setup()
+    await $chat.open(10)
+
+    publishChatEvent({
+      kind: 'message.pinned',
+      conversationId: 10,
+      pin: pinOf(2),
+    })
+    publishChatEvent({
+      kind: 'message.pinned',
+      conversationId: 10,
+      pin: pinOf(3),
+    })
+    publishChatEvent({
+      kind: 'message.pinned',
+      conversationId: 10,
+      pin: pinOf(3),
+    })
+    publishChatEvent({
+      kind: 'message.pinned',
+      conversationId: 11,
+      pin: pinOf(9),
+    })
+    await flush()
+
+    expect($chat.pins.value.map(({ messageId }) => messageId)).toEqual([3, 2])
+  })
+
+  it('removes a pin on message.unpinned', async () => {
+    server.pins = [pinOf(2), pinOf(1)]
+    const $chat = await setup()
+    await $chat.open(10)
+
+    publishChatEvent({
+      kind: 'message.unpinned',
+      conversationId: 10,
+      messageId: 2,
+    })
+    await flush()
+
+    expect($chat.pins.value.map(({ messageId }) => messageId)).toEqual([1])
+  })
+
+  it('updates the body of a pin on message.edited', async () => {
+    server.pins = [pinOf(2)]
+    const $chat = await setup()
+    await $chat.open(10)
+
+    publishChatEvent({
+      kind: 'message.edited',
+      conversationId: 10,
+      message: message(2, { body: 'changed' }),
+    })
+    await flush()
+
+    expect($chat.pins.value.at(0)?.body).toBe('changed')
+  })
+
+  it('drops a pin on message.deleted', async () => {
+    server.pins = [pinOf(2)]
+    const $chat = await setup()
+    await $chat.open(10)
+
+    publishChatEvent({
+      kind: 'message.deleted',
+      conversationId: 10,
+      messageId: 2,
+    })
+    await flush()
+
+    expect($chat.pins.value).toEqual([])
+  })
+
+  it('pins and unpins with the right method', async () => {
+    const $chat = await setup()
+    await $chat.open(10)
+
+    await $chat.pin(2)
+    await $chat.unpin(2)
+
+    expect(callsTo('/general/chat/messages/2/pin', 'put')).toHaveLength(1)
+    expect(callsTo('/general/chat/messages/2/pin', 'delete')).toHaveLength(1)
+  })
+
+  it('opens a conversation around a message', async () => {
+    server.pages['10 around=2'] = range(1, 3)
+    server.pages['10 after=3'] = []
+    const $chat = await setup()
+
+    await $chat.openAt(10, 2)
+
+    expect($chat.openId.value).toBe(10)
+    expect($chat.messages.value.map(({ id }) => id)).toEqual([1, 2, 3])
   })
 })

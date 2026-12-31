@@ -8,6 +8,7 @@ import {
   type ChatMessage,
   type ChatMessagesPayload,
   type ChatMessagesQuery,
+  type ChatPin,
   type ChatPresencePayload,
   type ChatUser,
   type ChatUsersPayload,
@@ -49,6 +50,9 @@ const replaceMessage = (
   return known.map((entry) => (entry.id === message.id ? message : entry))
 }
 
+const withoutPin = (known: readonly ChatPin[], messageId: number): ChatPin[] =>
+  known.filter((pin) => pin.messageId !== messageId)
+
 const logFailure = (error: unknown) => {
   console.error(error)
 }
@@ -63,6 +67,7 @@ export default function useChat() {
   const conversations = ref<ChatConversation[]>([])
   const openId = ref<number | null>(null)
   const messages = ref<ChatMessage[]>([])
+  const pins = ref<ChatPin[]>([])
   const hasOlder = ref(false)
   const onlineIds = ref<ReadonlySet<number>>(new Set())
   const users = ref<ChatUser[]>([])
@@ -97,6 +102,7 @@ export default function useChat() {
     if (open !== null && !payload.conversations.some(({ id }) => id === open)) {
       openId.value = null
       messages.value = []
+      pins.value = []
       hasOlder.value = false
     }
   }
@@ -132,11 +138,16 @@ export default function useChat() {
     }
   }
 
-  const fetchMessages = async (id: number, query: ChatMessagesQuery) => {
-    const payload = await useApiCall<ChatMessagesPayload>(
+  // The pins come with every page, so the newest page of a catch-up or an opening refreshes them too.
+  const fetchPage = async (id: number, query: ChatMessagesQuery) => {
+    return await useApiCall<ChatMessagesPayload>(
       `${apiBasePath}/${id}/messages`,
       { query },
     )
+  }
+
+  const fetchMessages = async (id: number, query: ChatMessagesQuery) => {
+    const payload = await fetchPage(id, query)
     return payload?.messages ?? null
   }
 
@@ -189,16 +200,44 @@ export default function useChat() {
     // the page scrolls to the bottom of the new conversation and says so with setAtBottom
     readState.isAtBottom = false
     messages.value = []
+    pins.value = []
     hasOlder.value = false
-    const page = await fetchMessages(id, {})
+    const payload = await fetchPage(id, {})
     // another conversation was opened while this one loaded
-    if (openId.value !== id || !page) {
+    if (openId.value !== id || !payload) {
       return
     }
     // what the events delivered while the page loaded is newer than the page, so it wins
-    messages.value = mergeMessages(page, messages.value)
-    hasOlder.value = page.length >= CHAT_PAGE_LIMIT
+    messages.value = mergeMessages(payload.messages, messages.value)
+    pins.value = payload.pins
+    hasOlder.value = payload.messages.length >= CHAT_PAGE_LIMIT
     await markRead()
+  }
+
+  // Opens the conversation at a message (a pin or a search hit) with the page around it, and loads the pages after it
+  // up to now, so that the events of new messages don't leave a gap behind the window.
+  const openAt = async (conversationId: number, messageId: number) => {
+    const isLoaded =
+      openId.value === conversationId &&
+      messages.value.some(({ id }) => id === messageId)
+    if (isLoaded) {
+      return
+    }
+    openId.value = conversationId
+    readState.isAtBottom = false
+    messages.value = []
+    pins.value = []
+    hasOlder.value = false
+    const payload = await fetchPage(conversationId, { around: messageId })
+    if (openId.value !== conversationId || !payload) {
+      return
+    }
+    messages.value = mergeMessages(payload.messages, messages.value)
+    pins.value = payload.pins
+    // The page holds half a page of older messages when there are that many, and the loading of older ones says the
+    // rest.
+    hasOlder.value = payload.messages.length > 0
+    await loadNewer(conversationId)
   }
 
   // false when there was nothing to load or the request failed, so a jump doesn't loop on it
@@ -231,31 +270,40 @@ export default function useChat() {
     }
   }
 
+  // The pages after the newest known message, up to the newest one of the conversation.
+  const loadNewer = async (id: number) => {
+    let cursor = messages.value.at(-1)?.id
+    if (cursor === undefined) {
+      return
+    }
+    for (;;) {
+      const page = await fetchPage(id, { after: cursor })
+
+      if (openId.value !== id || !page) {
+        return
+      }
+      messages.value = mergeMessages(messages.value, page.messages)
+      pins.value = page.pins
+      const last = page.messages.at(-1)
+      if (last === undefined || page.messages.length < CHAT_PAGE_LIMIT) {
+        break
+      }
+      cursor = last.id
+    }
+    await markRead()
+  }
+
   // The events of the socket that were missed while it was down: the pages after the newest known message.
   const catchUp = async () => {
     const id = openId.value
     if (id === null) {
       return
     }
-    let cursor = messages.value.at(-1)?.id
-    if (cursor === undefined) {
+    if (messages.value.at(-1) === undefined) {
       await open(id)
       return
     }
-    for (;;) {
-      const page = await fetchMessages(id, { after: cursor })
-
-      if (openId.value !== id || !page) {
-        return
-      }
-      messages.value = mergeMessages(messages.value, page)
-      const last = page.at(-1)
-      if (last === undefined || page.length < CHAT_PAGE_LIMIT) {
-        break
-      }
-      cursor = last.id
-    }
-    await markRead()
+    await loadNewer(id)
   }
 
   const upsertConversation = (conversation: ChatConversation) => {
@@ -358,6 +406,43 @@ export default function useChat() {
       { method: isReacted ? 'delete' : 'put' },
       messagePath,
     )
+  }
+
+  // The pin comes back as an event, so a failed call (e.g. the limit of pins) changes nothing on the screen.
+  const pin = async (messageId: number) => {
+    await useApiCall(
+      `${apiBasePath}/messages/${messageId}/pin`,
+      { method: 'put' },
+      messagePath,
+    )
+  }
+
+  const unpin = async (messageId: number) => {
+    await useApiCall(
+      `${apiBasePath}/messages/${messageId}/pin`,
+      { method: 'delete' },
+      messagePath,
+    )
+  }
+
+  // Like the server's rules: a room's moderators pin, a chat group only its owner (a feature's group has none), and
+  // either person of a direct message.
+  const canPin = (conversation: ChatConversation) => {
+    switch (conversation.kind) {
+      case ChatConversationKind.ROOM:
+        return checkPermissionByRouteName('chatModerate')
+      case ChatConversationKind.GROUP:
+        return (
+          conversation.ownerId !== null &&
+          conversation.ownerId === user.value.userId
+        )
+      case ChatConversationKind.DIRECT:
+        return true
+      default: {
+        const unhandled: never = conversation.kind
+        throw new Error(`Unhandled conversation kind ${String(unhandled)}`)
+      }
+    }
   }
 
   const openDirect = async (userId: number) => {
@@ -541,13 +626,15 @@ export default function useChat() {
       return
     }
     messages.value = []
+    pins.value = []
     hasOlder.value = false
-    const page = await fetchMessages(id, {})
-    if (openId.value !== id || !page) {
+    const payload = await fetchPage(id, {})
+    if (openId.value !== id || !payload) {
       return
     }
-    messages.value = mergeMessages(page, messages.value)
-    hasOlder.value = page.length >= CHAT_PAGE_LIMIT
+    messages.value = mergeMessages(payload.messages, messages.value)
+    pins.value = payload.pins
+    hasOlder.value = payload.messages.length >= CHAT_PAGE_LIMIT
   }
 
   const handleEvent = async (event: ChatEvent) => {
@@ -558,11 +645,30 @@ export default function useChat() {
       case 'message.edited':
         if (openId.value === event.conversationId) {
           messages.value = replaceMessage(messages.value, event.message)
+          pins.value = pins.value.map((known) =>
+            known.messageId === event.message.id
+              ? { ...known, body: event.message.body }
+              : known,
+          )
         }
         break
       case 'message.deleted':
         if (openId.value === event.conversationId) {
           markDeleted(event.messageId)
+          pins.value = withoutPin(pins.value, event.messageId)
+        }
+        break
+      case 'message.pinned':
+        if (openId.value === event.conversationId) {
+          pins.value = [
+            event.pin,
+            ...withoutPin(pins.value, event.pin.messageId),
+          ]
+        }
+        break
+      case 'message.unpinned':
+        if (openId.value === event.conversationId) {
+          pins.value = withoutPin(pins.value, event.messageId)
         }
         break
       case 'reactions.changed':
@@ -652,6 +758,7 @@ export default function useChat() {
     conversations,
     openId,
     messages,
+    pins,
     hasOlder,
     onlineIds,
     users,
@@ -660,6 +767,7 @@ export default function useChat() {
     totalUnread,
     ready: loaded,
     open,
+    openAt,
     loadOlder,
     jumpTo,
     setAtBottom,
@@ -667,6 +775,9 @@ export default function useChat() {
     edit,
     remove,
     toggleReaction,
+    pin,
+    unpin,
+    canPin,
     openDirect,
     createGroup,
     editGroup,

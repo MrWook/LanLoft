@@ -1,7 +1,17 @@
 <template>
   <nav class="chat-sidebar" :aria-label="$t('pages.chat.conversations')">
+    <ChatSearch
+      v-model:is-searching="isSearching"
+      :nickname-of="nicknameOf"
+      @pick-user="(userId) => emit('pickUser', userId)"
+      @pick-group="(id) => emit('select', id)"
+      @pick-message="
+        (conversationId, messageId) =>
+          emit('pickMessage', conversationId, messageId)
+      "
+    />
     <section
-      v-for="section in sections"
+      v-for="section in isSearching ? [] : sections"
       :key="section.kind"
       class="chat-sidebar-section"
     >
@@ -73,7 +83,10 @@
         {{ $t(section.empty) }}
       </p>
     </section>
-    <p v-if="conversations.length === 0" class="chat-sidebar-empty">
+    <p
+      v-if="conversations.length === 0 && !isSearching"
+      class="chat-sidebar-empty"
+    >
       {{ $t('pages.chat.noConversations') }}
     </p>
   </nav>
@@ -87,6 +100,7 @@ import {
   ChatOwnerFeature,
   type ChatConversation,
 } from '@repo/shared/src/api/general/chat/chat.schema'
+import ChatSearch from '~/components/pages/general/chat/ChatSearch.vue'
 import ChatOnlineDot from '~/components/pages/general/chat/ChatOnlineDot.vue'
 
 interface Props {
@@ -103,9 +117,12 @@ interface Emits {
   select: [id: number]
   newDirect: []
   newGroup: []
+  pickUser: [userId: number]
+  pickMessage: [conversationId: number, messageId: number]
 }
 
 const emit = defineEmits<Emits>()
+const isSearching = ref(false)
 const $i18n = useI18n()
 
 const sections = computed(() => [

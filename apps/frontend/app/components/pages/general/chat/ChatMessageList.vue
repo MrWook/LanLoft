@@ -35,6 +35,9 @@
         :can-write="canWrite"
         :can-moderate="canModerate"
         :can-block="canBlock"
+        :can-pin="canPin"
+        :is-pinned="pinnedIds.has(message.id)"
+        :is-highlighted="message.id === focusId"
         :is-room="isRoom"
         :nickname-of="nicknameOf"
         @react="(emoji) => emit('react', message.id, emoji)"
@@ -43,6 +46,8 @@
         @remove="(entry) => emit('remove', entry)"
         @block="(userId) => emit('block', userId)"
         @jump="(id) => emit('jump', id)"
+        @pin="(id) => emit('pin', id)"
+        @unpin="(id) => emit('unpin', id)"
       />
     </template>
     <div ref="bottom" class="chat-sentinel" aria-hidden="true" />
@@ -68,6 +73,10 @@ interface Props {
   canWrite: boolean
   canModerate: boolean
   canBlock: boolean
+  canPin: boolean
+  pinnedIds: ReadonlySet<number>
+  // the message that a pin or a search hit jumped to: the list scrolls to it once it is loaded and marks it
+  focusId: number | null
   isRoom: boolean
   nicknameOf: (userId: number) => string | undefined
 }
@@ -82,6 +91,8 @@ interface Emits {
   remove: [message: ChatMessageEntry]
   block: [userId: number]
   jump: [messageId: number]
+  pin: [messageId: number]
+  unpin: [messageId: number]
 }
 
 const emit = defineEmits<Emits>()
@@ -103,6 +114,9 @@ watch(
     isFreshConversation = true
   },
 )
+
+// The message to scroll to, until the list did: it may not be loaded yet when the page names it
+const focus: { pendingId: number | null } = { pendingId: null }
 
 // The observer reports only a change, and a bottom that was in view before the scroll stays in view after it, so the
 // list says itself that it put the reader at the bottom: the page marks the conversation read with it.
@@ -147,6 +161,26 @@ useIntersectionObserver(
   { root: scroller },
 )
 
+const scrollToMessage = async (id: number) => {
+  await nextTick()
+  const target = scroller.value?.querySelector(`[data-message-id="${id}"]`)
+  if (target instanceof HTMLElement) {
+    target.scrollIntoView({ block: 'center' })
+    target.focus()
+  }
+}
+
+watch(
+  () => props.focusId,
+  async (id) => {
+    focus.pendingId = id
+    if (id !== null && props.messages.some((message) => message.id === id)) {
+      focus.pendingId = null
+      await scrollToMessage(id)
+    }
+  },
+)
+
 // What the list looked like before the messages changed, to keep the reader where they were: a page of older messages
 // pushes the content down and a new message follows only a reader who is at the bottom.
 const before = { height: 0, top: 0, wasAtBottom: true }
@@ -166,6 +200,14 @@ watch(
   async (messages, previous) => {
     const element = scroller.value
     if (!element) {
+      return
+    }
+    // a jump to a message goes before the rules for the bottom and for older pages
+    const focusedId = focus.pendingId
+    if (focusedId !== null && messages.some(({ id }) => id === focusedId)) {
+      focus.pendingId = null
+      isFreshConversation = false
+      await scrollToMessage(focusedId)
       return
     }
     const first = messages.at(0)
@@ -235,15 +277,6 @@ const dayLabel = (createdAt: string) => {
     return $i18n.t('pages.chat.yesterday')
   }
   return $i18n.d(date, 'dayHeading')
-}
-
-const scrollToMessage = async (id: number) => {
-  await nextTick()
-  const target = scroller.value?.querySelector(`[data-message-id="${id}"]`)
-  if (target instanceof HTMLElement) {
-    target.scrollIntoView({ block: 'center' })
-    target.focus()
-  }
 }
 
 defineExpose({ scrollToMessage })
