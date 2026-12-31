@@ -8,10 +8,11 @@ export const listDownloadsEntry = Type.Object({
   filename: Type.Union([Type.String(), Type.Null()]),
   imageName: Type.String(),
   description: Type.Union([Type.String(), Type.Null()]),
-  // in bytes, null when the file is missing on the disk
   url: Type.Union([Type.String(), Type.Null()]),
+  // the stored bytes: computed for an upload, typed for a link
   size: Type.Union([Type.Number(), Type.Null()]),
   checksum: Type.Union([Type.String(), Type.Null()]),
+  // in bytes, null when the file is missing on the disk
   fileSize: Type.Union([Type.Number(), Type.Null()]),
 })
 

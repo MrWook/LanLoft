@@ -9,3 +9,8 @@ export function isAllowedDownloadUrl(url: string): boolean {
 }
 
 export const DOWNLOAD_CHECKSUM_PATTERN = /^[0-9a-fA-F]{64}$/
+
+// Browsers open these schemes (steam:// through the Steam client); they dropped FTP, and smb:// and UNC paths never worked.
+export function isOpenableDownloadUrl(url: string): boolean {
+  return isAllowedDownloadUrl(url) && /^(https?|steam):\/\//i.test(url)
+}

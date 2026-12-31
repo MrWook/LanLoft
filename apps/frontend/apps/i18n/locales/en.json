@@ -47,6 +47,7 @@
       "openLink": "Open link · {size}",
       "openLinkNoSize": "Open link",
       "copyLink": "Copy link",
+      "openName": "Open {name}",
       "checksum": "SHA-256",
       "copyChecksum": "Copy checksum",
       "noDownloads": "There are no downloads yet.",

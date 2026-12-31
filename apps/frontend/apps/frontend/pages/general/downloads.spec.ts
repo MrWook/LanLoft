@@ -182,28 +182,52 @@ describe('downloads page', () => {
     expect(within(link).getByTestId('preview-image')).toBeInTheDocument()
   })
 
-  it('should show the file size of a download on its button', async () => {
+  it('should show the size read from the disk on the button of a file', async () => {
     mockDownloads()
 
     await renderPage()
 
     expect(
       within(getDownloadWidget('Map Pack')).getByTestId('download-link'),
-    ).toHaveTextContent('pages.downloads.downloadWithSize {"size":"1,5 GiB"}')
+    ).toHaveTextContent('pages.downloads.downloadWithSize {"size":"11,8 MiB"}')
   })
 
-  it('should fall back to the size on disk for a row without a stored size', async () => {
-    mockDownloads()
-    const [first] = downloads
-    const $downloads = mockDownloads()
-    $downloads.apiList.mockResolvedValue([
-      { ...first, size: null, fileSize: 5 * 1024 * 1024 },
-    ])
+  it('should show no size for a file that is missing on the disk', async () => {
+    mockListWith({
+      filePath: '/files/gone.zip',
+      filename: 'gone.zip',
+      size: 1024,
+      fileSize: null,
+    })
 
     await renderPage()
 
     expect(screen.getByTestId('download-link')).toHaveTextContent(
-      'pages.downloads.downloadWithSize {"size":"5 MiB"}',
+      /^pages\.downloads\.download$/,
+    )
+  })
+
+  it('should show the typed size on the button of a link', async () => {
+    mockListWith({
+      url: 'https://example.com/map.zip',
+      size: 5 * 1024 * 1024,
+      fileSize: null,
+    })
+
+    await renderPage()
+
+    expect(screen.getByTestId('download-link')).toHaveTextContent(
+      'pages.downloads.openLink {"size":"5 MiB"}',
+    )
+  })
+
+  it('should open a link without a size without one on the button', async () => {
+    mockListWith({ url: 'https://example.com/map.zip', size: null })
+
+    await renderPage()
+
+    expect(screen.getByTestId('download-link')).toHaveTextContent(
+      /^pages\.downloads\.openLinkNoSize$/,
     )
   })
 
@@ -243,14 +267,19 @@ describe('downloads page', () => {
 
     await renderPage()
 
-    expect(screen.getByTestId('download-image-link')).toHaveAttribute(
-      'href',
-      'steam://install/730',
+    const link = screen.getByTestId('download-image-link')
+    expect(link).toHaveAttribute('href', 'steam://install/730')
+    expect(link).toHaveAccessibleName(
+      'pages.downloads.openName {"name":"Voice Client"}',
     )
   })
 
-  it.each(['\\\\server\\share\\maps', 'smb://server/share'])(
-    'should offer copy instead of a link for %s',
+  it.each([
+    '\\\\server\\share\\maps',
+    'smb://server/share',
+    'ftp://server/maps.zip',
+  ])(
+    'should offer copy and show the path instead of a link for %s',
     async (url) => {
       mockListWith({ url })
 
@@ -260,6 +289,7 @@ describe('downloads page', () => {
       expect(
         screen.queryByTestId('download-image-link'),
       ).not.toBeInTheDocument()
+      expect(screen.getByTestId('download-path')).toHaveTextContent(url)
       await userEvent.click(screen.getByTestId('download-copy'))
       expect(copy).toHaveBeenCalledWith(url)
     },

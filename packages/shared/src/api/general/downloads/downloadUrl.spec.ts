@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isAllowedDownloadUrl } from './downloadUrl'
+import { isAllowedDownloadUrl, isOpenableDownloadUrl } from './downloadUrl'
 
 describe('isAllowedDownloadUrl', () => {
   it.each([
@@ -26,5 +26,26 @@ describe('isAllowedDownloadUrl', () => {
     '',
   ])('rejects %s', (url) => {
     expect(isAllowedDownloadUrl(url)).toBe(false)
+  })
+})
+
+describe('isOpenableDownloadUrl', () => {
+  it.each([
+    'http://example.com/game.zip',
+    'HTTPS://example.com/game.zip',
+    'steam://install/730',
+  ])('accepts %s', (url) => {
+    expect(isOpenableDownloadUrl(url)).toBe(true)
+  })
+
+  it.each([
+    'ftp://example.com/game.zip',
+    'smb://nas/games',
+    '\\\\nas\\games',
+    'javascript:alert(1)',
+    'https://',
+    '',
+  ])('rejects %s', (url) => {
+    expect(isOpenableDownloadUrl(url)).toBe(false)
   })
 })

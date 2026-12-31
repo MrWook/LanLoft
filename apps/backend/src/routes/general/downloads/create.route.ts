@@ -70,6 +70,8 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       ) {
         throw downloadSourceInvalid()
       }
+      const linkChecksum =
+        typedChecksum === '' ? null : typedChecksum.toLowerCase()
       const linkSize = typedSize === '' ? null : Number(typedSize)
       if (linkSize !== null && !Number.isSafeInteger(linkSize)) {
         throw downloadSourceInvalid()
@@ -115,9 +117,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
           size: storedFile ? storedFile.size : linkSize,
           checksum: storedFile
             ? storedFile.checksum.toLowerCase()
-            : typedChecksum === ''
-              ? null
-              : typedChecksum.toLowerCase(),
+            : linkChecksum,
         })
         return {
           ...result,

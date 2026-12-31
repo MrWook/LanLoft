@@ -71,8 +71,8 @@ test('admin uploads a download that can be fetched and deletes it again', async 
   )
   const link = download.getByTestId('download-link')
   await expect(link).toHaveAttribute('download', fileName)
-  // the file is a few bytes, which German shows as e.g. "38 Byte"
-  await expect(link).toContainText(`${Buffer.byteLength(fileContent)} Byte`)
+  // the file is a few bytes, shown as e.g. "38 B"
+  await expect(link).toContainText(`${Buffer.byteLength(fileContent)} B`)
   const fileUrl = (await link.getAttribute('href'))!
   const file = await request.get(fileUrl)
   expect(await file.text()).toBe(fileContent)

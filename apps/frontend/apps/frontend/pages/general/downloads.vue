@@ -34,7 +34,11 @@
                 target="_blank"
                 rel="noopener"
                 :aria-label="
-                  $t('pages.downloads.downloadName', { name: download.name })
+                  isLink(download)
+                    ? $t('pages.downloads.openName', { name: download.name })
+                    : $t('pages.downloads.downloadName', {
+                        name: download.name,
+                      })
                 "
                 class="download-image-link"
                 data-testid="download-image-link"
@@ -65,6 +69,13 @@
               >
                 {{ download.description }}
               </p>
+              <code
+                v-if="isCopyOnly(download)"
+                class="download-path d-block text-caption mt-4"
+                data-testid="download-path"
+              >
+                {{ download.url }}
+              </code>
               <div
                 v-if="download.checksum"
                 class="d-flex align-center mt-4"
@@ -137,7 +148,7 @@
               </VBtn>
               <!-- a browser cannot open smb:// or a UNC path, so the person pastes it into the file explorer -->
               <VBtn
-                v-else-if="isAllowedDownloadUrl(download.url!)"
+                v-else-if="isCopyOnly(download)"
                 :prepend-icon="mdiContentCopy"
                 color="primary"
                 variant="flat"
@@ -212,7 +223,10 @@ import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.sc
 import useLiveUpdates from '~/composables/utils/useLiveUpdates'
 import formatBytes from '~/utils/formatBytes'
 import useCopy from '~/composables/utils/useCopy'
-import { isAllowedDownloadUrl } from '@repo/shared/src/api/general/downloads/downloadUrl'
+import {
+  isAllowedDownloadUrl,
+  isOpenableDownloadUrl,
+} from '@repo/shared/src/api/general/downloads/downloadUrl'
 
 // Page setup
 const $i18n = useI18n()
@@ -227,14 +241,15 @@ const fileUrl = (download: ListDownloadsEntry) =>
 const $copy = useCopy()
 
 const isLink = (download: ListDownloadsEntry) => download.url !== null
-// Browsers open these schemes (steam:// through the Steam client); smb:// and UNC paths they do not.
 const isOpenable = (download: ListDownloadsEntry) =>
+  download.url !== null && isOpenableDownloadUrl(download.url)
+const isCopyOnly = (download: ListDownloadsEntry) =>
   download.url !== null &&
-  isAllowedDownloadUrl(download.url) &&
-  /^(https?|ftp|steam):\/\//i.test(download.url)
-// The stored size wins, older rows only have the size read from disk.
+  !isOpenableDownloadUrl(download.url) &&
+  isAllowedDownloadUrl(download.url)
+// A file shows the size read from the disk, so a file that went missing shows none; a link shows the size typed for it.
 const displaySize = (download: ListDownloadsEntry) => {
-  const bytes = download.size ?? download.fileSize
+  const bytes = isLink(download) ? download.size : download.fileSize
   return bytes === null ? null : formatBytes(bytes, $i18n.locale.value)
 }
 const imageLinkUrl = (download: ListDownloadsEntry) => {
@@ -274,6 +289,7 @@ const onConfirmRemove = async (download: ListDownloadsEntry) => {
   display: block;
 }
 
+.download-path,
 .download-checksum {
   // a checksum has no spaces, so it breaks anywhere instead of widening the card
   overflow-wrap: anywhere;

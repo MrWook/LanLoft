@@ -47,6 +47,7 @@
       "openLink": "Link öffnen · {size}",
       "openLinkNoSize": "Link öffnen",
       "copyLink": "Link kopieren",
+      "openName": "{name} öffnen",
       "checksum": "SHA-256",
       "copyChecksum": "Prüfsumme kopieren",
       "noDownloads": "Es gibt bisher keine Dateien zum Herunterladen.",
