@@ -1106,7 +1106,10 @@
           "topUp": "Topped up",
           "payout": "Paid out",
           "payment": "Paid",
-          "refund": "Refunded"
+          "refund": "Refunded",
+          "foodRunPayment": "Food run paid",
+          "foodRunCredit": "Food run credited",
+          "foodRunRefund": "Food run refunded"
         }
       },
       "messages": {
@@ -1513,6 +1516,53 @@
           "success": "The request is closed."
         }
       }
+    },
+    "foodRuns": {
+      "header": "Food runs",
+      "noRuns": "Nobody has started a food run yet.",
+      "deletedHost": "Deleted account",
+      "deadline": "Order deadline",
+      "host": "Host",
+      "participants": "Participants",
+      "total": "Total",
+      "ownShare": "Your share",
+      "statuses": {
+        "open": "Open",
+        "ordered": "Ordered",
+        "delivered": "Delivered",
+        "canceled": "Canceled"
+      },
+      "dialog": {
+        "header": "Start a food run",
+        "editHeader": "Edit the food run",
+        "title": "Title",
+        "description": "Description",
+        "deadline": "Order deadline",
+        "menu": "Menu",
+        "itemName": "Dish",
+        "itemPrice": "Price in €",
+        "addItem": "Add a dish",
+        "removeItem": "Remove the dish",
+        "priceInvalid": "A price from 0 to 1000 € with at most two decimals, e.g. 9.50.",
+        "deadlineFuture": "The order deadline has to be in the future."
+      },
+      "messages": {
+        "create": {
+          "success": "The food run has started."
+        },
+        "edit": {
+          "success": "The food run is saved."
+        },
+        "status": {
+          "success": "The status has changed."
+        },
+        "lines": {
+          "success": "Your order is saved."
+        },
+        "paid": {
+          "success": "The payment is noted."
+        }
+      }
     }
   },
   "feedback": {
@@ -1567,6 +1617,7 @@
       "recap": "Recap",
       "duty": "Duty rota",
       "helpDesk": "Help desk",
+      "foodRuns": "Food runs",
       "orders": "Order"
     },
     "gaming": {

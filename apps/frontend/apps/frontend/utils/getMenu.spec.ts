@@ -151,6 +151,17 @@ describe('getMenu', () => {
     })
   })
 
+  it('lists the food runs 39 with foodRunsList', () => {
+    // The id is the one of the menu row the backend seeds.
+    const general = getMenu().find((entry) => entry.id === 1)
+    expect(general?.children?.find((entry) => entry.id === 39)).toMatchObject({
+      key: 'foodRuns',
+      props: { to: '/general/food-runs' },
+      needPermission: true,
+      permissionRouteName: 'foodRunsList',
+    })
+  })
+
   it('should have the public recap entry with id 32', () => {
     const general = getMenu().find((entry) => entry.key === 'general')
 

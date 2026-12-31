@@ -1,0 +1,165 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { ListFoodRunsEntry } from '@repo/shared/src/api/general/foodRuns/listFoodRuns.schema'
+import {
+  FoodRunPayment,
+  FoodRunStatus,
+} from '@repo/shared/src/api/general/foodRuns/foodRunTypes'
+import { BalanceTransactionKind } from '@repo/shared/src/api/general/orders/orderTypes'
+import useApiCall from '~/composables/utils/useApiCall'
+import grantPermissions from '~~/tests/utils/grantPermissions'
+import de from '~~/apps/i18n/locales/de.json'
+import en from '~~/apps/i18n/locales/en.json'
+import useFoodRuns from './useFoodRuns'
+
+vi.mock('~/composables/utils/useApiCall')
+
+const messages = 'pages.foodRuns.messages'
+
+const run: ListFoodRunsEntry = {
+  id: 3,
+  title: 'Pizza',
+  status: FoodRunStatus.OPEN,
+  deadline: '2026-11-24T19:00:00.000Z',
+  hostDisplayName: 'Gordon',
+  participantCount: 2,
+  total: 2200,
+  ownShare: 950,
+}
+
+const body = {
+  title: 'Pizza',
+  description: '',
+  deadline: '2026-11-24T19:00:00.000Z',
+  menu: [{ name: 'Margherita', price: 950 }],
+}
+
+const translate = (messagesOfLanguage: object, key: string) =>
+  key
+    .split('.')
+    .reduce<unknown>(
+      (message, part) =>
+        (message as Record<string, unknown> | undefined)?.[part],
+      messagesOfLanguage,
+    )
+
+describe('useFoodRuns', () => {
+  beforeEach(() => {
+    vi.mocked(useApiCall).mockReset()
+  })
+
+  it('loads the runs and keeps them when a reload fails', async () => {
+    vi.mocked(useApiCall).mockResolvedValueOnce([run])
+    const $foodRuns = useFoodRuns()
+
+    await $foodRuns.refresh()
+    expect(useApiCall).toHaveBeenCalledWith('/general/food-runs', {})
+    expect($foodRuns.runs.value).toEqual([run])
+    expect($foodRuns.isLoaded.value).toBe(true)
+
+    vi.mocked(useApiCall).mockResolvedValueOnce(null)
+    await $foodRuns.refresh()
+    expect($foodRuns.runs.value).toEqual([run])
+  })
+
+  it('loads one run', async () => {
+    vi.mocked(useApiCall).mockResolvedValueOnce({ id: 3 })
+
+    expect(await useFoodRuns().get(3)).toEqual({ id: 3 })
+    expect(useApiCall).toHaveBeenCalledWith('/general/food-runs/3', {})
+  })
+
+  it('creates a run and answers its id', async () => {
+    vi.mocked(useApiCall).mockResolvedValueOnce({ id: 7 })
+
+    expect(await useFoodRuns().create(body)).toBe(7)
+    expect(useApiCall).toHaveBeenCalledWith(
+      '/general/food-runs',
+      { method: 'post', body },
+      `${messages}.create`,
+    )
+  })
+
+  it('answers null when creating failed', async () => {
+    vi.mocked(useApiCall).mockResolvedValueOnce(null)
+
+    expect(await useFoodRuns().create(body)).toBeNull()
+  })
+
+  it('edits a run, sets its status, the own lines and a paid share', async () => {
+    vi.mocked(useApiCall).mockResolvedValue(true)
+    const $foodRuns = useFoodRuns()
+    const lines = {
+      payment: FoodRunPayment.BALANCE,
+      lines: [{ menuItemId: 4, quantity: 2, note: '' }],
+    }
+
+    expect(await $foodRuns.edit(3, body)).toBe(true)
+    expect(useApiCall).toHaveBeenCalledWith(
+      '/general/food-runs/3',
+      { method: 'put', body },
+      `${messages}.edit`,
+    )
+    expect(await $foodRuns.setStatus(3, FoodRunStatus.ORDERED)).toBe(true)
+    expect(useApiCall).toHaveBeenCalledWith(
+      '/general/food-runs/3/status',
+      { method: 'put', body: { status: FoodRunStatus.ORDERED } },
+      `${messages}.status`,
+    )
+    expect(await $foodRuns.setLines(3, lines)).toBe(true)
+    expect(useApiCall).toHaveBeenCalledWith(
+      '/general/food-runs/3/lines',
+      { method: 'put', body: lines },
+      `${messages}.lines`,
+    )
+    expect(await $foodRuns.setPaid(3, 9, true)).toBe(true)
+    expect(useApiCall).toHaveBeenCalledWith(
+      '/general/food-runs/3/participants/9/paid',
+      { method: 'put', body: { paid: true } },
+      `${messages}.paid`,
+    )
+  })
+
+  it('answers false when a change failed', async () => {
+    vi.mocked(useApiCall).mockResolvedValue(null)
+
+    expect(await useFoodRuns().setStatus(3, FoodRunStatus.CANCELED)).toBe(false)
+  })
+
+  it('knows who may host and join', () => {
+    expect(useFoodRuns().canHost.value).toBe(false)
+    expect(useFoodRuns().canJoin.value).toBe(false)
+
+    grantPermissions('foodRunsList', 'foodRunsHost')
+    expect(useFoodRuns().canHost.value).toBe(true)
+    expect(useFoodRuns().canJoin.value).toBe(false)
+
+    grantPermissions('foodRunsList', 'foodRunsJoin')
+    expect(useFoodRuns().canHost.value).toBe(false)
+    expect(useFoodRuns().canJoin.value).toBe(true)
+  })
+
+  it.each([
+    ['de', de],
+    ['en', en],
+  ])(
+    'has the texts of the messages, statuses and balance kinds in %s',
+    (_, language) => {
+      const keys = [
+        ...['create', 'edit', 'status', 'lines', 'paid'].map(
+          (action) => `${messages}.${action}.success`,
+        ),
+        ...Object.values(FoodRunStatus).map(
+          (status) => `pages.foodRuns.statuses.${status}`,
+        ),
+        ...Object.values(BalanceTransactionKind).map(
+          (kind) => `pages.orders.balance.kinds.${kind}`,
+        ),
+        'menu.general.foodRuns',
+      ]
+
+      expect(
+        keys.filter((key) => typeof translate(language, key) !== 'string'),
+      ).toEqual([])
+    },
+  )
+})

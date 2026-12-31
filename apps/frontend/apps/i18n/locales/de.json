@@ -1049,7 +1049,10 @@
           "topUp": "Aufgeladen",
           "payout": "Ausgezahlt",
           "payment": "Bezahlt",
-          "refund": "Erstattet"
+          "refund": "Erstattet",
+          "foodRunPayment": "Sammelbestellung bezahlt",
+          "foodRunCredit": "Sammelbestellung gutgeschrieben",
+          "foodRunRefund": "Sammelbestellung erstattet"
         }
       },
       "messages": {
@@ -1513,6 +1516,53 @@
           "success": "Die Anfrage wurde geschlossen."
         }
       }
+    },
+    "foodRuns": {
+      "header": "Sammelbestellungen",
+      "noRuns": "Noch hat niemand eine Sammelbestellung gestartet.",
+      "deletedHost": "Gelöschter Account",
+      "deadline": "Bestellschluss",
+      "host": "Bestellt von",
+      "participants": "Teilnehmende",
+      "total": "Gesamt",
+      "ownShare": "Dein Anteil",
+      "statuses": {
+        "open": "Offen",
+        "ordered": "Bestellt",
+        "delivered": "Geliefert",
+        "canceled": "Abgesagt"
+      },
+      "dialog": {
+        "header": "Sammelbestellung starten",
+        "editHeader": "Sammelbestellung bearbeiten",
+        "title": "Titel",
+        "description": "Beschreibung",
+        "deadline": "Bestellschluss",
+        "menu": "Speisekarte",
+        "itemName": "Gericht",
+        "itemPrice": "Preis in €",
+        "addItem": "Gericht hinzufügen",
+        "removeItem": "Gericht entfernen",
+        "priceInvalid": "Ein Preis von 0 bis 1000 € mit höchstens zwei Nachkommastellen, z. B. 9,50.",
+        "deadlineFuture": "Der Bestellschluss muss in der Zukunft liegen."
+      },
+      "messages": {
+        "create": {
+          "success": "Die Sammelbestellung ist gestartet."
+        },
+        "edit": {
+          "success": "Die Sammelbestellung ist gespeichert."
+        },
+        "status": {
+          "success": "Der Status ist geändert."
+        },
+        "lines": {
+          "success": "Deine Bestellung ist gespeichert."
+        },
+        "paid": {
+          "success": "Die Zahlung ist vermerkt."
+        }
+      }
     }
   },
   "feedback": {
@@ -1567,6 +1617,7 @@
       "recap": "Rückblick",
       "duty": "Dienstplan",
       "helpDesk": "Helpdesk",
+      "foodRuns": "Sammelbestellungen",
       "orders": "Bestellen"
     },
     "gaming": {

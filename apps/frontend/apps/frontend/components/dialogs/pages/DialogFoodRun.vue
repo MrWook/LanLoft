@@ -1,0 +1,278 @@
+<template>
+  <DialogEditAdd
+    v-model="isDialogOpen"
+    :title="$t('pages.foodRuns.dialog.header')"
+    :edit-title="$t('pages.foodRuns.dialog.editHeader')"
+    :is-edit="isEdit"
+    @save="onSave"
+    @edit="onEdit"
+  >
+    <template #default>
+      <VRow>
+        <VCol cols="12">
+          <VTextField
+            v-model="model.title"
+            name="title"
+            :label="$t('pages.foodRuns.dialog.title')"
+            :counter="FOOD_RUN_TITLE_MAX_LENGTH"
+            :maxlength="FOOD_RUN_TITLE_MAX_LENGTH"
+            :rules="[ruleRequireText]"
+            data-testid="food-run-dialog-title"
+          />
+        </VCol>
+        <VCol cols="12">
+          <VTextarea
+            v-model="model.description"
+            name="description"
+            :label="$t('pages.foodRuns.dialog.description')"
+            :counter="ORDER_DESCRIPTION_MAX_LENGTH"
+            :maxlength="ORDER_DESCRIPTION_MAX_LENGTH"
+            rows="2"
+            auto-grow
+            data-testid="food-run-dialog-description"
+          />
+        </VCol>
+        <VCol cols="12">
+          <!-- the native picker in the device zone, like the duty dialog -->
+          <VTextField
+            v-model="model.deadline"
+            name="deadline"
+            type="datetime-local"
+            :label="$t('pages.foodRuns.dialog.deadline')"
+            :rules="[ruleRequire, ruleFutureDeadline]"
+            data-testid="food-run-dialog-deadline"
+          />
+        </VCol>
+        <VCol cols="12">
+          <div class="text-subtitle-1">
+            {{ $t('pages.foodRuns.dialog.menu') }}
+          </div>
+        </VCol>
+        <VCol
+          v-for="(item, index) in model.menu"
+          :key="item.key"
+          cols="12"
+          class="food-run-menu-row"
+          data-testid="food-run-menu-row"
+        >
+          <VTextField
+            v-model="item.name"
+            :name="`menu-${index}-name`"
+            :label="$t('pages.foodRuns.dialog.itemName')"
+            :maxlength="ORDER_NAME_MAX_LENGTH"
+            :rules="[ruleRequireText]"
+            class="food-run-menu-row__name"
+          />
+          <VTextField
+            v-model="item.price"
+            :name="`menu-${index}-price`"
+            :label="$t('pages.foodRuns.dialog.itemPrice')"
+            inputmode="decimal"
+            :rules="[rulePrice]"
+            class="food-run-menu-row__price"
+          />
+          <VBtn
+            :icon="mdiDelete"
+            variant="text"
+            :aria-label="$t('pages.foodRuns.dialog.removeItem')"
+            :disabled="model.menu.length <= 1"
+            data-testid="food-run-menu-remove"
+            @click="removeItem(index)"
+          />
+        </VCol>
+        <VCol cols="12">
+          <VBtn
+            :prepend-icon="mdiPlus"
+            variant="text"
+            :disabled="model.menu.length >= FOOD_RUN_MENU_MAX_ITEMS"
+            data-testid="food-run-menu-add"
+            @click="addItem"
+          >
+            {{ $t('pages.foodRuns.dialog.addItem') }}
+          </VBtn>
+        </VCol>
+      </VRow>
+    </template>
+  </DialogEditAdd>
+</template>
+
+<script lang="ts" setup>
+import { mdiDelete, mdiPlus } from '@mdi/js'
+import { addHours, format, startOfHour } from 'date-fns'
+import DialogEditAdd from '~/components/dialogs/DialogEditAdd.vue'
+import { ruleRequire } from '~/utils/formRules'
+import { formatPriceInput, parsePriceInput } from '~/utils/orderPrice'
+import useModelWrapper from '~/composables/utils/useModelWrapper'
+import useFoodRuns from '~/composables/pages/general/useFoodRuns'
+import type { GetFoodRunResponse } from '@repo/shared/src/api/general/foodRuns/getFoodRun.schema'
+import type { EditFoodRunBody } from '@repo/shared/src/api/general/foodRuns/editFoodRun.schema'
+import {
+  FOOD_RUN_MENU_MAX_ITEMS,
+  FOOD_RUN_TITLE_MAX_LENGTH,
+} from '@repo/shared/src/api/general/foodRuns/foodRunTypes'
+import {
+  ORDER_DESCRIPTION_MAX_LENGTH,
+  ORDER_NAME_MAX_LENGTH,
+  ORDER_PRICE_MAX,
+} from '@repo/shared/src/api/general/orders/orderTypes'
+
+interface Props {
+  modelValue: boolean
+  data?: GetFoodRunResponse
+}
+
+interface MenuRow {
+  // Keeps the fields of a row apart from those of the next one when a row in between is removed.
+  key: number
+  // The id of a saved item, which the edit keeps along with the lines ordered on it.
+  id?: number
+  name: string
+  // The euros as typed, e.g. "9,50".
+  price: string
+}
+
+interface FoodRunForm {
+  title: string
+  description: string
+  // The local time of the datetime-local field, e.g. "2026-11-24T19:00".
+  deadline: string
+  menu: MenuRow[]
+}
+
+const props = defineProps<Props>()
+const $emit = defineEmits(['update:modelValue', 'save', 'edit'])
+const isDialogOpen = useModelWrapper<boolean>(props)
+const $i18n = useI18n()
+const $foodRuns = useFoodRuns()
+
+const isEdit = computed(() => Boolean(props.data))
+
+let nextRowKey = 0
+const createRow = (item?: { id: number; name: string; price: number }) => ({
+  key: nextRowKey++,
+  ...(item
+    ? { id: item.id, name: item.name, price: formatPriceInput(item.price) }
+    : { name: '', price: '' }),
+})
+
+const toLocalDateTime = (date: Date) => format(date, "yyyy-MM-dd'T'HH:mm")
+
+const createEmptyForm = (): FoodRunForm => ({
+  title: '',
+  description: '',
+  deadline: toLocalDateTime(startOfHour(addHours(new Date(), 1))),
+  menu: [createRow()],
+})
+
+const createFormOf = (run: GetFoodRunResponse): FoodRunForm => ({
+  title: run.title,
+  description: run.description,
+  deadline: toLocalDateTime(new Date(run.deadline)),
+  menu: run.menu.map((item) => createRow(item)),
+})
+
+const model = ref<FoodRunForm>(createEmptyForm())
+
+watch(
+  () => props.data,
+  (run) => {
+    model.value = run ? createFormOf(run) : createEmptyForm()
+  },
+  { immediate: true },
+)
+
+watch(isDialogOpen, (isOpen) => {
+  // The default deadline is the next hour, which a dialog left alive since an earlier opening has outlived.
+  if (isOpen && !props.data) {
+    model.value = createEmptyForm()
+  }
+})
+
+// A German keyboard types a comma, the catalog's parser takes a dot only.
+const toCents = (price: string) => {
+  const cents = parsePriceInput(price.replace(',', '.'))
+  return cents !== null && cents <= ORDER_PRICE_MAX ? cents : null
+}
+
+// The server refuses names of only spaces as well.
+const ruleRequireText = (value: string) => ruleRequire(value.trim())
+const rulePrice = (value: string) =>
+  toCents(value) !== null || $i18n.t('pages.foodRuns.dialog.priceInvalid')
+// The server refuses a new run whose deadline passed. An edit may keep a deadline that passed, the host extends it or
+// the run stops taking orders.
+const isDeadlineValid = (value: string) =>
+  isEdit.value || new Date(value) > new Date()
+const ruleFutureDeadline = (value: string) =>
+  !value ||
+  isDeadlineValid(value) ||
+  $i18n.t('pages.foodRuns.dialog.deadlineFuture')
+
+const addItem = () => {
+  if (model.value.menu.length < FOOD_RUN_MENU_MAX_ITEMS) {
+    model.value.menu.push(createRow())
+  }
+}
+
+const removeItem = (index: number) => {
+  if (model.value.menu.length > 1) {
+    model.value.menu.splice(index, 1)
+  }
+}
+
+const toBody = (): EditFoodRunBody => ({
+  title: model.value.title.trim(),
+  description: model.value.description.trim(),
+  deadline: new Date(model.value.deadline).toISOString(),
+  menu: model.value.menu.map(({ id, name, price }) => ({
+    ...(id === undefined ? {} : { id }),
+    name: name.trim(),
+    // The form validated every price before it emitted.
+    price: toCents(price) ?? 0,
+  })),
+})
+
+const dialogClose = () => {
+  isDialogOpen.value = false
+}
+
+const onSave = async () => {
+  // The rule may have been checked a while before the click, so the deadline is checked again against the clock.
+  if (!isDeadlineValid(model.value.deadline)) {
+    return
+  }
+  const { menu, ...run } = toBody()
+  const id = await $foodRuns.create({
+    ...run,
+    menu: menu.map(({ name, price }) => ({ name, price })),
+  })
+  if (id !== null) {
+    $emit('save', id)
+    model.value = createEmptyForm()
+    dialogClose()
+  }
+}
+
+const onEdit = async () => {
+  const success = await $foodRuns.edit(props.data!.id, toBody())
+  if (success) {
+    $emit('edit')
+    dialogClose()
+  }
+}
+</script>
+
+<style lang="scss" scoped>
+.food-run-menu-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.food-run-menu-row__name {
+  flex: 1 1 auto;
+}
+
+.food-run-menu-row__price {
+  flex: 0 0 9rem;
+}
+</style>

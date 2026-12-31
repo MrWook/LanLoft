@@ -21,6 +21,7 @@ import {
   mdiGamepad,
   mdiGavel,
   mdiInformation,
+  mdiPizza,
   mdiPoll,
   mdiSeat,
   mdiServer,
@@ -96,6 +97,13 @@ export default () => {
           props: { to: '/general/help-desk', prependIcon: mdiLifebuoy },
           needPermission: true,
           permissionRouteName: 'helpDeskCreate',
+        },
+        {
+          id: 39,
+          key: 'foodRuns',
+          props: { to: '/general/food-runs', prependIcon: mdiPizza },
+          needPermission: true,
+          permissionRouteName: 'foodRunsList',
         },
         {
           id: 32,
