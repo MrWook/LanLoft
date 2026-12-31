@@ -6,13 +6,39 @@ import { canPlay, claimSound, findStorage, takeSound } from '~/utils/soundClaim'
 
 // How long a tab waits between claiming the blip of a message and playing it, like the announcement chime
 export const CHAT_SOUND_CLAIM_MS = 200
+// After a blip the next messages stay silent for a while, so a flood of messages from someone can't ring on and on
+export const CHAT_SOUND_COOLDOWN_MS = 5000
 
 const ENABLED_KEY = 'lanLoft:chatSound'
 // Its own key, so a chat message and an announcement with the same id never block each other
 const CLAIM_KEY = 'lanLoft:chatSound:claim'
+// When any tab last played the blip, so the cooldown holds across the tabs
+const PLAYED_KEY = 'lanLoft:chatSound:playedAt'
 
-// The blip for new chat messages, on by default. The switch is stored per browser, and only one of the open tabs
-// plays the blip of a message.
+// Without the storage this tab keeps the time itself
+let playedAtInTab = 0
+
+const readPlayedAt = (storage: Storage | undefined): number => {
+  if (storage === undefined) {
+    return playedAtInTab
+  }
+  const playedAt = Number(storage.getItem(PLAYED_KEY))
+  return Number.isFinite(playedAt) ? playedAt : 0
+}
+
+// A time in the future means the clock went back, which must not keep the blip quiet
+const isCoolingDown = (storage: Storage | undefined): boolean => {
+  const elapsed = Date.now() - readPlayedAt(storage)
+  return elapsed >= 0 && elapsed < CHAT_SOUND_COOLDOWN_MS
+}
+
+const writePlayedAt = (storage: Storage | undefined): void => {
+  playedAtInTab = Date.now()
+  storage?.setItem(PLAYED_KEY, String(playedAtInTab))
+}
+
+// The blip for new chat messages, on by default. The switch is stored per browser, only one of the open tabs
+// plays the blip of a message, and none plays another one within the cooldown.
 export default function useChatSound(): {
   isEnabled: Ref<boolean>
   toggle: () => void
@@ -41,7 +67,8 @@ export default function useChatSound(): {
     const isOwnBlip =
       storage === undefined ||
       (await claimSound(storage, CLAIM_KEY, messageId, CHAT_SOUND_CLAIM_MS))
-    if (isOwnBlip) {
+    if (isOwnBlip && !isCoolingDown(storage)) {
+      writePlayedAt(storage)
       playChatBlip()
     }
   }

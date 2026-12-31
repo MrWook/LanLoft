@@ -2,12 +2,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { effectScope, type EffectScope } from 'vue'
 import playChatBlip from '~/utils/playChatBlip'
-import useChatSound, { CHAT_SOUND_CLAIM_MS } from './useChatSound'
+import useChatSound, {
+  CHAT_SOUND_CLAIM_MS,
+  CHAT_SOUND_COOLDOWN_MS,
+} from './useChatSound'
 
 vi.mock('~/utils/playChatBlip')
 
 const ENABLED_KEY = 'lanLoft:chatSound'
 const CLAIM_KEY = 'lanLoft:chatSound:claim'
+const PLAYED_KEY = 'lanLoft:chatSound:playedAt'
 const ANNOUNCEMENT_CLAIM_KEY = 'lanLoft:announcementSound:claim'
 
 let scope: EffectScope
@@ -55,6 +59,42 @@ describe('useChatSound', () => {
   })
 
   it('should play when no other tab claimed the message', async () => {
+    const playing = start().ping(7)
+    await vi.advanceTimersByTimeAsync(CHAT_SOUND_CLAIM_MS)
+    await playing
+
+    expect(playChatBlip).toHaveBeenCalledOnce()
+  })
+
+  it('should play once within the cooldown however many messages arrive', async () => {
+    const sound = start()
+    const ping = async (messageId: number) => {
+      const playing = sound.ping(messageId)
+      await vi.advanceTimersByTimeAsync(CHAT_SOUND_CLAIM_MS)
+      await playing
+    }
+
+    await ping(7)
+    await ping(8)
+    await ping(9)
+    expect(playChatBlip).toHaveBeenCalledOnce()
+
+    await vi.advanceTimersByTimeAsync(CHAT_SOUND_COOLDOWN_MS)
+    await ping(10)
+    expect(playChatBlip).toHaveBeenCalledTimes(2)
+  })
+
+  it('should keep the cooldown of a blip another tab played', async () => {
+    localStorage.setItem(PLAYED_KEY, String(Date.now()))
+    const playing = start().ping(7)
+    await vi.advanceTimersByTimeAsync(CHAT_SOUND_CLAIM_MS)
+    await playing
+
+    expect(playChatBlip).not.toHaveBeenCalled()
+  })
+
+  it('should play after a blip stored in the future, as the clock went back', async () => {
+    localStorage.setItem(PLAYED_KEY, String(Date.now() + 60_000))
     const playing = start().ping(7)
     await vi.advanceTimersByTimeAsync(CHAT_SOUND_CLAIM_MS)
     await playing
