@@ -541,6 +541,39 @@ describe('LiveUpdatesService', () => {
       expect(client.close).not.toHaveBeenCalled()
     })
 
+    it('should still reload the permissions when a heartbeat lookup overtakes a forced one', async () => {
+      const loadHeld = vi
+        .fn<(id: number) => Promise<readonly string[]>>()
+        .mockResolvedValueOnce(['chatList'])
+        .mockResolvedValue([])
+      const resolvers: ((user: RequestUser | null) => void)[] = []
+      const service = createService(loadHeld)
+      const client = await addUserClient(
+        service,
+        attendee,
+        () =>
+          new Promise((resolve) => {
+            resolvers.push(resolve)
+          }),
+      )
+      client.ping.mockImplementation(() => client.emit('pong'))
+
+      // the forced lookup starts first, the plain heartbeat lookup second
+      service.publish([LiveUpdateTopic.PERMISSIONS])
+      await vi.advanceTimersByTimeAsync(delay)
+      await vi.advanceTimersByTimeAsync(30_000)
+      expect(resolvers).toHaveLength(2)
+      resolvers[1]?.(attendee)
+      await vi.advanceTimersByTimeAsync(0)
+      resolvers[0]?.(attendee)
+      await vi.advanceTimersByTimeAsync(0)
+      client.send.mockClear()
+      service.sendToHolders('chatList', event)
+
+      expect(loadHeld).toHaveBeenCalledTimes(2)
+      expect(client.send).not.toHaveBeenCalled()
+    })
+
     it('should still batch the topics for guests and users alike', async () => {
       const service = createService()
       const guest = addClient(service)

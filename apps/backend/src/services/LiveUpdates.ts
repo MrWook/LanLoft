@@ -242,6 +242,12 @@ class LiveUpdatesService {
     }
     session.verifyRequests += 1
     const request = session.verifyRequests
+    if (isForcingReload) {
+      // A newer lookup may overtake this one and discard its result, so the need to reload stays on the session until a
+      // load succeeds, and a load that is on its way now is outdated
+      session.heldRequests += 1
+      session.isStale = true
+    }
     let user: RequestUser | null
     try {
       user = await session.verify()
@@ -269,7 +275,7 @@ class LiveUpdatesService {
     if (hasMovedGroup) {
       current.held = new Set()
     }
-    if (isForcingReload || hasMovedGroup) {
+    if (current.isStale || hasMovedGroup) {
       await this.reloadHeld(client)
     }
   }
