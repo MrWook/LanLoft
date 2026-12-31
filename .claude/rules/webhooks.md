@@ -45,7 +45,9 @@ every 30 s. A request is a POST with `content-type: application/json`, no redire
 timeout and the address check again before each request. A 2xx deletes the delivery; any other outcome counts an
 attempt and waits 1, 5 and 15 minutes (`WEBHOOK_MAX_ATTEMPTS` = 4), and a delivery with every attempt used stays as
 failed with its `lastError`. A 429 with `retry_after` (Discord's body) or `Retry-After` waits as asked without counting
-an attempt, up to three times per delivery. The archive's wipe (`services/parties/wipeParty.ts`) deletes the deliveries
+an attempt, up to three times per delivery (`MAX_RATE_LIMITS`); a 429 beyond those or without either counts an attempt
+like any other failure. The payload, with its envelope `sentAt`, is fixed when the delivery is stored, so every retry
+sends the same body. The archive's wipe (`services/parties/wipeParty.ts`) deletes the deliveries
 and keeps the webhooks.
 
 ## Frontend

@@ -8,11 +8,11 @@ shows and what the big screen in the hall shows.
 ![The settings page](../../e2e/visual/__screenshots__/darwin/pages/admin-settings.png)
 
 The page has the tabs **General**, **Menu**, **Webhooks**, **Maintenance**, **Archive party** and **Simulation**. On
-a phone, the arrows next to the tabs reach the ones that don't fit. **General** groups its fields under the headings of the sections
-below, from **The party** to **Integrations**. **General** and **Menu** each save with their own button, which stays
-disabled until something changed, and a dot on either tab marks changes not yet saved there. Leaving the page with
-such changes asks first. When a newer LanLoft is out, a box on **General** names it next to the installed one, and its
-button opens **Maintenance**.
+a phone, the arrows next to the tabs reach the ones that don't fit. **General** groups its fields under the headings of
+the sections below, from **The party** to **Integrations**. **General** and **Menu** each save with their own button,
+which stays disabled until something changed, and a dot on either tab marks changes not yet saved there. Leaving the
+page with such changes asks first. When a newer LanLoft is out, a box on **General** names it next to the installed
+one, and its button opens **Maintenance**.
 
 When another admin saves the settings or the menu while you edit them, LanLoft keeps your changes and takes the other
 admin's values into the fields you didn't touch, and a box says so. **Discard my edits** in that box loads the saved
@@ -125,7 +125,9 @@ while the field is left empty.
   finished sends nothing; one that reopens it sends the new podium when it is finished again.
 
 LanLoft sends each event in the background. When the service doesn't answer or answers with an error, it tries again
-after 1, 5 and 15 minutes, four tries in all; when Discord asks to wait (status 429), LanLoft waits as long as it says.
+after 1, 5 and 15 minutes, four tries in all. When the service asks to wait (status 429 with a `retry_after` in the
+body, as Discord sends it, or a `Retry-After` header), LanLoft waits as long as it says without counting a try, up to
+three times per event; a 429 beyond that, or one that doesn't say how long, counts as a failed try.
 An event that failed four times stays, and the webhook shows **n failed**: the button lists them with their last error,
 and **Clear** deletes them. Archiving the party deletes the events still waiting or failed, the webhooks stay.
 
@@ -156,8 +158,8 @@ LanLoft sends a `POST` with `content-type: application/json` and this body:
 }
 ```
 
-`event` is `announcement` or `tournamentFinished`, `sentAt` the time of the request, `party` the party's name. For an
-announcement, `data.sentAt` is when it went out. A tournament result looks like this:
+`event` is `announcement` or `tournamentFinished`, `sentAt` the time LanLoft queued the event (a retry repeats it),
+`party` the party's name. For an announcement, `data.sentAt` is when it went out. A tournament result looks like this:
 
 ```json
 {

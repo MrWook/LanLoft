@@ -14,7 +14,7 @@ export default function useWebhooks() {
   const apiBasePath = '/admin/settings/webhooks'
   const messages = 'pages.settings.webhooks.messages'
 
-  // null when the request failed, so the list shown stays (useLastLoaded)
+  // null when the request failed, so the caller can keep the list it shows
   const apiList = async () => {
     return await useApiCall<WebhookItem[]>(apiBasePath, {})
   }
