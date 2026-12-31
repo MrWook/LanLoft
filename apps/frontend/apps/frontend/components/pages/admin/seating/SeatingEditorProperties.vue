@@ -1,5 +1,9 @@
 <template>
-  <VCard class="seating-editor-properties" variant="flat">
+  <VCard
+    class="seating-editor-properties"
+    variant="flat"
+    data-testid="seating-editor-properties"
+  >
     <VCardText>
       <p
         v-if="!selection.length"

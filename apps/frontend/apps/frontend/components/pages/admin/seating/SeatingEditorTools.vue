@@ -1,5 +1,9 @@
 <template>
-  <VCard class="seating-editor-tools" variant="flat">
+  <VCard
+    class="seating-editor-tools"
+    variant="flat"
+    data-testid="seating-editor-tools"
+  >
     <VCardText>
       <section class="seating-editor-tools__section">
         <h2 class="text-subtitle-1 mb-2">
