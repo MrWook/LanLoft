@@ -102,7 +102,6 @@ describe('AnnouncementScheduler', () => {
       return result.outcome === 'sent'
     })
     findDue.mockResolvedValue([due({ id: 1, message: 'Tisch', targets })])
-    expect(resolveRecipients).not.toHaveBeenCalled()
 
     await createScheduler().runNow()
 

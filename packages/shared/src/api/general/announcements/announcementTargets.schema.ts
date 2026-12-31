@@ -1,7 +1,7 @@
 import { Type, type Static } from '@fastify/type-provider-typebox'
 
-// What an announcement is aimed at: a user, or every member of a tournament, a permission group or a seating plan, the occupants of a table or an area
-// of a seating plan, or the users playing a game.
+// What an announcement is aimed at: a user, or every member of a tournament, a permission group or a seating plan,
+// the occupants of a table or an area of a seating plan, or the users playing a game.
 export enum AnnouncementTargetKind {
   USER = 'user',
   TOURNAMENT = 'tournament',

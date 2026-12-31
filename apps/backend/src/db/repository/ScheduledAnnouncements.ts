@@ -107,7 +107,11 @@ const nameElements = (
       id,
       name: elementTargetName({ id, label }, seatLabels),
     }))
-    .sort((a, b) => a.name.localeCompare(b.name) || a.id - b.id)
+    .sort(
+      (a, b) =>
+        a.name.localeCompare(b.name, undefined, { numeric: true }) ||
+        a.id - b.id,
+    )
 }
 
 class ScheduledAnnouncementsRepository {
@@ -313,10 +317,9 @@ class ScheduledAnnouncementsRepository {
   }
 
   // The active users the targets name now, sorted and without duplicates: the members of the teams of a tournament,
-  // the users of a group, the occupants of the seats of a plan, of a table or of the tables in an area, the users playing a game and the picked
-  // users. A target whose row is gone adds
-  // nobody, and a blocked or registered user is left out whatever named them, as a public announcement reaches only the
-  // active users too.
+  // the users of a group, the occupants of the seats of a plan, of a table or of the tables in an area, the users
+  // playing a game and the picked users. A target whose row is gone adds nobody, and a blocked or registered user is
+  // left out whatever named them, as a public announcement reaches only the active users too.
   async resolveRecipients(targets: AnnouncementTarget[]): Promise<number[]> {
     const recipients = new Set<number>()
 
@@ -399,8 +402,8 @@ class ScheduledAnnouncementsRepository {
 
     const areaIds = idsOfKind(targets, AnnouncementTargetKind.SEATING_AREA)
     if (areaIds.length > 0) {
-      // A footprint is stored rotated, so the test is a plain rectangle. Doubling both sides keeps the centre of a table
-      // (x + widthCm / 2) free of a division.
+      // A footprint is stored rotated, so the test is a plain rectangle. Doubling both sides keeps the centre of a
+      // table (x + widthCm / 2) free of a division.
       const area = alias(seatingElementsTable, 'area')
       const rows = await this.db
         .select({ id: seatingOccupantsTable.userId })
@@ -494,8 +497,8 @@ class ScheduledAnnouncementsRepository {
     return targets.filter((target) => !names.has(`${target.kind}:${target.id}`))
   }
 
-  // The tournaments, permission groups, seating plans, the tables and areas of the active plan and the games with an ETI id
-  // an announcement can be aimed at, by name.
+  // The tournaments, permission groups, seating plans, the tables and areas of the active plan and the games with an
+  // ETI id an announcement can be aimed at, by name.
   async findTargetOptions(): Promise<{
     tournaments: { id: number; name: string }[]
     permissionGroups: { id: number; name: string }[]
