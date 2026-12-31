@@ -1,6 +1,7 @@
 import vuetify, { transformAssetUrls } from 'vite-plugin-vuetify'
 import manifest from './config/manifest'
 import head from './config/head'
+import { OFFLINE_URL_PATTERN } from './app/utils/offlinePaths'
 
 // https://nuxt.com/docs/api/configuration/nuxt-config
 export default defineNuxtConfig({
@@ -104,6 +105,34 @@ export default defineNuxtConfig({
       // would also have to be precached: with '/' Workbox threw `non-precached-url` and the worker never installed,
       // which left the push without a service worker.
       navigateFallback: null,
+      // The static page that failed navigations show, so it has to be precached
+      additionalManifestEntries: [{ url: '/offline.html', revision: '1' }],
+      runtimeCaching: [
+        {
+          // The server-rendered HTML of the info pages opens from the cache once visited. The pattern is derived from
+          // the paths of the banner, as a function could not carry them into sw.js.
+          urlPattern: OFFLINE_URL_PATTERN,
+          handler: 'NetworkFirst',
+          options: {
+            cacheName: 'pages-offline',
+            networkTimeoutSeconds: 3,
+            expiration: { maxEntries: 50 },
+            // a page that was never visited
+            precacheFallback: { fallbackURL: '/offline.html' },
+          },
+        },
+        {
+          // Every other navigation goes to the network as before and shows the static page when it fails. `generateSW`
+          // takes no catch handler and `workbox` is no global in sw.js (the routes live in a module), so this route
+          // does the job of one.
+          urlPattern: ({ request }: { request: { mode: string } }) =>
+            request.mode === 'navigate',
+          handler: 'NetworkOnly',
+          options: {
+            precacheFallback: { fallbackURL: '/offline.html' },
+          },
+        },
+      ],
     },
   },
 })
