@@ -294,6 +294,27 @@ describe('POST /authenticate/login', () => {
       expect((await login(app, { username: 'Nobody' })).statusCode).toBe(429)
     })
 
+    it.each([
+      ['an existing', createUser],
+      ['an unknown', () => null],
+    ])(
+      'should lock another spelling of %s name alike, so the lock does not tell which names exist',
+      async (_, findUser) => {
+        vi.spyOn(
+          UsersRepository.prototype,
+          'findByUsername',
+        ).mockImplementation(async () => findUser())
+        const app = await setupApp()
+        for (let attempt = 0; attempt < 10; attempt += 1) {
+          await login(app)
+        }
+
+        const otherSpelling = await login(app, { username: 'Üser1 ' })
+
+        expect(otherSpelling.statusCode).toBe(429)
+      },
+    )
+
     it('should refuse the tries beyond 10 that are sent at once', async () => {
       vi.spyOn(UsersRepository.prototype, 'findByUsername').mockResolvedValue(
         createUser(),

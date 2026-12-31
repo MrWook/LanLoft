@@ -28,16 +28,21 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       fastify.config.APP_STATIC.password.bcryptCost,
     ))
 
-  // The failures count per user: the database finds one by every spelling its collation takes for the same name
-  // (case, accents, trailing spaces), which would each get tries of their own. A name of nobody counts for itself
-  const attemptsKeyOf = (
+  // The name about as the collation compares it: without accents, case and trailing spaces
+  const normalizeUsername = (username: string) =>
+    username.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().trimEnd()
+
+  // A try counts for the user's id, since the database finds a user by every spelling its collation takes for the
+  // same name, which would each get tries of their own; and for the normalized name, known or not, so whether a lock
+  // answers doesn't tell if a name belongs to someone
+  const attemptsKeysOf = (
     ip: string,
     username: string,
     user: { id: number } | null,
-  ) =>
-    user
-      ? `${ip} user ${user.id.toString()}`
-      : `${ip} name ${username.toLowerCase().trimEnd()}`
+  ) => [
+    `${ip} name ${normalizeUsername(username)}`,
+    ...(user ? [`${ip} user ${user.id.toString()}`] : []),
+  ]
 
   const schema = {
     description: 'Login',
@@ -57,13 +62,15 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       const usersRepository = new UsersRepository(fastify.db)
       const user = await usersRepository.findByUsername(username)
 
-      const attemptsKey = attemptsKeyOf(request.ip, username, user)
-      if (failedLogins.isLocked(attemptsKey)) {
+      const attemptsKeys = attemptsKeysOf(request.ip, username, user)
+      if (attemptsKeys.some((key) => failedLogins.isLocked(key))) {
         throw fastify.customErrors.tooManyRequests({ origin: 'login' })
       }
       // counted before the compare and taken back by a success, so tries sent at once can't all pass the check
       // while bcrypt runs; nothing is awaited between the check and the count
-      failedLogins.addFailure(attemptsKey)
+      attemptsKeys.forEach((key) => {
+        failedLogins.addFailure(key)
+      })
 
       const compared = await bcrypt.compare(
         password,
@@ -77,7 +84,9 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
           origin: 'login: status check',
         })
       }
-      failedLogins.reset(attemptsKey)
+      attemptsKeys.forEach((key) => {
+        failedLogins.reset(key)
+      })
 
       const expiresIn = fastify.config.APP_STATIC.jwt.expiresInDays
       const token = await reply.jwtSign(
