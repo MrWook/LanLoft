@@ -56,6 +56,10 @@ const uniqueAscending = (ids: number[]) =>
   [...new Set(ids)].sort((a, b) => a - b)
 
 const displayName = sql<string>`coalesce(${usersTable.nickname}, ${usersTable.username})`
+// The host is joined with a left join, so the list has no name for a deleted host; get reads the name only with a host
+const hostDisplayName = sql<
+  string | null
+>`coalesce(${usersTable.nickname}, ${usersTable.username})`
 
 // Rolls an attempt back when a user it has to book for was not among the users it locked
 class UnlockedUsers extends Error {}
@@ -71,7 +75,7 @@ class FoodRunRepository {
         title: foodRunsTable.title,
         status: foodRunsTable.status,
         deadline: foodRunsTable.deadline,
-        hostDisplayName: displayName,
+        hostDisplayName,
       })
       .from(foodRunsTable)
       .leftJoin(usersTable, eq(usersTable.id, foodRunsTable.hostUserId))
