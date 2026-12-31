@@ -255,6 +255,23 @@ describe('checkStart', () => {
         ),
       ).toBeNull()
     })
+
+    it('refuses a top cut of more teams than play', () => {
+      expect(
+        checkStart(
+          TournamentMode.SWISS,
+          settingsOf(TournamentMode.SWISS, { topCut: 4 }),
+          3,
+        ),
+      ).toBe(ErrorCodes.tournamentSettingsInvalid)
+      expect(
+        checkStart(
+          TournamentMode.SWISS,
+          settingsOf(TournamentMode.SWISS, { topCut: 4 }),
+          4,
+        ),
+      ).toBeNull()
+    })
   })
 
   describe('groupsPlayoffs', () => {

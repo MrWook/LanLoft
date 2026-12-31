@@ -44,6 +44,7 @@ export enum ErrorCodes {
   tournamentMatchNotReady = 'tournamentMatchNotReady',
   tournamentResultInvalid = 'tournamentResultInvalid',
   tournamentResultLocked = 'tournamentResultLocked',
+  tournamentWithdrawUnsupported = 'tournamentWithdrawUnsupported',
   tournamentNotEnoughTeams = 'tournamentNotEnoughTeams',
   tournamentNotEnoughTeamsForGroups = 'tournamentNotEnoughTeamsForGroups',
   tournamentSettingsInvalid = 'tournamentSettingsInvalid',
@@ -334,6 +335,10 @@ export const errors: Record<ErrorCodes, ErrorDefinition> = {
   [ErrorCodes.tournamentResultLocked]: {
     message:
       'The result can no longer be changed, the next match has been played',
+  },
+  // Only a team of a running Swiss round drops out: the other modes, and the top cut, have no rounds left to lose
+  [ErrorCodes.tournamentWithdrawUnsupported]: {
+    message: 'This team can not drop out of the tournament',
   },
   [ErrorCodes.tournamentNotEnoughTeams]: {
     message: 'The tournament does not have enough teams to start',

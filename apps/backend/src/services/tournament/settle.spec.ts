@@ -3,6 +3,7 @@ import {
   TournamentMatchStage,
   TournamentMatchStatus,
   TournamentMode,
+  TournamentTeamStatus,
 } from '@repo/shared/src/api/gaming/tournaments/tournamentTypes'
 import {
   find,
@@ -12,6 +13,7 @@ import {
   tournamentOf,
 } from '~/tests/tournament/engine'
 import { settle } from './settle'
+import { isTournamentFinished, swissStandings } from './standings'
 import type { EngineMatch, EngineTournament } from './types'
 
 const {
@@ -22,6 +24,7 @@ const {
   PLACEMENT,
   GROUP,
   PLAYOFFS,
+  ROUND,
 } = TournamentMatchStage
 const { PENDING, READY, DONE } = TournamentMatchStatus
 
@@ -401,6 +404,83 @@ describe('settle', () => {
 
       expect(playoffTeams).toContain(104)
       expect(playoffTeams).not.toContain(105)
+    })
+  })
+
+  describe('swiss', () => {
+    // Plays the ready matches of the Swiss rounds by seed until the rounds are over
+    const playRounds = (tournament: EngineTournament): EngineTournament => {
+      let current = tournament
+
+      while (
+        current.matches.some(
+          (match) => match.stage === ROUND && match.status === READY,
+        )
+      ) {
+        current = playAllReady(current, (match) => match.stage === ROUND)
+      }
+
+      return current
+    }
+    const roundPairs = (tournament: EngineTournament, round: number) =>
+      ofStage(tournament, ROUND)
+        .filter((match) => match.round === round && !match.isBye)
+        .sort((a, b) => a.position - b.position)
+        .map(teamsBySlot)
+
+    it('pairs the next round when the last is done', () => {
+      const tournament = tournamentOf(TournamentMode.SWISS, 4)
+      const halfPlayed = playBySeed(tournament, find(tournament, ROUND, 1, 0))
+
+      expect(roundPairs(halfPlayed, 2)).toEqual([])
+
+      const played = playBySeed(halfPlayed, find(halfPlayed, ROUND, 1, 1))
+
+      expect(roundPairs(played, 2)).toEqual([
+        [101, 102],
+        [103, 104],
+      ])
+      expect(
+        ofStage(played, ROUND)
+          .filter((match) => match.round === 2)
+          .every((match) => match.status === READY),
+      ).toBe(true)
+    })
+
+    it('adds the top cut after the last round', () => {
+      const played = playRounds(
+        tournamentOf(TournamentMode.SWISS, 8, { rounds: 3, topCut: 4 }),
+      )
+      const best = swissStandings({
+        teams: played.teams.map((team) => ({
+          ...team,
+          status: TournamentTeamStatus.PLAYING,
+        })),
+        matches: played.matches,
+      })
+        .slice(0, 4)
+        .map((row) => row.teamId)
+
+      expect(
+        Math.max(...ofStage(played, ROUND).map((match) => match.round)),
+      ).toBe(3)
+      expect(teamsOf(ofStage(played, PLAYOFFS))).toEqual(
+        [...best].sort((a, b) => a - b),
+      )
+      expect(teamsBySlot(find(played, PLAYOFFS, 1, 0))).toEqual([
+        best[0],
+        best[3],
+      ])
+    })
+
+    it('finishes without a top cut', () => {
+      const played = playRounds(tournamentOf(TournamentMode.SWISS, 5))
+
+      expect(
+        Math.max(...ofStage(played, ROUND).map((match) => match.round)),
+      ).toBe(3)
+      expect(ofStage(played, PLAYOFFS)).toEqual([])
+      expect(isTournamentFinished(played)).toBe(true)
     })
   })
 

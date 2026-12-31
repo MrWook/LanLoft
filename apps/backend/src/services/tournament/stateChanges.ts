@@ -1,16 +1,19 @@
 import {
+  TournamentMatchStage,
   TournamentMatchStatus,
+  TournamentMode,
   TournamentStatus,
   TournamentTeamStatus,
 } from '@repo/shared/src/api/gaming/tournaments/tournamentTypes'
 import { ErrorCodes } from '../../fastify/errors/customErrors'
 import { checkStart, generateMatches } from './generateMatches'
-import { applyResult, normalizeResult } from './results'
+import { applyResult, dropOut, normalizeResult } from './results'
 import { cloneMatches } from './settle'
 import { isTournamentFinished } from './standings'
 import TournamentError from './TournamentError'
 import type {
   EngineMatch,
+  EngineTeam,
   EngineTournament,
   MatchResultEntry,
   ResultInput,
@@ -20,7 +23,8 @@ import type {
 } from './types'
 
 const { REGISTRATION, CHECK_IN, RUNNING } = TournamentStatus
-const { REGISTERED, CHECKED_IN, PLAYING, NOT_STARTED } = TournamentTeamStatus
+const { REGISTERED, CHECKED_IN, PLAYING, NOT_STARTED, WITHDRAWN } =
+  TournamentTeamStatus
 const { PENDING, READY, REPORTED, DISPUTED } = TournamentMatchStatus
 
 // What a client saw of a match before it acted on it. The routes require it, the seed and the specs act on the state
@@ -34,21 +38,30 @@ export interface LoadedMatch {
 // otherwise return what to store, the matches as their complete new list. The repository runs one in a locked
 // transaction and stores the difference.
 
-// The engine's view of the tournament: the teams that play, with their seeds
+// The teams the engine ranks: the ones that play and the ones that dropped out of a Swiss tournament, which stay in its
+// standings. A team that plays got its seed when the tournament started.
+export const toEngineTeams = (
+  teams: readonly Pick<StateTeam, 'id' | 'status' | 'seed'>[],
+): EngineTeam[] =>
+  teams
+    .filter((team) => team.status === PLAYING || team.status === WITHDRAWN)
+    .map((team) => {
+      if (team.seed === null) {
+        throw new Error(`Team ${team.id} plays without a seed`)
+      }
+
+      return team.status === WITHDRAWN
+        ? { id: team.id, seed: team.seed, isWithdrawn: true }
+        : { id: team.id, seed: team.seed }
+    })
+
+// The engine's view of the tournament: the teams it ranks, with their seeds
 export const toEngineTournament = (
   state: TournamentState,
 ): EngineTournament => ({
   mode: state.mode,
   settings: state.settings,
-  teams: state.teams
-    .filter((team) => team.status === PLAYING)
-    // A team that plays got its seed when the tournament started
-    .map((team) => {
-      if (team.seed === null) {
-        throw new Error(`Team ${team.id} plays without a seed`)
-      }
-      return { id: team.id, seed: team.seed }
-    }),
+  teams: toEngineTeams(state.teams),
   matches: state.matches,
 })
 
@@ -120,6 +133,7 @@ export const startTournament = (
 const statusAfterReset = (team: StateTeam) => {
   switch (team.status) {
     case PLAYING:
+    case WITHDRAWN:
       return CHECKED_IN
     case NOT_STARTED:
       return REGISTERED
@@ -341,4 +355,37 @@ export const setResult = (
       : RUNNING,
     matches,
   }
+}
+
+// An admin takes a team out of a running Swiss tournament: it loses its open match and every round after it, and stays
+// in the standings. The top cut has no rounds left to lose, so a team plays it out or loses there.
+export const withdrawTeam = (
+  state: TournamentState,
+  teamId: number,
+): StateChange => {
+  if (state.mode !== TournamentMode.SWISS) {
+    throw new TournamentError(ErrorCodes.tournamentWithdrawUnsupported)
+  }
+
+  assertRunning(state)
+
+  const team = state.teams.find((candidate) => candidate.id === teamId)
+
+  if (!team) {
+    throw new TournamentError(ErrorCodes.notFound)
+  }
+
+  if (
+    team.status !== PLAYING ||
+    state.matches.some((match) => match.stage === TournamentMatchStage.PLAYOFFS)
+  ) {
+    throw new TournamentError(ErrorCodes.tournamentWithdrawUnsupported)
+  }
+
+  const tournament = dropOut(toEngineTournament(state), teamId)
+  const teams = [{ id: teamId, status: WITHDRAWN, seed: team.seed }]
+
+  return isTournamentFinished(tournament)
+    ? { status: TournamentStatus.DONE, teams, matches: tournament.matches }
+    : { teams, matches: tournament.matches }
 }

@@ -36,6 +36,8 @@ export interface EngineMatch {
 export interface EngineTeam {
   id: number
   seed: number
+  // Only a Swiss team drops out: it stays in the standings, but is drawn no more
+  isWithdrawn?: boolean
 }
 
 export interface EngineTournament {

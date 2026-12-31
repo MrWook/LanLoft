@@ -950,10 +950,66 @@ describe('computeStandings of a Swiss tournament', () => {
         row.roundValues,
       ]),
     ).toEqual([
-      [101, 1, 1, 1, 0, [1]],
-      [102, 2, 1, 1, 0, [1]],
-      [103, 3, 0, 0, 1, [0]],
-      [104, 4, 0, 0, 1, [0]],
+      [101, 1, 1, 1, 0, [1, null]],
+      [102, 2, 1, 1, 0, [1, null]],
+      [103, 3, 0, 0, 1, [0, null]],
+      [104, 4, 0, 0, 1, [0, null]],
     ])
+  })
+
+  it('places the top cut first, then the others by the Swiss table', () => {
+    // By seed, 101 wins both rounds, 102 and 103 one each and 102 is ahead on the seed, so 101 and 102 play the cut
+    let swissDone = tournamentOf(TournamentMode.SWISS, 4, { topCut: 2 })
+
+    for (let round = 1; round <= 2; round += 1) {
+      for (const match of swissDone.matches.filter(
+        (candidate) => candidate.stage === ROUND && candidate.round === round,
+      )) {
+        swissDone = playBySeed(swissDone, match)
+      }
+    }
+
+    const final = swissDone.matches.find(
+      (match) => match.stage === TournamentMatchStage.PLAYOFFS,
+    )!
+    const beforeFinal = computeStandings(swissDone)
+    const done = play(swissDone, final.key, [2, 1], [0, 1])
+
+    expect(beforeFinal.map((row) => [row.teamId, row.place])).toEqual([
+      [101, 1],
+      [102, 2],
+      [103, 3],
+      [104, 4],
+    ])
+    expect(
+      computeStandings(done).map((row) => [row.teamId, row.place]),
+    ).toEqual([
+      [102, 1],
+      [101, 2],
+      [103, 3],
+      [104, 4],
+    ])
+  })
+
+  it('keeps a withdrawn team in the standings with a loss for each missed round', () => {
+    const start = tournamentOf(TournamentMode.SWISS, 4)
+    const withdrawn: EngineTournament = {
+      ...start,
+      teams: start.teams.map((team) =>
+        team.id === 104 ? { ...team, isWithdrawn: true } : team,
+      ),
+    }
+    const played = withdrawn.matches.reduce(
+      (current, match) =>
+        playBySeed(
+          current,
+          current.matches.find((candidate) => candidate.key === match.key)!,
+        ),
+      withdrawn,
+    )
+
+    expect(
+      computeStandings(played).find((row) => row.teamId === 104),
+    ).toMatchObject({ played: 2, losses: 2, roundValues: [0, 0] })
   })
 })

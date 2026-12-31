@@ -4,17 +4,23 @@ import {
   TournamentMatchStatus,
   TournamentMode,
   TournamentResultKind,
+  TournamentTeamStatus,
 } from '@repo/shared/src/api/gaming/tournaments/tournamentTypes'
 import {
   getResultKind,
   resolveTournamentSettings,
+  swissRoundCount,
   type TournamentSettings,
 } from '@repo/shared/src/api/gaming/tournaments/tournamentSettings'
 import { playOut, tournamentOf } from '~/tests/tournament/engine'
 import { checkStart } from './generateMatches'
 import { isEliminationStage } from './matchKey'
-import { applyResult, normalizeResult } from './results'
-import { computeStandings, isTournamentFinished } from './standings'
+import { applyResult, dropOut, normalizeResult } from './results'
+import {
+  computeStandings,
+  isTournamentFinished,
+  swissStandings,
+} from './standings'
 import type { EngineMatch, EngineTournament, ResultInput } from './types'
 
 const {
@@ -25,6 +31,7 @@ const {
   FFA_RANK_POINTS,
   FFA_SCORE,
   ROUND_ROBIN,
+  SWISS,
 } = TournamentMode
 
 // A seeded pseudo-random generator (mulberry32) so a failing run can be repeated
@@ -94,14 +101,38 @@ const randomInput = (
   }
 }
 
-// Plays any ready match, one picked at random each time, with a random result
+const isSwissRunning = (tournament: EngineTournament) =>
+  tournament.mode === SWISS &&
+  !tournament.matches.some(
+    (match) => match.stage === TournamentMatchStage.PLAYOFFS,
+  )
+
+const activeTeamIds = (tournament: EngineTournament) =>
+  tournament.teams.filter((team) => !team.isWithdrawn).map((team) => team.id)
+
+// Plays any ready match, one picked at random each time, with a random result. With dropOutAt, a random team of a
+// Swiss tournament drops out before that match, if the Swiss rounds still run and two teams stay.
 const playRandomly = (
   tournament: EngineTournament,
   seed: number,
+  dropOutAt: number | null = null,
 ): EngineTournament => {
   const random = mulberry32(seed)
+  const played = { count: 0 }
 
   return playOut(tournament, (current, ready) => {
+    played.count += 1
+
+    const active = activeTeamIds(current)
+
+    if (
+      played.count === dropOutAt &&
+      isSwissRunning(current) &&
+      active.length >= 3
+    ) {
+      return dropOut(current, active[Math.floor(random() * active.length)])
+    }
+
     const match = ready[Math.floor(random() * ready.length)]
     const result = normalizeResult(
       current,
@@ -123,14 +154,11 @@ interface Scenario {
 }
 
 const scenarios: Scenario[] = [
-  // A Swiss tournament has only round 1 until settle draws the next rounds, so it can't be played to the end yet
-  ...Object.values(TournamentMode)
-    .filter((mode) => mode !== TournamentMode.SWISS)
-    .map((mode) => ({
-      name: `${mode} with default settings`,
-      mode,
-      settings: {},
-    })),
+  ...Object.values(TournamentMode).map((mode) => ({
+    name: `${mode} with default settings`,
+    mode,
+    settings: {},
+  })),
   {
     name: 'single elimination, 4 teams per match, 2 advance',
     mode: SINGLE_ELIMINATION,
@@ -176,6 +204,21 @@ const scenarios: Scenario[] = [
     mode: FFA_SCORE,
     settings: { matchSize: 4 },
   },
+  {
+    name: 'swiss, 3 rounds, a top cut of 4',
+    mode: SWISS,
+    settings: { rounds: 3, topCut: 4 },
+  },
+  {
+    name: 'swiss, a top cut of 2',
+    mode: SWISS,
+    settings: { topCut: 2 },
+  },
+  {
+    name: 'swiss, 4 rounds, a top cut of 8',
+    mode: SWISS,
+    settings: { rounds: 4, topCut: 8 },
+  },
 ]
 
 const TEAM_COUNTS = Array.from({ length: 16 }, (_, index) => index + 2)
@@ -206,6 +249,85 @@ const championOf = (tournament: EngineTournament): number => {
   expect(finals).toHaveLength(1)
 
   return finals[0].teams.find((team) => team.rank === 1)!.teamId
+}
+
+// A finished Swiss tournament: every round is drawn, a withdrawn team lost the rounds it missed, a match gives one point
+// in all, nobody sat out twice while another team never did, and the top cut took the best teams still in
+const expectConsistentSwiss = (finished: EngineTournament) => {
+  const { settings } = finished
+  const rows = computeStandings(finished)
+  const roundCount = swissRoundCount(settings.rounds, finished.teams.length)
+  const rounds = finished.matches.filter(
+    (match) => match.stage === TournamentMatchStage.ROUND,
+  )
+  const playoffs = finished.matches.filter(
+    (match) => match.stage === TournamentMatchStage.PLAYOFFS,
+  )
+  const active = activeTeamIds(finished)
+  const missed = finished.teams
+    .filter((team) => team.isWithdrawn)
+    .reduce(
+      (sum, team) =>
+        sum +
+        roundCount -
+        rounds.filter((match) =>
+          match.teams.some((entry) => entry.teamId === team.id),
+        ).length,
+      0,
+    )
+  const byes = rounds.filter((match) => match.isBye)
+  const games = rounds.filter((match) => !match.isBye)
+
+  expect(Math.max(...rounds.map((match) => match.round))).toBe(roundCount)
+  expect(rows.every((row) => row.roundValues?.length === roundCount)).toBe(true)
+  expect(
+    rows.every((row) => row.roundValues?.every((value) => value !== null)),
+  ).toBe(true)
+  expect(rows.reduce((sum, row) => sum + row.played, 0)).toBe(
+    games.length * 2 + missed,
+  )
+  expect(rows.reduce((sum, row) => sum + (row.points ?? 0), 0)).toBe(
+    games.length + byes.length,
+  )
+  expect(new Set(rows.map((row) => row.place)).size).toBe(rows.length)
+
+  // Each round draws every team still in once, a withdrawn team never after it dropped out
+  for (let round = 1; round <= roundCount; round += 1) {
+    const drawn = rounds
+      .filter((match) => match.round === round)
+      .flatMap((match) => match.teams.map((team) => team.teamId))
+
+    expect(new Set(drawn).size).toBe(drawn.length)
+    expect(active.every((teamId) => drawn.includes(teamId))).toBe(true)
+  }
+
+  const cut = Math.min(settings.topCut, active.length)
+
+  if (cut >= 2) {
+    const best = swissStandings({
+      teams: finished.teams.map((team) => ({
+        id: team.id,
+        seed: team.seed,
+        status: team.isWithdrawn
+          ? TournamentTeamStatus.WITHDRAWN
+          : TournamentTeamStatus.PLAYING,
+      })),
+      matches: finished.matches,
+    })
+      .filter((row) => active.includes(row.teamId))
+      .slice(0, cut)
+      .map((row) => row.teamId)
+    const inCut = [
+      ...new Set(
+        playoffs.flatMap((match) => match.teams.map((team) => team.teamId)),
+      ),
+    ]
+
+    expect(inCut.sort((a, b) => a - b)).toEqual(best.sort((a, b) => a - b))
+    expect(rows[0].teamId).toBe(championOf(finished))
+  } else {
+    expect(playoffs).toEqual([])
+  }
 }
 
 // What a finished tournament has to look like, whoever won what
@@ -245,6 +367,12 @@ const expectConsistentStandings = (finished: EngineTournament) => {
 
   for (const row of rows) {
     expect(row.wins + row.draws + row.losses).toBe(row.played)
+  }
+
+  if (mode === SWISS) {
+    expectConsistentSwiss(finished)
+
+    return
   }
 
   expect(rows.reduce((sum, row) => sum + row.played, 0)).toBe(
@@ -334,4 +462,48 @@ describe('tournament simulation', () => {
       )
     })
   }
+
+  // A team drops out at a random point of the Swiss rounds, before one of their matches
+  describe('plays swiss with 2 to 17 teams and a team that drops out', () => {
+    const variants: TournamentSettings[] = [{}, { rounds: 3, topCut: 4 }]
+
+    it.each(
+      variants.flatMap((settings) =>
+        TEAM_COUNTS.filter(
+          (teamCount) =>
+            teamCount >= 3 &&
+            checkStart(
+              SWISS,
+              resolveTournamentSettings(SWISS, settings),
+              teamCount,
+            ) === null,
+        ).flatMap((teamCount) =>
+          Array.from(
+            { length: RUNS_PER_COUNT },
+            (_, run): [number, number, TournamentSettings] => [
+              teamCount,
+              teamCount * 1000 + run,
+              settings,
+            ],
+          ),
+        ),
+      ),
+    )(
+      'plays %i teams to the end (seed %i, %o)',
+      (teamCount, seed, settings) => {
+        const tournament = tournamentOf(SWISS, teamCount, settings)
+        // Up to the drop-out every round has all of its matches, so this is one of the Swiss matches
+        const swissMatches =
+          Math.floor(teamCount / 2) *
+          swissRoundCount(tournament.settings.rounds, teamCount)
+        const dropOutAt = 1 + (seed % swissMatches)
+        const finished = playRandomly(tournament, seed, dropOutAt)
+
+        expect(finished.teams.filter((team) => team.isWithdrawn)).toHaveLength(
+          1,
+        )
+        expectConsistentStandings(finished)
+      },
+    )
+  })
 })

@@ -17,7 +17,7 @@ import { applyResult, normalizeResult } from './results'
 import TournamentError from './TournamentError'
 import type { EngineTournament, ResultInput } from './types'
 
-const { BRACKET, LOSERS, GRAND_FINAL, PLACEMENT, GROUP, PLAYOFFS } =
+const { BRACKET, LOSERS, GRAND_FINAL, PLACEMENT, GROUP, PLAYOFFS, ROUND } =
   TournamentMatchStage
 const { READY, REPORTED, DONE } = TournamentMatchStatus
 
@@ -85,6 +85,50 @@ describe('normalizeResult', () => {
           input([first, 0, null], [second, 0, null]),
         ).map((entry) => entry.rank),
       ).toEqual([1, 1])
+    })
+
+    it('accepts a draw in a Swiss match', () => {
+      const swiss = tournamentOf(TournamentMode.SWISS, 4)
+      const [first, second] = teamsBySlot(swiss.matches[0])
+
+      expect(
+        normalizeResult(
+          swiss,
+          swiss.matches[0],
+          input([first, 2, null], [second, 2, null]),
+        ).map((entry) => entry.rank),
+      ).toEqual([1, 1])
+    })
+
+    it('refuses a draw in another mode', () => {
+      const double = tournamentOf(TournamentMode.DOUBLE_ELIMINATION, 4)
+      const bracketMatch = find(double, BRACKET, 1, 0)
+      const [first, second] = teamsBySlot(bracketMatch)
+
+      expect(
+        errorOf(() =>
+          normalizeResult(
+            double,
+            bracketMatch,
+            input([first, 1, null], [second, 1, null]),
+          ),
+        ),
+      ).toBe(ErrorCodes.tournamentResultInvalid)
+    })
+
+    it('refuses a draw in the top cut of a Swiss tournament', () => {
+      const swiss = tournamentOf(TournamentMode.SWISS, 2, {
+        rounds: 1,
+        topCut: 2,
+      })
+      const played = playBySeed(swiss, find(swiss, ROUND, 1, 0))
+      const final = find(played, PLAYOFFS, 1, 0)
+
+      expect(
+        errorOf(() =>
+          normalizeResult(played, final, input([101, 1, null], [102, 1, null])),
+        ),
+      ).toBe(ErrorCodes.tournamentResultInvalid)
     })
 
     it('refuses a missing, negative, fractional or too high score', () => {
@@ -586,6 +630,52 @@ describe('applyResult', () => {
           play(played, find(played, GROUP, 1, 1, 1).key, [2, 1], [0, 1]),
         ),
       ).toBe(ErrorCodes.tournamentResultLocked)
+    })
+  })
+
+  describe('corrections in a Swiss tournament', () => {
+    // Round 1 played by seed: 101 beat 103 and 102 beat 104, so round 2 pairs 101 v 102 and 103 v 104
+    const firstRound = () => {
+      const tournament = tournamentOf(TournamentMode.SWISS, 4)
+      const halfPlayed = playBySeed(tournament, find(tournament, ROUND, 1, 0))
+
+      return playBySeed(halfPlayed, find(halfPlayed, ROUND, 1, 1))
+    }
+    const roundPairs = (tournament: EngineTournament, round: number) =>
+      tournament.matches
+        .filter((match) => match.stage === ROUND && match.round === round)
+        .sort((a, b) => a.position - b.position)
+        .map(teamsBySlot)
+
+    it('refuses a correction once the next round has a result', () => {
+      const paired = firstRound()
+      const played = playBySeed(paired, find(paired, ROUND, 2, 1))
+
+      expect(
+        errorOf(() =>
+          play(played, find(played, ROUND, 1, 0).key, [2, 1], [0, 1]),
+        ),
+      ).toBe(ErrorCodes.tournamentResultLocked)
+    })
+
+    it('pairs the next round again after a correction', () => {
+      const paired = firstRound()
+      const corrected = play(
+        paired,
+        find(paired, ROUND, 1, 0).key,
+        [2, 1],
+        [0, 1],
+      )
+
+      expect(roundPairs(corrected, 2)).toEqual([
+        [102, 103],
+        [101, 104],
+      ])
+      expect(
+        corrected.matches.filter(
+          (match) => match.stage === ROUND && match.round === 2,
+        ),
+      ).toHaveLength(2)
     })
   })
 })

@@ -437,6 +437,7 @@ const tournamentErrorCodes = [
   'tournamentChanged',
   'tournamentTemplateNameTaken',
   'tournamentTemplateNotFound',
+  'tournamentWithdrawUnsupported',
 ]
 
 describe('the tournament texts', () => {

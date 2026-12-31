@@ -1,7 +1,6 @@
 import {
   TournamentMatchStage,
   TournamentMode,
-  TournamentTeamStatus,
 } from '@repo/shared/src/api/gaming/tournaments/tournamentTypes'
 import { resolveTournamentSettings } from '@repo/shared/src/api/gaming/tournaments/tournamentSettings'
 import type {
@@ -14,6 +13,7 @@ import type { TournamentTeamWithMembers } from '../../../../db/repository/Tourna
 import type { TournamentsTable } from '../../../../db/schema/tournament/tournaments'
 import { computeGroupStandings } from '../../../../services/tournament/leagueTable'
 import { computeStandings } from '../../../../services/tournament/standings'
+import { toEngineTeams } from '../../../../services/tournament/stateChanges'
 import type { EngineTournament } from '../../../../services/tournament/types'
 
 // A stored match links to the next ones by key, which is the id
@@ -68,7 +68,7 @@ const toDetailsMatch = (match: StoredMatch): TournamentDetailsMatch => ({
   })),
 })
 
-// The teams that play are the ones the engine ranks, and they all have their seed
+// The teams that play or dropped out are the ones the engine ranks, and they all have their seed
 const toEngineTournament = (
   tournament: TournamentsTable,
   teams: TournamentTeamWithMembers[],
@@ -76,14 +76,7 @@ const toEngineTournament = (
 ): EngineTournament => ({
   mode: tournament.mode,
   settings: resolveTournamentSettings(tournament.mode, tournament.settings),
-  teams: teams
-    .filter((team) => team.status === TournamentTeamStatus.PLAYING)
-    .map((team) => {
-      if (team.seed === null) {
-        throw new Error(`Team ${team.id} plays without a seed`)
-      }
-      return { id: team.id, seed: team.seed }
-    }),
+  teams: toEngineTeams(teams),
   matches,
 })
 

@@ -84,6 +84,7 @@ export const STAFF_GROUP_PERMISSIONS: Record<
     'tournamentTeamAdd',
     'tournamentTeamEdit',
     'tournamentTeamRemove',
+    'tournamentTeamWithdraw',
     'tournamentMemberAdd',
     'tournamentMemberRemove',
     'tournamentTemplateList',

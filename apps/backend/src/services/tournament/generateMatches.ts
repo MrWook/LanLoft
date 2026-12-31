@@ -111,5 +111,10 @@ export const checkStart = (
     return ErrorCodes.tournamentSettingsInvalid
   }
 
+  // A top cut of more teams than play would be drawn with byes only
+  if (mode === TournamentMode.SWISS && settings.topCut > teamCount) {
+    return ErrorCodes.tournamentSettingsInvalid
+  }
+
   return null
 }

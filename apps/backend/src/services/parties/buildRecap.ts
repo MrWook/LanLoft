@@ -94,7 +94,11 @@ const readTournaments = async (
     .where(
       and(
         inArray(tournamentTeamsTable.tournamentId, ids),
-        eq(tournamentTeamsTable.status, TournamentTeamStatus.PLAYING),
+        // A team that dropped out of a Swiss tournament stays in its standings
+        inArray(tournamentTeamsTable.status, [
+          TournamentTeamStatus.PLAYING,
+          TournamentTeamStatus.WITHDRAWN,
+        ]),
       ),
     )
     .orderBy(asc(tournamentTeamsTable.seed), asc(tournamentTeamsTable.id))
@@ -140,6 +144,7 @@ const readTournaments = async (
       teams: ownTeams.map((team) => ({
         id: team.id,
         seed: team.seed ?? Number.MAX_SAFE_INTEGER,
+        isWithdrawn: team.status === TournamentTeamStatus.WITHDRAWN,
       })),
       matches: matches
         .filter((match) => match.tournamentId === tournament.id)
