@@ -1,5 +1,5 @@
 import type { MySql2Database } from 'drizzle-orm/mysql2'
-import { and, asc, count, eq, ne, or, type SQL } from 'drizzle-orm'
+import { and, asc, count, eq, inArray, ne, or, type SQL } from 'drizzle-orm'
 import seatingPlansTable, {
   type SeatingPlansTable,
 } from '../schema/seating/seatingPlans'
@@ -10,12 +10,24 @@ import usersTable from '../schema/users'
 import isDuplicateEntry from '../isDuplicateEntry'
 import SeatingError from '../../services/seating/SeatingError'
 import { ErrorCodes } from '../../fastify/errors/customErrors'
+import validateLayout from '../../services/seating/validateLayout'
+import type { EditSeatingPlanBodySchema } from '@repo/shared/src/api/admin/seating/editSeatingPlan.schema'
 import type {
   SeatingElementEntry,
   SeatingPlanEntry,
 } from '@repo/shared/src/api/general/seating/seatingPlan.schema'
 
 type Transaction = Parameters<Parameters<MySql2Database['transaction']>[0]>[0]
+
+// Whether a stored row differs from the values a save sends for it, so unchanged rows aren't written
+const hasChanged = <T extends Record<string, unknown>>(
+  stored: T | undefined,
+  values: Partial<T>,
+): boolean =>
+  !stored ||
+  Object.entries(values).some(
+    ([key, value]) => stored[key as keyof T] !== value,
+  )
 
 export interface SeatingPlanSummary {
   id: number
@@ -127,6 +139,185 @@ class SeatingRepository {
   // Occupants exist only on the active plan's seats, so this clears the active plan
   async clearSeats(): Promise<void> {
     await this.removeAllOccupants(this.db)
+  }
+
+  // Stores the whole plan at once: updates the elements and seats sent with their id, inserts those without, removes
+  // those missing. Refuses an invalid layout, an id that doesn't belong to the plan (or a seat sent under another
+  // element) and a removed seat whose occupant isn't confirmed as exactly that pair. Locks the plan's row, so no
+  // check-in lands on a seat this removes.
+  async saveLayout(
+    planId: number,
+    body: EditSeatingPlanBodySchema,
+  ): Promise<boolean> {
+    return await this.db.transaction(
+      async (transaction) => {
+        const locked = await transaction
+          .select({ id: seatingPlansTable.id })
+          .from(seatingPlansTable)
+          .where(eq(seatingPlansTable.id, planId))
+          .for('update')
+          .execute()
+        if (!locked.length) {
+          return false
+        }
+        if (!validateLayout(body, body.elements)) {
+          throw new SeatingError(ErrorCodes.seatingLayoutInvalid)
+        }
+
+        const storedElements = await transaction
+          .select()
+          .from(seatingElementsTable)
+          .where(eq(seatingElementsTable.planId, planId))
+          .execute()
+        const storedSeats = await transaction
+          .select({
+            id: seatingSeatsTable.id,
+            elementId: seatingSeatsTable.elementId,
+            side: seatingSeatsTable.side,
+            position: seatingSeatsTable.position,
+            label: seatingSeatsTable.label,
+            userId: seatingOccupantsTable.userId,
+          })
+          .from(seatingSeatsTable)
+          .innerJoin(
+            seatingElementsTable,
+            eq(seatingElementsTable.id, seatingSeatsTable.elementId),
+          )
+          .leftJoin(
+            seatingOccupantsTable,
+            eq(seatingOccupantsTable.seatId, seatingSeatsTable.id),
+          )
+          .where(eq(seatingElementsTable.planId, planId))
+          .execute()
+        const elementsById = new Map(
+          storedElements.map((element) => [element.id, element]),
+        )
+        const seatsById = new Map(storedSeats.map((seat) => [seat.id, seat]))
+
+        const isOwned = body.elements.every(
+          (element) =>
+            (element.id === undefined || elementsById.has(element.id)) &&
+            element.seats.every(
+              (seat) =>
+                seat.id === undefined ||
+                (element.id !== undefined &&
+                  seatsById.get(seat.id)?.elementId === element.id),
+            ),
+        )
+        if (!isOwned) {
+          throw new SeatingError(ErrorCodes.seatingLayoutInvalid)
+        }
+
+        const keptSeatIds = new Set(
+          body.elements.flatMap((element) =>
+            element.seats.flatMap((seat) =>
+              seat.id === undefined ? [] : [seat.id],
+            ),
+          ),
+        )
+        const removedSeats = storedSeats.filter(
+          (seat) => !keptSeatIds.has(seat.id),
+        )
+        const isEveryRemovalConfirmed = removedSeats.every(
+          (seat) =>
+            seat.userId === null ||
+            body.confirmedRemovals.some(
+              (removal) =>
+                removal.seatId === seat.id && removal.userId === seat.userId,
+            ),
+        )
+        if (!isEveryRemovalConfirmed) {
+          throw new SeatingError(ErrorCodes.seatingOccupiedSeatRemoved)
+        }
+
+        await transaction
+          .update(seatingPlansTable)
+          .set({
+            name: body.name.trim(),
+            widthCm: body.widthCm,
+            depthCm: body.depthCm,
+          })
+          .where(eq(seatingPlansTable.id, planId))
+          .execute()
+
+        if (removedSeats.length) {
+          await transaction
+            .delete(seatingSeatsTable)
+            .where(
+              inArray(
+                seatingSeatsTable.id,
+                removedSeats.map((seat) => seat.id),
+              ),
+            )
+            .execute()
+        }
+        const keptElementIds = new Set(
+          body.elements.flatMap((element) =>
+            element.id === undefined ? [] : [element.id],
+          ),
+        )
+        const removedElementIds = storedElements
+          .map((element) => element.id)
+          .filter((id) => !keptElementIds.has(id))
+        if (removedElementIds.length) {
+          await transaction
+            .delete(seatingElementsTable)
+            .where(inArray(seatingElementsTable.id, removedElementIds))
+            .execute()
+        }
+
+        for (const { seats, ...element } of body.elements) {
+          const values = {
+            kind: element.kind,
+            label: element.label.trim(),
+            x: element.x,
+            y: element.y,
+            widthCm: element.widthCm,
+            depthCm: element.depthCm,
+          }
+          let elementId = element.id
+          if (elementId === undefined) {
+            const [{ id }] = await transaction
+              .insert(seatingElementsTable)
+              .values({ planId, ...values })
+              .$returningId()
+            elementId = id
+          } else if (hasChanged(elementsById.get(elementId), values)) {
+            await transaction
+              .update(seatingElementsTable)
+              .set(values)
+              .where(eq(seatingElementsTable.id, elementId))
+              .execute()
+          }
+
+          const newSeats = []
+          for (const seat of seats) {
+            const seatValues = {
+              side: seat.side,
+              position: seat.position,
+              label: seat.label.trim(),
+            }
+            if (seat.id === undefined) {
+              newSeats.push({ elementId, ...seatValues })
+            } else if (hasChanged(seatsById.get(seat.id), seatValues)) {
+              await transaction
+                .update(seatingSeatsTable)
+                .set(seatValues)
+                .where(eq(seatingSeatsTable.id, seat.id))
+                .execute()
+            }
+          }
+          if (newSeats.length) {
+            await transaction
+              .insert(seatingSeatsTable)
+              .values(newSeats)
+              .execute()
+          }
+        }
+        return true
+      },
+      { isolationLevel: 'read committed' },
+    )
   }
 
   // Sits the user on a seat of the active plan, freeing their previous one in the same step, or frees their seat

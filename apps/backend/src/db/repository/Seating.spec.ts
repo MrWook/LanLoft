@@ -7,7 +7,12 @@ import {
   expect,
   it,
 } from 'vitest'
-import { SeatingSide } from '@repo/shared/src/api/general/seating/seatingTypes'
+import {
+  SeatingElementKind,
+  SeatingSide,
+} from '@repo/shared/src/api/general/seating/seatingTypes'
+import type { SeatingPlanEntry } from '@repo/shared/src/api/general/seating/seatingPlan.schema'
+import type { EditSeatingPlanBodySchema } from '@repo/shared/src/api/admin/seating/editSeatingPlan.schema'
 import SeatingTestRepository from '~/tests/db/repositories/SeatingTest'
 import UsersTestRepository from '~/tests/db/repositories/UsersTest'
 import PermissionGroupsTestRepository from '~/tests/db/repositories/PermissionGroupsTest'
@@ -23,6 +28,29 @@ const leftSeats = [
   { side: SeatingSide.LEFT, position: 0, label: '1' },
   { side: SeatingSide.LEFT, position: 1, label: '2' },
 ]
+
+// The body that saves a loaded plan unchanged
+const toBody = (plan: SeatingPlanEntry): EditSeatingPlanBodySchema => ({
+  name: plan.name,
+  widthCm: plan.widthCm,
+  depthCm: plan.depthCm,
+  elements: plan.elements.map((element) => ({
+    id: element.id,
+    kind: element.kind,
+    label: element.label,
+    x: element.x,
+    y: element.y,
+    widthCm: element.widthCm,
+    depthCm: element.depthCm,
+    seats: element.seats.map((seat) => ({
+      id: seat.id,
+      side: seat.side,
+      position: seat.position,
+      label: seat.label,
+    })),
+  })),
+  confirmedRemovals: [],
+})
 
 describe('SeatingRepository', () => {
   let drizzleSetup: DrizzleSetup
@@ -162,6 +190,248 @@ describe('SeatingRepository', () => {
 
     it('should resolve false for an unknown plan', async () => {
       expect(await repository.removePlan(999999)).toBe(false)
+    })
+  })
+
+  describe('saveLayout', () => {
+    const loadPlan = async (id: number) => {
+      const plan = await repository.findPlan(id)
+      if (!plan) {
+        throw new Error(`plan ${id} not found`)
+      }
+      return plan
+    }
+
+    it('should store the changed plan and keep the ids of the kept rows', async () => {
+      const plan = await seedPlan({ name: 'before' })
+      const { elementId, seatIds } = await repository.seedTable(plan.id, {
+        seats: leftSeats,
+      })
+      const body = toBody(await loadPlan(plan.id))
+      body.name = 'after'
+      body.elements[0].x = 300
+      body.elements[0].y = 400
+      body.elements[0].seats[1].label = 'B2'
+      body.elements.push({
+        kind: SeatingElementKind.TABLE,
+        label: '',
+        x: 600,
+        y: 200,
+        widthCm: 140,
+        depthCm: 70,
+        seats: [
+          { side: SeatingSide.TOP, position: 0, label: '3' },
+          { side: SeatingSide.TOP, position: 1, label: '4' },
+        ],
+      })
+
+      expect(await repository.saveLayout(plan.id, body)).toBe(true)
+
+      const saved = await loadPlan(plan.id)
+      expect(saved.name).toBe('after')
+      expect(saved.elements).toHaveLength(2)
+      expect(saved.elements[0]).toEqual({
+        id: elementId,
+        kind: SeatingElementKind.TABLE,
+        label: '',
+        x: 300,
+        y: 400,
+        widthCm: 80,
+        depthCm: 180,
+        seats: [
+          {
+            id: seatIds[0],
+            side: SeatingSide.LEFT,
+            position: 0,
+            label: '1',
+            occupant: null,
+          },
+          {
+            id: seatIds[1],
+            side: SeatingSide.LEFT,
+            position: 1,
+            label: 'B2',
+            occupant: null,
+          },
+        ],
+      })
+      const added = saved.elements[1]
+      expect(added.id).toBeGreaterThan(elementId)
+      expect(added).toMatchObject({ x: 600, y: 200, widthCm: 140, depthCm: 70 })
+      expect(added.seats.map((seat) => seat.label)).toEqual(['3', '4'])
+      expect(added.seats.every((seat) => !seatIds.includes(seat.id))).toBe(true)
+    })
+
+    it('should keep the occupant of a seat that moves to another side', async () => {
+      const plan = await seedPlan()
+      const { seatIds } = await repository.seedTable(plan.id, {
+        seats: leftSeats,
+      })
+      const user = await seedUser()
+      await repository.seatUser(seatIds[0], user.id)
+      const body = toBody(await loadPlan(plan.id))
+      body.elements[0] = {
+        ...body.elements[0],
+        x: 50,
+        y: 250,
+        widthCm: 180,
+        depthCm: 80,
+        seats: [
+          { id: seatIds[0], side: SeatingSide.TOP, position: 1, label: '1' },
+          { id: seatIds[1], side: SeatingSide.TOP, position: 0, label: '2' },
+        ],
+      }
+
+      expect(await repository.saveLayout(plan.id, body)).toBe(true)
+
+      const seat = (await loadPlan(plan.id)).elements[0].seats.find(
+        (entry) => entry.id === seatIds[0],
+      )
+      expect(seat).toEqual({
+        id: seatIds[0],
+        side: SeatingSide.TOP,
+        position: 1,
+        label: '1',
+        occupant: { id: user.id, username: user.username },
+      })
+    })
+
+    it('should refuse removing an occupied seat that is not confirmed, and change nothing', async () => {
+      const plan = await seedPlan({ name: 'unchanged' })
+      const { seatIds } = await repository.seedTable(plan.id, {
+        seats: leftSeats,
+      })
+      const user = await seedUser()
+      await repository.seatUser(seatIds[0], user.id)
+      const before = await loadPlan(plan.id)
+      const body = { ...toBody(before), name: 'changed', elements: [] }
+
+      await expectSeatingError(
+        repository.saveLayout(plan.id, body),
+        ErrorCodes.seatingOccupiedSeatRemoved,
+      )
+
+      expect(await loadPlan(plan.id)).toEqual(before)
+    })
+
+    it('should remove a confirmed occupied seat and free its user', async () => {
+      const plan = await seedPlan()
+      const { seatIds } = await repository.seedTable(plan.id, {
+        seats: leftSeats,
+      })
+      const user = await seedUser()
+      await repository.seatUser(seatIds[0], user.id)
+      const body = {
+        ...toBody(await loadPlan(plan.id)),
+        elements: [],
+        confirmedRemovals: [{ seatId: seatIds[0], userId: user.id }],
+      }
+
+      expect(await repository.saveLayout(plan.id, body)).toBe(true)
+
+      expect((await loadPlan(plan.id)).elements).toEqual([])
+      expect(await repository.findOccupiedSeatIds()).not.toContain(seatIds[0])
+      const other = await seedPlan()
+      const { seatIds: otherSeatIds } = await repository.seedTable(other.id, {
+        seats: leftSeats,
+      })
+      await expect(
+        repository.seatUser(otherSeatIds[0], user.id),
+      ).resolves.toBeUndefined()
+    })
+
+    it('should refuse a removal confirmed for another user than the one seated', async () => {
+      const plan = await seedPlan()
+      const { seatIds } = await repository.seedTable(plan.id, {
+        seats: leftSeats,
+      })
+      const user = await seedUser()
+      const other = await seedUser()
+      await repository.seatUser(seatIds[0], user.id)
+      const body = {
+        ...toBody(await loadPlan(plan.id)),
+        elements: [],
+        confirmedRemovals: [{ seatId: seatIds[0], userId: other.id }],
+      }
+
+      await expectSeatingError(
+        repository.saveLayout(plan.id, body),
+        ErrorCodes.seatingOccupiedSeatRemoved,
+      )
+    })
+
+    it('should remove only the dropped seat when the seat count is lowered', async () => {
+      const plan = await seedPlan()
+      const { elementId, seatIds } = await repository.seedTable(plan.id, {
+        seats: leftSeats,
+      })
+      const body = toBody(await loadPlan(plan.id))
+      body.elements[0].seats = body.elements[0].seats.filter(
+        (seat) => seat.position === 0,
+      )
+
+      expect(await repository.saveLayout(plan.id, body)).toBe(true)
+
+      expect(await repository.findSeatIds(elementId)).toEqual([seatIds[0]])
+    })
+
+    it('should refuse an element of another plan', async () => {
+      const plan = await seedPlan()
+      const other = await seedPlan()
+      const { elementId } = await repository.seedTable(other.id)
+      const body = toBody(await loadPlan(plan.id))
+      body.elements.push({
+        id: elementId,
+        kind: SeatingElementKind.TABLE,
+        label: '',
+        x: 100,
+        y: 200,
+        widthCm: 80,
+        depthCm: 180,
+        seats: [],
+      })
+
+      await expectSeatingError(
+        repository.saveLayout(plan.id, body),
+        ErrorCodes.seatingLayoutInvalid,
+      )
+    })
+
+    it('should refuse an existing seat sent under another element', async () => {
+      const plan = await seedPlan()
+      await repository.seedTable(plan.id, { seats: leftSeats })
+      await repository.seedTable(plan.id, { x: 400 })
+      const body = toBody(await loadPlan(plan.id))
+      body.elements[1].seats = [body.elements[0].seats[1]]
+      body.elements[0].seats = [body.elements[0].seats[0]]
+
+      await expectSeatingError(
+        repository.saveLayout(plan.id, body),
+        ErrorCodes.seatingLayoutInvalid,
+      )
+    })
+
+    it('should refuse a hall smaller than an element', async () => {
+      const plan = await seedPlan()
+      await repository.seedTable(plan.id, { x: 1000 })
+      const body = { ...toBody(await loadPlan(plan.id)), widthCm: 1000 }
+
+      await expectSeatingError(
+        repository.saveLayout(plan.id, body),
+        ErrorCodes.seatingLayoutInvalid,
+      )
+    })
+
+    it('should resolve false for an unknown plan', async () => {
+      expect(
+        await repository.saveLayout(999999, {
+          name: 'unknown',
+          widthCm: 1200,
+          depthCm: 1960,
+          elements: [],
+          confirmedRemovals: [],
+        }),
+      ).toBe(false)
     })
   })
 
