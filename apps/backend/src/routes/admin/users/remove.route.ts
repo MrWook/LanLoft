@@ -1,4 +1,5 @@
 import { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox'
+import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import {
   removeUserParamsSchema,
   removeUserPayloadSchema,
@@ -18,7 +19,15 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
 
   fastify.delete(
     '/:id',
-    { schema, config: { isPermissionNeeded: true, name: 'usersDelete' } },
+    {
+      schema,
+      config: {
+        isPermissionNeeded: true,
+        name: 'usersDelete',
+        // the user's game searches and memberships are deleted with them
+        liveUpdateTopics: [LiveUpdateTopic.GAME_SEARCH],
+      },
+    },
     async (request) => {
       const usersRepository = new UsersRepository(fastify.db)
 

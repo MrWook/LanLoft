@@ -1,4 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
+import { type RouteOptions } from 'fastify'
+import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import { UserStatus } from '@repo/shared/src/api/typeList.schema'
 import UsersRepository from '../../../db/repository/Users'
 import setupFastify from '../../../../tests/setup/setupFastify'
@@ -14,6 +16,26 @@ const existingUser = {
 }
 
 describe('DELETE /admin/users/remove/:id', () => {
+  it('should need a permission and publish the topic of the removed game searches', async () => {
+    const app = await setupFastify()
+    const routes: Pick<RouteOptions, 'method' | 'config'>[] = []
+    app.addHook('onRoute', ({ method, config }) => {
+      routes.push({ method, config })
+    })
+    await app.register(removeUserRoute)
+
+    expect(routes).toEqual([
+      {
+        method: 'DELETE',
+        config: {
+          name: 'usersDelete',
+          isPermissionNeeded: true,
+          liveUpdateTopics: [LiveUpdateTopic.GAME_SEARCH],
+        },
+      },
+    ])
+  })
+
   it('should remove a regular user', async () => {
     vi.spyOn(UsersRepository.prototype, 'findById').mockResolvedValue(
       existingUser,
