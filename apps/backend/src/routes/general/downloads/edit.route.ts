@@ -76,7 +76,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         })
       }
 
-      // the form is a full save, so a missing categoryId, gameName or isMustHave resets it
+      // The form is a full save, so a missing categoryId, gameName or isMustHave resets it.
       const placement = readDownloadPlacement(request.body)
       const missingPlacement = await findMissingPlacement(fastify.db, placement)
       if (missingPlacement === 'category') {
@@ -159,7 +159,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         if (isDuplicateEntry(error, NAME_INDEX)) {
           throw downloadNameTaken()
         }
-        // the category or the game was deleted after the check above
+        // The category or the game was deleted after the check above, so the foreign key refuses the save.
         const vanished = findVanishedPlacement(error)
         if (vanished === 'category') {
           throw fastify.customErrors.downloadCategoryInvalid({

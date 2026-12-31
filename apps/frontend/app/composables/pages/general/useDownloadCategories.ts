@@ -31,7 +31,7 @@ export default function useDownloadCategories() {
     })
   }
 
-  // The downloads of the category stay and fall under "Other".
+  // The downloads of the category stay and fall under "Without category".
   const apiRemove = async (id: number) => {
     return await useApiCall<true>(`${apiBasePath}/${id}`, {
       method: 'delete',

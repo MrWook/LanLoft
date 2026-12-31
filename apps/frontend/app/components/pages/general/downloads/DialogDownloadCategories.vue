@@ -111,7 +111,7 @@ import useModelWrapper from '~/composables/utils/useModelWrapper'
 
 interface Props {
   modelValue: boolean
-  // in their order, the page loads them
+  // The page loads the categories in their order, so the dialog lists them as they come.
   categories: readonly DownloadCategory[]
 }
 

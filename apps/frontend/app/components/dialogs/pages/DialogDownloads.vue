@@ -217,16 +217,28 @@ const dialogClose = () => {
   isDialogOpen.value = false
 }
 
-const emptyModel = () => ({
+interface DownloadModel {
+  name: string
+  description: string
+  image: File | null
+  file: File | null
+  url: string
+  size: string
+  checksum: string
+  categoryId: number | null
+  gameName: string | null
+  isMustHave: boolean
+}
+const emptyModel = (): DownloadModel => ({
   name: '',
   description: '',
-  image: null as File | null,
-  file: null as File | null,
+  image: null,
+  file: null,
   url: '',
   size: '',
   checksum: '',
-  categoryId: null as number | null,
-  gameName: null as string | null,
+  categoryId: null,
+  gameName: null,
   isMustHave: false,
 })
 const model = ref(emptyModel())

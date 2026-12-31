@@ -5,6 +5,7 @@ import { screen, waitFor, within } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import type { DetailsGameInformationPayloadSchema } from '@repo/shared/src/api/gaming/gameInformation/detailsGameInformation.schema'
 import { flushPromises } from '@vue/test-utils'
+import { createMemoryHistory, createRouter } from 'vue-router'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import { renderAsyncComponent } from '~~/tests/utils/renderComponent'
 import { publishLiveUpdate } from '~~/tests/utils/liveUpdates'
@@ -114,6 +115,42 @@ describe('game information details page', () => {
         'true',
       )
     })
+  })
+
+  it('should link the downloads of the game of the games list by its name', async () => {
+    mockGameInformation(false, { ...details, etiId: 'quake' })
+    grantPermissions('gameFollow')
+    vi.mocked(useApiCall).mockImplementation(async (url: string) => {
+      return url === '/profile/game-follows'
+        ? []
+        : [{ name: 'Quake & Co', etiId: 'quake' }]
+    })
+
+    // The button is a router link, which only has an href with a router that knows the route.
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        { path: '/general/downloads', component: { render: () => null } },
+      ],
+    })
+    await renderAsyncComponent(GameInformationDetails, {
+      global: { plugins: [router] },
+    })
+
+    await waitFor(() => {
+      expect(screen.getByTestId('game-downloads-link')).toHaveAttribute(
+        'href',
+        '/general/downloads?game=Quake%20%26%20Co',
+      )
+    })
+  })
+
+  it('should not link the downloads of a game that is not in the games list', async () => {
+    mockGameInformation(false, details)
+
+    await renderAsyncComponent(GameInformationDetails)
+
+    expect(screen.queryByTestId('game-downloads-link')).not.toBeInTheDocument()
   })
 
   it('should not offer the follow toggle without gameFollow', async () => {

@@ -131,14 +131,14 @@
       "categories": {
         "open": "Categories",
         "header": "Download categories",
-        "hint": "The categories are the sections of the page, in this order. Downloads without a category are listed last, under Other.",
+        "hint": "The categories are the sections of the page, in this order. Downloads without a category are listed last, in the section Without category.",
         "name": "New category",
         "add": "Add",
         "rename": "Name",
         "moveUp": "Move up",
         "moveDown": "Move down",
-        "removeText": "Remove the category? Its downloads stay and are listed under Other.",
-        "other": "Other"
+        "removeText": "Remove the category? Its downloads stay and are listed in the section Without category.",
+        "uncategorized": "Without category"
       },
       "dialog": {
         "header": "Add download",
@@ -162,9 +162,9 @@
         "uploading": "Uploading. Keep this page open until the dialog closes, a large file takes a few minutes.",
         "agentFile": "File in the agent's folder: {name} ({size}). It is served in the LAN only.",
         "category": "Category",
-        "categoryHint": "The section of the downloads page. Without one, the download is listed under Other.",
+        "categoryHint": "The section of the downloads page. Without one, the download is listed in the section Without category.",
         "game": "Game",
-        "gameHint": "Shows a chip and links the download from the sign-up of that game.",
+        "gameHint": "Shows a chip, and the guide of that game links to the downloads of the game.",
         "mustHave": "Must-have",
         "mustHaveHint": "Everyone should have it before the party. It is listed first and in the sign-up."
       },
@@ -340,6 +340,7 @@
       "guide": {
         "edit": "Edit guide",
         "titleHint": "The first line \"# {name}\" is the title of the page, the preview leaves it out.",
+        "downloads": "Downloads",
         "empty": "There is no guide for this game yet.",
         "leaveConfirm": "Your changes to the guide aren't saved yet. Leave the page anyway?"
       }

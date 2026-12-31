@@ -54,7 +54,7 @@ export const findMissingPlacement = async (
 const CATEGORY_FOREIGN_KEY = 'downloads_categoryId_downloadCategories_id_fkey'
 const GAME_FOREIGN_KEY = 'downloads_gameName_games_name_fkey'
 
-// What a failed save lost to a delete that came after findMissingPlacement, null for any other error
+// Names what a failed save lost to a delete that came after findMissingPlacement, and is null for any other error.
 export const findVanishedPlacement = (
   error: unknown,
 ): 'category' | 'game' | null => {

@@ -35,14 +35,14 @@ A section can be folded; all of them start open. Downloads without a category co
 empty section is not shown.
 
 - **Categories:** **Categories** at the top of the page opens the list. Add one, rename it, remove it, and move it up
-  or down: the sections follow that order. Removing a category keeps its downloads, they move to **Other**.
+  or down: the sections follow that order. Removing a category keeps its downloads, they move to **Without category**, the section that is always last.
 - **Game:** a download can belong to a game of the games list. The card shows the game as a chip. Pick it in the form;
   an organizer who may not see the games list keeps the game a download already has but cannot pick another.
 - **Must-have:** switch it on for what everyone needs before the party, such as the ETI client. A must-have is listed
   first in its section, carries a badge, and is named in the notification and the dialog after a sign-up, with a link to
   this page.
 - **Search:** the field above the sections finds a download by its title, description, game or category, whatever the
-  case or accents. Opening the page as `/general/downloads?game=Quake` starts with the search for that game.
+  case or accents. Opening the page as `/general/downloads?game=Quake` starts with the search for that game; the guide of a game links there as **Downloads** whenever the game is in the games list.
 
 Only whoever may edit downloads sees the **Categories** button.
 

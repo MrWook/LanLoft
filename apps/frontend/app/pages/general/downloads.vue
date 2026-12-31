@@ -129,12 +129,13 @@
 
       <VCol v-if="downloads.length" cols="12">
         <VTextField
-          v-model="search"
+          :model-value="search"
           :label="$t('pages.downloads.search')"
           :prepend-inner-icon="mdiMagnify"
           clearable
           hide-details
           data-testid="downloads-search"
+          @update:model-value="search = $event ?? ''"
         />
       </VCol>
 
@@ -612,7 +613,7 @@ const gameQuery = () => {
   const value = Array.isArray(game) ? game.at(0) : game
   return value ?? ''
 }
-// The game page of the sign-up list links here with ?game=, so the search starts on that game.
+// The page of a game's guide links here with ?game=, so the search starts on that game.
 const search = ref(gameQuery())
 
 interface Section {
@@ -661,7 +662,7 @@ const sections = computed<readonly Section[]>(() => {
         ...ordered,
         {
           key: OTHER_KEY,
-          title: $i18n.t('pages.downloads.categories.other'),
+          title: $i18n.t('pages.downloads.categories.uncategorized'),
           downloads: mustHaveFirst(withoutCategory),
         },
       ]

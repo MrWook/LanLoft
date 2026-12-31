@@ -131,14 +131,14 @@
       "categories": {
         "open": "Kategorien",
         "header": "Download-Kategorien",
-        "hint": "Die Kategorien sind die Abschnitte der Seite, in dieser Reihenfolge. Downloads ohne Kategorie stehen zuletzt unter Sonstiges.",
+        "hint": "Die Kategorien sind die Abschnitte der Seite, in dieser Reihenfolge. Downloads ohne Kategorie stehen zuletzt im Abschnitt „Ohne Kategorie“.",
         "name": "Neue Kategorie",
         "add": "Hinzufügen",
         "rename": "Name",
         "moveUp": "Nach oben",
         "moveDown": "Nach unten",
-        "removeText": "Kategorie entfernen? Ihre Downloads bleiben und stehen dann unter Sonstiges.",
-        "other": "Sonstiges"
+        "removeText": "Kategorie entfernen? Ihre Downloads bleiben und stehen dann im Abschnitt „Ohne Kategorie“.",
+        "uncategorized": "Ohne Kategorie"
       },
       "dialog": {
         "header": "Download hinzufügen",
@@ -162,9 +162,9 @@
         "uploading": "Wird hochgeladen. Lass diese Seite offen, bis sich der Dialog schließt, eine große Datei braucht ein paar Minuten.",
         "agentFile": "Datei im Ordner des Agenten: {name} ({size}). Sie wird nur im LAN ausgeliefert.",
         "category": "Kategorie",
-        "categoryHint": "Der Abschnitt der Download-Seite. Ohne Kategorie steht der Download unter Sonstiges.",
+        "categoryHint": "Der Abschnitt der Download-Seite. Ohne eine steht der Download im Abschnitt „Ohne Kategorie“.",
         "game": "Spiel",
-        "gameHint": "Zeigt einen Chip und verlinkt den Download bei der Anmeldung zu diesem Spiel.",
+        "gameHint": "Zeigt einen Chip, und die Anleitung dieses Spiels verlinkt auf die Downloads des Spiels.",
         "mustHave": "Pflicht",
         "mustHaveHint": "Jeder sollte ihn vor der Party haben. Er steht zuerst und in der Anmeldung."
       },
@@ -340,6 +340,7 @@
       "guide": {
         "edit": "Anleitung bearbeiten",
         "titleHint": "Die erste Zeile \"# {name}\" ist der Titel der Seite, die Vorschau lässt sie weg.",
+        "downloads": "Downloads",
         "empty": "Für dieses Spiel gibt es noch keine Anleitung.",
         "leaveConfirm": "Deine Änderungen an der Anleitung sind noch nicht gespeichert. Willst du die Seite trotzdem verlassen?"
       }

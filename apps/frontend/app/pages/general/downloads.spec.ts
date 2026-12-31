@@ -928,7 +928,7 @@ describe('downloads page sections', () => {
     expect(within(sections[1]).getByText('Download 3')).toBeInTheDocument()
   })
 
-  it('should put downloads without a category under Other', async () => {
+  it('should put downloads without a category under their own last section', async () => {
     const $downloads = mockDownloads()
     $downloads.apiList.mockResolvedValue([
       download(1, {}),
@@ -950,7 +950,7 @@ describe('downloads page sections', () => {
     expect(sectionTitles()).toEqual([
       'Games',
       'Other',
-      'pages.downloads.categories.other',
+      'pages.downloads.categories.uncategorized',
     ])
     const sections = screen.getAllByTestId('download-section')
     expect(within(sections[2]).getByText('Download 1')).toBeInTheDocument()
@@ -1029,6 +1029,57 @@ describe('downloads page sections', () => {
     expect(screen.getByText('Quake patch')).toBeInTheDocument()
     expect(screen.queryByText('Voice')).not.toBeInTheDocument()
     expect(sectionTitles()).toEqual(['Games'])
+  })
+
+  it('should bring every section back when the clear button empties the search', async () => {
+    const $downloads = mockDownloads()
+    $downloads.apiList.mockResolvedValue([
+      download(1, {
+        name: 'Quake patch',
+        categoryId: 3,
+        categoryName: 'Games',
+        categoryPosition: 0,
+      }),
+      download(2, {
+        name: 'Voice',
+        categoryId: 4,
+        categoryName: 'Tools',
+        categoryPosition: 1,
+      }),
+    ])
+
+    await renderPage()
+    await userEvent.type(
+      screen.getByLabelText('pages.downloads.search'),
+      'quake',
+    )
+    expect(sectionTitles()).toEqual(['Games'])
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Clear pages.downloads.search' }),
+    )
+
+    expect(screen.getByLabelText('pages.downloads.search')).toHaveValue('')
+    expect(sectionTitles()).toEqual(['Games', 'Tools'])
+  })
+
+  it('should break a tie of the category position by the id', async () => {
+    const $downloads = mockDownloads()
+    $downloads.apiList.mockResolvedValue([
+      download(1, {
+        categoryId: 9,
+        categoryName: 'Nine',
+        categoryPosition: 2,
+      }),
+      download(2, {
+        categoryId: 5,
+        categoryName: 'Five',
+        categoryPosition: 2,
+      }),
+    ])
+
+    await renderPage()
+
+    expect(sectionTitles()).toEqual(['Five', 'Nine'])
   })
 
   it('should say so when the search finds nothing', async () => {

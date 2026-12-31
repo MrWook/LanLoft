@@ -155,7 +155,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         if (isDuplicateEntry(error, NAME_INDEX)) {
           throw downloadNameTaken()
         }
-        // the category or the game was deleted after the check above
+        // The category or the game was deleted after the check above, so the foreign key refuses the save.
         const vanished = findVanishedPlacement(error)
         if (vanished === 'category') {
           throw fastify.customErrors.downloadCategoryInvalid({
