@@ -77,7 +77,7 @@ export default function markdownFactory(api: string) {
     return count ? `${id}-${count}` : id
   }
 
-  const marked = new Marked({
+  const marked: Marked = new Marked({
     gfm: true,
     // Parses line breaks as like GitHub does, without needing 2 spaces at the end of the line
     breaks: true,
@@ -93,7 +93,7 @@ export default function markdownFactory(api: string) {
     },
     renderer: {
       // Raw html is never rendered, it shows as text. The markdown inside a block of it still renders, like with showdown
-      html({ text, block }: Tokens.HTML | Tokens.Tag) {
+      html({ text, block }: Tokens.HTML | Tokens.Tag): string {
         if (!block) {
           return escapeHtml(text)
         }
