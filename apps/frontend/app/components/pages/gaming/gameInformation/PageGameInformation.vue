@@ -41,7 +41,11 @@
             >
               {{ row.name }}
             </NuxtLink>
-            <GameFollowToggle :eti-id="row.etiId" class="game-action" />
+            <GameFollowToggle
+              v-if="!isPreview"
+              :eti-id="row.etiId"
+              class="game-action"
+            />
             <ButtonEdit
               v-if="$gameInformation.isAllowedToUpdate.value && !isPreview"
               :label="row.name"

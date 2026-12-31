@@ -65,6 +65,10 @@ export default () => {
     user.value.isSuper = false
     user.value.viewAs = null
     user.value.permissions = []
+    // The next user of the tab must not see the follows of this one, not even after a failed load.
+    useState<readonly string[]>('gameFollows', () => []).value = []
+    useState('gameFollowsLoadFailed', () => false).value = false
+    useState<readonly unknown[]>('gameFollowsCatalog', () => []).value = []
   }
 
   const checkExpiration = (date?: string | null) => {

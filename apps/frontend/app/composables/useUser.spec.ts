@@ -266,6 +266,21 @@ describe('useUser', () => {
       expect(user.value).toEqual(loggedOutUser)
     })
 
+    it('should forget the follows of the user who logged out', async () => {
+      vi.mocked(useApiCall).mockResolvedValue(true)
+      const { user, logout } = useUser()
+      user.value = { ...loggedInUser }
+      useState<readonly string[]>('gameFollows').value = ['Doom']
+      useState('gameFollowsLoadFailed').value = true
+      useState('gameFollowsCatalog').value = [{ name: 'Doom', etiId: '1' }]
+
+      await logout()
+
+      expect(useState('gameFollows').value).toEqual([])
+      expect(useState('gameFollowsLoadFailed').value).toBe(false)
+      expect(useState('gameFollowsCatalog').value).toEqual([])
+    })
+
     it('should open the live-updates socket again, so it no longer carries the session', async () => {
       vi.mocked(useApiCall).mockResolvedValue(true)
       const { user, logout } = useUser()
