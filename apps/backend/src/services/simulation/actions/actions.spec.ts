@@ -10,6 +10,7 @@ import { SIMULATION_ACTIONS } from './index'
 import board from './board'
 import checkIn from './checkIn'
 import duty, { SIM_DUTY_TITLES } from './duty'
+import { SIM_FEEDBACK } from './feedback'
 import poll from './poll'
 import timetable, { SIM_TIMETABLE_TITLES } from './timetable'
 import tournament, { SIM_TOURNAMENT_PREFIX } from './tournament'
@@ -17,6 +18,7 @@ import type { ActionContext, ActionResult } from './types'
 import createServer from '~/src/createServer'
 import BoardPostsRepository from '~/src/db/repository/BoardPosts'
 import DutyShiftsRepository from '~/src/db/repository/DutyShifts'
+import FeedbackRepository from '~/src/db/repository/Feedback'
 import PollRepository from '~/src/db/repository/Poll'
 import TimetableRepository from '~/src/db/repository/Timetable'
 import UsersRepository from '~/src/db/repository/Users'
@@ -243,6 +245,16 @@ describe('simulation actions', () => {
     const real = (await shifts.findAll()).find((shift) => shift.id === realId)
     expect(real?.userId).toBeNull()
   }, 120_000)
+
+  it('the feedback action sends feedback', async () => {
+    // The test of 30 runs used up the limit of 30 a minute for the one inject IP, so this one sends nothing more.
+    const rows = await new FeedbackRepository(fastify.db).findAll()
+
+    const simulated = rows.filter((row) => SIM_FEEDBACK.includes(row.feedback))
+    expect(simulated.length).toBeGreaterThan(0)
+    expect(simulated.some((row) => row.username === '')).toBe(true)
+    expect(simulated.some((row) => row.username !== '')).toBe(true)
+  })
 
   it('an action skips when its user was deleted meanwhile', async () => {
     await isolated.db

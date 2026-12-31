@@ -2,6 +2,7 @@ import announcement from './announcement'
 import board from './board'
 import checkIn from './checkIn'
 import duty from './duty'
+import feedback from './feedback'
 import foodRun from './foodRun'
 import gameSearch from './gameSearch'
 import handleOrder from './handleOrder'
@@ -30,4 +31,5 @@ export const SIMULATION_ACTIONS: SimulationAction[] = [
   announcement,
   timetable,
   duty,
+  feedback,
 ]
