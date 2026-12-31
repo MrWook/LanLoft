@@ -26,11 +26,15 @@ export const shownTags = (tagIds: readonly number[]): ItemTag[] =>
 export const tagsOfKind = (kind: ItemTagKind): ItemTag[] =>
   ITEM_TAGS.filter((tag) => tag.kind === kind)
 
+export type TagSelectItem =
+  | { readonly type: 'subheader'; readonly title: string }
+  | { readonly title: string; readonly value: number }
+
 // The tags of the given kinds for a select, each kind under its own subheader
 export const tagSelectItems = (
   kinds: readonly ItemTagKind[],
   t: (key: string) => string,
-) =>
+): TagSelectItem[] =>
   kinds.flatMap((kind) => [
     {
       type: 'subheader' as const,
