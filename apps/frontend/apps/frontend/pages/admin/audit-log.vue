@@ -53,6 +53,7 @@
         :headers="headers"
         :items="entries"
         item-value="id"
+        :loading="isLoading"
         :items-per-page="-1"
         hide-default-footer
       >

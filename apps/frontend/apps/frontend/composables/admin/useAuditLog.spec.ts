@@ -14,8 +14,8 @@ const entry = (id: number): AuditLogEntry => ({
   createdAt: '2026-10-14T18:00:00.000Z',
   username: 'Gordon',
   method: 'DELETE',
-  routeName: 'tournamentsDelete',
-  url: '/api/general/tournaments/:id',
+  routeName: 'tournamentDelete',
+  url: '/api/gaming/tournaments/:id',
   scope: 'staff',
   targetId: id,
   change: null,
@@ -28,8 +28,18 @@ const payload = (
   entries,
   hasMore,
   usernames: ['Gordon'],
-  routeNames: ['tournamentsDelete'],
+  routeNames: ['tournamentDelete'],
 })
+
+// A call whose answer the test hands over later.
+const slowCall = () => {
+  let answer: (value: ListAuditLogPayload) => void = () => undefined
+  // eslint-disable-next-line compat/compat
+  const promise = new Promise<ListAuditLogPayload>((resolve) => {
+    answer = resolve
+  })
+  return { promise, answer }
+}
 
 describe('useAuditLog', () => {
   beforeEach(() => {
@@ -48,7 +58,7 @@ describe('useAuditLog', () => {
     expect(log.entries.value.map(({ id }) => id)).toEqual([2, 1])
     expect(log.hasMore.value).toBe(true)
     expect(log.usernames.value).toEqual(['Gordon'])
-    expect(log.routeNames.value).toEqual(['tournamentsDelete'])
+    expect(log.routeNames.value).toEqual(['tournamentDelete'])
   })
 
   it('the scope all sends no scope, attendee sends attendee', async () => {
@@ -97,6 +107,53 @@ describe('useAuditLog', () => {
     })
     expect(log.entries.value.map(({ id }) => id)).toEqual([3, 2, 1])
     expect(log.hasMore.value).toBe(false)
+  })
+
+  it('loadMore keeps the filter options of the first page', async () => {
+    vi.mocked(useApiCall).mockResolvedValueOnce(payload([entry(2)], true))
+    const log = useAuditLog()
+    await log.reload()
+    const { entries, hasMore } = payload([entry(1)])
+    vi.mocked(useApiCall).mockResolvedValueOnce({ entries, hasMore })
+
+    await log.loadMore()
+
+    expect(log.usernames.value).toEqual(['Gordon'])
+    expect(log.routeNames.value).toEqual(['tournamentDelete'])
+    expect(log.entries.value.map(({ id }) => id)).toEqual([2, 1])
+  })
+
+  it('ignores the answer of an earlier reload that arrives late', async () => {
+    const { promise, answer } = slowCall()
+    vi.mocked(useApiCall)
+      .mockReturnValueOnce(promise)
+      .mockResolvedValueOnce(payload([entry(9)]))
+    const log = useAuditLog()
+
+    const slow = log.reload()
+    await log.reload()
+    answer(payload([entry(1)]))
+    await slow
+
+    expect(log.entries.value.map(({ id }) => id)).toEqual([9])
+    expect(log.isLoading.value).toBe(false)
+  })
+
+  it('ignores a late page of loadMore after the filter reloaded', async () => {
+    vi.mocked(useApiCall).mockResolvedValueOnce(payload([entry(3)], true))
+    const log = useAuditLog()
+    await log.reload()
+    const { promise, answer } = slowCall()
+    vi.mocked(useApiCall)
+      .mockReturnValueOnce(promise)
+      .mockResolvedValueOnce(payload([entry(8)]))
+
+    const more = log.loadMore()
+    await log.reload()
+    answer(payload([entry(2)]))
+    await more
+
+    expect(log.entries.value.map(({ id }) => id)).toEqual([8])
   })
 
   it('a failed reload keeps the entries', async () => {

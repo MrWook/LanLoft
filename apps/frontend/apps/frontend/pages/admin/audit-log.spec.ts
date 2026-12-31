@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
 import { screen, within } from '@testing-library/vue'
 import type { AuditLogEntry } from '@repo/shared/src/api/admin/auditLog/listAuditLog.schema'
@@ -17,22 +17,26 @@ const entry = (
   createdAt: '2026-10-14T18:00:00.000Z',
   username: 'Gordon',
   method: 'DELETE',
-  routeName: 'tournamentsDelete',
-  url: '/api/general/tournaments/:id',
+  routeName: 'tournamentDelete',
+  url: '/api/gaming/tournaments/:id',
   scope: 'staff',
   targetId: 12,
   change: null,
   ...overrides,
 })
 
-const mockAuditLog = (list: AuditLogEntry[], hasMore = false) => {
+const mockAuditLog = (
+  list: AuditLogEntry[],
+  hasMore = false,
+  isLoading = false,
+) => {
   const log = {
     entries: ref(list),
     usernames: ref(['Gordon']),
-    routeNames: ref(['tournamentsDelete']),
+    routeNames: ref(['tournamentDelete']),
     filter: ref({ scope: 'staff' as const }),
     hasMore: ref(hasMore),
-    isLoading: ref(false),
+    isLoading: ref(isLoading),
     reload: vi.fn().mockResolvedValue(undefined),
     loadMore: vi.fn().mockResolvedValue(undefined),
   }
@@ -43,11 +47,11 @@ const mockAuditLog = (list: AuditLogEntry[], hasMore = false) => {
 // The cards for a phone repeat every row, so a query of a row looks into the table.
 const table = () => within(screen.getByTestId('data-table'))
 
-// Only the permission of tournamentsDelete has a label.
+// Only the permission of tournamentDelete has a label.
 const render = () => {
   vi.spyOn(useNuxtApp().$i18n, 'te').mockImplementation(
     (key: string) =>
-      key === 'pages.permissionGroups.permissions.tournamentsDelete',
+      key === 'pages.permissionGroups.permissions.tournamentDelete',
   )
   return renderAsyncComponent(AuditLog)
 }
@@ -55,6 +59,10 @@ const render = () => {
 describe('audit log page', () => {
   beforeEach(() => {
     vi.mocked(useAuditLog).mockReset()
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
   })
 
   it('sets the title menu.admin.auditLog', async () => {
@@ -92,7 +100,7 @@ describe('audit log page', () => {
       '[data-testid="data-table"] [data-testid="audit-log-action"]',
     )
     expect(rows[0]).toHaveTextContent(
-      'pages.permissionGroups.permissions.tournamentsDelete',
+      'pages.permissionGroups.permissions.tournamentDelete',
     )
     expect(rows[1]).toHaveTextContent('goneRoute')
   })
@@ -112,6 +120,18 @@ describe('audit log page', () => {
 
     expect(table().getByText('{"status":"ready"}')).toBeInTheDocument()
     expect(table().getByText('4711')).toBeInTheDocument()
+  })
+
+  it('shows the table as loading while the log is loading', async () => {
+    mockAuditLog([], false, true)
+    await render()
+    expect(table().getByRole('progressbar')).toBeInTheDocument()
+  })
+
+  it('shows no loading bar once the log is loaded', async () => {
+    mockAuditLog([entry(1)])
+    await render()
+    expect(table().queryByRole('progressbar')).not.toBeInTheDocument()
   })
 
   it('shows Load more only while hasMore', async () => {

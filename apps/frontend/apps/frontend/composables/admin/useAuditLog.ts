@@ -32,26 +32,36 @@ export default function useAuditLog() {
     }
   }
 
+  // A slow answer to an earlier filter must not overwrite a newer one, so every reload counts and an answer of an older
+  // one, or a page that was asked for before the reload, is dropped.
+  let generation = 0
+  let pendingCalls = 0
+
   const fetchPage = async (beforeId?: number) => {
+    pendingCalls += 1
     isLoading.value = true
     try {
       return await useApiCall<ListAuditLogPayload>('/admin/audit-log', {
         query: buildQuery(beforeId),
       })
     } finally {
-      isLoading.value = false
+      pendingCalls -= 1
+      isLoading.value = pendingCalls > 0
     }
   }
 
   // A failed call is null and keeps what is shown, so the list neither empties nor claims there is nothing.
   const reload = async () => {
+    generation += 1
+    const own = generation
     const response = await fetchPage()
-    if (!response) {
+    if (!response || own !== generation) {
       return
     }
     entries.value = response.entries
-    usernames.value = response.usernames
-    routeNames.value = response.routeNames
+    // Only the first page brings the options, a page after it leaves them as they are.
+    usernames.value = response.usernames ?? usernames.value
+    routeNames.value = response.routeNames ?? routeNames.value
     hasMore.value = response.hasMore
   }
 
@@ -60,8 +70,9 @@ export default function useAuditLog() {
     if (!lastEntry) {
       return
     }
+    const own = generation
     const response = await fetchPage(lastEntry.id)
-    if (!response) {
+    if (!response || own !== generation) {
       return
     }
     entries.value = [...entries.value, ...response.entries]
