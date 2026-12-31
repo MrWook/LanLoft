@@ -154,12 +154,13 @@ test('the timetable feed is a calendar with the events', async ({
   expect(body.startsWith('BEGIN:VCALENDAR')).toBe(true)
   expect(body).toContain('BEGIN:VEVENT')
   expect(body).toContain(`UID:timetable-${id}@lanloft`)
-  expect(body).toContain(`SUMMARY:${base}-feed`)
+  // long lines are folded by RFC 5545, a fold is a CRLF followed by a space or tab
+  expect(body.replace(/\r\n[ \t]/g, '')).toContain(`SUMMARY:${base}-feed`)
   // every line ends with CRLF, none with a bare LF
   expect(body.replace(/\r\n/g, '')).not.toContain('\n')
 })
 
-test('a visitor subscribes to the timetable, but sets no reminders', async ({
+test('a visitor finds the subscribe link and the button to copy it', async ({
   page,
 }) => {
   await page.goto('/gaming/timetable')
