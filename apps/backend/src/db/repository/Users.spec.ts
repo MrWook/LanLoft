@@ -317,4 +317,155 @@ describe('UsersRepository', () => {
       ).toBe('ok')
     })
   })
+
+  describe('approval and attendance', () => {
+    const now = new Date('2026-11-21T10:00:00.000Z')
+    const earlier = new Date('2026-11-20T08:00:00.000Z')
+
+    it('approves only registered users', async () => {
+      const registered = await usersRepository.seedEntry({
+        permissionGroupId: permissionGroup.id,
+        status: UserStatus.REGISTERED,
+      })
+      const active = await usersRepository.seedEntry({
+        permissionGroupId: permissionGroup.id,
+      })
+      const blocked = await usersRepository.seedEntry({
+        permissionGroupId: permissionGroup.id,
+        status: UserStatus.BLOCKED,
+      })
+
+      const approved = await usersRepository.approve([
+        registered.id,
+        active.id,
+        blocked.id,
+        2_000_000_000,
+      ])
+
+      expect(approved).toEqual([registered.id])
+      expect((await usersRepository.findById(registered.id))?.status).toBe(
+        UserStatus.ACTIVE,
+      )
+      expect((await usersRepository.findById(blocked.id))?.status).toBe(
+        UserStatus.BLOCKED,
+      )
+    })
+
+    it('approves nothing for an empty list', async () => {
+      expect(await usersRepository.approve([])).toEqual([])
+    })
+
+    it('sets the timestamps to now', async () => {
+      const seeded = await usersRepository.seedEntry({
+        permissionGroupId: permissionGroup.id,
+      })
+
+      const user = await usersRepository.setAttendance(
+        seeded.id,
+        { paid: true, checkedIn: true },
+        now,
+      )
+
+      expect(user?.paidAt).toEqual(now)
+      expect(user?.checkedInAt).toEqual(now)
+    })
+
+    it('keeps an existing timestamp', async () => {
+      const seeded = await usersRepository.seedEntry({
+        permissionGroupId: permissionGroup.id,
+        paidAt: earlier,
+        checkedInAt: earlier,
+      })
+
+      const user = await usersRepository.setAttendance(
+        seeded.id,
+        { paid: true, checkedIn: true },
+        now,
+      )
+
+      expect(user?.paidAt).toEqual(earlier)
+      expect(user?.checkedInAt).toEqual(earlier)
+    })
+
+    it('leaves a timestamp whose key is omitted', async () => {
+      const seeded = await usersRepository.seedEntry({
+        permissionGroupId: permissionGroup.id,
+        paidAt: earlier,
+      })
+
+      const user = await usersRepository.setAttendance(
+        seeded.id,
+        { checkedIn: true },
+        now,
+      )
+
+      expect(user?.paidAt).toEqual(earlier)
+      expect(user?.checkedInAt).toEqual(now)
+    })
+
+    it('clears with false', async () => {
+      const seeded = await usersRepository.seedEntry({
+        permissionGroupId: permissionGroup.id,
+        paidAt: earlier,
+        checkedInAt: earlier,
+      })
+
+      const user = await usersRepository.setAttendance(
+        seeded.id,
+        { checkedIn: false },
+        now,
+      )
+
+      expect(user?.checkedInAt).toBeNull()
+      expect(user?.paidAt).toEqual(earlier)
+    })
+
+    it('answers null for an unknown user', async () => {
+      expect(
+        await usersRepository.setAttendance(2_000_000_000, { paid: true }, now),
+      ).toBeNull()
+    })
+
+    // other specs seed users into the same table while this one runs, so the count can only be compared with the
+    // list of the same status, not with a fixed number
+    it('counts only users of the status asked for', async () => {
+      await usersRepository.seedEntry({
+        permissionGroupId: permissionGroup.id,
+      })
+      await usersRepository.seedEntry({
+        permissionGroupId: permissionGroup.id,
+        status: UserStatus.BLOCKED,
+      })
+      const registered = await usersRepository.seedEntry({
+        permissionGroupId: permissionGroup.id,
+        status: UserStatus.REGISTERED,
+      })
+
+      const count = await usersRepository.countByStatus(UserStatus.REGISTERED)
+      const listed = await usersRepository.findByStatus(UserStatus.REGISTERED)
+
+      expect(count).toBeGreaterThanOrEqual(1)
+      expect(listed.map((user) => user.id)).toContain(registered.id)
+      expect(
+        listed.every((user) => user.status === UserStatus.REGISTERED),
+      ).toBe(true)
+    })
+
+    it('finds the users of a status', async () => {
+      const active = await usersRepository.seedEntry({
+        permissionGroupId: permissionGroup.id,
+      })
+      const blocked = await usersRepository.seedEntry({
+        permissionGroupId: permissionGroup.id,
+        status: UserStatus.BLOCKED,
+      })
+
+      const ids = (await usersRepository.findByStatus(UserStatus.ACTIVE)).map(
+        (user) => user.id,
+      )
+
+      expect(ids).toContain(active.id)
+      expect(ids).not.toContain(blocked.id)
+    })
+  })
 })

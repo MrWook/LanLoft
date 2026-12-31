@@ -21,6 +21,8 @@ const user = {
   status: UserStatus.ACTIVE,
   isSuper: false,
   mustChangePassword: false,
+  paidAt: null,
+  checkedInAt: null,
   permissionGroupId: 2,
 }
 

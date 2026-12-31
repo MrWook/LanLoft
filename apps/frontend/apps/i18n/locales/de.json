@@ -655,6 +655,7 @@
       },
       "areas": {
         "adminAnnouncements": "Ansagen-Übersicht",
+        "adminAttendance": "Anwesenheit",
         "adminFeedback": "Feedback",
         "adminGames": "Spiele",
         "adminOrders": "Bestellungen verwalten",
@@ -696,6 +697,10 @@
         "usersCreate": "Benutzer hinzufügen",
         "usersEdit": "Benutzer bearbeiten",
         "usersDelete": "Benutzer löschen",
+        "usersApprove": "Anmeldungen freigeben",
+        "usersPendingCount": "Offene Anmeldungen zählen",
+        "attendanceList": "Anwesenheit ansehen",
+        "attendanceUpdate": "Bezahlt und eingecheckt setzen",
         "filesCreate": "Dateien hochladen",
         "filesDelete": "Dateien löschen",
         "gameInformationCreate": "Spielinformationen hinzufügen",

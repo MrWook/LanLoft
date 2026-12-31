@@ -706,6 +706,7 @@
       },
       "areas": {
         "adminAnnouncements": "Announcement overview",
+        "adminAttendance": "Attendance",
         "adminFeedback": "Feedback",
         "adminGames": "Games",
         "adminOrders": "Manage orders",
@@ -747,6 +748,10 @@
         "usersCreate": "Add users",
         "usersEdit": "Edit users",
         "usersDelete": "Delete users",
+        "usersApprove": "Approve sign-ups",
+        "usersPendingCount": "Count pending sign-ups",
+        "attendanceList": "See the attendance",
+        "attendanceUpdate": "Mark as paid and checked in",
         "filesCreate": "Upload files",
         "filesDelete": "Delete files",
         "gameInformationCreate": "Add game information",

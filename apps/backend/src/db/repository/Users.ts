@@ -1,5 +1,6 @@
 import type { MySql2Database } from 'drizzle-orm/mysql2'
-import { and, eq, ne, or, sql } from 'drizzle-orm'
+import { type SQL, and, count, eq, inArray, ne, or, sql } from 'drizzle-orm'
+import { UserStatus } from '@repo/shared/src/api/typeList.schema'
 import type { ProfileFields } from '@repo/shared/src/api/profile/profile.schema'
 import type { UsersTable, UsersTableNew } from '../schema/users'
 import usersTable from '../schema/users'
@@ -139,6 +140,90 @@ class UsersRepository {
       },
       { isolationLevel: 'read committed' },
     )
+  }
+
+  async findByStatus(status: UserStatus): Promise<UsersTable[]> {
+    return await this.db
+      .select()
+      .from(usersTable)
+      .where(eq(usersTable.status, status))
+      .execute()
+  }
+
+  async countByStatus(status: UserStatus): Promise<number> {
+    const [row] = await this.db
+      .select({ value: count() })
+      .from(usersTable)
+      .where(eq(usersTable.status, status))
+      .execute()
+    return row.value
+  }
+
+  // Only registered users change, so a user blocked or deleted since the admin loaded the list stays as they are. The
+  // ids are selected first, as an UPDATE reports no rows, only how many it changed.
+  async approve(userIds: number[]): Promise<number[]> {
+    if (userIds.length === 0) {
+      return []
+    }
+
+    return await this.db.transaction(async (transaction) => {
+      const matching = and(
+        inArray(usersTable.id, userIds),
+        eq(usersTable.status, UserStatus.REGISTERED),
+      )
+      const registered = await transaction
+        .select({ id: usersTable.id })
+        .from(usersTable)
+        .where(matching)
+        .for('update')
+        .execute()
+      if (registered.length === 0) {
+        return []
+      }
+
+      await transaction
+        .update(usersTable)
+        .set({ status: UserStatus.ACTIVE })
+        .where(
+          and(
+            inArray(
+              usersTable.id,
+              registered.map(({ id }) => id),
+            ),
+            eq(usersTable.status, UserStatus.REGISTERED),
+          ),
+        )
+        .execute()
+      return registered.map(({ id }) => id)
+    })
+  }
+
+  // true keeps a timestamp that is set, so a second desk phone or a repeated tap doesn't move the time; false clears
+  // it and an omitted key leaves it alone
+  async setAttendance(
+    id: number,
+    change: { paid?: boolean; checkedIn?: boolean },
+    now: Date,
+  ): Promise<UsersTable | null> {
+    const values: { paidAt?: SQL | null; checkedInAt?: SQL | null } = {}
+    if (change.paid !== undefined) {
+      values.paidAt = change.paid
+        ? sql`COALESCE(${usersTable.paidAt}, ${sql.param(now, usersTable.paidAt)})`
+        : null
+    }
+    if (change.checkedIn !== undefined) {
+      values.checkedInAt = change.checkedIn
+        ? sql`COALESCE(${usersTable.checkedInAt}, ${sql.param(now, usersTable.checkedInAt)})`
+        : null
+    }
+    if (Object.keys(values).length > 0) {
+      await this.db
+        .update(usersTable)
+        .set(values)
+        .where(eq(usersTable.id, id))
+        .execute()
+    }
+    return await this.findById(id)
   }
 
   async remove(id: number): Promise<boolean> {
