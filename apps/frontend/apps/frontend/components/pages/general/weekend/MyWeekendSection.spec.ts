@@ -201,8 +201,10 @@ describe('MyWeekendSection', () => {
 
       await renderSection()
 
-      expect(row('match')).toHaveTextContent('CS2 Cup')
-      expect(row('match')).toHaveTextContent('pages.tournaments.stages.round')
+      // the name and the round must not run together
+      expect(row('match')).toHaveTextContent(
+        'CS2 Cup pages.tournaments.stages.round',
+      )
       expect(row('match')).toHaveTextContent(
         'pages.tournaments.home.against {"names":"Bravo"}',
       )

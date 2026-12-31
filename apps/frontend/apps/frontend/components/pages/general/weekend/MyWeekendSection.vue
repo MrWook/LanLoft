@@ -26,6 +26,8 @@
               </span>
               <span>
                 <strong>{{ entry.tournamentName }}</strong>
+                <!-- the template drops the space between the name and the round, which would run them together -->
+                {{ ' ' }}
                 <span class="text-medium-emphasis">
                   {{ $t(entry.round.key, entry.round.params ?? {}) }}
                 </span>
