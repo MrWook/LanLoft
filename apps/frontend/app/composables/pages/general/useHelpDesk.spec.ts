@@ -22,6 +22,7 @@ const ticket = (id: number): HelpDeskTicketEntry => ({
   closedAt: null,
   asker: { id: 1, displayName: 'Gordon' },
   claimer: null,
+  imageUrl: null,
 })
 
 // The first request answers only when the test says so, every later one at once.
@@ -49,15 +50,24 @@ describe('useHelpDesk', () => {
     )
     const $helpDesk = useHelpDesk()
 
-    const body = { category: HelpDeskCategory.NETWORK, text: 'No link' }
-    expect(await $helpDesk.create(body)).toBe(true)
+    expect(
+      await $helpDesk.create({
+        category: HelpDeskCategory.NETWORK,
+        text: 'No link',
+      }),
+    ).toBe(true)
     await nextTick()
 
-    expect(useApiCall).toHaveBeenCalledWith(
-      '/general/help-desk',
-      { method: 'post', body },
-      expect.any(String),
-    )
+    const postCall = vi
+      .mocked(useApiCall)
+      .mock.calls.find(([, options]) => options.method === 'post')
+    const body = postCall?.[1].body
+    if (!(body instanceof FormData)) {
+      throw new Error('The ticket did not go up as multipart.')
+    }
+    expect(body.get('category')).toBe(HelpDeskCategory.NETWORK)
+    expect(body.get('text')).toBe('No link')
+    expect(body.has('image')).toBe(false)
     expect($helpDesk.mine.value).toEqual([ticket(5)])
   })
 

@@ -106,11 +106,21 @@ export default function useHelpDesk() {
     return true
   }
 
-  const create = async (body: CreateHelpDeskTicketBodySchema) => {
+  // The ticket goes up as multipart, as the picture is a file part beside the two fields.
+  const create = async (
+    body: CreateHelpDeskTicketBodySchema,
+    image: File | null = null,
+  ) => {
+    const formData = new FormData()
+    formData.append('category', body.category)
+    formData.append('text', body.text)
+    if (image) {
+      formData.append('image', image)
+    }
     return await changeAndReload(
       useApiCall(
         apiBasePath,
-        { method: 'post', body },
+        { method: 'post', body: formData },
         'pages.helpDesk.messages.create',
       ),
     )

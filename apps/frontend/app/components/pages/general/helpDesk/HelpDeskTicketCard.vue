@@ -30,6 +30,32 @@
       <p class="help-desk-ticket__text" data-testid="help-desk-text">
         {{ ticket.text }}
       </p>
+      <template v-if="ticket.imageUrl">
+        <!-- The picture is private, so the route answers only the asker and the duty. -->
+        <button
+          type="button"
+          class="help-desk-ticket__thumbnail mt-3"
+          :aria-label="$t('pages.helpDesk.openImage')"
+          data-testid="help-desk-thumbnail-open"
+          @click="isImageOpen = true"
+        >
+          <img
+            :src="ticket.imageUrl"
+            alt=""
+            loading="lazy"
+            data-testid="help-desk-thumbnail"
+          />
+        </button>
+        <VDialog v-model="isImageOpen" max-width="900">
+          <img
+            :src="ticket.imageUrl"
+            :alt="$t('pages.helpDesk.imageAlt')"
+            class="help-desk-ticket__full"
+            data-testid="help-desk-image-full"
+            @click="isImageOpen = false"
+          />
+        </VDialog>
+      </template>
       <p class="text-body-2 mt-3 mb-0" data-testid="help-desk-seat">
         {{
           ticket.seat === null
@@ -132,6 +158,8 @@ defineEmits<{
   closeToFaq: []
 }>()
 
+const isImageOpen = ref(false)
+
 const STATUS_COLORS: Record<HelpDeskStatus, string> = {
   [HelpDeskStatus.OPEN]: 'warning',
   [HelpDeskStatus.CLAIMED]: 'info',
@@ -152,6 +180,31 @@ const canCloseNow = computed(
 </script>
 
 <style lang="scss" scoped>
+.help-desk-ticket__thumbnail {
+  display: block;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: zoom-in;
+
+  img {
+    display: block;
+    width: 96px;
+    height: 96px;
+    object-fit: cover;
+    border-radius: 4px;
+  }
+}
+
+.help-desk-ticket__full {
+  display: block;
+  max-width: 100%;
+  max-height: 90vh;
+  margin: 0 auto;
+  object-fit: contain;
+  cursor: zoom-out;
+}
+
 .help-desk-ticket--closed {
   // The chip says that the ticket is closed and a dashed border without a shadow sets it apart, while the text keeps its
   // full contrast as a record of what happened.

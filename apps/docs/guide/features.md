@@ -43,7 +43,7 @@ it. The **Menu** tab of the [settings](./settings#menu-selection) switches off e
   emojis and blocking.
 - **[Polls](./polls)** with one or several choices and a deadline.
 - **[Notice board](./board):** lost, found, offers, wanted and things to lend, with the loans tracked.
-- **[Help desk](./help-desk):** requests for the orga in a queue, with suggestions from the FAQ; an answer can go into
+- **[Help desk](./help-desk):** requests for the orga in a queue, with an optional picture and suggestions from the FAQ; an answer can go into
   the FAQ. **[Feedback](./help-desk#feedback)**, also without a login.
 - **[Duty rota](./duty):** the shifts of the helpers, who offer and take shifts among each other.
 - **[Food runs](./food-runs):** group orders from a restaurant outside, paid from the balance or in cash, with saved

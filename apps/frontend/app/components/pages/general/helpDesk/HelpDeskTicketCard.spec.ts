@@ -22,6 +22,7 @@ const openTicket: HelpDeskTicketEntry = {
   closedAt: null,
   asker: { id: 1, displayName: 'Gordon' },
   claimer: null,
+  imageUrl: null,
 }
 
 const render = (
@@ -51,6 +52,30 @@ describe('HelpDeskTicketCard', () => {
       'pages.helpDesk.statuses.open',
     )
     expect(screen.queryByTestId('help-desk-claimer')).not.toBeInTheDocument()
+  })
+
+  it('shows the thumbnail and opens it', async () => {
+    render({
+      ...openTicket,
+      imageUrl: '/api/general/help-desk/1/image',
+    })
+
+    const thumbnail = screen.getByTestId('help-desk-thumbnail')
+    expect(thumbnail).toHaveAttribute('src', '/api/general/help-desk/1/image')
+    expect(screen.queryByTestId('help-desk-image-full')).toBeNull()
+
+    await userEvent.click(screen.getByTestId('help-desk-thumbnail-open'))
+
+    expect(await screen.findByTestId('help-desk-image-full')).toHaveAttribute(
+      'src',
+      '/api/general/help-desk/1/image',
+    )
+  })
+
+  it('shows no thumbnail without a picture', () => {
+    render(openTicket)
+
+    expect(screen.queryByTestId('help-desk-thumbnail')).toBeNull()
   })
 
   it('shows the claimer of a claimed ticket', () => {

@@ -34,6 +34,9 @@ const faqContent =
 
 describe('HelpDeskRequestForm', () => {
   beforeEach(() => {
+    // jsdom has no object URLs
+    URL.createObjectURL = vi.fn(() => 'blob:preview')
+    URL.revokeObjectURL = vi.fn()
     mockFaq(vi.fn().mockResolvedValue({ id: 1, content: faqContent }))
   })
 
@@ -65,11 +68,63 @@ describe('HelpDeskRequestForm', () => {
     await userEvent.click(screen.getByTestId('help-desk-submit'))
 
     await waitFor(() => {
-      expect(onSend).toHaveBeenCalledWith({
-        category: HelpDeskCategory.NETWORK,
-        text: 'No link',
-      })
+      expect(onSend).toHaveBeenCalledWith(
+        { category: HelpDeskCategory.NETWORK, text: 'No link' },
+        null,
+      )
     })
+  })
+
+  it('sends a request without a picture', async () => {
+    const onSend = renderForm()
+
+    await pickCategory(HelpDeskCategory.HARDWARE)
+    await userEvent.type(screen.getByLabelText(/form\.text/), 'Dark')
+    await userEvent.click(screen.getByTestId('help-desk-submit'))
+
+    await waitFor(() => {
+      expect(onSend).toHaveBeenCalledOnce()
+    })
+    expect(onSend.mock.calls[0]?.[1]).toBeNull()
+    expect(screen.queryByTestId('help-desk-image-preview')).toBeNull()
+  })
+
+  it('sends the picture as multipart', async () => {
+    const onSend = renderForm()
+    const picture = new File(['x'], 'seat.png', { type: 'image/png' })
+
+    await pickCategory(HelpDeskCategory.HARDWARE)
+    await userEvent.type(screen.getByLabelText(/form\.text/), 'Dark')
+    await userEvent.upload(screen.getByTestId('help-desk-image-input'), picture)
+    await userEvent.click(screen.getByTestId('help-desk-submit'))
+
+    await waitFor(() => {
+      expect(onSend).toHaveBeenCalledWith(
+        { category: HelpDeskCategory.HARDWARE, text: 'Dark' },
+        picture,
+      )
+    })
+  })
+
+  it('previews and removes the picture', async () => {
+    const onSend = renderForm()
+    const picture = new File(['x'], 'seat.png', { type: 'image/png' })
+
+    await userEvent.upload(screen.getByTestId('help-desk-image-input'), picture)
+    expect(
+      await screen.findByTestId('help-desk-image-preview'),
+    ).toHaveAttribute('src', 'blob:preview')
+
+    await userEvent.click(screen.getByTestId('help-desk-image-remove'))
+    expect(screen.queryByTestId('help-desk-image-preview')).toBeNull()
+
+    await pickCategory(HelpDeskCategory.HARDWARE)
+    await userEvent.type(screen.getByLabelText(/form\.text/), 'Dark')
+    await userEvent.click(screen.getByTestId('help-desk-submit'))
+    await waitFor(() => {
+      expect(onSend).toHaveBeenCalledOnce()
+    })
+    expect(onSend.mock.calls[0]?.[1]).toBeNull()
   })
 
   it('sends one ticket on a double click', async () => {
@@ -156,10 +211,10 @@ describe('HelpDeskRequestForm', () => {
 
       expect(screen.queryByTestId('help-desk-faq-matches')).toBeNull()
       await waitFor(() => {
-        expect(onSend).toHaveBeenCalledWith({
-          category: HelpDeskCategory.HARDWARE,
-          text: 'Mein WLAN geht',
-        })
+        expect(onSend).toHaveBeenCalledWith(
+          { category: HelpDeskCategory.HARDWARE, text: 'Mein WLAN geht' },
+          null,
+        )
       })
     })
   })

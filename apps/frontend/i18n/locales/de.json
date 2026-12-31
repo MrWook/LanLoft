@@ -2161,6 +2161,8 @@
       "noneQueue": "Gerade braucht niemand Hilfe.",
       "seat": "Platz {seat}",
       "noSeat": "Kein Platz",
+      "openImage": "Bild öffnen",
+      "imageAlt": "Bild zur Anfrage",
       "claimedBy": "{name} kümmert sich darum",
       "claimedByOther": "{name} kümmert sich um diese Anfrage.",
       "askedBy": "{name}, {date}",
@@ -2189,6 +2191,9 @@
         "text": "Beschreibe das Problem",
         "textRequired": "Bitte beschreibe das Problem.",
         "categoryRequired": "Bitte wähle aus, worum es geht.",
+        "image": "Bild (optional)",
+        "imagePreview": "Vorschau des Bildes",
+        "imageRemove": "Bild entfernen",
         "submit": "Anfrage senden"
       },
       "categories": {

@@ -12,9 +12,15 @@ Attendees open **Party → Help desk**, fill in **Ask the orga for help**: pick 
 Other), describe the problem and click **Send request**. The category is required. While they type, LanLoft suggests matching
 [FAQ](./rules-faq#faq) questions.
 
+A picture helps, say of a dark monitor or a tangled cable. Attendees pick one (PNG, JPEG or WebP, up to 8 MiB) under
+**Picture**, on a phone from the camera or the gallery, and remove it again before sending. Only the attendee and your
+team can open it: it is stored privately, never under the public files, and deleted with the request when the party is
+archived or wiped.
+
 ## Working the queue
 
-1. Open **Party → Help desk** and look at **Open requests**. Each one shows the attendee's seat.
+1. Open **Party → Help desk** and look at **Open requests**. Each one shows the attendee's seat and, if there is one,
+   the picture as a small thumbnail. Click it to see it in full size.
 2. Click **Take it**, so the others know you're on it. **Hand back** if you can't solve it. Handing back or closing a
    request someone else took asks first and names them, and so does **Close and add to FAQ**.
 3. Click **Close** when it's solved.

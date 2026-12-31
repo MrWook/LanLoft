@@ -32,6 +32,7 @@ const ticket = (
   closedAt: null,
   asker: { id: 1, displayName: 'Gordon' },
   claimer: null,
+  imageUrl: null,
   ...overrides,
 })
 

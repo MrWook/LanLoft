@@ -40,6 +40,37 @@
         </li>
       </ul>
     </div>
+    <!-- No capture attribute, so a phone offers its camera as well as its gallery. -->
+    <div class="mb-4">
+      <label class="text-body-2 d-block mb-1" for="help-desk-image">
+        {{ $t('pages.helpDesk.form.image') }}
+      </label>
+      <input
+        id="help-desk-image"
+        ref="imageInput"
+        type="file"
+        name="image"
+        accept="image/*"
+        data-testid="help-desk-image-input"
+        @change="onPickImage"
+      />
+      <div v-if="previewUrl" class="d-flex align-center ga-3 mt-2">
+        <img
+          :src="previewUrl"
+          :alt="$t('pages.helpDesk.form.imagePreview')"
+          class="help-desk-preview"
+          data-testid="help-desk-image-preview"
+        />
+        <VBtn
+          :prepend-icon="mdiClose"
+          variant="text"
+          data-testid="help-desk-image-remove"
+          @click="removeImage"
+        >
+          {{ $t('pages.helpDesk.form.imageRemove') }}
+        </VBtn>
+      </div>
+    </div>
     <VBtn
       type="submit"
       color="primary"
@@ -53,7 +84,7 @@
 </template>
 
 <script lang="ts" setup>
-import { mdiSend } from '@mdi/js'
+import { mdiClose, mdiSend } from '@mdi/js'
 import { watchDebounced } from '@vueuse/core'
 import type { SubmitEventPromise } from 'vuetify'
 import {
@@ -73,7 +104,10 @@ import matchFaqQuestions from '~/utils/faqMatches'
 // The page's create comes in as a prop, not as an emit, so the form awaits it: the button stays disabled meanwhile, a
 // double click sends one ticket, and only a created ticket clears what was typed.
 interface Props {
-  onSend: (body: CreateHelpDeskTicketBodySchema) => Promise<boolean>
+  onSend: (
+    body: CreateHelpDeskTicketBodySchema,
+    image: File | null,
+  ) => Promise<boolean>
 }
 
 const props = defineProps<Props>()
@@ -83,6 +117,36 @@ const $i18n = useI18n()
 // No category is picked at first: a preset one went along unchanged with every request about something else.
 const category = ref<HelpDeskCategory | null>(null)
 const text = ref('')
+
+const image = ref<File | null>(null)
+const imageInput = ref<HTMLInputElement | null>(null)
+const previewUrl = ref<string | null>(null)
+
+// An object URL holds its file in memory until it is revoked.
+const setImage = (file: File | null) => {
+  if (previewUrl.value) {
+    URL.revokeObjectURL(previewUrl.value)
+  }
+  image.value = file
+  previewUrl.value = file ? URL.createObjectURL(file) : null
+}
+
+const onPickImage = (event: Event) => {
+  if (event.target instanceof HTMLInputElement) {
+    setImage(event.target.files?.item(0) ?? null)
+  }
+}
+
+const removeImage = () => {
+  setImage(null)
+  if (imageInput.value) {
+    imageInput.value.value = ''
+  }
+}
+
+onBeforeUnmount(() => {
+  setImage(null)
+})
 
 const faqSections = ref<MarkdownSection[]>([])
 const matches = ref<MarkdownSection[]>([])
@@ -134,15 +198,25 @@ const onSubmit = async (event: SubmitEventPromise) => {
     if (!valid || category.value === null) {
       return
     }
-    const isCreated = await props.onSend({
-      category: category.value,
-      text: text.value.trim(),
-    })
+    const isCreated = await props.onSend(
+      { category: category.value, text: text.value.trim() },
+      image.value,
+    )
     if (isCreated) {
       text.value = ''
+      removeImage()
     }
   } finally {
     isSending.value = false
   }
 }
 </script>
+
+<style lang="scss" scoped>
+.help-desk-preview {
+  width: 96px;
+  height: 96px;
+  object-fit: cover;
+  border-radius: 4px;
+}
+</style>
