@@ -5,80 +5,70 @@
         <LayoutWidgetPageHeader name="playing" :allowed="false" />
       </VCol>
 
-      <VCol
-        v-for="game in playing"
-        :key="game.gamedigId"
-        cols="12"
-        sm="6"
-        md="4"
-        class="game-card-col"
-      >
-        <VCard class="game-card" elevation="2">
-          <VCardTitle class="card-header">
-            <span class="game-name">{{ game.gameName }}</span>
-            <VBtn
-              icon
-              size="small"
-              color="error"
-              class="delete-btn"
-              @click="onDelete(game)"
-            >
-              <VIcon>mdi-delete</VIcon>
-            </VBtn>
-          </VCardTitle>
-
-          <VCardText class="pa-0">
-            <div class="image-container">
-              <img
-                :src="getGameImage(game.gamedigId)"
-                :alt="game.gameName"
-                class="game-image"
-                @error="handleImageError"
+      <template v-if="playing && playing.length > 0">
+        <VCol
+          v-for="game in playing"
+          :key="game.gamedigId"
+          cols="12"
+          sm="6"
+          md="4"
+        >
+          <LayoutWidget :title="game?.gameName">
+            <template #widget-header-action>
+              <ButtonDelete
+                v-if="$playing.isAllowedToDelete.value"
+                @click.stop="onDelete(playing)"
               />
-            </div>
-          </VCardText>
+            </template>
 
-          <VCardText>
-            <div class="player-info">
-              <div class="player-count">
-                <VIcon size="small" class="mr-1">mdi-account-multiple</VIcon>
-                {{ game.playerAmount }}
-                {{ game.playerAmount === 1 ? 'player' : 'players' }}
-              </div>
+            <template #widget-content>
+              <VRow>
+                <VCol cols="12">
+                  <ImageWithFallback
+                    :src="getGameImage(game.gamedigId)"
+                    :alt="game.gameName"
+                    contain
+                    max-height="230"
+                    height="230"
+                  />
+                  <div class="player-info">
+                    <div class="player-count">
+                      <VIcon size="small" class="mr-1">
+                        mdi-account-multiple
+                      </VIcon>
+                      {{ game.playerAmount }}
+                      {{ game.playerAmount === 1 ? 'player' : 'players' }}
+                    </div>
 
-              <div v-if="game.players.length > 0" class="player-list">
-                <VChip
-                  v-for="player in game.players"
-                  :key="player"
-                  size="small"
-                  class="ma-1"
-                  color="primary"
-                  variant="outlined"
-                >
-                  {{ player }}
-                </VChip>
-              </div>
-            </div>
-          </VCardText>
-        </VCard>
-      </VCol>
-
-      <VCol v-if="!playing || playing.length === 0" cols="12">
-        <LayoutWidget :enable-header="false">
-          <template #widget-content>
-            <VRow class="align-center">
-              <VCol cols="12" class="text-center">
-                <VIcon size="64" color="grey-lighten-1" class="mb-4">
-                  mdi-gamepad-variant-outline
-                </VIcon>
-                <div class="text-h6 text-grey-lighten-1">
-                  {{ $t('pages.gaming.playing.noGames') }}
-                </div>
-              </VCol>
-            </VRow>
-          </template>
-        </LayoutWidget>
-      </VCol>
+                    <div v-if="game.players.length > 0" class="player-list">
+                      <VChip
+                        v-for="player in game.players"
+                        :key="player"
+                        size="small"
+                        class="ma-1"
+                        color="primary"
+                        variant="outlined"
+                      >
+                        {{ player }}
+                      </VChip>
+                    </div>
+                  </div>
+                </VCol>
+              </VRow>
+            </template>
+          </LayoutWidget>
+        </VCol>
+      </template>
+      <template v-else>
+        <VCol cols="12" class="text-center">
+          <VIcon size="64" color="grey-lighten-1" class="mb-4">
+            mdi-gamepad-variant-outline
+          </VIcon>
+          <div class="text-h6 text-grey-lighten-1">
+            {{ $t('pages.gaming.playing.noGames') }}
+          </div>
+        </VCol>
+      </template>
     </VRow>
 
     <DialogConfirm
@@ -95,13 +85,14 @@ import { type GamesListResponseDataType } from '@repo/shared/src/api/gaming/play
 import DialogConfirm from '~/components/dialogs/DialogConfirm.vue'
 import usePlaying from '~/composables/pages/gaming/usePlaying'
 import useConfirmationDialog from '~/composables/utils/useConfirmationDialog'
+import ButtonDelete from '~/components/common/buttons/ButtonDelete.vue'
+import ImageWithFallback from '~/components/common/ImageWithFallback.vue'
 
 // Page setup
 const $i18n = useI18n()
 useHead({
   title: $i18n.t('menu.gaming.playing'),
 })
-
 const $playing = usePlaying()
 const { data: playing, refresh } = await useAsyncData('user-list', async () => {
   return await $playing.apiList()
@@ -125,13 +116,6 @@ const getGameImage = (gamedigId: string): string => {
   return `${$config.public.imageUrl}/${gamedigId}.png`
 }
 
-const handleImageError = (event: Event) => {
-  const img = event.target as HTMLImageElement
-  if (!img.src.endsWith('image-not-found.png')) {
-    img.src = `${$config.public.imageUrl}/image-not-found.png`
-  }
-}
-
 const { isConfirmDialogOpen, confirmDialogData, onDelete } =
   useConfirmationDialog<GamesListResponseDataType>()
 const onConfirmRemove = async (entry: GamesListResponseDataType) => {
@@ -143,70 +127,3 @@ const onConfirmRemove = async (entry: GamesListResponseDataType) => {
   }
 }
 </script>
-
-<style lang="scss" scoped>
-.playing-page {
-  .game-card-col {
-    display: flex;
-  }
-
-  .game-card {
-    width: 100%;
-    display: flex;
-    flex-direction: column;
-
-    .card-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      padding: 16px;
-
-      .game-name {
-        font-weight: 600;
-        flex: 1;
-      }
-
-      .delete-btn {
-        margin-left: 8px;
-      }
-    }
-
-    .image-container {
-      width: 100%;
-      height: 200px;
-      overflow: hidden;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      background-color: rgb(var(--v-theme-surface-variant));
-
-      .game-image {
-        width: 100%;
-        height: 100%;
-        object-fit: cover;
-        transition: transform 0.2s ease;
-
-        &:hover {
-          transform: scale(1.05);
-        }
-      }
-    }
-
-    .player-info {
-      .player-count {
-        display: flex;
-        align-items: center;
-        margin-bottom: 12px;
-        font-weight: 500;
-        color: rgb(var(--v-theme-on-surface-variant));
-      }
-
-      .player-list {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 4px;
-      }
-    }
-  }
-}
-</style>

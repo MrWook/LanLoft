@@ -25,7 +25,7 @@
           </template>
 
           <template #widget-content>
-            <VImg
+            <ImageWithFallback
               :ref="`img-${download.name}`"
               max-height="230"
               height="230"
@@ -98,6 +98,7 @@ import useConfirmationDialog from '~/composables/utils/useConfirmationDialog'
 import useEditAddDialog from '~/composables/utils/useEditAddDialog'
 import ButtonDelete from '~/components/common/buttons/ButtonDelete.vue'
 import { type ListDownloadsEntry } from '@repo/shared/src/api/general/downloads/listDownloads.schema'
+import ImageWithFallback from '~/components/common/ImageWithFallback.vue'
 
 // Page setup
 const $i18n = useI18n()

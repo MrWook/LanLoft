@@ -47,6 +47,7 @@ export default defineNuxtConfig({
       publicUrl: `${envConfig.apiUrl}/public`,
       staticUrl: `${envConfig.apiUrl}/public/files`,
       imageUrl: `${envConfig.apiUrl}/public/images`,
+      imageNotFound: `${envConfig.apiUrl}/public/images/image-not-found.png`,
       filesUrl: `${envConfig.apiUrl}/api/files`,
       i18n: {
         baseUrl: envConfig.baseUrl,
