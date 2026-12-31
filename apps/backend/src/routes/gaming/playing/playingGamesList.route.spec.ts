@@ -1,15 +1,9 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import PlayingRepository from '../../../db/repository/Playing'
 import setupFastify from '../../../../tests/setup/setupFastify'
 import playingGamesListRoute from './playingGamesList.route'
 
-const lastSeenAt = new Date()
-
 describe('GET /gaming/playing/games', () => {
-  afterEach(() => {
-    vi.useRealTimers()
-  })
-
   it('should return currently played games successfully', async () => {
     const mockPlaying = [
       {
@@ -17,7 +11,6 @@ describe('GET /gaming/playing/games', () => {
         ip: '127.0.0.1',
         player: 'Player1',
         etiGameId: 'game1',
-        lastSeenAt,
         gameName: 'Game 1',
         gamedigId: 'g1',
       },
@@ -26,7 +19,6 @@ describe('GET /gaming/playing/games', () => {
         ip: '127.0.0.1',
         player: 'Player2',
         etiGameId: 'game1',
-        lastSeenAt,
         gameName: 'Game 1',
         gamedigId: 'g1',
       },
@@ -61,7 +53,6 @@ describe('GET /gaming/playing/games', () => {
       ip: '127.0.0.1',
       player,
       etiGameId,
-      lastSeenAt,
       gameName,
       gamedigId: etiGameId,
     })
@@ -122,7 +113,6 @@ describe('GET /gaming/playing/games', () => {
         ip: '10.0.0.1',
         player: 'PlayerOne',
         etiGameId: 'stardew',
-        lastSeenAt,
         gameName: 'Stardew Valley',
         gamedigId: null,
       },
@@ -142,22 +132,6 @@ describe('GET /gaming/playing/games', () => {
         players: [{ name: 'PlayerOne', hash: 'h1' }],
       },
     ])
-  })
-
-  it('should only list the machines that reported within the last 10 minutes', async () => {
-    vi.useFakeTimers({ toFake: ['Date'] })
-    vi.setSystemTime(new Date('2019-11-22T13:00:00.000Z'))
-    const findAllWithGameInfoMock = vi
-      .spyOn(PlayingRepository.prototype, 'findAllWithGameInfo')
-      .mockResolvedValue([])
-
-    const app = await setupFastify()
-    app.register(playingGamesListRoute)
-    await app.inject({ method: 'GET', url: '/games' })
-
-    expect(findAllWithGameInfoMock).toHaveBeenCalledExactlyOnceWith(
-      new Date('2019-11-22T12:50:00.000Z'),
-    )
   })
 
   it('should return an empty list when nobody is playing', async () => {

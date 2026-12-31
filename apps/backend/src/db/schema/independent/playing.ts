@@ -1,4 +1,4 @@
-import { mysqlTable, varchar, datetime } from 'drizzle-orm/mysql-core'
+import { mysqlTable, varchar } from 'drizzle-orm/mysql-core'
 import { createInsertSchema, createSelectSchema } from 'drizzle-orm/typebox'
 
 export const playingTable = mysqlTable('playing', {
@@ -6,8 +6,6 @@ export const playingTable = mysqlTable('playing', {
   ip: varchar('ip', { length: 45 }).notNull(),
   player: varchar('player', { length: 191 }).notNull(),
   etiGameId: varchar('etiGameId', { length: 191 }).notNull(),
-  // the last report of the machine, one that stopped reporting is no longer listed
-  lastSeenAt: datetime('lastSeenAt', { mode: 'date' }).notNull().defaultNow(),
 })
 
 export default playingTable

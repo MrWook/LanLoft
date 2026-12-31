@@ -54,34 +54,10 @@ describe('PlayingRepository', () => {
     const entries = await playingRepository.findByHash(seeded.hash)
     expect(entries).toHaveLength(1)
 
-    const results = await playingRepository.findAllWithGameInfo(
-      new Date('2000-01-01T00:00:00.000Z'),
-    )
+    const results = await playingRepository.findAllWithGameInfo()
     expect(results).toHaveLength(1)
     expect(results[0].gameName).toBe(seededGame.name)
     expect(results[0].gamedigId).toBe(seededGame.gamedigId)
-  })
-
-  it('should leave out the machines last seen before the given date', async () => {
-    const seededGame = await gamesRepository.seedEntry()
-    const recent = await playingRepository.seedEntry({
-      etiGameId: seededGame.etiId!,
-      lastSeenAt: new Date('2019-11-22T13:00:00.000Z'),
-    })
-    await playingRepository.seedEntry({
-      etiGameId: seededGame.etiId!,
-      lastSeenAt: new Date('2019-11-22T12:49:59.000Z'),
-    })
-
-    const results = await playingRepository.findAllWithGameInfo(
-      new Date('2019-11-22T12:50:00.000Z'),
-    )
-
-    expect(
-      results
-        .filter((entry) => entry.etiGameId === seededGame.etiId)
-        .map((entry) => entry.hash),
-    ).toEqual([recent.hash])
   })
 
   it('should remove playing entry by etiGameId', async () => {
@@ -104,22 +80,5 @@ describe('PlayingRepository', () => {
     expect(await playingRepository.findByHash(seeded.hash)).toHaveLength(0)
     expect(await playingRepository.findByHash(other.hash)).toHaveLength(1)
     expect(await playingRepository.removeByHash(seeded.hash)).toBe(false)
-  })
-
-  it('should remove the machines last seen before the given date', async () => {
-    const stale = await playingRepository.seedEntry({
-      lastSeenAt: new Date('2000-01-01T11:59:59.000Z'),
-    })
-    const recent = await playingRepository.seedEntry({
-      lastSeenAt: new Date('2000-01-01T12:00:00.000Z'),
-    })
-
-    const removed = await playingRepository.removeStale(
-      new Date('2000-01-01T12:00:00.000Z'),
-    )
-
-    expect(removed).toBe(1)
-    expect(await playingRepository.findByHash(stale.hash)).toHaveLength(0)
-    expect(await playingRepository.findByHash(recent.hash)).toHaveLength(1)
   })
 })

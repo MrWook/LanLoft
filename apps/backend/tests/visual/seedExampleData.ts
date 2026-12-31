@@ -293,10 +293,7 @@ export default async function seedExampleData(
     ])
     .execute()
 
-  // A different number of players per game, the playing list sorts by it and keeps ties in no fixed order. The
-  // backend runs on the real clock and lists a machine only for a while after its last report, so they report
-  // in the future
-  const playingLastSeenAt = new Date('2100-01-01T00:00:00Z')
+  // A different number of players per game, the playing list sorts by it and keeps ties in no fixed order
   const playing = [
     { etiGameId: 'css', players: ['anna', 'ben', 'chris', 'dana'] },
     { etiGameId: 'trackmania', players: ['emil', 'finn', 'greta'] },
@@ -312,7 +309,6 @@ export default async function seedExampleData(
           ip: `192.168.3.${100 + index}`,
           player,
           etiGameId,
-          lastSeenAt: playingLastSeenAt,
         })),
       ),
     )

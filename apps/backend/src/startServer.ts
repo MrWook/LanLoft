@@ -7,7 +7,6 @@ const startServer = async () => {
     server = await createServer({
       pollGameServers: true,
       closeStaleGameSearches: true,
-      removeStalePlaying: true,
     })
   } catch (err) {
     console.error(err)
