@@ -10,16 +10,20 @@ import FilesRepository from '../../db/repository/Files'
 import isDuplicateEntry from '../../db/isDuplicateEntry'
 import hashFile from '../../services/files/hashFile'
 
-export type CreateFile = (
-  part: MultipartFile,
-  isFile?: boolean,
-) => Promise<{
+export interface StoredFile {
   id: number
   filename: string
   filePath: string
-  size: number
-  checksum: string
-}>
+}
+
+// Only a file gets its size and checksum, a download offers both; an image is never hashed, as nothing shows them.
+export interface CreateFile {
+  (
+    part: MultipartFile,
+    isFile?: true,
+  ): Promise<StoredFile & { size: number; checksum: string }>
+  (part: MultipartFile, isFile: false): Promise<StoredFile>
+}
 
 // The onFile of the multipart plugin: streams an uploaded file into the incoming folder while the request arrives, so
 // a file never sits in memory as a whole
@@ -83,7 +87,18 @@ const createFilePlugin: FastifyPluginAsync = async (fastify) => {
   fastify.addHook('onResponse', removeReceivedFiles)
   fastify.addHook('onRequestAbort', removeReceivedFiles)
 
-  const createFile: CreateFile = async (part: MultipartFile, isFile = true) => {
+  async function createFile(
+    part: MultipartFile,
+    isFile?: true,
+  ): Promise<StoredFile & { size: number; checksum: string }>
+  async function createFile(
+    part: MultipartFile,
+    isFile: false,
+  ): Promise<StoredFile>
+  async function createFile(
+    part: MultipartFile,
+    isFile = true,
+  ): Promise<StoredFile & Partial<{ size: number; checksum: string }>> {
     const receivedFile = receivedFiles.get(part)
     if (!receivedFile) {
       throw new Error(`The file ${part.filename} was not received`)
@@ -114,7 +129,7 @@ const createFilePlugin: FastifyPluginAsync = async (fastify) => {
     try {
       await fs.promises.rename(receivedFile, filePath)
       receivedFiles.delete(part)
-      const { size, checksum } = await hashFile(filePath)
+      const hash = isFile ? await hashFile(filePath) : {}
       const result = await filesRepository.create({
         name: filename,
         filePath: storedPath,
@@ -123,8 +138,7 @@ const createFilePlugin: FastifyPluginAsync = async (fastify) => {
         id: result.id,
         filename,
         filePath: storedPath,
-        size,
-        checksum,
+        ...hash,
       }
     } catch (error) {
       removeFile(storedPath)

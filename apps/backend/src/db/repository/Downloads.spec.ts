@@ -22,10 +22,13 @@ describe('DownloadsRepository', () => {
   it('should find all downloads with file info', async () => {
     const file = await filesRepository.seedEntry()
     const image = await filesRepository.seedEntry()
+    const checksum = 'cd'.repeat(32)
     const seeded = await downloadsRepository.seedEntry({
       description: 'Needed for the tournament',
       fileId: file.id,
       imageId: image.id,
+      size: 9 * 1024 * 1024 * 1024,
+      checksum,
     })
 
     const downloads = await downloadsRepository.findAll()
@@ -34,6 +37,10 @@ describe('DownloadsRepository', () => {
     expect(downloads[0].description).toBe('Needed for the tournament')
     expect(downloads[0].filename).toBe(file.name)
     expect(downloads[0].imageName).toBe(image.name)
+    expect(downloads[0].url).toBeNull()
+    // above the int range, which the bigint column holds
+    expect(downloads[0].size).toBe(9 * 1024 * 1024 * 1024)
+    expect(downloads[0].checksum).toBe(checksum)
   })
 
   it('should store a link download without a file', async () => {
@@ -79,10 +86,16 @@ describe('DownloadsRepository', () => {
       description: 'Needed for the tournament',
       fileId: file.id,
       imageId: image.id,
+      size: 9,
+      checksum: 'ef'.repeat(32),
     })
     const entry = await downloadsRepository.findById(seeded.id)
     expect(entry?.name).toBe(newName)
     expect(entry?.description).toBe('Needed for the tournament')
+    expect(entry?.filename).toBe(file.name)
+    expect(entry?.url).toBeNull()
+    expect(entry?.size).toBe(9)
+    expect(entry?.checksum).toBe('ef'.repeat(32))
   })
 
   it('should update a download', async () => {

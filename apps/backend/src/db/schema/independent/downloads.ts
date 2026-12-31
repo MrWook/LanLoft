@@ -46,7 +46,7 @@ export const downloadsRelations = relations(downloadsTable, ({ one }) => ({
     references: [filesTable.id],
   }),
   imageId: one(filesTable, {
-    fields: [downloadsTable.fileId],
+    fields: [downloadsTable.imageId],
     references: [filesTable.id],
   }),
 }))

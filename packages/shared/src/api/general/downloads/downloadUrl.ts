@@ -1,3 +1,6 @@
+// the length of the url column of the downloads table
+export const DOWNLOAD_URL_MAX_LENGTH = 2048
+
 const ALLOWED_SCHEMES = /^(https?|ftp|smb|steam):\/\/\S+$/i
 // A UNC path names a host and a share: \\host\share
 const UNC_PATH = /^\\\\[^\\\s]+\\\S+$/

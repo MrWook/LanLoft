@@ -71,6 +71,14 @@ Without the script, copy `.env.example` to `.env` and fill in the secrets yourse
 - **`docker compose up -d --wait` ends with an unhealthy container**: `docker compose logs backend` (or `mysql`,
   `frontend`) names the reason.
 
+### Downloads
+
+A download on the downloads page is either an uploaded file or a link, never both. An upload may have up to 8 GiB;
+LanLoft computes its size and SHA-256 checksum, and the proxy of `docker-compose.yml` passes a file of any size to the
+backend. A link (`http(s)://`, `ftp://`, `smb://`, `steam://` or a network path like `\\server\share`, at most 2048
+characters) suits a game that sits on a share of the LAN or is installed through Steam; its size and checksum are
+optional and typed by hand. The browser opens `http(s)://` and `steam://` links, the others are offered for copying.
+
 ### Who is playing what (ETI)
 
 The "who is playing what" page fills from ETI, a client on the attendees' PCs that reports the running game. Download

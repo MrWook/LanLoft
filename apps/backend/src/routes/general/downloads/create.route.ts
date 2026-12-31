@@ -58,6 +58,10 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       if (Boolean(file) === (url !== '')) {
         throw downloadSourceInvalid()
       }
+      // a typed size or checksum belongs to a link, a file gets both computed and must not have them dropped silently
+      if (file && (typedSize !== '' || typedChecksum !== '')) {
+        throw downloadSourceInvalid()
+      }
       if (url !== '' && !isAllowedDownloadUrl(url)) {
         throw downloadSourceInvalid()
       }
@@ -98,7 +102,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       }
 
       try {
-        // the size and checksum of a file are computed while storing it, so a typed value cannot contradict the file
+        // the size and checksum of a file are computed while storing it
         const storedFile = file ? await fastify.createFile(file) : null
         if (storedFile) {
           storedFiles.push(storedFile)

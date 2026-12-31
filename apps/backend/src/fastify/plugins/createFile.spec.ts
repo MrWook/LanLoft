@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import { Readable, Writable } from 'node:stream'
 import pluginMultipart, { type MultipartFile } from '@fastify/multipart'
 import FilesRepository from '../../db/repository/Files'
 import setupFastify from '../../../tests/setup/setupFastify'
@@ -34,7 +35,9 @@ describe('createFile plugin', () => {
       if (folder?.value === 'none') {
         return {}
       }
-      return app.createFile(file, folder?.value !== 'images')
+      return folder?.value === 'images'
+        ? app.createFile(file, false)
+        : app.createFile(file)
     })
     return app
   }
@@ -51,6 +54,40 @@ describe('createFile plugin', () => {
     }
     form.append('file', new Blob([content]), filename)
     return app.inject({ method: 'POST', url: '/upload', payload: form })
+  }
+
+  // A multipart body of `size` bytes, streamed from one reused chunk with its length declared, so a spec sends a file
+  // of several GiB without holding it in memory
+  const uploadStream = (
+    app: Awaited<ReturnType<typeof setupApp>>,
+    filename: string,
+    size: number,
+  ) => {
+    const boundary = 'lanloft-boundary'
+    const head = Buffer.from(
+      `--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="${filename}"\r\n` +
+        'Content-Type: application/octet-stream\r\n\r\n',
+    )
+    const tail = Buffer.from(`\r\n--${boundary}--\r\n`)
+    const chunk = Buffer.alloc(4 * 1024 * 1024, 'x')
+    async function* body() {
+      yield head
+      for (let sent = 0; sent < size; sent += chunk.length) {
+        yield sent + chunk.length <= size
+          ? chunk
+          : chunk.subarray(0, size - sent)
+      }
+      yield tail
+    }
+    return app.inject({
+      method: 'POST',
+      url: '/upload',
+      headers: {
+        'content-type': `multipart/form-data; boundary=${boundary}`,
+        'content-length': String(head.length + size + tail.length),
+      },
+      payload: Readable.from(body(), { objectMode: false }),
+    })
   }
 
   const incomingFiles = () => fs.readdirSync(path.join(uploadPath, '.incoming'))
@@ -103,8 +140,14 @@ describe('createFile plugin', () => {
       .mockResolvedValue({ id: 5, name: 'cover.png', filePath: '' })
     const app = await setupApp()
 
-    await upload(app, 'cover.png', 'png', 'images')
+    const response = await upload(app, 'cover.png', 'png', 'images')
 
+    // nothing shows the size or checksum of an image, so it is not hashed
+    expect(response.json()).toEqual({
+      id: 5,
+      filename: 'cover.png',
+      filePath: '/images/cover.png',
+    })
     expect(createMock).toHaveBeenCalledWith({
       name: 'cover.png',
       filePath: '/images/cover.png',
@@ -196,6 +239,49 @@ describe('createFile plugin', () => {
     expect(MAX_UPLOAD_BYTES).toBe(8 * 1024 * 1024 * 1024)
     expect(MAX_UPLOAD_BYTES).toBeGreaterThan(131100 * 1000)
   })
+
+  it('should store a file larger than the old cap of 131 MB under the real limit', async () => {
+    vi.spyOn(FilesRepository.prototype, 'create').mockResolvedValue({
+      id: 7,
+      name: 'maps.zip',
+      filePath: '',
+    })
+    const app = await setupApp({ fileSize: MAX_UPLOAD_BYTES })
+    const size = 140 * 1000 * 1000
+
+    const response = await uploadStream(app, 'maps.zip', size)
+
+    expect(response.statusCode).toBe(200)
+    expect(response.json().size).toBe(size)
+    expect(fs.statSync(path.join(uploadPath, 'files', 'maps.zip')).size).toBe(
+      size,
+    )
+    await expectNoIncomingFiles()
+  })
+
+  it('should refuse a file one byte above 8 GiB under the real limit', async () => {
+    const createMock = vi.spyOn(FilesRepository.prototype, 'create')
+    // the received bytes are only counted instead of written, so the spec puts no 8 GiB onto the disk
+    let receivedBytes = 0
+    const writeMock = vi.spyOn(fs, 'createWriteStream').mockImplementation(
+      () =>
+        new Writable({
+          write: (chunk: Buffer, _encoding, callback) => {
+            receivedBytes += chunk.length
+            callback()
+          },
+        }) as fs.WriteStream,
+    )
+    const app = await setupApp({ fileSize: MAX_UPLOAD_BYTES })
+
+    const response = await uploadStream(app, 'huge.zip', MAX_UPLOAD_BYTES + 1)
+
+    expect(response.statusCode).toBe(413)
+    expect(writeMock).toHaveBeenCalledOnce()
+    // the whole limit went through before the file was refused, so no smaller limit cut it short
+    expect(receivedBytes).toBe(MAX_UPLOAD_BYTES)
+    expect(createMock).not.toHaveBeenCalled()
+  }, 120_000)
 
   it('should delete a received file the route did not store', async () => {
     const app = await setupApp()

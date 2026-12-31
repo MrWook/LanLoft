@@ -108,8 +108,6 @@ describe('POST /general/downloads', () => {
         id: 12,
         filename: 'cover.png',
         filePath: '/images/cover.png',
-        size: 9,
-        checksum: 'b'.repeat(64),
       })
   }
 
@@ -159,38 +157,11 @@ describe('POST /general/downloads', () => {
     })
   })
 
-  it('should create a file download with the computed size and checksum', async () => {
-    mockStoredFiles()
-    const createMock = vi
-      .spyOn(DownloadsRepository.prototype, 'create')
-      .mockResolvedValue(createdDownload)
-
-    // the typed values must not win over the computed ones of a file
-    const response = await app.inject({
-      method: 'POST',
-      url: '/general/downloads',
-      payload: createForm({ size: '5', checksum: 'c'.repeat(64) }),
-    })
-
-    expect(response.statusCode).toBe(200)
-    expect(createMock).toHaveBeenCalledWith({
-      fileId: 11,
-      imageId: 12,
-      name: 'Cool Game',
-      description: null,
-      url: null,
-      size: 9,
-      checksum: CHECKSUM,
-    })
-  })
-
   it('should create a link download with the typed size', async () => {
     createFile.mockResolvedValueOnce({
       id: 12,
       filename: 'cover.png',
       filePath: '/images/cover.png',
-      size: 9,
-      checksum: 'b'.repeat(64),
     })
     const createMock = vi
       .spyOn(DownloadsRepository.prototype, 'create')
@@ -226,8 +197,6 @@ describe('POST /general/downloads', () => {
       id: 12,
       filename: 'cover.png',
       filePath: '/images/cover.png',
-      size: 9,
-      checksum: 'b'.repeat(64),
     })
     const createMock = vi
       .spyOn(DownloadsRepository.prototype, 'create')
@@ -263,6 +232,13 @@ describe('POST /general/downloads', () => {
       'a size that is not a whole number',
       { withFile: false, url: 'https://example.com/a.zip', size: '1.5' },
     ],
+    // the size and checksum of a file are computed, a typed one would be dropped without a word
+    ['a file with a typed size', { size: '5' }],
+    ['a file with a typed checksum', { checksum: CHECKSUM }],
+    [
+      'a file with a typed size and checksum',
+      { size: '5', checksum: CHECKSUM },
+    ],
   ])('should reject %s', async (_name, options) => {
     const createMock = vi.spyOn(DownloadsRepository.prototype, 'create')
 
@@ -276,6 +252,64 @@ describe('POST /general/downloads', () => {
     expect(response.json().code).toBe('downloadSourceInvalid')
     expect(createFile).not.toHaveBeenCalled()
     expect(createMock).not.toHaveBeenCalled()
+  })
+
+  it('should accept a file with an empty size and checksum, as the form sends empty fields', async () => {
+    mockStoredFiles()
+    const createMock = vi
+      .spyOn(DownloadsRepository.prototype, 'create')
+      .mockResolvedValue(createdDownload)
+
+    const response = await app.inject({
+      method: 'POST',
+      url: '/general/downloads',
+      payload: createForm({ size: ' ', checksum: '' }),
+    })
+
+    expect(response.statusCode).toBe(200)
+    expect(createMock).toHaveBeenCalledWith(
+      expect.objectContaining({ size: 9, checksum: CHECKSUM }),
+    )
+  })
+
+  it('should reject a link longer than the url column before storing anything', async () => {
+    const createMock = vi.spyOn(DownloadsRepository.prototype, 'create')
+    const url = `https://example.com/${'a'.repeat(2048)}`
+
+    const response = await app.inject({
+      method: 'POST',
+      url: '/general/downloads',
+      payload: createForm({ withFile: false, url }),
+    })
+
+    expect(response.statusCode).toBe(400)
+    expect(response.json().message).toBe(
+      'body/url/value must NOT have more than 2048 characters',
+    )
+    expect(createFile).not.toHaveBeenCalled()
+    expect(createMock).not.toHaveBeenCalled()
+  })
+
+  it('should accept a link of exactly 2048 characters', async () => {
+    createFile.mockResolvedValueOnce({
+      id: 12,
+      filename: 'cover.png',
+      filePath: '/images/cover.png',
+    })
+    const createMock = vi
+      .spyOn(DownloadsRepository.prototype, 'create')
+      .mockResolvedValue({ ...createdDownload, fileId: null })
+    const prefix = 'https://example.com/'
+    const url = prefix + 'a'.repeat(2048 - prefix.length)
+
+    const response = await app.inject({
+      method: 'POST',
+      url: '/general/downloads',
+      payload: createForm({ withFile: false, url }),
+    })
+
+    expect(response.statusCode).toBe(200)
+    expect(createMock).toHaveBeenCalledWith(expect.objectContaining({ url }))
   })
 
   it('should store the trimmed description of the download', async () => {
