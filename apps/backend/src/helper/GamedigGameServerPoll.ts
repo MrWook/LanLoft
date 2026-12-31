@@ -66,7 +66,8 @@ export default class GamedigGameServerPoll {
       // no event yet reads as a change too, as undefined never equals a state
       if (last?.online !== online) {
         await statusEvents.insert(gameServer.id, online, new Date())
-        if (!online) {
+        // only a server that was up can go down, one that never answered is not an outage worth a push
+        if (!online && last?.online === true) {
           this.pendingNotification.add(gameServer.id)
         }
       }

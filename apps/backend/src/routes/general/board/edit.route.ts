@@ -19,6 +19,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     body: editBoardPostBodySchema,
     response: {
       200: emptyResponseTypebox,
+      400: { $ref: 'HttpError' },
       403: { $ref: 'HttpError' },
       404: { $ref: 'HttpError' },
     },

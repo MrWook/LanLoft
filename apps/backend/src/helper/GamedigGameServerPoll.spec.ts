@@ -483,6 +483,22 @@ describe('GamedigGameServerPoll', () => {
       expect(fake.onDown).toHaveBeenCalledTimes(1)
     })
 
+    it('should not notify for a server whose first event is down', async () => {
+      const fake = setup()
+      const poll = createPoll(undefined, {
+        statusEvents: fake.statusEvents,
+        onDown: fake.onDown,
+      })
+      answer(false)
+
+      await pollOnce(fake, poll)
+      await pollOnce(fake, poll)
+      await pollOnce(fake, poll)
+
+      expect(fake.events.map((event) => event.online)).toEqual([false])
+      expect(fake.onDown).not.toHaveBeenCalled()
+    })
+
     it('should not count a down poll that an up poll separates from the next one', async () => {
       const fake = setup({ online: true, at: new Date() })
       const poll = createPoll(undefined, {

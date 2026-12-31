@@ -14,6 +14,8 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     body: createDutyShiftBodySchema,
     response: {
       200: createDutyShiftPayloadSchema,
+      400: { $ref: 'HttpError' },
+      404: { $ref: 'HttpError' },
     },
   }
   fastify.post(

@@ -1,3 +1,4 @@
+import { UserStatus } from '@repo/shared/src/api/typeList.schema'
 import { describe, expect, it, vi } from 'vitest'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import { BoardPostKind } from '@repo/shared/src/api/general/board/boardFields.schema'
@@ -152,6 +153,22 @@ describe('PUT /general/board/:id/lend', () => {
 
     expect(response.statusCode).toBe(400)
     expect(response.json().code).toBe(ErrorCodes.boardLendInvalid)
+    expect(setMock).not.toHaveBeenCalled()
+  })
+
+  it('should reject a borrower that is not active', async () => {
+    vi.spyOn(BoardPostsRepository.prototype, 'findById').mockResolvedValue(
+      boardPost(),
+    )
+    vi.spyOn(UsersRepository.prototype, 'findById').mockResolvedValue(
+      storedUser({ id: 9, status: UserStatus.BLOCKED }),
+    )
+    const setMock = vi.spyOn(BoardPostsRepository.prototype, 'setBorrower')
+
+    const response = await lend(9)
+
+    expect(response.statusCode).toBe(400)
+    expect(response.json().code).toBe(ErrorCodes.userNotFound)
     expect(setMock).not.toHaveBeenCalled()
   })
 

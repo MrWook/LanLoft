@@ -6,6 +6,7 @@ import {
   boardPostParamsSchema,
 } from '@repo/shared/src/api/general/board/boardFields.schema'
 import { lendBoardPostBodySchema } from '@repo/shared/src/api/general/board/lendBoardPost.schema'
+import { UserStatus } from '@repo/shared/src/api/typeList.schema'
 import BoardPostsRepository from '../../../db/repository/BoardPosts'
 import UsersRepository from '../../../db/repository/Users'
 import loadPostOf from './helper/loadPostOf'
@@ -19,6 +20,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     body: lendBoardPostBodySchema,
     response: {
       200: emptyResponseTypebox,
+      400: { $ref: 'HttpError' },
       403: { $ref: 'HttpError' },
       404: { $ref: 'HttpError' },
     },
@@ -47,7 +49,11 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
           throw fastify.customErrors.boardLendInvalid({ origin: 'boardLend' })
         }
 
-        if (!(await new UsersRepository(fastify.db).findById(borrowerUserId))) {
+        // only an active user is an attendee the owner can pick, so a disabled one is not found either
+        const borrower = await new UsersRepository(fastify.db).findById(
+          borrowerUserId,
+        )
+        if (borrower?.status !== UserStatus.ACTIVE) {
           throw fastify.customErrors.userNotFound({ origin: 'boardLend' })
         }
       }
