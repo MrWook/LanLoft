@@ -149,9 +149,9 @@ describe('DutyShiftsRepository', () => {
       end: at('13:00'),
       note: 'Cash only',
     }
-    expect(await repository.update(id, shift)).toBe(true)
-    // the connection counts matched rows, so saving the same values again still finds the shift
-    expect(await repository.update(id, shift)).toBe(true)
+    expect(await repository.update(id, shift, userId)).toBe('updated')
+    // saving the same values again still finds the shift
+    expect(await repository.update(id, shift, null)).toBe('updated')
     expect(await repository.findById(id)).toMatchObject({
       title: 'Bar',
       userId: null,
@@ -162,7 +162,7 @@ describe('DutyShiftsRepository', () => {
 
     expect(await repository.remove(id)).toBe(true)
     expect(await repository.remove(id)).toBe(false)
-    expect(await repository.update(id, shift)).toBe(false)
+    expect(await repository.update(id, shift, null)).toBe('notFound')
   })
 
   describe('swaps', () => {
@@ -245,40 +245,67 @@ describe('DutyShiftsRepository', () => {
       expect(await repository.withdraw(shift.id, otherId, before)).toBe(false)
       expect(await repository.withdraw(shift.id, userId, before)).toBe(true)
       expect((await rowOf(shift.id))?.offeredAt).toBeNull()
-      expect(await repository.take(shift.id, otherId, before)).toBe(false)
+      expect(await repository.take(shift.id, otherId, before)).toBeNull()
     })
 
     it('hands an offered shift to the taker and clears the offer', async () => {
       const shift = await seed({ userId })
       await repository.offer(shift.id, userId, before)
 
-      expect(await repository.take(shift.id, userId, before)).toBe(false)
-      expect(await repository.take(shift.id, otherId, shift.start)).toBe(false)
-      expect(await repository.take(shift.id, otherId, before)).toBe(true)
+      expect(await repository.take(shift.id, userId, before)).toBeNull()
+      expect(await repository.take(shift.id, otherId, shift.start)).toBeNull()
+      expect(await repository.take(shift.id, otherId, before)).toEqual({
+        previousUserId: userId,
+      })
       expect(await rowOf(shift.id)).toMatchObject({
         userId: otherId,
         offeredAt: null,
       })
       // the new holder can not take it again, as it is no longer offered
-      expect(await repository.take(shift.id, otherId, before)).toBe(false)
+      expect(await repository.take(shift.id, otherId, before)).toBeNull()
     })
 
     it('does not let a shift be taken that is held and not offered', async () => {
       const shift = await seed({ userId })
 
-      expect(await repository.take(shift.id, otherId, before)).toBe(false)
+      expect(await repository.take(shift.id, otherId, before)).toBeNull()
     })
 
     it('lets an unassigned shift be taken, also one whose holder was deleted', async () => {
       const unassigned = await seed()
-      expect(await repository.take(unassigned.id, otherId, before)).toBe(true)
+      expect(await repository.take(unassigned.id, otherId, before)).toEqual({
+        previousUserId: null,
+      })
       expect((await rowOf(unassigned.id))?.userId).toBe(otherId)
 
       const orphaned = await seed({ userId: null, offeredAt: before })
-      expect(await repository.take(orphaned.id, otherId, before)).toBe(true)
+      expect(await repository.take(orphaned.id, otherId, before)).toEqual({
+        previousUserId: null,
+      })
       expect(await rowOf(orphaned.id)).toMatchObject({
         userId: otherId,
         offeredAt: null,
+      })
+    })
+
+    it('names the holder at the take, not the one before a reassignment', async () => {
+      const shift = await seed({ userId })
+      await repository.offer(shift.id, userId, before)
+      await repository.update(
+        shift.id,
+        {
+          title: shift.title,
+          userId: otherId,
+          start: shift.start,
+          end: shift.end,
+          note: shift.note,
+        },
+        userId,
+      )
+      await repository.offer(shift.id, otherId, before)
+
+      expect(await repository.take(shift.id, thirdId, before)).toEqual({
+        previousUserId: otherId,
       })
     })
 
@@ -306,26 +333,53 @@ describe('DutyShiftsRepository', () => {
         note: null,
       }
 
-      await repository.update(shift.id, { ...fields, title: 'Renamed' })
+      await repository.update(shift.id, { ...fields, title: 'Renamed' }, userId)
       expect(await rowOf(shift.id)).toMatchObject({
         title: 'Renamed',
         offeredAt: before,
       })
 
-      await repository.update(shift.id, { ...fields, userId: otherId })
+      await repository.update(shift.id, { ...fields, userId: otherId }, userId)
       expect((await rowOf(shift.id))?.offeredAt).toBeNull()
+    })
+
+    it('refuses an edit whose expected holder no longer holds the shift', async () => {
+      const shift = await seed({ userId, offeredAt: before })
+      await repository.take(shift.id, otherId, before)
+
+      expect(
+        await repository.update(
+          shift.id,
+          {
+            title: 'Renamed',
+            userId,
+            start: shift.start,
+            end: shift.end,
+            note: null,
+          },
+          userId,
+        ),
+      ).toBe('holderChanged')
+      expect(await rowOf(shift.id)).toMatchObject({
+        title: shift.title,
+        userId: otherId,
+      })
     })
 
     it('drops the offer when an edit unassigns the shift', async () => {
       const shift = await seed({ userId, offeredAt: before })
 
-      await repository.update(shift.id, {
-        title: shift.title,
-        userId: null,
-        start: shift.start,
-        end: shift.end,
-        note: null,
-      })
+      await repository.update(
+        shift.id,
+        {
+          title: shift.title,
+          userId: null,
+          start: shift.start,
+          end: shift.end,
+          note: null,
+        },
+        userId,
+      )
 
       expect(await rowOf(shift.id)).toMatchObject({
         userId: null,

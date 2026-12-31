@@ -101,6 +101,7 @@ export enum ErrorCodes {
   dutyShiftInvalid = 'dutyShiftInvalid',
   dutyShiftNotHeld = 'dutyShiftNotHeld',
   dutyShiftTaken = 'dutyShiftTaken',
+  dutyShiftHolderChanged = 'dutyShiftHolderChanged',
   timetableEntryInvalid = 'timetableEntryInvalid',
   helpDeskTooManyOpen = 'helpDeskTooManyOpen',
   helpDeskTicketTaken = 'helpDeskTicketTaken',
@@ -453,6 +454,10 @@ export const errors: Record<ErrorCodes, ErrorDefinition> = {
   },
   [ErrorCodes.dutyShiftTaken]: {
     message: 'The shift was taken or has started',
+    httpCode: 409,
+  },
+  [ErrorCodes.dutyShiftHolderChanged]: {
+    message: 'The shift changed hands since the form was opened',
     httpCode: 409,
   },
   [ErrorCodes.timetableEntryInvalid]: {

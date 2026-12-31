@@ -37,12 +37,12 @@ describe('POST /general/duty/:id/take', () => {
     )
     takeMock = vi
       .spyOn(DutyShiftsRepository.prototype, 'take')
-      .mockResolvedValue(true)
+      .mockResolvedValue({ previousUserId: 8 })
     vi.spyOn(UsersRepository.prototype, 'findById').mockImplementation(
       async (id: number) =>
         id === 5
           ? storedUser({ id: 5, username: 'user1', nickname: 'B' })
-          : storedUser({ id: 8, username: 'user8', nickname: null }),
+          : storedUser({ id, username: `user${id}`, nickname: null }),
     )
     orgaMock = vi
       .spyOn(UsersRepository.prototype, 'findActiveIdsByGroupNames')
@@ -88,6 +88,7 @@ describe('POST /general/duty/:id/take', () => {
     vi.spyOn(DutyShiftsRepository.prototype, 'findById').mockResolvedValue(
       shiftOf(null),
     )
+    takeMock.mockResolvedValue({ previousUserId: null })
 
     const response = await send()
 
@@ -99,8 +100,29 @@ describe('POST /general/duty/:id/take', () => {
     )
   })
 
+  it('should name the holder the take replaced, not the one read before it', async () => {
+    // An admin gave the shift to user 7 after the route read it with user 8, and user 7 offered it
+    takeMock.mockResolvedValue({ previousUserId: 7 })
+
+    const response = await send()
+
+    expect(response.statusCode).toBe(200)
+    expect(notifyMock).toHaveBeenNthCalledWith(
+      1,
+      [7],
+      NotificationKey.DUTY_SHIFT_TAKEN,
+      { name: 'B', title: 'Entrance desk' },
+    )
+    expect(notifyMock).toHaveBeenNthCalledWith(
+      2,
+      [1, 8, 9],
+      NotificationKey.DUTY_SHIFT_TAKEN_ORGA,
+      { name: 'B', title: 'Entrance desk', previous: 'user7' },
+    )
+  })
+
   it('should answer 409 and stay quiet when the shift was taken or has started', async () => {
-    takeMock.mockResolvedValue(false)
+    takeMock.mockResolvedValue(null)
 
     const response = await send()
 

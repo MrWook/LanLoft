@@ -2108,6 +2108,7 @@
       "dutyShiftInvalid": "Eine Schicht muss nach ihrem Beginn enden.",
       "dutyShiftNotHeld": "Nur wer die Schicht hat, kann sie abgeben oder zurückziehen, und nur bevor sie beginnt.",
       "dutyShiftTaken": "Die Schicht wurde schon übernommen oder hat begonnen.",
+      "dutyShiftHolderChanged": "Die Schicht hat inzwischen jemand anderes. Der Dienstplan zeigt jetzt den aktuellen Stand.",
       "timetableEntryInvalid": "Ein Termin muss nach seinem Beginn enden.",
       "helpDeskTooManyOpen": "Du hast schon zu viele offene Hilfeanfragen. Warte, bis eine geschlossen wurde.",
       "helpDeskTicketTaken": "Ein anderes Orga-Mitglied kümmert sich schon um diese Anfrage.",

@@ -25,6 +25,7 @@ const validBody = {
   start: '2026-11-21T22:00:00.000Z',
   end: '2026-11-22T02:00:00.000Z',
   note: '',
+  expectedUserId: null,
 }
 
 const put = (payload: object, id = 3) =>
@@ -57,18 +58,33 @@ describe('PUT /general/duty/:id', () => {
   it('should update the shift', async () => {
     const updateMock = vi
       .spyOn(DutyShiftsRepository.prototype, 'update')
-      .mockResolvedValue(true)
+      .mockResolvedValue('updated')
 
     const response = await put(validBody)
 
     expect(response.statusCode).toBe(200)
-    expect(updateMock).toHaveBeenCalledWith(3, {
-      title: 'Bar',
-      userId: null,
-      start: new Date('2026-11-21T22:00:00.000Z'),
-      end: new Date('2026-11-22T02:00:00.000Z'),
-      note: null,
-    })
+    expect(updateMock).toHaveBeenCalledWith(
+      3,
+      {
+        title: 'Bar',
+        userId: null,
+        start: new Date('2026-11-21T22:00:00.000Z'),
+        end: new Date('2026-11-22T02:00:00.000Z'),
+        note: null,
+      },
+      null,
+    )
+  })
+
+  it('should answer 409 when the shift changed hands since the form loaded', async () => {
+    vi.spyOn(DutyShiftsRepository.prototype, 'update').mockResolvedValue(
+      'holderChanged',
+    )
+
+    const response = await put({ ...validBody, expectedUserId: 4 })
+
+    expect(response.statusCode).toBe(409)
+    expect(response.json().code).toBe(ErrorCodes.dutyShiftHolderChanged)
   })
 
   it('rejects end before start', async () => {
@@ -96,7 +112,9 @@ describe('PUT /general/duty/:id', () => {
   })
 
   it('should answer 404 for an unknown shift', async () => {
-    vi.spyOn(DutyShiftsRepository.prototype, 'update').mockResolvedValue(false)
+    vi.spyOn(DutyShiftsRepository.prototype, 'update').mockResolvedValue(
+      'notFound',
+    )
 
     const response = await put(validBody, 99)
 

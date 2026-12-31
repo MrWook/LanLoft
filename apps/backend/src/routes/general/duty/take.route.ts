@@ -41,9 +41,10 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         throw fastify.customErrors.notFound({ origin: 'dutyTake' })
       }
 
-      // The conditional update decides who wins, so the row read above only names the previous holder.
-      const isTaken = await repository.take(shift.id, userId, new Date())
-      if (!isTaken) {
+      // The conditional update decides who wins and names the holder it replaced, so the row read above only gives the
+      // title. Its holder may have changed since, by an edit or another take.
+      const taken = await repository.take(shift.id, userId, new Date())
+      if (!taken) {
         throw fastify.customErrors.dutyShiftTaken({ origin: 'dutyTake' })
       }
 
@@ -51,7 +52,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         const users = new UsersRepository(fastify.db)
         const taker = await users.findById(userId)
         const name = taker?.nickname ?? taker?.username ?? ''
-        const previousId = shift.userId
+        const previousId = taken.previousUserId
         const previous =
           previousId === null ? null : await users.findById(previousId)
         const orgaIds = await users.findActiveIdsByGroupNames([

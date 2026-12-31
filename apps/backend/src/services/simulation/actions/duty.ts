@@ -28,6 +28,13 @@ export const SIM_DUTY_TITLES = ['Einlass', 'Theke', 'Technik', 'Aufräumen']
 // until the next party archive wipes them.
 const createdIds = new Set<number>()
 
+export const isSimShift = (shift: { id: number; title: string }) =>
+  SIM_DUTY_TITLES.includes(shift.title) && createdIds.has(shift.id)
+
+export const rememberSimShift = (id: number) => {
+  createdIds.add(id)
+}
+
 // One step of the duty roster: the orga keeps a shift running and a next one coming, then staffs or clears shifts
 const duty: SimulationAction = {
   name: 'duty',
@@ -58,10 +65,7 @@ const duty: SimulationAction = {
 
     const now = new Date()
     const own = (list.data as ListDutyPayloadSchema).shifts
-      .filter(
-        (shift) =>
-          SIM_DUTY_TITLES.includes(shift.title) && createdIds.has(shift.id),
-      )
+      .filter(isSimShift)
       .map((shift) => ({
         ...shift,
         start: new Date(shift.start),
@@ -96,7 +100,7 @@ const duty: SimulationAction = {
         },
       })
       if (isSuccess(created.statusCode)) {
-        createdIds.add(
+        rememberSimShift(
           (created.json as Static<typeof createDutyShiftPayloadSchema>).id,
         )
       }
@@ -120,6 +124,7 @@ const duty: SimulationAction = {
             start: open.start.toISOString(),
             end: open.end.toISOString(),
             note: open.note ?? '',
+            expectedUserId: null,
           },
         }),
       )

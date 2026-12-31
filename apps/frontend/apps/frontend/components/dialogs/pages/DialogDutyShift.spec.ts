@@ -34,7 +34,7 @@ const setDate = async (label: string, value: string) => {
 describe('DialogDutyShift', () => {
   beforeEach(() => {
     create.mockReset().mockResolvedValue(true)
-    update.mockReset().mockResolvedValue(true)
+    update.mockReset().mockResolvedValue('saved')
     apiUsers.mockReset().mockResolvedValue([])
   })
 
@@ -94,8 +94,39 @@ describe('DialogDutyShift', () => {
       start: '2019-11-22T10:00:00.000Z',
       end: '2019-11-22T12:00:00.000Z',
       note: '',
+      expectedUserId: 2,
     })
     expect(view.emitted('edit')).toHaveLength(1)
+    expect(view.emitted('update:modelValue')).toEqual([[false]])
+  })
+
+  it('closes without an edit event when the shift changed hands', async () => {
+    update.mockResolvedValue('holderChanged')
+    const view = renderComponent(DialogDutyShift, {
+      props: { modelValue: true, data: shift },
+    })
+
+    await userEvent.click(screen.getByRole('button', { name: 'form.edit' }))
+
+    await waitFor(() => {
+      expect(view.emitted('update:modelValue')).toEqual([[false]])
+    })
+    expect(view.emitted('edit')).toBeUndefined()
+  })
+
+  it('stays open when the edit failed', async () => {
+    update.mockResolvedValue('failed')
+    const view = renderComponent(DialogDutyShift, {
+      props: { modelValue: true, data: shift },
+    })
+
+    await userEvent.click(screen.getByRole('button', { name: 'form.edit' }))
+
+    await waitFor(() => {
+      expect(update).toHaveBeenCalledTimes(1)
+    })
+    expect(view.emitted('update:modelValue')).toBeUndefined()
+    expect(view.emitted('edit')).toBeUndefined()
   })
 
   it('offers the users of the duty route', async () => {

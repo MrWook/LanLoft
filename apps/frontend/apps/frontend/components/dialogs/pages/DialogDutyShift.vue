@@ -204,9 +204,16 @@ const onEdit = async () => {
   if (!(new Date(model.value.end) > new Date(model.value.start))) {
     return
   }
-  const success = await $duty.update(props.data!.id, toBody())
-  if (success) {
+  // The holder the dialog loaded, so the server refuses the save when a take or another edit came first
+  const result = await $duty.update(props.data!.id, {
+    ...toBody(),
+    expectedUserId: props.data!.user?.id ?? null,
+  })
+  if (result === 'saved') {
     $emit('edit')
+  }
+  // the list shows the new holder already, and the form would still save the old one
+  if (result !== 'failed') {
     dialogClose()
   }
 }

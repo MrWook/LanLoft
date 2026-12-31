@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, screen, within } from '@testing-library/vue'
+import { flushPromises } from '@vue/test-utils'
 import type { DutyShiftEntry } from '@repo/shared/src/api/general/duty/listDuty.schema'
 import { renderAsyncComponent } from '~~/tests/utils/renderComponent'
 import grantPermissions from '~~/tests/utils/grantPermissions'
@@ -131,6 +132,8 @@ describe('duty page', () => {
       await fireEvent.click(button)
       await fireEvent.click(button)
       answerOffer(true)
+      // the reload after the offer finishes inside this test, not in the next one
+      await flushPromises()
 
       const offerCalls = vi
         .mocked(useApiCall)

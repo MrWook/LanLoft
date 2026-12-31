@@ -9,7 +9,8 @@ import type { SimUser } from '../simulatedUsers'
 import { SIMULATION_ACTIONS } from './index'
 import board from './board'
 import checkIn from './checkIn'
-import duty, { SIM_DUTY_TITLES } from './duty'
+import duty, { rememberSimShift, SIM_DUTY_TITLES } from './duty'
+import dutySwap from './dutySwap'
 import { SIM_FEEDBACK } from './feedback'
 import poll from './poll'
 import timetable, { SIM_TIMETABLE_TITLES } from './timetable'
@@ -297,6 +298,34 @@ describe('simulation actions', () => {
     expect(live.length).toBeLessThanOrEqual(3)
     const real = (await shifts.findAll()).find((shift) => shift.id === realId)
     expect(real?.userId).toBeNull()
+  }, 120_000)
+
+  it('the duty swap action offers a held shift and another user takes it', async () => {
+    const shifts = new DutyShiftsRepository(fastify.db)
+    const holder = users.find((user) => user.role === 'attendee')!
+    // the column keeps whole seconds
+    const start = new Date(Math.floor(Date.now() / 1000) * 1000 + 3_600_000)
+    const id = await shifts.create({
+      title: SIM_DUTY_TITLES[1],
+      userId: holder.id,
+      start,
+      end: new Date(start.getTime() + 3_600_000),
+      note: null,
+    })
+    rememberSimShift(id)
+
+    let isOffered = false
+    let row = await shifts.findById(id)
+    for (let call = 0; call < 40 && row?.userId === holder.id; call++) {
+      const result = await dutySwap.run(context)
+      expect(isServerError(result)).toBe(false)
+      row = await shifts.findById(id)
+      isOffered ||= row?.offeredAt != null
+    }
+
+    expect(isOffered).toBe(true)
+    expect(row?.userId).not.toBe(holder.id)
+    expect(row?.offeredAt).toBeNull()
   }, 120_000)
 
   it('the feedback action sends feedback', async () => {

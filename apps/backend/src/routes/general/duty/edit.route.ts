@@ -5,6 +5,7 @@ import { dutyShiftParamsSchema } from '@repo/shared/src/api/general/duty/dutyFie
 import { editDutyShiftBodySchema } from '@repo/shared/src/api/general/duty/editDutyShift.schema'
 import DutyShiftsRepository, {
   isMissingShiftUser,
+  type UpdateResult,
 } from '../../../db/repository/DutyShifts'
 import parseShift from './helper/parseShift'
 
@@ -18,6 +19,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       200: emptyResponseTypebox,
       400: { $ref: 'HttpError' },
       404: { $ref: 'HttpError' },
+      409: { $ref: 'HttpError' },
     },
   }
   fastify.put(
@@ -35,18 +37,26 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       const fields = await parseShift(fastify, request.body, 'dutyEdit')
       const repository = new DutyShiftsRepository(fastify.db)
 
-      let updated: boolean
+      let result: UpdateResult
       try {
-        updated = await repository.update(id, fields)
+        result = await repository.update(
+          id,
+          fields,
+          request.body.expectedUserId,
+        )
       } catch (error) {
         if (isMissingShiftUser(error)) {
           throw fastify.customErrors.userNotFound({ origin: 'dutyEdit' })
         }
         throw error
       }
-      // the connection counts the matched rows, so a save without a change still finds the shift
-      if (!updated) {
+      if (result === 'notFound') {
         throw fastify.customErrors.notFound({ origin: 'dutyEdit' })
+      }
+      if (result === 'holderChanged') {
+        throw fastify.customErrors.dutyShiftHolderChanged({
+          origin: 'dutyEdit',
+        })
       }
     },
   )

@@ -49,6 +49,10 @@ const rowColumns = {
 
 export type OfferResult = 'offered' | 'alreadyOffered' | 'notHeld'
 
+export type TakeResult = { previousUserId: number | null } | null
+
+export type UpdateResult = 'updated' | 'notFound' | 'holderChanged'
+
 class DutyShiftsRepository {
   constructor(protected db: MySql2Database) {
     this.db = db
@@ -103,11 +107,29 @@ class DutyShiftsRepository {
     return result[0].insertId
   }
 
-  // False when the shift is gone, e.g. removed after the route read it.
+  // Not found when the shift is gone, e.g. removed after the route read it. The holder changed when it is no longer
+  // the one the form loaded, as a take or another edit came first; the row is locked, so none can come in between.
   // A new holder starts without an offer, while an edit that keeps the holder keeps the offer. The offer is cleared
   // in a statement of its own, as MySQL would judge it against the new userId if both were assigned in one.
-  async update(id: number, fields: DutyShiftFields): Promise<boolean> {
+  async update(
+    id: number,
+    fields: DutyShiftFields,
+    expectedUserId: number | null,
+  ): Promise<UpdateResult> {
     return await this.db.transaction(async (tx) => {
+      const locked = await tx
+        .select({ userId: dutyShiftsTable.userId })
+        .from(dutyShiftsTable)
+        .where(eq(dutyShiftsTable.id, id))
+        .for('update')
+        .execute()
+      if (!locked[0]) {
+        return 'notFound'
+      }
+      if (locked[0].userId !== expectedUserId) {
+        return 'holderChanged'
+      }
+
       await tx
         .update(dutyShiftsTable)
         .set({ offeredAt: null })
@@ -118,40 +140,49 @@ class DutyShiftsRepository {
           ),
         )
         .execute()
-      const result = await tx
+      await tx
         .update(dutyShiftsTable)
         .set(fields)
         .where(eq(dutyShiftsTable.id, id))
         .execute()
-      return result[0].affectedRows > 0
+      return 'updated'
     })
   }
 
   // The database decides whether the offer is news: only the update that finds no offer yet counts as a fresh one, so
   // of two offers at once exactly one reports it. The first offer time stays on a repeated offer, which still succeeds.
-  // Not held when the user does not hold the shift or it has started.
+  // Not held when the user does not hold the shift or it has started. The row is locked first, so a withdraw can't
+  // land between the two updates and leave a repeated offer answered for an offer that is gone.
   async offer(id: number, userId: number, now: Date): Promise<OfferResult> {
-    const fresh = await this.db
-      .update(dutyShiftsTable)
-      .set({ offeredAt: now })
-      .where(
-        and(
-          this.heldNotStarted(id, userId, now),
-          isNull(dutyShiftsTable.offeredAt),
-        ),
-      )
-      .execute()
-    if (fresh[0].affectedRows > 0) {
-      return 'offered'
-    }
+    return await this.db.transaction(async (tx) => {
+      await tx
+        .select({ id: dutyShiftsTable.id })
+        .from(dutyShiftsTable)
+        .where(eq(dutyShiftsTable.id, id))
+        .for('update')
+        .execute()
+      const fresh = await tx
+        .update(dutyShiftsTable)
+        .set({ offeredAt: now })
+        .where(
+          and(
+            this.heldNotStarted(id, userId, now),
+            isNull(dutyShiftsTable.offeredAt),
+          ),
+        )
+        .execute()
+      if (fresh[0].affectedRows > 0) {
+        return 'offered'
+      }
 
-    // The connection counts matched rows, so this finds a held shift that is offered already.
-    const repeated = await this.db
-      .update(dutyShiftsTable)
-      .set({ offeredAt: sql`${dutyShiftsTable.offeredAt}` })
-      .where(this.heldNotStarted(id, userId, now))
-      .execute()
-    return repeated[0].affectedRows > 0 ? 'alreadyOffered' : 'notHeld'
+      // The connection counts matched rows, so this finds a held shift that is offered already.
+      const repeated = await tx
+        .update(dutyShiftsTable)
+        .set({ offeredAt: sql`${dutyShiftsTable.offeredAt}` })
+        .where(this.heldNotStarted(id, userId, now))
+        .execute()
+      return repeated[0].affectedRows > 0 ? 'alreadyOffered' : 'notHeld'
+    })
   }
 
   async withdraw(id: number, userId: number, now: Date): Promise<boolean> {
@@ -165,25 +196,38 @@ class DutyShiftsRepository {
 
   // One conditional update decides who wins, so two takers at once can not both succeed.
   // The holder is refused by the user condition: the connection counts matched rows, so it would match otherwise.
-  async take(id: number, userId: number, now: Date): Promise<boolean> {
-    const result = await this.db
-      .update(dutyShiftsTable)
-      .set({ userId, offeredAt: null })
-      .where(
-        and(
-          eq(dutyShiftsTable.id, id),
-          gt(dutyShiftsTable.start, now),
-          or(
-            isNull(dutyShiftsTable.userId),
-            and(
-              isNotNull(dutyShiftsTable.offeredAt),
-              ne(dutyShiftsTable.userId, userId),
+  // The row is locked before the update, so the holder read is the one the take replaced, not one an edit or another
+  // take changed meanwhile. Null when the take missed, else the previous holder, null for an unassigned shift.
+  async take(id: number, userId: number, now: Date): Promise<TakeResult> {
+    return await this.db.transaction(async (tx) => {
+      const locked = await tx
+        .select({ userId: dutyShiftsTable.userId })
+        .from(dutyShiftsTable)
+        .where(eq(dutyShiftsTable.id, id))
+        .for('update')
+        .execute()
+      const result = await tx
+        .update(dutyShiftsTable)
+        .set({ userId, offeredAt: null })
+        .where(
+          and(
+            eq(dutyShiftsTable.id, id),
+            gt(dutyShiftsTable.start, now),
+            or(
+              isNull(dutyShiftsTable.userId),
+              and(
+                isNotNull(dutyShiftsTable.offeredAt),
+                ne(dutyShiftsTable.userId, userId),
+              ),
             ),
           ),
-        ),
-      )
-      .execute()
-    return result[0].affectedRows > 0
+        )
+        .execute()
+      if (result[0].affectedRows === 0) {
+        return null
+      }
+      return { previousUserId: locked[0]?.userId ?? null }
+    })
   }
 
   private heldNotStarted(id: number, userId: number, now: Date) {

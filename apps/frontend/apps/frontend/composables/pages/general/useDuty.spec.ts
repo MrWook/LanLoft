@@ -130,11 +130,14 @@ describe('useDuty', () => {
       method: 'post',
       body,
     })
-    expect(await $duty.update(3, body)).toBe(true)
-    expect(useApiCall).toHaveBeenCalledWith('/general/duty/3', {
-      method: 'put',
-      body,
-    })
+    const editBody = { ...body, expectedUserId: 1 }
+    expect(await $duty.update(3, editBody)).toBe('saved')
+    expect(useApiCall).toHaveBeenCalledWith(
+      '/general/duty/3',
+      { method: 'put', body: editBody },
+      undefined,
+      expect.any(Function),
+    )
     expect(await $duty.remove(3)).toBe(true)
     expect(useApiCall).toHaveBeenCalledWith('/general/duty/3', {
       method: 'delete',
@@ -142,6 +145,34 @@ describe('useDuty', () => {
     // three changes, each followed by a reload
     expect(useApiCall).toHaveBeenCalledTimes(6)
   })
+
+  it.each([
+    ['dutyShiftHolderChanged', 'holderChanged', 2],
+    ['notFound', 'failed', 1],
+  ])(
+    'should answer an edit refused with %s as %s',
+    async (code, expected, calls) => {
+      vi.mocked(useApiCall).mockImplementationOnce(
+        async (_url, _options, _messagePath, onError) => {
+          onError?.(code)
+          return null
+        },
+      )
+
+      const result = await useDuty().update(3, {
+        title: 'Bar',
+        userId: null,
+        start: '2019-11-22T21:00:00.000Z',
+        end: '2019-11-22T23:00:00.000Z',
+        note: '',
+        expectedUserId: 1,
+      })
+
+      expect(result).toBe(expected)
+      // a shift that changed hands reloads the list, any other refusal leaves it
+      expect(useApiCall).toHaveBeenCalledTimes(calls)
+    },
+  )
 
   it('should not reload when a change failed', async () => {
     vi.mocked(useApiCall).mockResolvedValue(null)

@@ -2108,6 +2108,7 @@
       "dutyShiftInvalid": "A duty shift must end after it starts.",
       "dutyShiftNotHeld": "Only the holder can offer or withdraw a shift, and only before it starts.",
       "dutyShiftTaken": "The shift was already taken or has started.",
+      "dutyShiftHolderChanged": "Someone else holds the shift by now. The roster shows the current state.",
       "timetableEntryInvalid": "A timetable entry must end after it starts.",
       "helpDeskTooManyOpen": "You already have too many open help requests. Wait until one is closed.",
       "helpDeskTicketTaken": "Another orga member already takes care of this request.",

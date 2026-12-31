@@ -91,10 +91,27 @@ export default function useDuty() {
     )
   }
 
-  const update = async (id: number, body: EditDutyShiftBodySchema) => {
-    return await changeAndReload(
-      useApiCall(`${apiBasePath}/${id}`, { method: 'put', body }),
+  // An edit refused because the shift changed hands since the dialog opened (a take came first) reloads the list as
+  // well, so the dialog can close and the next edit starts from the current holder.
+  const update = async (
+    id: number,
+    body: EditDutyShiftBodySchema,
+  ): Promise<'saved' | 'failed' | 'holderChanged'> => {
+    let isHolderChanged = false
+    const result = await useApiCall(
+      `${apiBasePath}/${id}`,
+      { method: 'put', body },
+      undefined,
+      (code) => {
+        isHolderChanged = code === 'dutyShiftHolderChanged'
+        return false
+      },
     )
+    if (!result && !isHolderChanged) {
+      return 'failed'
+    }
+    await load()
+    return result ? 'saved' : 'holderChanged'
   }
 
   const remove = async (id: number) => {
