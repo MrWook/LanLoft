@@ -57,6 +57,13 @@ export enum ErrorCodes {
   gameSearchStatusInvalid = 'gameSearchStatusInvalid',
   gameSearchAlreadyCreated = 'gameSearchAlreadyCreated',
   settingsTimeZoneInvalid = 'settingsTimeZoneInvalid',
+  orderItemUnavailable = 'orderItemUnavailable',
+  orderOutOfStock = 'orderOutOfStock',
+  orderPaymentMethodUnavailable = 'orderPaymentMethodUnavailable',
+  orderNotCancelable = 'orderNotCancelable',
+  orderStatusInvalid = 'orderStatusInvalid',
+  orderItemInBundle = 'orderItemInBundle',
+  orderPaymentMethodInUse = 'orderPaymentMethodInUse',
 }
 
 interface ErrorDefinition {
@@ -240,6 +247,27 @@ export const errors: Record<ErrorCodes, ErrorDefinition> = {
   },
   [ErrorCodes.settingsTimeZoneInvalid]: {
     message: 'The time zone is unknown',
+  },
+  [ErrorCodes.orderItemUnavailable]: {
+    message: "An item or bundle of the order isn't available",
+  },
+  [ErrorCodes.orderOutOfStock]: {
+    message: 'Not enough in stock',
+  },
+  [ErrorCodes.orderPaymentMethodUnavailable]: {
+    message: "The payment method isn't available",
+  },
+  [ErrorCodes.orderNotCancelable]: {
+    message: "The order can't be canceled anymore",
+  },
+  [ErrorCodes.orderStatusInvalid]: {
+    message: "The order can't change to this status",
+  },
+  [ErrorCodes.orderItemInBundle]: {
+    message: 'The item is part of a bundle',
+  },
+  [ErrorCodes.orderPaymentMethodInUse]: {
+    message: 'Orders use the payment method',
   },
 }
 

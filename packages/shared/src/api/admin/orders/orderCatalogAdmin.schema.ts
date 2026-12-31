@@ -1,0 +1,97 @@
+import { type Static, Type } from '@fastify/type-provider-typebox'
+import {
+  offerBundleTypebox,
+  offerItemTypebox,
+  offerPaymentMethodTypebox,
+} from '../../general/orders/orderCatalog.schema'
+import {
+  ORDER_BUNDLE_MAX_CONTENTS,
+  ORDER_DESCRIPTION_MAX_LENGTH,
+  ORDER_LINE_MAX_QUANTITY,
+  ORDER_NAME_MAX_LENGTH,
+  ORDER_PRICE_MAX,
+  nullableStockTypebox,
+} from '../../general/orders/orderTypes'
+
+const nameTypebox = Type.String({
+  minLength: 1,
+  maxLength: ORDER_NAME_MAX_LENGTH,
+})
+const descriptionTypebox = Type.String({
+  maxLength: ORDER_DESCRIPTION_MAX_LENGTH,
+})
+const priceTypebox = Type.Integer({ minimum: 0, maximum: ORDER_PRICE_MAX })
+
+export const orderItemBodySchema = Type.Object({
+  name: nameTypebox,
+  description: descriptionTypebox,
+  price: priceTypebox,
+  stock: nullableStockTypebox,
+  isActive: Type.Boolean(),
+})
+
+export const orderBundleBodySchema = Type.Object({
+  name: nameTypebox,
+  description: descriptionTypebox,
+  price: priceTypebox,
+  isActive: Type.Boolean(),
+  contents: Type.Array(
+    Type.Object({
+      itemId: Type.Integer({ minimum: 1 }),
+      quantity: Type.Integer({ minimum: 1, maximum: ORDER_LINE_MAX_QUANTITY }),
+    }),
+    { minItems: 1, maxItems: ORDER_BUNDLE_MAX_CONTENTS },
+  ),
+})
+
+export const paymentMethodBodySchema = Type.Object({
+  name: nameTypebox,
+  isActive: Type.Boolean(),
+})
+
+export const catalogImageParamsSchema = Type.Object({
+  kind: Type.Union([Type.Literal('items'), Type.Literal('bundles')]),
+  id: Type.Integer({ minimum: 1 }),
+})
+
+export const catalogImageBodySchema = Type.Object({
+  image: Type.Ref('#multipartSharedSchema', {
+    isFile: true,
+  }),
+})
+
+export const catalogImagePayloadSchema = Type.Object({
+  imagePath: Type.Union([Type.String(), Type.Null()]),
+})
+
+// The admin's catalog also holds what is switched off. A bundle has no available count there, only the public offer
+// works it out.
+const adminOrderItemTypebox = Type.Object({
+  ...offerItemTypebox.properties,
+  isActive: Type.Boolean(),
+})
+const adminOrderBundleTypebox = Type.Object({
+  ...Type.Omit(offerBundleTypebox, ['available']).properties,
+  isActive: Type.Boolean(),
+})
+const adminPaymentMethodTypebox = Type.Object({
+  ...offerPaymentMethodTypebox.properties,
+  isActive: Type.Boolean(),
+})
+
+export const adminOrderCatalogPayloadSchema = Type.Object({
+  items: Type.Array(adminOrderItemTypebox),
+  bundles: Type.Array(adminOrderBundleTypebox),
+  paymentMethods: Type.Array(adminPaymentMethodTypebox),
+})
+
+export type OrderItemBody = Static<typeof orderItemBodySchema>
+export type OrderBundleBody = Static<typeof orderBundleBodySchema>
+export type PaymentMethodBody = Static<typeof paymentMethodBodySchema>
+export type CatalogImageKind = Static<typeof catalogImageParamsSchema>['kind']
+export type AdminOrderItem = Static<typeof adminOrderItemTypebox>
+export type AdminOrderBundle = Static<typeof adminOrderBundleTypebox>
+export type AdminPaymentMethod = Static<typeof adminPaymentMethodTypebox>
+export type AdminOrderCatalogPayload = Static<
+  typeof adminOrderCatalogPayloadSchema
+>

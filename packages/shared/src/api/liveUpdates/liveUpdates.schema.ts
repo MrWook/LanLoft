@@ -14,6 +14,7 @@ export enum LiveUpdateTopic {
   TOURNAMENTS = 'tournaments',
   SEATING = 'seating',
   GAME_SEARCH = 'gameSearch',
+  ORDERS = 'orders',
 }
 
 export interface LiveUpdatesMessage {

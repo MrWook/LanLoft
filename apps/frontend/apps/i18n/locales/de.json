@@ -1162,7 +1162,14 @@
       "gameSearchCreatorCannotLeave": "Als Ersteller kannst du die Suche nur beenden.",
       "gameSearchStatusInvalid": "Die Suche kann nicht in diesen Status wechseln.",
       "gameSearchAlreadyCreated": "Du hast schon eine offene Suche.",
-      "settingsTimeZoneInvalid": "Die Zeitzone ist unbekannt."
+      "settingsTimeZoneInvalid": "Die Zeitzone ist unbekannt.",
+      "orderItemUnavailable": "Etwas in deinem Warenkorb gibt es nicht mehr.",
+      "orderOutOfStock": "Nicht mehr genug auf Lager.",
+      "orderPaymentMethodUnavailable": "Diese Zahlungsart ist nicht verfügbar.",
+      "orderNotCancelable": "Die Bestellung kann nicht mehr storniert werden.",
+      "orderStatusInvalid": "Die Bestellung kann nicht in diesen Status wechseln.",
+      "orderItemInBundle": "Der Artikel steckt noch in einem Paket.",
+      "orderPaymentMethodInUse": "Die Zahlungsart wird von Bestellungen verwendet."
     }
   },
   "server": {

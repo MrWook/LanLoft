@@ -9,16 +9,9 @@ import {
 } from 'drizzle-orm/mysql-core'
 import { createInsertSchema, createSelectSchema } from 'drizzle-orm/typebox'
 import { relations } from 'drizzle-orm/_relations'
+import { OrderStatus } from '@repo/shared/src/api/general/orders/orderTypes'
 import orderItemsTable from './orderItems'
 import paymentMethodsTable from './paymentMethods'
-
-export enum OrderStatus {
-  ORDERED = 'ordered',
-  READY = 'ready',
-  DONE = 'done',
-  REJECTED = 'rejected',
-  CANCELED = 'canceled',
-}
 
 const statusArray = Object.values(OrderStatus) as [string, ...string[]]
 export const ordersTable = mysqlTable(

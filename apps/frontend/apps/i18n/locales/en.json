@@ -1094,7 +1094,14 @@
       "gameSearchCreatorCannotLeave": "As the creator you can only end the search.",
       "gameSearchStatusInvalid": "The search can't change to this status.",
       "gameSearchAlreadyCreated": "You already have an open search.",
-      "settingsTimeZoneInvalid": "The time zone is unknown."
+      "settingsTimeZoneInvalid": "The time zone is unknown.",
+      "orderItemUnavailable": "Something in your cart is no longer available.",
+      "orderOutOfStock": "Not enough left in stock.",
+      "orderPaymentMethodUnavailable": "This payment method isn't available.",
+      "orderNotCancelable": "The order can't be canceled anymore.",
+      "orderStatusInvalid": "The order can't change to this status.",
+      "orderItemInBundle": "The item is still part of a bundle.",
+      "orderPaymentMethodInUse": "Orders use this payment method."
     }
   },
   "server": {
