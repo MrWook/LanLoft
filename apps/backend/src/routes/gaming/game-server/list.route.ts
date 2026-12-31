@@ -30,6 +30,8 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
             port: entry.gameServers.port,
             customServer: entry.gameServers.customServer,
             info: {
+              // until its first poll a server has no info and counts as offline
+              online: entry.gameServerInfo?.online ?? false,
               serverName: entry.gameServerInfo?.name ?? null,
               map: entry.gameServerInfo?.map ?? null,
               maxPlayers: entry.gameServerInfo?.maxPlayers ?? null,
@@ -46,13 +48,10 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
           }
         })
         .sort((a, b) => {
-          if (!a.info.serverName && b.info.serverName) {
-            return 1
+          if (a.info.online !== b.info.online) {
+            return a.info.online ? -1 : 1
           }
-          if (a.info.serverName && !b.info.serverName) {
-            return -1
-          }
-          if (!a.info.serverName && !b.info.serverName) {
+          if (!a.info.online) {
             return 0
           }
           return b.info.players.length - a.info.players.length

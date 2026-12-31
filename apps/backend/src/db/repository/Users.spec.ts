@@ -4,6 +4,8 @@ import { drizzle } from 'drizzle-orm/mysql2'
 import UsersRepository from './Users'
 import UsersTestRepository from '~/tests/db/repositories/UsersTest'
 import BalanceTestRepository from '~/tests/db/repositories/BalanceTest'
+import TournamentTestRepository from '~/tests/db/repositories/TournamentTest'
+import { TournamentStatus } from '@repo/shared/src/api/gaming/tournaments/tournamentTypes'
 import { BalanceTransactionKind } from '@repo/shared/src/api/general/orders/orderTypes'
 import PermissionGroupsTestRepository from '~/tests/db/repositories/PermissionGroupsTest'
 import getDrizzleClient, { DrizzleSetup } from '~/tests/setup/getDrizzleClient'
@@ -240,6 +242,103 @@ describe('UsersRepository', () => {
       })
     }
     await balanceRepository.deleteTransactions(ids)
+  })
+
+  describe('removing a team member', () => {
+    let tournamentRepository: TournamentTestRepository
+
+    beforeAll(() => {
+      tournamentRepository = new TournamentTestRepository(drizzleSetup.db)
+    })
+
+    const seedUser = async () =>
+      await usersRepository.seedEntry({ permissionGroupId: permissionGroup.id })
+
+    it('should hand the captain role to the member who joined next', async () => {
+      const tournament = await tournamentRepository.seedEntry()
+      const [captain, user, other] = [
+        await seedUser(),
+        await seedUser(),
+        await seedUser(),
+      ]
+      const team = await tournamentRepository.seedTeam(tournament.id, {}, [
+        { userId: captain.id },
+        { guestName: 'guest' },
+        { userId: user.id },
+      ])
+      await tournamentRepository.seedTeam(tournament.id, { name: 'other' }, [
+        { userId: other.id },
+      ])
+
+      expect(await usersRepository.remove(captain.id)).toBe('removed')
+
+      const members = await tournamentRepository.findMemberRows(tournament.id)
+      expect(
+        members
+          .filter((member) => member.teamId === team.id)
+          .map(({ userId, guestName, isCaptain }) => ({
+            userId,
+            guestName,
+            isCaptain,
+          })),
+      ).toEqual([
+        { userId: null, guestName: 'guest', isCaptain: false },
+        { userId: user.id, guestName: null, isCaptain: true },
+      ])
+      await tournamentRepository.deleteEntry(tournament.id)
+      await usersRepository.deleteEntry(user.id)
+      await usersRepository.deleteEntry(other.id)
+    })
+
+    it('should remove a team left empty before the tournament runs', async () => {
+      const tournament = await tournamentRepository.seedEntry({
+        status: TournamentStatus.CHECK_IN,
+      })
+      const user = await seedUser()
+      await tournamentRepository.seedTeam(tournament.id, {}, [
+        { userId: user.id },
+      ])
+
+      expect(await usersRepository.remove(user.id)).toBe('removed')
+
+      expect(await tournamentRepository.findTeamRows(tournament.id)).toEqual([])
+      await tournamentRepository.deleteEntry(tournament.id)
+    })
+
+    it.each([TournamentStatus.RUNNING, TournamentStatus.DONE])(
+      'should keep a team left empty while the tournament is %s',
+      async (status) => {
+        const tournament = await tournamentRepository.seedEntry({ status })
+        const user = await seedUser()
+        const team = await tournamentRepository.seedTeam(tournament.id, {}, [
+          { userId: user.id },
+        ])
+
+        expect(await usersRepository.remove(user.id)).toBe('removed')
+
+        const teams = await tournamentRepository.findTeamRows(tournament.id)
+        expect(teams.map(({ id }) => id)).toEqual([team.id])
+        await tournamentRepository.deleteEntry(tournament.id)
+      },
+    )
+
+    it('should leave the teams alone when the user is kept', async () => {
+      const tournament = await tournamentRepository.seedEntry()
+      const user = await seedUser()
+      await tournamentRepository.seedTeam(tournament.id, {}, [
+        { userId: user.id },
+      ])
+      await balanceRepository.seedTransaction(user.id, 500)
+
+      expect(await usersRepository.remove(user.id)).toBe('hasBalance')
+
+      expect(await tournamentRepository.findMemberRows(tournament.id)).toEqual([
+        expect.objectContaining({ userId: user.id, isCaptain: true }),
+      ])
+      await balanceRepository.deleteTransactionsOf([user.id])
+      await tournamentRepository.deleteEntry(tournament.id)
+      await usersRepository.deleteEntry(user.id)
+    })
   })
 
   describe('isNameTaken', () => {

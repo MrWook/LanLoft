@@ -36,8 +36,13 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       config: {
         isPermissionNeeded: true,
         name: 'usersEdit',
-        // a changed status decides whether the user is listed among the attendees
-        liveUpdateTopics: [LiveUpdateTopic.ATTENDEES, LiveUpdateTopic.USERS],
+        // a changed status decides whether the user is listed among the attendees, and one that isn't active frees the
+        // user's seat
+        liveUpdateTopics: [
+          LiveUpdateTopic.ATTENDEES,
+          LiveUpdateTopic.USERS,
+          LiveUpdateTopic.SEATING,
+        ],
       },
     },
     async (request, reply) => {

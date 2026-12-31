@@ -301,9 +301,10 @@ class OrdersRepository {
   }
 
   // Sets or clears the flag on an order of any status; false when there is no such order, true also for an order that
-  // has the flag already. An order charged on the balance keeps its flag, which only its refund clears; that goes by
-  // the order's own transactions, never by the kind its payment method has today. Locks the order's row, so the flag
-  // changes before or after a refund, never in between.
+  // has the flag already. An order charged on the balance keeps its flag, which only its refund clears, so setting it
+  // again is answered as done and only clearing it is refused; that goes by the order's own transactions, never by
+  // the kind its payment method has today. Locks the order's row, so the flag changes before or after a refund, never
+  // in between.
   async setPaid(id: number, isPaid: boolean): Promise<boolean> {
     return await this.db.transaction(
       async (transaction) => {
@@ -313,7 +314,10 @@ class OrdersRepository {
         }
         const net = await this.netOfTransactions(transaction, id)
         if (net < 0) {
-          throw new OrderError(ErrorCodes.orderPaidByBalance)
+          if (!isPaid) {
+            throw new OrderError(ErrorCodes.orderPaidByBalance)
+          }
+          return true
         }
 
         await transaction

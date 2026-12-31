@@ -16,6 +16,7 @@ describe('GET /gaming/game-server/list', () => {
         },
         games: { name: 'Counter-Strike', gamedigId: 'cs' },
         gameServerInfo: {
+          online: true,
           name: 'CS Server',
           map: 'de_dust2',
           maxPlayers: 32,
@@ -48,7 +49,7 @@ describe('GET /gaming/game-server/list', () => {
     const server = (
       id: number,
       port: string,
-      info: { name: string; playerCount: number } | null,
+      info: { name: string; playerCount: number; online?: boolean } | null,
     ) => ({
       gameServers: {
         id,
@@ -65,6 +66,7 @@ describe('GET /gaming/game-server/list', () => {
       },
       gameServerInfo: info && {
         serverId: id,
+        online: info.online ?? true,
         name: info.name,
         map: 'de_dust2',
         maxPlayers: 10,
@@ -102,6 +104,7 @@ describe('GET /gaming/game-server/list', () => {
           port: '27015',
           customServer: false,
           info: {
+            online: true,
             serverName: 'LAN',
             map: 'de_dust2',
             maxPlayers: 10,
@@ -117,6 +120,7 @@ describe('GET /gaming/game-server/list', () => {
       const payload = await listServers([server(1, '27015', null)])
 
       expect(payload[0].info).toEqual({
+        online: false,
         serverName: null,
         map: null,
         maxPlayers: null,
@@ -132,9 +136,11 @@ describe('GET /gaming/game-server/list', () => {
         server(2, '27016', { name: 'Small', playerCount: 1 }),
         server(3, '27017', null),
         server(4, '27018', { name: 'Full', playerCount: 5 }),
+        server(5, '27019', { name: '', playerCount: 3 }),
+        server(6, '27020', { name: '', playerCount: 0, online: false }),
       ])
 
-      expect(payload.map((entry) => entry.id)).toEqual([4, 2, 1, 3])
+      expect(payload.map((entry) => entry.id)).toEqual([4, 5, 2, 1, 3, 6])
     })
 
     it('should only add the port to the socket address when one is set', async () => {

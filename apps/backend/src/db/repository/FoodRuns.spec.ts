@@ -959,4 +959,13 @@ describe('FoodRunRepository', () => {
       (await repository.list(stranger.id)).filter((run) => run.id === id),
     ).toEqual([{ ...entry, ownShare: 0 }])
   })
+
+  it('lists a run nobody joined yet with nothing counted', async () => {
+    const host = await seedUser()
+    const { id } = await seedRun(host.id)
+
+    expect(
+      (await repository.list(host.id)).find((run) => run.id === id),
+    ).toMatchObject({ participantCount: 0, total: 0, ownShare: 0 })
+  })
 })

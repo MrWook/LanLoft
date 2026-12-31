@@ -22,6 +22,7 @@ import type { SeatingPlansTable } from '~/src/db/schema/seating/seatingPlans'
 import mysql, { type Pool } from 'mysql2/promise'
 import { drizzle } from 'drizzle-orm/mysql2'
 import SeatingRepository from './Seating'
+import UsersRepository from './Users'
 import SeatingError from '~/src/services/seating/SeatingError'
 import { ErrorCodes } from '~/src/fastify/errors/customErrors'
 
@@ -712,14 +713,30 @@ describe('SeatingRepository', () => {
           expect(await occupants()).toEqual({})
         })
 
-        it('should let a user who is no longer active leave their seat', async () => {
+        it.each([UserStatus.BLOCKED, UserStatus.DELETED])(
+          'should free the seat of a user who becomes %s',
+          async (status) => {
+            const u = await seedUser()
+            const v = await seedUser()
+            await repository.checkIn(u.id, s1)
+            await repository.checkIn(v.id, s2)
+
+            await usersRepository.update(u.id, { status })
+
+            expect(await occupants()).toEqual({ [s2]: v.id })
+          },
+        )
+
+        it('should keep the seat of a user whose other fields change', async () => {
           const u = await seedUser()
           await repository.checkIn(u.id, s1)
-          await usersRepository.update(u.id, { status: UserStatus.BLOCKED })
 
-          await repository.checkIn(u.id, null)
+          await usersRepository.update(u.id, {
+            status: UserStatus.ACTIVE,
+            mustChangePassword: true,
+          })
 
-          expect(await occupants()).toEqual({})
+          expect(await occupants()).toEqual({ [s1]: u.id })
         })
       })
 
@@ -855,6 +872,18 @@ describe('SeatingRepository', () => {
           ])
 
           expect(Object.values(await occupants())).toEqual([u.id])
+        })
+
+        it('should leave a user blocked during their check-in without a seat', async () => {
+          const u = await seedUser()
+          const poolUsers = new UsersRepository(drizzle({ client: pool }))
+
+          await Promise.allSettled([
+            poolRepository.checkIn(u.id, s1),
+            poolUsers.update(u.id, { status: UserStatus.BLOCKED }),
+          ])
+
+          expect(await occupants()).toEqual({})
         })
 
         it('should leave nobody seated when a check-in races an activation', async () => {

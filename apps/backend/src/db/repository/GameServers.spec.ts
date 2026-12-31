@@ -76,6 +76,7 @@ describe('GameServersRepository', () => {
     const gameServer = await gameServerRepository.seedEntry()
     const info = {
       serverId: gameServer.id,
+      online: true,
       name: 'LAN Server',
       map: 'de_dust2',
       maxPlayers: 10,
@@ -92,6 +93,7 @@ describe('GameServersRepository', () => {
     const gameServer = await gameServerRepository.seedEntry()
     const info = {
       serverId: gameServer.id,
+      online: true,
       name: 'LAN Server',
       map: 'de_dust2',
       maxPlayers: 10,
@@ -114,6 +116,7 @@ describe('GameServersRepository', () => {
     const gameServer = await gameServerRepository.seedEntry()
     await gameServerRepository.updateGameServerInfos(gameServer.id, {
       serverId: gameServer.id,
+      online: true,
       name: 'LAN Server',
       map: 'de_dust2',
       maxPlayers: 10,

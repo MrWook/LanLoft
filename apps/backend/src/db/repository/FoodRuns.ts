@@ -1,5 +1,5 @@
 import type { MySql2Database } from 'drizzle-orm/mysql2'
-import { and, asc, desc, eq, inArray, isNotNull, sql } from 'drizzle-orm'
+import { and, asc, count, desc, eq, inArray, isNotNull, sql } from 'drizzle-orm'
 import foodRunsTable from '../schema/foodRuns/foodRuns'
 import foodRunMenuItemsTable from '../schema/foodRuns/foodRunMenuItems'
 import foodRunParticipantsTable from '../schema/foodRuns/foodRunParticipants'
@@ -88,7 +88,8 @@ class UnlockedUsers extends Error {}
 class FoodRunRepository {
   constructor(protected db: MySql2Database) {}
 
-  // Every run, the latest deadline first, with what it comes to at the current prices and the user's own share of it
+  // Every run, the latest deadline first, with what it comes to at the current prices and the user's own share of it.
+  // The database counts and sums per run, so the rows of a long party's runs never leave it.
   async list(userId: number): Promise<ListFoodRunsEntry[]> {
     const runs = await this.db
       .select({
@@ -107,17 +108,22 @@ class FoodRunRepository {
     }
 
     const runIds = runs.map((run) => run.id)
-    const participants = await this.db
-      .select({ foodRunId: foodRunParticipantsTable.foodRunId })
+    const participantCounts = await this.db
+      .select({
+        foodRunId: foodRunParticipantsTable.foodRunId,
+        participantCount: count(),
+      })
       .from(foodRunParticipantsTable)
       .where(inArray(foodRunParticipantsTable.foodRunId, runIds))
+      .groupBy(foodRunParticipantsTable.foodRunId)
       .execute()
-    const lines = await this.db
+    const amount = sql`${foodRunLinesTable.quantity} * ${foodRunMenuItemsTable.price}`
+    const sums = await this.db
       .select({
         foodRunId: foodRunLinesTable.foodRunId,
-        userId: foodRunLinesTable.userId,
-        amount:
-          sql<number>`${foodRunLinesTable.quantity} * ${foodRunMenuItemsTable.price}`.mapWith(
+        total: sql<number>`sum(${amount})`.mapWith(Number),
+        ownShare:
+          sql<number>`sum(case when ${foodRunLinesTable.userId} = ${userId} then ${amount} else 0 end)`.mapWith(
             Number,
           ),
       })
@@ -127,22 +133,20 @@ class FoodRunRepository {
         eq(foodRunMenuItemsTable.id, foodRunLinesTable.menuItemId),
       )
       .where(inArray(foodRunLinesTable.foodRunId, runIds))
+      .groupBy(foodRunLinesTable.foodRunId)
       .execute()
+    const countOf = new Map(
+      participantCounts.map((row) => [row.foodRunId, row.participantCount]),
+    )
+    const sumsOf = new Map(sums.map((row) => [row.foodRunId, row]))
 
-    return runs.map(({ deadline, ...run }) => {
-      const ownLines = lines.filter((line) => line.foodRunId === run.id)
-      return {
-        ...run,
-        deadline: deadline.toISOString(),
-        participantCount: participants.filter(
-          (participant) => participant.foodRunId === run.id,
-        ).length,
-        total: ownLines.reduce((sum, line) => sum + line.amount, 0),
-        ownShare: ownLines
-          .filter((line) => line.userId === userId)
-          .reduce((sum, line) => sum + line.amount, 0),
-      }
-    })
+    return runs.map(({ deadline, ...run }) => ({
+      ...run,
+      deadline: deadline.toISOString(),
+      participantCount: countOf.get(run.id) ?? 0,
+      total: sumsOf.get(run.id)?.total ?? 0,
+      ownShare: sumsOf.get(run.id)?.ownShare ?? 0,
+    }))
   }
 
   // The run with its menu and its people sorted by display name; null when there is no such run. The share is what the

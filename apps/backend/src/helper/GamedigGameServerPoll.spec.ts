@@ -50,6 +50,7 @@ const queryResult: QueryResult = {
 function emptyInfo(serverId: number) {
   return {
     serverId,
+    online: false,
     name: '',
     map: '',
     maxPlayers: 0,
@@ -60,6 +61,7 @@ function emptyInfo(serverId: number) {
 
 const queriedInfo = (serverId: number) => ({
   serverId,
+  online: true,
   name: 'LAN Server',
   map: 'de_dust2',
   maxPlayers: 10,
@@ -148,19 +150,33 @@ describe('GamedigGameServerPoll', () => {
     vi.spyOn(
       GameServersRepository.prototype,
       'findAllWithInfo',
-    ).mockResolvedValue([createServerRow(1), createServerRow(3)])
+    ).mockResolvedValue([createServerRow(1)])
     const updateMock = vi
       .spyOn(GameServersRepository.prototype, 'updateGameServerInfos')
       .mockResolvedValue(undefined)
-    queryMock
-      .mockRejectedValueOnce(new Error('Failed all 1 attempts'))
-      .mockResolvedValueOnce({ ...queryResult, name: '' })
+    queryMock.mockRejectedValueOnce(new Error('Failed all 1 attempts'))
 
     await createPoll().handlePolling()
 
-    expect(updateMock).toHaveBeenCalledTimes(2)
     expect(updateMock).toHaveBeenCalledWith(1, emptyInfo(1))
-    expect(updateMock).toHaveBeenCalledWith(3, emptyInfo(3))
+  })
+
+  it('should store a server that answers without a name as online', async () => {
+    vi.spyOn(
+      GameServersRepository.prototype,
+      'findAllWithInfo',
+    ).mockResolvedValue([createServerRow(1)])
+    const updateMock = vi
+      .spyOn(GameServersRepository.prototype, 'updateGameServerInfos')
+      .mockResolvedValue(undefined)
+    queryMock.mockResolvedValueOnce({ ...queryResult, name: '' })
+
+    await createPoll().handlePolling()
+
+    expect(updateMock).toHaveBeenCalledWith(1, {
+      ...queriedInfo(1),
+      name: '',
+    })
   })
 
   it('should log a server that stopped answering once, and one that still does not answer only for debugging', async () => {
@@ -431,6 +447,70 @@ describe('GamedigGameServerPoll', () => {
       expect(handlePollingMock).toHaveBeenCalledTimes(1)
     })
 
+    // a poll held while it reads the servers, as on a long round of unreachable servers
+    const holdPoll = () => {
+      let finishPoll: (() => void) | undefined
+      const findAllWithInfo = vi
+        .spyOn(GameServersRepository.prototype, 'findAllWithInfo')
+        .mockReturnValue(
+          new Promise((resolve) => {
+            finishPoll = () => {
+              resolve([])
+            }
+          }),
+        )
+      return { findAllWithInfo, finish: () => finishPoll?.() }
+    }
+
+    const isSettledSoon = async (promise: Promise<void>) => {
+      let isSettled = false
+      void promise.then(() => {
+        isSettled = true
+      })
+      await vi.advanceTimersByTimeAsync(0)
+      return isSettled
+    }
+
+    it('should wait for a poll that still runs when a tick passes over it', async () => {
+      const held = holdPoll()
+      const poll = createPoll()
+      await poll.startPoll()
+      await vi.advanceTimersByTimeAsync(GAME_SERVER_POLL_INTERVAL_MS * 2)
+      expect(held.findAllWithInfo).toHaveBeenCalledOnce()
+
+      const stopping = poll.stopPoll()
+      expect(await isSettledSoon(stopping)).toBe(false)
+
+      held.finish()
+      await stopping
+    })
+
+    it('should wait for a poll asked for by pollNow', async () => {
+      const held = holdPoll()
+      const poll = createPoll()
+      void poll.pollNow()
+
+      const stopping = poll.stopPoll()
+      expect(await isSettledSoon(stopping)).toBe(false)
+
+      held.finish()
+      await stopping
+    })
+
+    it('should start no poll once stopped', async () => {
+      const held = holdPoll()
+      const poll = createPoll()
+      await poll.startPoll()
+      await vi.advanceTimersByTimeAsync(GAME_SERVER_POLL_INTERVAL_MS)
+
+      const stopping = poll.stopPoll()
+      held.finish()
+      await stopping
+      await vi.advanceTimersByTimeAsync(GAME_SERVER_POLL_INTERVAL_MS * 2)
+
+      expect(held.findAllWithInfo).toHaveBeenCalledOnce()
+    })
+
     it('should log a failed poll and keep polling', async () => {
       const error = new Error('Database error')
       const handlePollingMock = vi
@@ -507,10 +587,11 @@ describe('GamedigGameServerPoll', () => {
     }
 
     const answer = (online: boolean) => {
-      queryMock.mockResolvedValue({
-        ...queryResult,
-        name: online ? 'LAN Server' : '',
-      })
+      if (online) {
+        queryMock.mockResolvedValue(queryResult)
+      } else {
+        queryMock.mockRejectedValue(new Error('Failed all 1 attempts'))
+      }
     }
 
     const pollOnce = async (
@@ -536,6 +617,16 @@ describe('GamedigGameServerPoll', () => {
         expect.any(Date),
         false,
       )
+    })
+
+    it('should not count a server that answers without a name as down', async () => {
+      const fake = setup({ online: true, at: new Date() })
+      queryMock.mockResolvedValue({ ...queryResult, name: '' })
+
+      await pollOnce(fake)
+
+      expect(fake.statusEvents.insert).not.toHaveBeenCalled()
+      expect(fake.onDown).not.toHaveBeenCalled()
     })
 
     it('should store only changes', async () => {

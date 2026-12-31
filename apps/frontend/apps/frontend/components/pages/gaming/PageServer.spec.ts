@@ -27,6 +27,7 @@ const createServer = (
     gameName: 'Counter-Strike 2',
     ...server,
     info: {
+      online: true,
       map: 'de_dust2',
       maxPlayers: 10,
       serverName: 'LAN CS',
@@ -47,6 +48,7 @@ const servers = [
     port: '25565',
     gameName: 'Minecraft',
     info: {
+      online: false,
       map: null,
       maxPlayers: null,
       serverName: null,
@@ -62,6 +64,7 @@ const servers = [
     customServer: true,
     gameName: 'Terraria',
     info: {
+      online: false,
       map: null,
       maxPlayers: null,
       serverName: null,
@@ -198,6 +201,7 @@ describe('PageServer', () => {
         id: 4,
         gameName: 'Quake 3',
         info: {
+          online: false,
           map: '',
           maxPlayers: 0,
           serverName: '',
@@ -213,6 +217,20 @@ describe('PageServer', () => {
     const widget = getServerWidget('Quake 3')
     expect(widget).toHaveClass('server--offline')
     expect(widget).toHaveTextContent('pages.gaming.server.info.offlineHint')
+  })
+
+  it('should render a server that answers without a name as online', async () => {
+    const $gameServers = mockGameServers()
+    $gameServers.apiList.mockResolvedValue([
+      createServer({ id: 4, info: { serverName: '' } as never }),
+    ])
+
+    await renderPage()
+
+    const widget = getServerWidget('Counter-Strike 2')
+    expect(widget).not.toHaveClass('server--offline')
+    expect(widget).not.toHaveTextContent('pages.gaming.server.info.serverName')
+    expect(widget).toHaveTextContent('pages.gaming.server.info.players: 2/10')
   })
 
   it('should only render the address of a custom server', async () => {
@@ -529,9 +547,9 @@ describe('PageServer', () => {
       ).not.toBeInTheDocument()
     })
 
-    // server 1 with the answer of the last poll changed, a server that stopped answering has an empty name
+    // server 1 with the answer of the last poll changed
     const offlineServers = () => [
-      createServer({ id: 1, info: { serverName: '' } as never }),
+      createServer({ id: 1, info: { online: false } as never }),
       servers[1],
       servers[2],
     ]

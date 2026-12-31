@@ -11,6 +11,7 @@ import { TournamentMode } from '@repo/shared/src/api/gaming/tournaments/tourname
 import GameSearchRepository from './db/repository/GameSearch'
 import AnnouncementsRepository from './db/repository/Announcements'
 import GamedigGameServerPoll from './helper/GamedigGameServerPoll'
+import GameServersRepository from './db/repository/GameServers'
 import GameSearchCloser from './helper/GameSearchCloser'
 import AuditLogPruner from './helper/AuditLogPruner'
 import TimetableReminder from './helper/TimetableReminder'
@@ -818,17 +819,24 @@ describe('game server polling', () => {
   })
 
   it('should finish the first poll before closing the database', async () => {
-    const poll = mockPoll()
-    let finishPoll: (() => void) | undefined
-    poll.handlePolling.mockReturnValue(
-      new Promise<void>((resolve) => {
-        finishPoll = resolve
-      }),
+    vi.spyOn(GamedigGameServerPoll.prototype, 'startPoll').mockResolvedValue(
+      undefined,
     )
+    // the real poll, held while it reads the servers, so the stop has to wait for it
+    let finishPoll: (() => void) | undefined
+    const findAllWithInfo = vi
+      .spyOn(GameServersRepository.prototype, 'findAllWithInfo')
+      .mockReturnValue(
+        new Promise((resolve) => {
+          finishPoll = () => {
+            resolve([])
+          }
+        }),
+      )
     const app = await createServer({ pollGameServers: true })
     await app.listen({ port: 0 })
     await vi.waitFor(() => {
-      expect(poll.handlePolling).toHaveBeenCalledOnce()
+      expect(findAllWithInfo).toHaveBeenCalledOnce()
     })
 
     let isClosed = false

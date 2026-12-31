@@ -6,7 +6,9 @@ import type { UsersTable, UsersTableNew } from '../schema/users'
 import usersTable from '../schema/users'
 import permissionGroupsTable from '../schema/permissionGroups'
 import locksTable, { USER_NAMES_LOCK } from '../schema/independent/locks'
+import seatingOccupantsTable from '../schema/seating/seatingOccupants'
 import BalanceRepository from './Balance'
+import TournamentTeamsRepository from './TournamentTeams'
 
 export type UserRemoveResult =
   'removed' | 'notFound' | 'superUser' | 'hasBalance'
@@ -71,15 +73,31 @@ class UsersRepository {
     }
   }
 
+  // A user who is no longer active loses their seat in the same step: they could not use it, and the plan would still
+  // show them. The user row is locked before the seat, in the order the seating takes them.
   async update(
     id: number,
     data: Partial<UsersTableNew>,
   ): Promise<UsersTable | null> {
-    await this.db
-      .update(usersTable)
-      .set(data)
-      .where(eq(usersTable.id, id))
-      .execute()
+    if (data.status === undefined || data.status === UserStatus.ACTIVE) {
+      await this.db
+        .update(usersTable)
+        .set(data)
+        .where(eq(usersTable.id, id))
+        .execute()
+    } else {
+      await this.db.transaction(async (transaction) => {
+        await transaction
+          .update(usersTable)
+          .set(data)
+          .where(eq(usersTable.id, id))
+          .execute()
+        await transaction
+          .delete(seatingOccupantsTable)
+          .where(eq(seatingOccupantsTable.userId, id))
+          .execute()
+      })
+    }
     return await this.findById(id)
   }
 
@@ -270,8 +288,10 @@ class UsersRepository {
   // booking either lands before the check and is seen, or waits and then finds the user gone. The delete sets the
   // user of the orders to null after that, which keeps the lock order user → order.
   async remove(id: number): Promise<UserRemoveResult> {
+    const teams = new TournamentTeamsRepository(this.db)
     return await this.db.transaction(
       async (transaction) => {
+        await teams.lockTournamentsOf(transaction, id)
         const users = await transaction
           .select({ isSuper: usersTable.isSuper })
           .from(usersTable)
@@ -292,6 +312,7 @@ class UsersRepository {
           return 'hasBalance'
         }
 
+        await teams.removeUserFromTeams(transaction, id)
         await transaction
           .delete(usersTable)
           .where(eq(usersTable.id, id))

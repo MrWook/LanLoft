@@ -11,6 +11,7 @@ const gameServerPlayer = Type.Object({
 
 // name, map and maxPlayers are null until the server was polled once
 const gameServerInfo = Type.Object({
+  online: Type.Boolean(),
   map: Type.Union([Type.String(), Type.Null()]),
   maxPlayers: Type.Union([Type.Number(), Type.Null()]),
   serverName: Type.Union([Type.String(), Type.Null()]),

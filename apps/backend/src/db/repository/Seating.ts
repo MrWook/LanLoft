@@ -401,12 +401,15 @@ class SeatingRepository {
     })
   }
 
-  // Only an active user takes a seat, a disabled or deleted one could not use it and would show on the plan
+  // Only an active user takes a seat, a disabled or deleted one could not use it and would show on the plan. The lock
+  // holds off a status change until the seat is taken, so the change that blocks the user then frees it (MariaDB has
+  // no FOR SHARE).
   private async requireActiveUser(transaction: Transaction, userId: number) {
     const users = await transaction
       .select({ status: usersTable.status })
       .from(usersTable)
       .where(eq(usersTable.id, userId))
+      .for('update')
       .execute()
     if (users[0]?.status !== UserStatus.ACTIVE) {
       throw new SeatingError(ErrorCodes.userNotFound)

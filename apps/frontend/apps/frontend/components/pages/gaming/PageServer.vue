@@ -74,7 +74,7 @@
                 </div>
 
                 <template v-else>
-                  <div class="mb-1">
+                  <div v-if="server.info.serverName" class="mb-1">
                     <strong>
                       {{ $t('pages.gaming.server.info.serverName') }}:
                     </strong>
@@ -227,10 +227,9 @@ const { data: servers, refresh } = await useAsyncData(
 )
 useLiveUpdates(LiveUpdateTopic.GAME_SERVERS, refresh)
 
-// Every server has an info, the poll stores an empty name when the server does not answer
-// and the name is null until the first poll
+// A server can answer without a name, so the route tells whether it answered
 const isOnline = (server: ListGameServerEntry) => {
-  return Boolean(server.info.serverName)
+  return server.info.online
 }
 // Custom servers are not polled, so they have no status
 const isOffline = (server: ListGameServerEntry) => {

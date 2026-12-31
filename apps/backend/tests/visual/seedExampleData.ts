@@ -321,6 +321,7 @@ export default async function seedExampleData(
     .values([
       {
         serverId: 1,
+        online: true,
         name: 'LanLoft #1 | Counter-Strike: Source',
         map: 'de_dust2',
         maxPlayers: 16,
@@ -331,6 +332,7 @@ export default async function seedExampleData(
       },
       {
         serverId: 2,
+        online: true,
         name: 'LanLoft Survival',
         map: 'world',
         maxPlayers: 20,

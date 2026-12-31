@@ -97,7 +97,11 @@ describe('PUT /admin/users/edit/:id', () => {
       {
         isPermissionNeeded: true,
         name: 'usersEdit',
-        liveUpdateTopics: [LiveUpdateTopic.ATTENDEES, LiveUpdateTopic.USERS],
+        liveUpdateTopics: [
+          LiveUpdateTopic.ATTENDEES,
+          LiveUpdateTopic.USERS,
+          LiveUpdateTopic.SEATING,
+        ],
       },
     ])
   })

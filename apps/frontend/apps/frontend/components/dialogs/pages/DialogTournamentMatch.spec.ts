@@ -93,6 +93,7 @@ const server = (id: number, ip: string, port: string, gameName: string) =>
     customServer: false,
     gameName,
     info: {
+      online: false,
       map: null,
       maxPlayers: null,
       serverName: null,

@@ -1110,6 +1110,15 @@ describe('OrdersRepository', () => {
       expect((await repository.findOrder(id))?.isPaid).toBe(true)
     })
 
+    it('should answer setting the paid flag of an order paid from the balance as done', async () => {
+      const { id, user } = await placeBalanceOrder()
+
+      expect(await repository.setPaid(id, true)).toBe(true)
+
+      expect((await repository.findOrder(id))?.isPaid).toBe(true)
+      expect(await balances.balanceOf(user.id)).toBe(400)
+    })
+
     // Ruling R26: the money follows the order's own transactions, never its payment method's kind of today
     it('should change the flag and book no refund for an order of a manual method that is a balance method since', async () => {
       const { id, user, colaId } = await placeOpenOrder()

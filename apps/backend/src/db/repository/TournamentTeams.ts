@@ -1,5 +1,5 @@
 import type { MySql2Database } from 'drizzle-orm/mysql2'
-import { and, asc, count, eq, sql } from 'drizzle-orm'
+import { and, asc, count, eq, inArray, sql } from 'drizzle-orm'
 import tournamentsTable from '../schema/tournament/tournaments'
 import tournamentTeamsTable, {
   TournamentTeamsTable,
@@ -40,6 +40,12 @@ interface LockedTournament {
 
 const TEAM_NAME_INDEX = 'tournamentTeams_tournamentId_name_unique'
 const MEMBER_USER_INDEX = 'tournamentTeamMembers_tournamentId_userId_unique'
+// Until a tournament runs no match refers to its teams, so an emptied team can go
+const TEAMS_REMOVABLE_STATUSES = [
+  TournamentStatus.DRAFT,
+  TournamentStatus.REGISTRATION,
+  TournamentStatus.CHECK_IN,
+]
 
 // Runs the action and turns a duplicate entry of one of the unique indexes into the error of its code
 const refuseDuplicates = async <T>(
@@ -245,8 +251,7 @@ class TournamentTeamsRepository {
     )
   }
 
-  // The member who joined first after the captain takes over when the captain leaves, a user before any guest, since a
-  // guest can't act for the team. The team goes with its last member. With a team, a member of another team is refused as notFound, as a captain has no say over other teams.
+  // With a team, a member of another team is refused as notFound, as a captain has no say over other teams
   async removeMember(
     tournamentId: number,
     memberId: number,
@@ -273,38 +278,64 @@ class TournamentTeamsRepository {
         if (!members.length) {
           throw new TournamentError(ErrorCodes.notFound)
         }
-        const { teamId, isCaptain } = members[0]
 
         await transaction
           .delete(tournamentTeamMembersTable)
           .where(eq(tournamentTeamMembersTable.id, memberId))
           .execute()
-
-        const remaining = await transaction
-          .select({ id: tournamentTeamMembersTable.id })
-          .from(tournamentTeamMembersTable)
-          .where(eq(tournamentTeamMembersTable.teamId, teamId))
-          .orderBy(
-            asc(sql`${tournamentTeamMembersTable.userId} is null`),
-            asc(tournamentTeamMembersTable.joinedAt),
-            asc(tournamentTeamMembersTable.id),
-          )
-          .limit(1)
-          .execute()
-        if (!remaining.length) {
-          await transaction
-            .delete(tournamentTeamsTable)
-            .where(eq(tournamentTeamsTable.id, teamId))
-            .execute()
-        } else if (isCaptain) {
-          await transaction
-            .update(tournamentTeamMembersTable)
-            .set({ isCaptain: true })
-            .where(eq(tournamentTeamMembersTable.id, remaining[0].id))
-            .execute()
-        }
+        await this.afterMemberLeft(transaction, members[0], true)
       },
     )
+  }
+
+  // Locks the tournaments the user plays in, in the order of their ids, so a user's deletion takes them before the
+  // user's row as every team change does, and the two can't wait for each other
+  async lockTournamentsOf(transaction: Transaction, userId: number) {
+    await transaction
+      .select({ id: tournamentsTable.id })
+      .from(tournamentsTable)
+      .where(
+        inArray(
+          tournamentsTable.id,
+          transaction
+            .select({ id: tournamentTeamMembersTable.tournamentId })
+            .from(tournamentTeamMembersTable)
+            .where(eq(tournamentTeamMembersTable.userId, userId)),
+        ),
+      )
+      .orderBy(asc(tournamentsTable.id))
+      .for('update')
+      .execute()
+  }
+
+  // Takes a user who is about to be deleted out of their teams, which the cascade would do without handing on the
+  // captain. A team left empty goes only until the tournament starts: from then on its matches need it.
+  async removeUserFromTeams(transaction: Transaction, userId: number) {
+    const memberships = await transaction
+      .select({
+        id: tournamentTeamMembersTable.id,
+        teamId: tournamentTeamMembersTable.teamId,
+        isCaptain: tournamentTeamMembersTable.isCaptain,
+        status: tournamentsTable.status,
+      })
+      .from(tournamentTeamMembersTable)
+      .innerJoin(
+        tournamentsTable,
+        eq(tournamentsTable.id, tournamentTeamMembersTable.tournamentId),
+      )
+      .where(eq(tournamentTeamMembersTable.userId, userId))
+      .execute()
+    for (const membership of memberships) {
+      await transaction
+        .delete(tournamentTeamMembersTable)
+        .where(eq(tournamentTeamMembersTable.id, membership.id))
+        .execute()
+      await this.afterMemberLeft(
+        transaction,
+        membership,
+        TEAMS_REMOVABLE_STATUSES.includes(membership.status),
+      )
+    }
   }
 
   async updateTeam(
@@ -461,6 +492,40 @@ class TournamentTeamsRepository {
       },
       { isolationLevel: 'read committed' },
     )
+  }
+
+  // The member who joined first after the captain takes over when the captain leaves, a user before any guest, since a
+  // guest can't act for the team. The team goes with its last member, unless it has to stay.
+  private async afterMemberLeft(
+    transaction: Transaction,
+    member: { teamId: number; isCaptain: boolean },
+    isEmptyTeamRemoved: boolean,
+  ): Promise<void> {
+    const remaining = await transaction
+      .select({ id: tournamentTeamMembersTable.id })
+      .from(tournamentTeamMembersTable)
+      .where(eq(tournamentTeamMembersTable.teamId, member.teamId))
+      .orderBy(
+        asc(sql`${tournamentTeamMembersTable.userId} is null`),
+        asc(tournamentTeamMembersTable.joinedAt),
+        asc(tournamentTeamMembersTable.id),
+      )
+      .limit(1)
+      .execute()
+    if (!remaining.length) {
+      if (isEmptyTeamRemoved) {
+        await transaction
+          .delete(tournamentTeamsTable)
+          .where(eq(tournamentTeamsTable.id, member.teamId))
+          .execute()
+      }
+    } else if (member.isCaptain) {
+      await transaction
+        .update(tournamentTeamMembersTable)
+        .set({ isCaptain: true })
+        .where(eq(tournamentTeamMembersTable.id, remaining[0].id))
+        .execute()
+    }
   }
 
   private async requireTeam(

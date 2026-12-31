@@ -1,0 +1,1 @@
+ALTER TABLE `gameServerInfo` ADD `online` boolean DEFAULT false NOT NULL;

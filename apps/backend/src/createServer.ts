@@ -109,21 +109,18 @@ const createServer = async ({
   })
 
   if (gamedigGameServerPoll) {
-    let firstPoll: Promise<void> | undefined
     fastify.addHook('onListen', async () => {
       // the stored info is from before the start, not awaited as unreachable servers take a while
-      firstPoll = gamedigGameServerPoll
-        .handlePolling()
-        .catch((error: unknown) => {
-          fastify.log.error({ err: error }, 'Polling the game servers failed')
-        })
+      void gamedigGameServerPoll.handlePolling().catch((error: unknown) => {
+        fastify.log.error({ err: error }, 'Polling the game servers failed')
+      })
       await gamedigGameServerPoll.startPoll()
     })
     // runs before the onClose hook of the drizzle plugin, which closes the database connection a
-    // running poll still needs, as the onClose hooks run in reverse order of registration
+    // running poll still needs, as the onClose hooks run in reverse order of registration; stopPoll waits for the
+    // first poll too
     fastify.addHook('onClose', async () => {
       await gamedigGameServerPoll.stopPoll()
-      await firstPoll
     })
   }
 

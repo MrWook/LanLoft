@@ -1,4 +1,10 @@
-import { mysqlTable, varchar, int, longtext } from 'drizzle-orm/mysql-core'
+import {
+  mysqlTable,
+  varchar,
+  int,
+  longtext,
+  boolean,
+} from 'drizzle-orm/mysql-core'
 import { relations } from 'drizzle-orm/_relations'
 import { createInsertSchema, createSelectSchema } from 'drizzle-orm/typebox'
 import gameServersTable from './gameServers'
@@ -11,6 +17,8 @@ const gameServersInfoTable = mysqlTable('gameServerInfo', {
       onDelete: 'cascade',
       onUpdate: 'restrict',
     }),
+  // a server can answer without a name, so whether it answered is kept on its own
+  online: boolean('online').notNull().default(false),
   name: varchar('name', { length: 191 }).notNull(),
   map: varchar('map', { length: 191 }).notNull(),
   maxPlayers: int('maxPlayers').notNull(),

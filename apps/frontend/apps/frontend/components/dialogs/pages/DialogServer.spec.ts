@@ -39,6 +39,7 @@ const server: ListGameServerEntry = {
   port: '27015',
   customServer: false,
   info: {
+    online: false,
     map: null,
     maxPlayers: null,
     serverName: null,

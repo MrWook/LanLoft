@@ -20,6 +20,7 @@ const isSameInfo = (
   previous: GameServersInfoTable | null,
 ) =>
   previous !== null &&
+  info.online === previous.online &&
   info.name === previous.name &&
   info.map === previous.map &&
   info.maxPlayers === previous.maxPlayers &&
@@ -45,13 +46,12 @@ export interface GamedigGameServerPollOptions {
 }
 
 export default class GamedigGameServerPoll {
-  private isPolling = false
+  // the running poll, whoever started it, so the shutdown can wait for it
+  private polling?: Promise<void>
 
   private isPollRequested = false
 
   private intervalId: NodeJS.Timeout | null = null
-
-  private intervalPromise?: Promise<void>
 
   constructor(
     private gameServersRepository: GameServersRepository,
@@ -110,6 +110,7 @@ export default class GamedigGameServerPoll {
   ) {
     let info: GameServersInfoTable = {
       serverId: gameServer.id,
+      online: false,
       name: '',
       map: '',
       maxPlayers: 0,
@@ -125,19 +126,19 @@ export default class GamedigGameServerPoll {
       }
       try {
         const result = await GameDig.query(queryOptions)
-        if (result.name) {
-          info = {
-            serverId: gameServer.id,
-            name: toColumnLength(result.name),
-            map: toColumnLength(result.map),
-            maxPlayers: result.maxplayers,
-            players: JSON.stringify(result.players),
-            bots: JSON.stringify(result.bots),
-          }
+        // every answer means the server is up, a server without a name set answers with an empty one
+        info = {
+          serverId: gameServer.id,
+          online: true,
+          name: toColumnLength(result.name),
+          map: toColumnLength(result.map),
+          maxPlayers: result.maxplayers,
+          players: JSON.stringify(result.players),
+          bots: JSON.stringify(result.bots),
         }
       } catch (error) {
         // a server that isn't started is no news every round, only one that stopped answering is
-        const level = previousInfo?.name ? 'info' : 'debug'
+        const level = previousInfo?.online ? 'info' : 'debug'
         this.options.log[level](
           {
             err: error,
@@ -182,7 +183,7 @@ export default class GamedigGameServerPoll {
               id: gameServer.gameServers.id,
               name: `${gameServer.games.name} (${gameServer.gameServers.ip}:${gameServer.gameServers.port})`,
             },
-            Boolean(info.name),
+            info.online,
           )
         }
         return isStored && !isSameInfo(info, gameServer.gameServerInfo)
@@ -193,25 +194,29 @@ export default class GamedigGameServerPoll {
     }
   }
 
+  private async pollUntilDone() {
+    do {
+      this.isPollRequested = false
+      await this.pollServers()
+    } while (this.isPollRequested)
+  }
+
+  // A poll that still runs skips this one, so only its starter gets its failure and logs it.
   public async handlePolling() {
-    if (!this.isPolling) {
-      this.isPolling = true
-      try {
-        do {
-          this.isPollRequested = false
-          await this.pollServers()
-        } while (this.isPollRequested)
-      } finally {
-        // a failed poll must not block all following ones
-        this.isPolling = false
-      }
+    if (this.polling) {
+      return
     }
+    // a failed poll must not block all following ones
+    this.polling = this.pollUntilDone().finally(() => {
+      this.polling = undefined
+    })
+    await this.polling
   }
 
   // Asked for by a server that was just created or edited. A running poll may have read the servers before the
   // change, so it polls once more when done; the asks in the meantime share that one poll, so clicks never stack.
   public async pollNow() {
-    if (this.isPolling) {
+    if (this.polling) {
       this.isPollRequested = true
       return
     }
@@ -223,7 +228,7 @@ export default class GamedigGameServerPoll {
       return
     }
     this.intervalId = setInterval(() => {
-      this.intervalPromise = this.handlePolling().catch((error: unknown) => {
+      this.handlePolling().catch((error: unknown) => {
         this.options.log.error(
           { err: error },
           'Polling the game servers failed',
@@ -232,13 +237,13 @@ export default class GamedigGameServerPoll {
     }, GAME_SERVER_POLL_INTERVAL_MS)
   }
 
+  // The interval goes first, so no tick starts a poll while the running one is awaited. That one may come from the
+  // first poll or pollNow too, and its starter logs a failure, so it is only waited for here.
   public async stopPoll() {
-    if (this.intervalId) {
-      if (this.intervalPromise) {
-        await this.intervalPromise
-      }
+    if (this.intervalId !== null) {
       clearInterval(this.intervalId)
       this.intervalId = null
     }
+    await this.polling?.catch(() => undefined)
   }
 }
