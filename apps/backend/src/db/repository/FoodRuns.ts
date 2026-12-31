@@ -314,9 +314,11 @@ class FoodRunRepository {
     }
   }
 
-  // Changes an open run. A deadline in the past is allowed and closes the run early. A menu entry with an id keeps that
-  // item, one without is new, and an item left out is removed, unless someone ordered it. A new price changes the share
-  // of whoever ordered that dish, so their paid mark goes; resolves those users, for the route to tell them.
+  // Changes an open run. A deadline in the past is allowed and closes the run early. A menu entry with an id changes
+  // that item, one without is new, and the items of removedMenuItemIds go, unless someone ordered one. An item the body
+  // does not mention stays as it is: participants add and change dishes while the host's dialog is open, and the dialog
+  // must not delete or revert those. A new price changes the share of whoever ordered that dish, so their paid mark
+  // goes; resolves those users, for the route to tell them.
   async edit(id: number, body: EditFoodRunBody): Promise<number[]> {
     return await this.db.transaction(
       async (transaction) => {
@@ -334,15 +336,30 @@ class FoodRunRepository {
           .where(eq(foodRunMenuItemsTable.foodRunId, id))
           .execute()
         const existingIds = existing.map((item) => item.id)
-        const keptIds = body.menu.flatMap((item) =>
+        // An id that is no item of this run is left alone: an item of another run must never go, and one its adder
+        // removed while the host's dialog was open is gone already
+        const removedIds = existingIds.filter((itemId) =>
+          body.removedMenuItemIds.includes(itemId),
+        )
+        const changedIds = body.menu.flatMap((item) =>
           item.id === undefined ? [] : [item.id],
         )
-        if (keptIds.some((itemId) => !existingIds.includes(itemId))) {
+        if (
+          changedIds.some(
+            (itemId) =>
+              !existingIds.includes(itemId) || removedIds.includes(itemId),
+          )
+        ) {
           throw new FoodRunError(ErrorCodes.foodRunMenuItemUnknown)
         }
-        const removedIds = existingIds.filter(
-          (itemId) => !keptIds.includes(itemId),
-        )
+        const added = body.menu.filter((item) => item.id === undefined)
+        // Counted under the run's lock, like an added dish, since the menu may have grown since the dialog opened
+        if (
+          existing.length - removedIds.length + added.length >
+          FOOD_RUN_MENU_MAX_ITEMS
+        ) {
+          throw new FoodRunError(ErrorCodes.foodRunMenuFull)
+        }
 
         await transaction
           .update(foodRunsTable)
@@ -358,7 +375,12 @@ class FoodRunRepository {
           try {
             await transaction
               .delete(foodRunMenuItemsTable)
-              .where(inArray(foodRunMenuItemsTable.id, removedIds))
+              .where(
+                and(
+                  eq(foodRunMenuItemsTable.foodRunId, id),
+                  inArray(foodRunMenuItemsTable.id, removedIds),
+                ),
+              )
               .execute()
           } catch (error) {
             if (isReferencedRow(error)) {
@@ -372,7 +394,12 @@ class FoodRunRepository {
             await transaction
               .update(foodRunMenuItemsTable)
               .set({ name: item.name, price: item.price })
-              .where(eq(foodRunMenuItemsTable.id, item.id))
+              .where(
+                and(
+                  eq(foodRunMenuItemsTable.id, item.id),
+                  eq(foodRunMenuItemsTable.foodRunId, id),
+                ),
+              )
               .execute()
           }
         }
@@ -387,7 +414,6 @@ class FoodRunRepository {
           id,
           repricedIds,
         )
-        const added = body.menu.filter((item) => item.id === undefined)
         if (added.length) {
           await transaction
             .insert(foodRunMenuItemsTable)

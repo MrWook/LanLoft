@@ -127,6 +127,8 @@ interface MenuRow {
   key: number
   // The id of a saved item, which the edit keeps along with the lines ordered on it.
   id?: number
+  // The saved item as the dialog opened on it, so the edit sends only the rows the host changed.
+  saved?: { name: string; price: number }
   name: string
   // The euros as typed, e.g. "9,50".
   price: string
@@ -138,6 +140,8 @@ interface FoodRunForm {
   // The local time of the datetime-local field, e.g. "2026-11-24T19:00".
   deadline: string
   menu: MenuRow[]
+  // The saved items the host removed, the edit's only way to remove one.
+  removedMenuItemIds: number[]
 }
 
 const props = defineProps<Props>()
@@ -152,7 +156,12 @@ let nextRowKey = 0
 const createRow = (item?: { id: number; name: string; price: number }) => ({
   key: nextRowKey++,
   ...(item
-    ? { id: item.id, name: item.name, price: formatPriceInput(item.price) }
+    ? {
+        id: item.id,
+        saved: { name: item.name, price: item.price },
+        name: item.name,
+        price: formatPriceInput(item.price),
+      }
     : { name: '', price: '' }),
 })
 
@@ -164,6 +173,7 @@ const createEmptyForm = (): FoodRunForm => ({
   deadline: toLocalDateTime(startOfHour(addHours(new Date(), 1))),
   // A run may start without a dish, the participants add theirs.
   menu: [],
+  removedMenuItemIds: [],
 })
 
 const createFormOf = (run: GetFoodRunResponse): FoodRunForm => ({
@@ -171,6 +181,7 @@ const createFormOf = (run: GetFoodRunResponse): FoodRunForm => ({
   description: run.description,
   deadline: toLocalDateTime(new Date(run.deadline)),
   menu: run.menu.map((item) => createRow(item)),
+  removedMenuItemIds: [],
 })
 
 const createForm = () =>
@@ -214,19 +225,40 @@ const addItem = () => {
 }
 
 const removeItem = (index: number) => {
-  model.value.menu.splice(index, 1)
+  const [removed] = model.value.menu.splice(index, 1)
+  if (removed?.id !== undefined) {
+    model.value.removedMenuItemIds.push(removed.id)
+  }
 }
 
-const toBody = (): EditFoodRunBody => ({
+const toItem = ({ name, price }: MenuRow) => ({
+  name: name.trim(),
+  // The form validated every price before it emitted.
+  price: toCents(price) ?? 0,
+})
+
+const isChanged = (row: MenuRow) => {
+  const item = toItem(row)
+  return item.name !== row.saved?.name || item.price !== row.saved?.price
+}
+
+const toRun = () => ({
   title: model.value.title.trim(),
   description: model.value.description.trim(),
   deadline: new Date(model.value.deadline).toISOString(),
-  menu: model.value.menu.map(({ id, name, price }) => ({
-    ...(id === undefined ? {} : { id }),
-    name: name.trim(),
-    // The form validated every price before it emitted.
-    price: toCents(price) ?? 0,
-  })),
+})
+
+// Participants add and change dishes while the dialog is open, so the edit sends only what the host changed: a dish
+// it leaves out stays as it is on the server, instead of going back to what the dialog saw when it opened.
+const toEditBody = (): EditFoodRunBody => ({
+  ...toRun(),
+  menu: model.value.menu
+    .filter((row) => row.id === undefined || isChanged(row))
+    .map((row) => ({
+      ...(row.id === undefined ? {} : { id: row.id }),
+      ...toItem(row),
+    })),
+  removedMenuItemIds: model.value.removedMenuItemIds,
 })
 
 const dialogClose = () => {
@@ -238,10 +270,9 @@ const onSave = async () => {
   if (!isDeadlineValid(model.value.deadline)) {
     return
   }
-  const { menu, ...run } = toBody()
   const id = await $foodRuns.create({
-    ...run,
-    menu: menu.map(({ name, price }) => ({ name, price })),
+    ...toRun(),
+    menu: model.value.menu.map(toItem),
   })
   if (id !== null) {
     $emit('save', id)
@@ -251,7 +282,7 @@ const onSave = async () => {
 }
 
 const onEdit = async () => {
-  const success = await $foodRuns.edit(props.data!.id, toBody())
+  const success = await $foodRuns.edit(props.data!.id, toEditBody())
   if (success) {
     $emit('edit')
     dialogClose()

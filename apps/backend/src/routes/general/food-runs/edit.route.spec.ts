@@ -23,6 +23,7 @@ const body = {
     { id: 1, name: 'Margherita', price: 850 },
     { name: 'Salami', price: 950 },
   ],
+  removedMenuItemIds: [3],
 }
 
 const put = (
@@ -171,6 +172,18 @@ describe('PUT /general/food-runs/:id', () => {
 
     expect(response.statusCode).toBe(400)
     expect(response.json().code).toBe('foodRunMenuItemInUse')
+  })
+
+  it('should answer 409 when the menu would hold more than 50 dishes', async () => {
+    vi.spyOn(FoodRunRepository.prototype, 'get').mockResolvedValue(foodRun())
+    vi.spyOn(FoodRunRepository.prototype, 'edit').mockRejectedValue(
+      new FoodRunError(ErrorCodes.foodRunMenuFull),
+    )
+
+    const response = await put()
+
+    expect(response.statusCode).toBe(409)
+    expect(response.json().code).toBe('foodRunMenuFull')
   })
 
   it('should answer 401 without a user', async () => {

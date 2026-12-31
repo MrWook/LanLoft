@@ -120,10 +120,12 @@ describe('useFoodRuns', () => {
       lines: [{ menuItemId: 4, quantity: 2, note: '' }],
     }
 
-    expect(await $foodRuns.edit(3, body)).toBe(true)
+    const editBody = { ...body, removedMenuItemIds: [5] }
+
+    expect(await $foodRuns.edit(3, editBody)).toBe(true)
     expect(useApiCall).toHaveBeenCalledWith(
       '/general/food-runs/3',
-      { method: 'put', body },
+      { method: 'put', body: editBody },
       `${messages}.edit`,
     )
     expect(await $foodRuns.setStatus(3, FoodRunStatus.ORDERED)).toBe(true)

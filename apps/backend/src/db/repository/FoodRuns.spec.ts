@@ -378,6 +378,7 @@ describe('FoodRunRepository', () => {
         description: '',
         deadline: DEADLINE,
         menu: [{ id: other.items[0].id, ...PIZZA }],
+        removedMenuItemIds: [],
       }),
       ErrorCodes.foodRunMenuItemUnknown,
     )
@@ -401,13 +402,14 @@ describe('FoodRunRepository', () => {
         title: 'Pizza night',
         description: '',
         deadline: DEADLINE,
-        menu: [cola, salad],
+        menu: [],
+        removedMenuItemIds: [pizza.id],
       }),
       ErrorCodes.foodRunMenuItemInUse,
     )
     expect(await repository.findMenu(id)).toEqual(items)
 
-    // An item nobody ordered goes, a kept one changes, a new one comes
+    // A removed item nobody ordered goes, a changed one changes, a new one comes
     await repository.edit(id, {
       title: 'Pizza night',
       description: '',
@@ -416,6 +418,7 @@ describe('FoodRunRepository', () => {
         { id: pizza.id, name: 'Pizza XL', price: 1200 },
         { name: 'Water', price: 100 },
       ],
+      removedMenuItemIds: [cola.id, salad.id],
     })
     expect(
       (await repository.findMenu(id)).map(({ id: itemId, name, price }) => ({
@@ -510,6 +513,7 @@ describe('FoodRunRepository', () => {
         { id: cola.id, name: 'Cola zero', price: cola.price },
         salad,
       ],
+      removedMenuItemIds: [],
     })
 
     expect(repriced).toEqual([pizzaEater.id])
@@ -531,8 +535,10 @@ describe('FoodRunRepository', () => {
       title: 'Closed early',
       description: 'Now',
       deadline: '2026-11-24T17:00:00.000Z',
-      menu: items,
+      menu: [],
+      removedMenuItemIds: [],
     })
+    expect(await repository.findMenu(id)).toEqual(items)
 
     expect(await repository.findRun(id)).toMatchObject({
       title: 'Closed early',
@@ -1083,6 +1089,61 @@ describe('FoodRunRepository', () => {
       expect(await repository.findMenu(id)).toHaveLength(50)
     })
 
+    it('should take the 50th dish', async () => {
+      const host = await seedUser()
+      const attendee = await seedUser()
+      const menu = Array.from({ length: 49 }, (_, index) => ({
+        name: `Dish ${index}`,
+        price: 100,
+      }))
+      const { id } = await seedRun(host.id, menu)
+
+      await repository.addMenuItem(id, attendee.id, CALZONE, NOW)
+
+      expect(await repository.findMenu(id)).toHaveLength(50)
+    })
+
+    it.each([FoodRunStatus.ORDERED, FoodRunStatus.CANCELED])(
+      'should refuse a manager to add, change and remove dishes of a run that is %s',
+      async (status) => {
+        const host = await seedUser()
+        const participant = await seedUser()
+        const { id, items } = await seedRun(host.id)
+        const [pizza, cola] = items
+        await repository.setOwnLines(
+          id,
+          participant.id,
+          { payment: FoodRunPayment.CASH, lines: lines([pizza.id, 1]) },
+          NOW,
+        )
+        if (status === FoodRunStatus.ORDERED) {
+          await repository.send(id, host.id, SENT_AT)
+        } else {
+          await repository.cancel(id, host.id, SENT_AT)
+        }
+
+        await expectFoodRunError(
+          repository.addMenuItem(id, host.id, CALZONE, NOW),
+          ErrorCodes.foodRunNotOpen,
+        )
+        await expectFoodRunError(
+          repository.changeMenuItem(
+            id,
+            cola.id,
+            MANAGER(host.id),
+            { name: 'Cola zero', price: 350 },
+            NOW,
+          ),
+          ErrorCodes.foodRunNotOpen,
+        )
+        await expectFoodRunError(
+          repository.removeMenuItem(id, cola.id, MANAGER(host.id), NOW),
+          ErrorCodes.foodRunNotOpen,
+        )
+        expect(await repository.findMenu(id)).toEqual(items)
+      },
+    )
+
     it('should let the adder change their dish and report isOwn', async () => {
       const host = await seedUser()
       const attendee = await seedUser()
@@ -1266,12 +1327,114 @@ describe('FoodRunRepository', () => {
         description: '',
         deadline: DEADLINE,
         menu: [...items, { id: itemId, ...CALZONE }],
+        removedMenuItemIds: [],
       })
 
       const kept = (await repository.findMenu(id)).find(
         (item) => item.id === itemId,
       )
       expect(kept?.addedByUserId).toBe(attendee.id)
+    })
+
+    it("should leave a dish the host's edit does not mention as it is", async () => {
+      const host = await seedUser()
+      const attendee = await seedUser()
+      const { id, items } = await seedRun(host.id)
+      const [pizza] = items
+      // The host's dialog was opened before the attendee added a dish, so it knows nothing of it
+      const itemId = await repository.addMenuItem(id, attendee.id, CALZONE, NOW)
+
+      await repository.edit(id, {
+        title: 'Pizza night',
+        description: '',
+        deadline: LATER.toISOString(),
+        menu: [{ id: pizza.id, name: 'Pizza XL', price: 1200 }],
+        removedMenuItemIds: [],
+      })
+
+      const menu = await repository.findMenu(id)
+      expect(menu).toHaveLength(4)
+      expect(menu.find((item) => item.id === itemId)).toMatchObject({
+        ...CALZONE,
+        addedByUserId: attendee.id,
+      })
+      expect(menu.find((item) => item.id === pizza.id)).toMatchObject({
+        name: 'Pizza XL',
+        price: 1200,
+      })
+    })
+
+    it('should remove the dishes the edit names and keep the others', async () => {
+      const host = await seedUser()
+      const attendee = await seedUser()
+      const { id, items } = await seedRun(host.id)
+      const [pizza, cola, salad] = items
+      const itemId = await repository.addMenuItem(id, attendee.id, CALZONE, NOW)
+
+      await repository.edit(id, {
+        title: 'Pizza night',
+        description: '',
+        deadline: DEADLINE,
+        menu: [],
+        removedMenuItemIds: [cola.id, itemId],
+      })
+
+      expect((await repository.findMenu(id)).map((item) => item.id)).toEqual([
+        pizza.id,
+        salad.id,
+      ])
+    })
+
+    it('should never delete a dish of another run named as removed', async () => {
+      const host = await seedUser()
+      const attendee = await seedUser()
+      const { id, items } = await seedRun(host.id)
+      const other = await seedRun(host.id)
+      const otherItemId = await repository.addMenuItem(
+        other.id,
+        attendee.id,
+        CALZONE,
+        NOW,
+      )
+
+      await repository.edit(id, {
+        title: 'Pizza night',
+        description: '',
+        deadline: DEADLINE,
+        menu: [],
+        removedMenuItemIds: [otherItemId, other.items[0].id],
+      })
+
+      expect(await repository.findMenu(id)).toEqual(items)
+      expect(
+        (await repository.findMenu(other.id)).map((item) => item.id),
+      ).toEqual([...other.items.map((item) => item.id), otherItemId])
+    })
+
+    it('should refuse an edit that leaves more than 50 dishes on the menu', async () => {
+      const host = await seedUser()
+      const attendee = await seedUser()
+      const menu = Array.from({ length: 49 }, (_, index) => ({
+        name: `Dish ${index}`,
+        price: 100,
+      }))
+      const { id, items } = await seedRun(host.id, menu)
+      // The 50th dish came from an attendee while the host's dialog showed 49
+      await repository.addMenuItem(id, attendee.id, CALZONE, NOW)
+      const edit = (added: number, removedMenuItemIds: number[] = []) =>
+        repository.edit(id, {
+          title: 'Pizza night',
+          description: '',
+          deadline: DEADLINE,
+          menu: Array.from({ length: added }, () => COLA),
+          removedMenuItemIds,
+        })
+
+      await expectFoodRunError(edit(1), ErrorCodes.foodRunMenuFull)
+      expect(await repository.findMenu(id)).toHaveLength(50)
+
+      await edit(1, [items[0].id])
+      expect(await repository.findMenu(id)).toHaveLength(50)
     })
   })
 })

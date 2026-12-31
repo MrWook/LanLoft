@@ -212,17 +212,94 @@ describe('DialogFoodRun', () => {
     await waitFor(() => {
       expect(edit).toHaveBeenCalledTimes(1)
     })
+    // The unchanged dishes stay out of the body, so a participant's change to one of them meanwhile survives the save.
     expect(edit).toHaveBeenCalledWith(5, {
       title: 'Pizza',
       description: 'Luigi',
       deadline: '2026-11-24T11:00:00.000Z',
-      menu: [
-        { id: 11, name: 'Margherita', price: 950 },
-        { id: 12, name: 'Salami', price: 1100 },
-        { name: 'Funghi', price: 1000 },
-      ],
+      menu: [{ name: 'Funghi', price: 1000 }],
+      removedMenuItemIds: [],
     })
     expect(view.emitted('edit')).toHaveLength(1)
+  })
+
+  it('sends only the changed and the new dishes and the ids of the removed ones', async () => {
+    renderComponent(DialogFoodRun, {
+      props: {
+        modelValue: true,
+        data: {
+          ...run,
+          menu: [
+            ...run.menu,
+            { id: 13, name: 'Funghi', price: 1000, addedByUserId: 3 },
+          ],
+        },
+      },
+    })
+    const names = () => screen.getAllByLabelText(`${labels}.itemName`)
+    const prices = () => screen.getAllByLabelText(`${labels}.itemPrice`)
+
+    // A comma for the dot and spaces around the name change nothing the server stores.
+    await userEvent.clear(prices()[0])
+    await userEvent.type(prices()[0], '9,50')
+    await userEvent.type(names()[0], ' ')
+    await userEvent.type(names()[1], ' Piccante')
+    await userEvent.click(screen.getAllByTestId('food-run-menu-remove')[2])
+    await userEvent.click(screen.getByTestId('food-run-menu-add'))
+    await userEvent.type(names()[2], 'Calzone')
+    await userEvent.type(prices()[2], '11')
+    await submit('form.edit')
+
+    await waitFor(() => {
+      expect(edit).toHaveBeenCalledTimes(1)
+    })
+    expect(edit.mock.calls[0][1]).toMatchObject({
+      menu: [
+        { id: 12, name: 'Salami Piccante', price: 1100 },
+        { name: 'Calzone', price: 1100 },
+      ],
+      removedMenuItemIds: [13],
+    })
+  })
+
+  it('sends no dish when the host only moves the deadline', async () => {
+    renderComponent(DialogFoodRun, {
+      props: { modelValue: true, data: run },
+    })
+
+    await fireEvent.update(
+      screen.getByLabelText(`${labels}.deadline`),
+      '2026-11-25T20:00',
+    )
+    await submit('form.edit')
+
+    await waitFor(() => {
+      expect(edit).toHaveBeenCalledTimes(1)
+    })
+    expect(edit.mock.calls[0][1]).toMatchObject({
+      deadline: new Date('2026-11-25T20:00').toISOString(),
+      menu: [],
+      removedMenuItemIds: [],
+    })
+  })
+
+  it('forgets a removed dish when the dialog opens again', async () => {
+    const view = renderComponent(DialogFoodRun, {
+      props: { modelValue: true, data: run },
+    })
+    await userEvent.click(screen.getAllByTestId('food-run-menu-remove')[0])
+
+    await view.rerender({ modelValue: false, data: run })
+    await view.rerender({ modelValue: true, data: run })
+    await submit('form.edit')
+
+    await waitFor(() => {
+      expect(edit).toHaveBeenCalledTimes(1)
+    })
+    expect(edit.mock.calls[0][1]).toMatchObject({
+      menu: [],
+      removedMenuItemIds: [],
+    })
   })
 
   it('drops discarded edits when the dialog opens again in edit mode', async () => {
