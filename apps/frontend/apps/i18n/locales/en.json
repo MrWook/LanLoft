@@ -201,7 +201,7 @@
         "placementElimination": "Elimination with placement matches",
         "doubleElimination": "Double elimination",
         "groupsPlayoffs": "Groups and playoffs",
-        "ffaRankPoints": "Free-for-all with rank points",
+        "ffaRankPoints": "Free-for-all with points per place",
         "ffaScore": "Free-for-all by score",
         "roundRobin": "Round robin"
       },
@@ -210,7 +210,7 @@
         "placementElimination": "Teams that drop out play on in brackets of their own for the remaining places, until every place is decided.",
         "doubleElimination": "You are only out after your second defeat: whoever loses drops into the losers bracket.",
         "groupsPlayoffs": "Every group plays round robin, then the best of each group play on in a knockout bracket.",
-        "ffaRankPoints": "Everyone plays against everyone, every rank earns points and whoever collects the most over several rounds wins.",
+        "ffaRankPoints": "Everyone plays against everyone, every place earns points and whoever collects the most over several rounds wins.",
         "ffaScore": "Everyone plays against everyone, and the score from the game counts over several rounds.",
         "roundRobin": "Every team plays every other team once, the table decides in the end."
       },
@@ -225,7 +225,7 @@
         "registered": "Signed up",
         "checkedIn": "Checked in",
         "playing": "Playing",
-        "notStarted": "Not started"
+        "notStarted": "Did not start"
       },
       "matchStatuses": {
         "pending": "Waiting",
@@ -239,14 +239,14 @@
         "semiFinal": "Semi-final",
         "quarterFinal": "Quarter-final",
         "round": "Round {n}",
-        "losersRound": "Losers round {n}",
+        "losersRound": "Losers bracket, round {n}",
         "grandFinal": "Grand final",
         "thirdPlace": "Third place match",
         "places": "Places {from}–{to}",
         "place": "Place {from}",
         "group": "Group {name}",
         "playoffs": "Playoffs",
-        "ffaRound": "Race/Round {n}"
+        "ffaRound": "Round {n}"
       },
       "brackets": {
         "main": "Bracket",
@@ -279,7 +279,7 @@
         "advancePerGroup": "The best team of every group moves on | The best {n} teams of every group move on",
         "points": "Points: win {win}, draw {draw}, loss {loss}",
         "rounds": "{n} round | {n} rounds",
-        "pointsPerRank": "Points per rank: {points}",
+        "pointsPerRank": "Points per place: {points}",
         "inGameScore": "The score from the game counts"
       },
       "teams": {
@@ -296,7 +296,7 @@
         "seed": "Seed {n}",
         "incomplete": "Incomplete",
         "incompleteHint": "A team with fewer than {min} players does not play.",
-        "notStarted": "Not started",
+        "notStarted": "Did not start",
         "notStartedHint": "These teams were incomplete or not checked in at the start and do not play.",
         "members": "{n}/{size} players",
         "ownTeam": "Your team",
@@ -322,6 +322,11 @@
           "guestName": "Name of the guest",
           "isGuest": "Guest without an account",
           "checkedIn": "Checked in"
+        },
+        "leaveDialog": {
+          "header": "Leave tournament",
+          "text": "Do you want to leave “{name}”? Your place in the team becomes free. If you are alone in the team, the team is deleted.",
+          "confirm": "Leave"
         }
       },
       "admin": {
@@ -355,11 +360,6 @@
           "header": "Delete tournament",
           "text": "Really delete “{name}”? Its teams, matches and results are lost.",
           "confirm": "Delete"
-        },
-        "leaveDialog": {
-          "header": "Leave tournament",
-          "text": "Do you want to leave “{name}”? Your place in the team becomes free. If you are alone in the team, the team is deleted.",
-          "confirm": "Leave"
         }
       },
       "match": {
@@ -404,7 +404,7 @@
         "startsAt": "Starts",
         "teamSize": "Players per team",
         "minTeamSize": "Minimum players per team",
-        "maxTeams": "Maximum teams",
+        "maxTeams": "Maximum number of teams",
         "maxTeamsHint": "Leave empty for any number of teams",
         "description": "Description",
         "rules": "Rules",
@@ -422,13 +422,13 @@
         "pointsDraw": "Points for a draw",
         "pointsLoss": "Points for a loss",
         "rounds": "Rounds",
-        "pointsPerRank": "Points per rank",
-        "pointsPerRankHint": "Separated by commas, the best rank first, e.g. 10, 8, 6",
+        "pointsPerRank": "Points per place",
+        "pointsPerRankHint": "Separated by commas, the best place first, e.g. 10, 8, 6",
         "validation": {
           "required": "This field is required.",
           "range": "The value must be between {min} and {max}.",
           "minTeamSize": "The minimum cannot be larger than the team size.",
-          "advanceInvalid": "Fewer teams must move on than play in the match, and the number of teams per match must be divisible by the number moving on.",
+          "advanceInvalid": "Fewer teams must move on than play in the match, and the teams per match must split evenly among those moving on.",
           "thirdPlaceInvalid": "The third place match only exists in single elimination with 1v1 matches and in groups with playoffs.",
           "groupsInvalid": "The number of groups times the teams moving on per group must be at least 2.",
           "pointsPerRankInvalid": "Enter numbers from 0 to 1000, separated by commas."

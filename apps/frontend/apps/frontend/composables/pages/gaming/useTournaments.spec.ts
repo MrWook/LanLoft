@@ -413,13 +413,27 @@ describe('the tournament texts', () => {
       ...errorTexts,
     ]
 
-    // a linked message (@) or a brace that is no placeholder breaks the translation
+    // a linked message (@), a $ or a brace that is no placeholder breaks the translation
     const broken = texts.filter((text) =>
-      /[@{}]/.test(text.replace(/\{[A-Za-z]+\}/g, '')),
+      /[@${}]/.test(text.replace(/\{[A-Za-z]+\}/g, '')),
     )
     expect(broken).toEqual([])
     // the error texts have a single form
     expect(errorTexts.filter((text) => text.includes('|'))).toEqual([])
+  })
+
+  it('should not word joining a tournament like logging in', () => {
+    // Anmelden and Abmelden are the login and the logout of the app
+    const german = [
+      ...Object.entries(germanTexts),
+      ...Object.entries(germanErrors).filter(([key]) =>
+        key.startsWith('tournament'),
+      ),
+    ]
+
+    expect(german.filter(([, text]) => /(an|ab)(ge)?meld/i.test(text))).toEqual(
+      [],
+    )
   })
 
   it('should have a success text and no error text for every message path', () => {

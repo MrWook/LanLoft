@@ -186,7 +186,7 @@
       "noTournamentsHint": "Leg das erste Turnier über „Hinzufügen“ an.",
       "sections": {
         "running": "Laufende Turniere",
-        "open": "Anmeldung offen",
+        "open": "Teilnahme offen",
         "drafts": "Entwürfe",
         "done": "Beendete Turniere"
       },
@@ -201,31 +201,31 @@
         "placementElimination": "K.-o.-System mit Platzierungsspielen",
         "doubleElimination": "Doppel-K.-o.-System",
         "groupsPlayoffs": "Gruppenphase mit Playoffs",
-        "ffaRankPoints": "Free-for-All mit Rangpunkten",
+        "ffaRankPoints": "Free-for-All mit Punkten pro Platz",
         "ffaScore": "Free-for-All nach Punktzahl",
         "roundRobin": "Jeder gegen jeden"
       },
       "modeDescriptions": {
         "singleElimination": "Wer verliert, scheidet aus. Das Finale entscheidet das Turnier.",
         "placementElimination": "Wer ausscheidet, spielt in eigenen Runden um die weiteren Plätze, bis jeder Platz ausgespielt ist.",
-        "doubleElimination": "Erst mit der zweiten Niederlage ist Schluss: Wer verliert, rutscht in die Verlierer-Runde.",
+        "doubleElimination": "Erst mit der zweiten Niederlage ist Schluss: Wer verliert, rutscht ins Verlierer-Bracket.",
         "groupsPlayoffs": "Jede Gruppe spielt jeder gegen jeden, danach spielen die Besten jeder Gruppe im K.-o.-System weiter.",
-        "ffaRankPoints": "Alle spielen gegeneinander, jeder Rang bringt Punkte und wer über mehrere Runden die meisten sammelt, gewinnt.",
+        "ffaRankPoints": "Alle spielen gegeneinander, jeder Platz bringt Punkte und wer über mehrere Runden die meisten sammelt, gewinnt.",
         "ffaScore": "Alle spielen gegeneinander, über mehrere Runden zählt die Punktzahl aus dem Spiel.",
         "roundRobin": "Jedes Team spielt einmal gegen jedes andere, am Ende entscheidet die Tabelle."
       },
       "statuses": {
         "draft": "Entwurf",
-        "registration": "Anmeldung offen",
+        "registration": "Teilnahme offen",
         "checkIn": "Check-in",
         "running": "Läuft",
         "done": "Beendet"
       },
       "teamStatuses": {
-        "registered": "Angemeldet",
+        "registered": "Registriert",
         "checkedIn": "Eingecheckt",
         "playing": "Spielt",
-        "notStarted": "Nicht gestartet"
+        "notStarted": "Nicht angetreten"
       },
       "matchStatuses": {
         "pending": "Wartet",
@@ -239,14 +239,14 @@
         "semiFinal": "Halbfinale",
         "quarterFinal": "Viertelfinale",
         "round": "Runde {n}",
-        "losersRound": "Verlierer-Runde {n}",
+        "losersRound": "Verlierer-Bracket, Runde {n}",
         "grandFinal": "Grand Final",
         "thirdPlace": "Spiel um Platz 3",
         "places": "Platz {from}–{to}",
         "place": "Platz {from}",
         "group": "Gruppe {name}",
         "playoffs": "Playoffs",
-        "ffaRound": "Rennen/Runde {n}"
+        "ffaRound": "Runde {n}"
       },
       "brackets": {
         "main": "Turnierbaum",
@@ -279,16 +279,16 @@
         "advancePerGroup": "Aus jeder Gruppe kommt das beste Team weiter | Aus jeder Gruppe kommen die besten {n} Teams weiter",
         "points": "Punkte: Sieg {win}, Unentschieden {draw}, Niederlage {loss}",
         "rounds": "{n} Runde | {n} Runden",
-        "pointsPerRank": "Punkte pro Rang: {points}",
+        "pointsPerRank": "Punkte pro Platz: {points}",
         "inGameScore": "Es zählt die Punktzahl aus dem Spiel"
       },
       "teams": {
         "header": "Teams",
-        "noTeams": "Noch keine Teams angemeldet.",
-        "signUp": "Anmelden",
+        "noTeams": "Noch keine Teams dabei.",
+        "signUp": "Teilnehmen",
         "createTeam": "Team erstellen",
         "join": "Beitreten",
-        "leave": "Abmelden",
+        "leave": "Austreten",
         "checkIn": "Einchecken",
         "checkOut": "Auschecken",
         "captain": "Captain",
@@ -296,7 +296,7 @@
         "seed": "Setzplatz {n}",
         "incomplete": "Unvollständig",
         "incompleteHint": "Mit weniger als {min} Spielern tritt das Team nicht an.",
-        "notStarted": "Nicht gestartet",
+        "notStarted": "Nicht angetreten",
         "notStartedHint": "Diese Teams waren beim Start unvollständig oder nicht eingecheckt und spielen nicht mit.",
         "members": "{n}/{size} Spieler",
         "ownTeam": "Dein Team",
@@ -304,11 +304,11 @@
         "kick": "Aus dem Team entfernen",
         "teamFull": "Team voll",
         "tournamentFull": "Das Turnier ist voll.",
-        "registrationClosed": "Die Anmeldung ist nicht offen.",
+        "registrationClosed": "Die Teilnahme ist gerade nicht offen.",
         "loginToSignUp": "Melde dich an, um mitzuspielen.",
-        "noSignUpPermission": "Du darfst dich nicht für Turniere anmelden.",
+        "noSignUpPermission": "Du darfst nicht an Turnieren teilnehmen.",
         "dialog": {
-          "signUpHeader": "Anmelden",
+          "signUpHeader": "Am Turnier teilnehmen",
           "createHeader": "Team erstellen",
           "addHeader": "Team hinzufügen",
           "editHeader": "Team bearbeiten",
@@ -322,11 +322,16 @@
           "guestName": "Name des Gasts",
           "isGuest": "Gast ohne Konto",
           "checkedIn": "Eingecheckt"
+        },
+        "leaveDialog": {
+          "header": "Aus dem Turnier austreten",
+          "text": "Möchtest du aus „{name}“ austreten? Dein Platz im Team wird frei. Bist du allein im Team, wird das Team gelöscht.",
+          "confirm": "Austreten"
         }
       },
       "admin": {
         "menu": "Verwalten",
-        "openRegistration": "Anmeldung öffnen",
+        "openRegistration": "Teilnahme öffnen",
         "openCheckIn": "Check-in öffnen",
         "backToDraft": "Zurück zum Entwurf",
         "start": "Turnier starten",
@@ -355,11 +360,6 @@
           "header": "Turnier löschen",
           "text": "Soll „{name}“ wirklich gelöscht werden? Teams, Matches und Ergebnisse gehen dabei verloren.",
           "confirm": "Löschen"
-        },
-        "leaveDialog": {
-          "header": "Abmelden",
-          "text": "Möchtest du dich von „{name}“ abmelden? Dein Platz im Team wird frei. Bist du allein im Team, wird das Team gelöscht.",
-          "confirm": "Abmelden"
         }
       },
       "match": {
@@ -404,7 +404,7 @@
         "startsAt": "Beginn",
         "teamSize": "Spieler pro Team",
         "minTeamSize": "Mindestzahl Spieler pro Team",
-        "maxTeams": "Höchstzahl Teams",
+        "maxTeams": "Maximale Teamanzahl",
         "maxTeamsHint": "Leer lassen für beliebig viele Teams",
         "description": "Beschreibung",
         "rules": "Regeln",
@@ -422,13 +422,13 @@
         "pointsDraw": "Punkte für ein Unentschieden",
         "pointsLoss": "Punkte für eine Niederlage",
         "rounds": "Runden",
-        "pointsPerRank": "Punkte pro Rang",
-        "pointsPerRankHint": "Durch Kommas getrennt, der beste Rang zuerst, z. B. 10, 8, 6",
+        "pointsPerRank": "Punkte pro Platz",
+        "pointsPerRankHint": "Durch Kommas getrennt, der beste Platz zuerst, z. B. 10, 8, 6",
         "validation": {
           "required": "Das ist ein Pflichtfeld.",
           "range": "Der Wert muss zwischen {min} und {max} liegen.",
           "minTeamSize": "Die Mindestzahl darf nicht größer sein als die Teamgröße.",
-          "advanceInvalid": "Weiterkommen müssen weniger Teams, als im Match spielen, und die Zahl der Teams pro Match muss sich durch die der Weiterkommenden teilen lassen.",
+          "advanceInvalid": "Es müssen weniger Teams weiterkommen, als im Match spielen, und die Teams pro Match müssen sich gleichmäßig auf die Weiterkommenden aufteilen lassen.",
           "thirdPlaceInvalid": "Das Spiel um Platz 3 gibt es nur im K.-o.-System mit 1:1-Matches und in der Gruppenphase mit Playoffs.",
           "groupsInvalid": "Die Anzahl der Gruppen mal die Weiterkommenden pro Gruppe muss mindestens 2 ergeben.",
           "pointsPerRankInvalid": "Gib Zahlen von 0 bis 1000 an, durch Kommas getrennt."
@@ -445,13 +445,13 @@
           "success": "Das Turnier ist zurückgesetzt."
         },
         "signUp": {
-          "success": "Du bist angemeldet."
+          "success": "Du nimmst am Turnier teil."
         },
         "joinTeam": {
           "success": "Du bist dem Team beigetreten."
         },
         "leave": {
-          "success": "Du bist abgemeldet."
+          "success": "Du bist aus dem Turnier ausgetreten."
         },
         "checkIn": {
           "success": "Der Check-in ist gespeichert."
@@ -484,7 +484,7 @@
       "home": {
         "header": "Turniere",
         "ownMatches": "Dein nächstes Match",
-        "liveMatches": "Gerade gespielt",
+        "liveMatches": "Läuft gerade",
         "against": "gegen {names}",
         "server": "Server: {address}",
         "toTournament": "Zum Turnier"
@@ -745,8 +745,8 @@
       "tournamentNotRunning": "Das Turnier läuft gerade nicht.",
       "tournamentFull": "Das Turnier ist schon voll.",
       "tournamentTeamFull": "Das Team ist schon voll.",
-      "tournamentAlreadySignedUp": "Der Benutzer ist schon für dieses Turnier angemeldet.",
-      "tournamentNotSignedUp": "Der Benutzer ist nicht für dieses Turnier angemeldet.",
+      "tournamentAlreadySignedUp": "Der Benutzer nimmt schon an diesem Turnier teil.",
+      "tournamentNotSignedUp": "Der Benutzer nimmt an diesem Turnier nicht teil.",
       "tournamentTeamNameTaken": "Ein Team mit diesem Namen gibt es in diesem Turnier schon.",
       "tournamentTeamIncomplete": "Das Team hat nicht genug Mitglieder.",
       "tournamentNotParticipant": "Du spielst in diesem Match nicht mit.",
