@@ -65,6 +65,12 @@ export enum ErrorCodes {
   orderItemInBundle = 'orderItemInBundle',
   orderPaymentMethodInUse = 'orderPaymentMethodInUse',
   orderImageType = 'orderImageType',
+  orderBalanceInsufficient = 'orderBalanceInsufficient',
+  orderCardInvalid = 'orderCardInvalid',
+  orderCardTaken = 'orderCardTaken',
+  orderCardUnknown = 'orderCardUnknown',
+  orderPaidByBalance = 'orderPaidByBalance',
+  userHasBalance = 'userHasBalance',
 }
 
 interface ErrorDefinition {
@@ -272,6 +278,24 @@ export const errors: Record<ErrorCodes, ErrorDefinition> = {
   },
   [ErrorCodes.orderImageType]: {
     message: 'The image must be a PNG, JPEG or WebP file',
+  },
+  [ErrorCodes.orderBalanceInsufficient]: {
+    message: "The balance isn't enough",
+  },
+  [ErrorCodes.orderCardInvalid]: {
+    message: 'The card id is invalid',
+  },
+  [ErrorCodes.orderCardTaken]: {
+    message: 'The card belongs to another user',
+  },
+  [ErrorCodes.orderCardUnknown]: {
+    message: "The card isn't linked to a user",
+  },
+  [ErrorCodes.orderPaidByBalance]: {
+    message: 'The order was paid from the balance',
+  },
+  [ErrorCodes.userHasBalance]: {
+    message: 'The user still has a balance',
   },
 }
 

@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { OrderLineKind } from '@repo/shared/src/api/general/orders/orderTypes'
+import {
+  OrderLineKind,
+  PaymentMethodKind,
+} from '@repo/shared/src/api/general/orders/orderTypes'
 import {
   type OfferBundle,
   type OfferItem,
@@ -49,7 +52,7 @@ const menu: OfferBundle = {
 const catalog: OrderCatalogPayload = {
   items: [cola, chips],
   bundles: [menu],
-  paymentMethods: [{ id: 1, name: 'Bar' }],
+  paymentMethods: [{ id: 1, name: 'Bar', kind: PaymentMethodKind.MANUAL }],
 }
 
 const colaLine: CartLine = {

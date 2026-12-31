@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+import { PaymentMethodKind } from '@repo/shared/src/api/general/orders/orderTypes'
 import type { AdminOrderCatalogPayload } from '@repo/shared/src/api/admin/orders/orderCatalogAdmin.schema'
 import OrderCatalogRepository from '../../../../db/repository/OrderCatalog'
 import {
@@ -30,7 +31,9 @@ const catalog: AdminOrderCatalogPayload = {
       contents: [{ itemId: 1, name: 'Cola', quantity: 1 }],
     },
   ],
-  paymentMethods: [{ id: 3, name: 'Bar', isActive: true }],
+  paymentMethods: [
+    { id: 3, name: 'Bar', isActive: true, kind: PaymentMethodKind.MANUAL },
+  ],
 }
 
 describe('GET /admin/orders/catalog', () => {

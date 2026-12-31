@@ -10,7 +10,10 @@ import type {
   OrderItemBody,
 } from '@repo/shared/src/api/admin/orders/orderCatalogAdmin.schema'
 import type { OrderEntry } from '@repo/shared/src/api/general/orders/orderList.schema'
-import { OrderScope } from '@repo/shared/src/api/general/orders/orderTypes'
+import {
+  OrderScope,
+  PaymentMethodKind,
+} from '@repo/shared/src/api/general/orders/orderTypes'
 import type { PlaceOrderBody } from '@repo/shared/src/api/general/orders/placeOrder.schema'
 import { apiUrl, removeLeftovers } from './api'
 
@@ -70,7 +73,7 @@ export const createPaymentMethod = async (
 ) =>
   await idOf(
     await request.post(apiUrl(`${catalogPath}/payment-methods`), {
-      data: { name, isActive: true },
+      data: { name, isActive: true, kind: PaymentMethodKind.MANUAL },
     }),
   )
 

@@ -6,6 +6,7 @@ import { screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { flushPromises } from '@vue/test-utils'
 import { type AdminOrderCatalogPayload } from '@repo/shared/src/api/admin/orders/orderCatalogAdmin.schema'
+import { PaymentMethodKind } from '@repo/shared/src/api/general/orders/orderTypes'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import grantPermissions from '~~/tests/utils/grantPermissions'
 import { publishLiveUpdate } from '~~/tests/utils/liveUpdates'
@@ -38,7 +39,9 @@ const catalog: AdminOrderCatalogPayload = {
     },
   ],
   bundles: [],
-  paymentMethods: [{ id: 1, name: 'Bar', isActive: true }],
+  paymentMethods: [
+    { id: 1, name: 'Bar', isActive: true, kind: PaymentMethodKind.MANUAL },
+  ],
 }
 
 const marker = (testId: string) =>

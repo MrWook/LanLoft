@@ -4,6 +4,7 @@ import {
   type OrderItemBody,
   type PaymentMethodBody,
 } from '@repo/shared/src/api/admin/orders/orderCatalogAdmin.schema'
+import { PaymentMethodKind } from '@repo/shared/src/api/general/orders/orderTypes'
 import useApiCall from '~/composables/utils/useApiCall'
 import grantPermissions from '~~/tests/utils/grantPermissions'
 import de from '~~/apps/i18n/locales/de.json'
@@ -33,7 +34,11 @@ const bundleBody: OrderBundleBody = {
   contents: [{ itemId: 1, quantity: 2 }],
 }
 
-const paymentMethodBody: PaymentMethodBody = { name: 'Bar', isActive: true }
+const paymentMethodBody: PaymentMethodBody = {
+  name: 'Bar',
+  isActive: true,
+  kind: PaymentMethodKind.MANUAL,
+}
 
 // Every call with the request it sends, the message path is the third argument
 const requests: [string, (admin: CatalogAdmin) => unknown, unknown[]][] = [

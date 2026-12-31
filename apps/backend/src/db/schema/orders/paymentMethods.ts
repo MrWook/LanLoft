@@ -1,12 +1,23 @@
-import { mysqlTable, varchar, int, boolean } from 'drizzle-orm/mysql-core'
+import {
+  mysqlTable,
+  varchar,
+  int,
+  boolean,
+  mysqlEnum,
+} from 'drizzle-orm/mysql-core'
 import { createInsertSchema, createSelectSchema } from 'drizzle-orm/typebox'
 import { relations } from 'drizzle-orm/_relations'
+import { PaymentMethodKind } from '@repo/shared/src/api/general/orders/orderTypes'
 import ordersTable from './orders'
 
 export const paymentMethodsTable = mysqlTable('paymentMethods', {
   id: int('id').autoincrement().primaryKey(),
   name: varchar('name', { length: 191 }).notNull(),
   isActive: boolean('isActive').notNull().default(true),
+  // a balance method is paid from the attendee's balance, a manual one by hand at the counter
+  kind: mysqlEnum('kind', PaymentMethodKind)
+    .notNull()
+    .default(PaymentMethodKind.MANUAL),
 })
 
 export const paymentMethodsRelations = relations(

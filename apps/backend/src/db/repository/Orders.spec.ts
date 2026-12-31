@@ -4,7 +4,9 @@ import { drizzle } from 'drizzle-orm/mysql2'
 import { eq } from 'drizzle-orm'
 import { randomUUID } from 'node:crypto'
 import OrdersRepository from './Orders'
+import BalanceRepository from './Balance'
 import OrdersTestRepository from '~/tests/db/repositories/OrdersTest'
+import BalanceTestRepository from '~/tests/db/repositories/BalanceTest'
 import OrderCatalogTestRepository from '~/tests/db/repositories/OrderCatalogTest'
 import UsersTestRepository from '~/tests/db/repositories/UsersTest'
 import PermissionGroupsTestRepository from '~/tests/db/repositories/PermissionGroupsTest'
@@ -14,6 +16,7 @@ import itemsTable, { ItemsTableNew } from '~/src/db/schema/orders/items'
 import OrderError from '~/src/services/orders/OrderError'
 import { ErrorCodes } from '~/src/fastify/errors/customErrors'
 import {
+  BalanceTransactionKind,
   OrderLineKind,
   OrderScope,
   OrderStatus,
@@ -47,6 +50,18 @@ const outcomeOf = (result: PromiseSettledResult<unknown>) =>
   result.status === 'fulfilled'
     ? { value: result.value }
     : { refused: reasonOf(result.reason) }
+
+const expectOrderError = async (
+  promise: Promise<unknown>,
+  code: ErrorCodes,
+) => {
+  const error = await promise.then(
+    () => null,
+    (reason: unknown) => reason,
+  )
+  expect(error).toBeInstanceOf(OrderError)
+  expect((error as OrderError).code).toBe(code)
+}
 
 describe('OrdersRepository', () => {
   let drizzleSetup: DrizzleSetup
@@ -129,18 +144,6 @@ describe('OrdersRepository', () => {
       createdAt,
     )
     return { id, user, colaId }
-  }
-
-  const expectOrderError = async (
-    promise: Promise<unknown>,
-    code: ErrorCodes,
-  ) => {
-    const error = await promise.then(
-      () => null,
-      (reason: unknown) => reason,
-    )
-    expect(error).toBeInstanceOf(OrderError)
-    expect((error as OrderError).code).toBe(code)
   }
 
   beforeAll(async () => {
@@ -1174,6 +1177,609 @@ describe('OrdersRepository', () => {
           stock: await catalog.findItemStock(colaId),
         })
       }
+    })
+  })
+})
+
+// In this file because totals() sums every transaction of the database, and the specs of the other files run in parallel
+// with this one: the tests of a file run one after the other, so a total taken before and after a test holds only
+// that test's transactions
+describe('BalanceRepository', () => {
+  let drizzleSetup: DrizzleSetup
+  let repository: BalanceTestRepository
+  let usersRepository: UsersTestRepository
+  let permissionGroupsRepository: PermissionGroupsTestRepository
+  let permissionGroupId: number
+  let pool: Pool
+  let poolRepository: BalanceRepository
+
+  // Every test works with the users it created and removes them again, with their transactions and cards. The
+  // transactions of a user that a test deleted outlive it, so those are removed by id.
+  let userIds: number[] = []
+  let transactionIds: number[] = []
+
+  const seedUser = async (username?: string) => {
+    const user = await usersRepository.seedEntry({
+      permissionGroupId,
+      ...(username ? { username } : {}),
+    })
+    userIds.push(user.id)
+    return user
+  }
+
+  // Deletes the user as the admin does, keeping the ids of the transactions that stay without it
+  const deleteUser = async (id: number) => {
+    const transactions = await repository.findTransactionsOf(id)
+    transactionIds.push(...transactions.map((transaction) => transaction.id))
+    await usersRepository.deleteEntry(id)
+  }
+
+  beforeAll(async () => {
+    drizzleSetup = await getDrizzleClient()
+    repository = new BalanceTestRepository(drizzleSetup.db)
+    usersRepository = new UsersTestRepository(drizzleSetup.db)
+    permissionGroupsRepository = new PermissionGroupsTestRepository(
+      drizzleSetup.db,
+    )
+    permissionGroupId = (await permissionGroupsRepository.seedEntry()).id
+
+    pool = mysql.createPool({
+      host: process.env.TEST_DB_HOST!,
+      port: Number(process.env.TEST_DB_PORT),
+      user: process.env.TEST_DB_USER!,
+      password: process.env.TEST_DB_PASSWORD!,
+      database: process.env.TEST_DB_NAME!,
+      connectionLimit: 5,
+    })
+    // opens every connection up front, so the calls of a test start together
+    const connections = await Promise.all(
+      Array.from({ length: 5 }, () => pool.getConnection()),
+    )
+    for (const connection of connections) {
+      connection.release()
+    }
+    poolRepository = new BalanceRepository(drizzle({ client: pool }))
+  })
+
+  afterEach(async () => {
+    await repository.deleteTransactionsOf(userIds)
+    await repository.deleteTransactions(transactionIds)
+    await repository.deleteCardsOf(userIds)
+    for (const id of userIds) {
+      await usersRepository.deleteEntry(id)
+    }
+    userIds = []
+    transactionIds = []
+  })
+
+  afterAll(async () => {
+    await pool.end()
+    await permissionGroupsRepository.deleteEntry(permissionGroupId)
+    await drizzleSetup.stop()
+  })
+
+  describe('balanceOf', () => {
+    it('should be 0 for a user without transactions and the sum of the transactions otherwise', async () => {
+      const user = await seedUser()
+      expect(await repository.balanceOf(user.id)).toBe(0)
+
+      await repository.seedTransaction(user.id, 2000)
+      await repository.seedTransaction(
+        user.id,
+        -600,
+        BalanceTransactionKind.PAYMENT,
+      )
+
+      expect(await repository.balanceOf(user.id)).toBe(1400)
+    })
+
+    it('should not count the transactions of another user', async () => {
+      const user = await seedUser()
+      const otherUser = await seedUser()
+      await repository.seedTransaction(otherUser.id, 700)
+
+      expect(await repository.balanceOf(user.id)).toBe(0)
+    })
+  })
+
+  describe('book', () => {
+    it('should store a top-up with the staff user and give the new balance', async () => {
+      const user = await seedUser()
+      const staff = await seedUser()
+      const now = nowInSeconds()
+
+      expect(
+        await repository.book(
+          user.id,
+          BalanceTransactionKind.TOP_UP,
+          2000,
+          staff.id,
+          now,
+        ),
+      ).toBe(2000)
+
+      expect(await repository.findTransactionsOf(user.id)).toEqual([
+        {
+          id: expect.any(Number),
+          userId: user.id,
+          amount: 2000,
+          kind: BalanceTransactionKind.TOP_UP,
+          orderId: null,
+          createdByUserId: staff.id,
+          createdAt: now,
+        },
+      ])
+      expect(await repository.balanceOf(user.id)).toBe(2000)
+    })
+
+    it('should store a payout as a negative amount and refuse one above the balance', async () => {
+      const user = await seedUser()
+      const staff = await seedUser()
+      const now = nowInSeconds()
+      await repository.book(
+        user.id,
+        BalanceTransactionKind.TOP_UP,
+        2000,
+        staff.id,
+        now,
+      )
+
+      await expectOrderError(
+        repository.book(
+          user.id,
+          BalanceTransactionKind.PAYOUT,
+          2001,
+          staff.id,
+          now,
+        ),
+        ErrorCodes.orderBalanceInsufficient,
+      )
+      expect(await repository.balanceOf(user.id)).toBe(2000)
+      expect(await repository.findTransactionsOf(user.id)).toHaveLength(1)
+
+      expect(
+        await repository.book(
+          user.id,
+          BalanceTransactionKind.PAYOUT,
+          2000,
+          staff.id,
+          now,
+        ),
+      ).toBe(0)
+      expect(await repository.findTransactionsOf(user.id)).toEqual([
+        expect.objectContaining({ amount: 2000 }),
+        expect.objectContaining({
+          amount: -2000,
+          kind: BalanceTransactionKind.PAYOUT,
+          createdByUserId: staff.id,
+        }),
+      ])
+    })
+
+    it('should refuse a user that does not exist', async () => {
+      const staff = await seedUser()
+      const gone = await usersRepository.seedEntry({ permissionGroupId })
+      await usersRepository.deleteEntry(gone.id)
+
+      await expectOrderError(
+        repository.book(
+          gone.id,
+          BalanceTransactionKind.TOP_UP,
+          100,
+          staff.id,
+          nowInSeconds(),
+        ),
+        ErrorCodes.notFound,
+      )
+    })
+
+    // The user's row is locked before the balance is read, so the payouts go one after the other
+    it('should pay out only once of two payouts at once that the balance covers once, five times', async () => {
+      for (let round = 0; round < 5; round++) {
+        const user = await seedUser()
+        const staff = await seedUser()
+        await repository.seedTransaction(user.id, 2000)
+
+        const results = await Promise.allSettled([
+          poolRepository.book(
+            user.id,
+            BalanceTransactionKind.PAYOUT,
+            1500,
+            staff.id,
+            nowInSeconds(),
+          ),
+          poolRepository.book(
+            user.id,
+            BalanceTransactionKind.PAYOUT,
+            1500,
+            staff.id,
+            nowInSeconds(),
+          ),
+        ])
+
+        const outcomes = results.map(outcomeOf)
+        expect(outcomes).toHaveLength(2)
+        expect(outcomes).toContainEqual({ value: 500 })
+        expect(outcomes).toContainEqual({
+          refused: ErrorCodes.orderBalanceInsufficient,
+        })
+        expect(await repository.balanceOf(user.id)).toBe(500)
+      }
+    })
+  })
+
+  describe('lockUser', () => {
+    it('should refuse a user that does not exist', async () => {
+      const gone = await usersRepository.seedEntry({ permissionGroupId })
+      await usersRepository.deleteEntry(gone.id)
+
+      await expectOrderError(
+        drizzleSetup.db.transaction((transaction) =>
+          repository.lockUser(transaction, gone.id),
+        ),
+        ErrorCodes.notFound,
+      )
+    })
+
+    it("should hold a booking back until the transaction that locked the user's row ends", async () => {
+      const user = await seedUser()
+      const staff = await seedUser()
+      let isBooked = false
+      const bookings: Promise<number>[] = []
+
+      await drizzleSetup.db.transaction(async (transaction) => {
+        await repository.lockUser(transaction, user.id)
+        bookings.push(
+          poolRepository
+            .book(
+              user.id,
+              BalanceTransactionKind.TOP_UP,
+              100,
+              staff.id,
+              nowInSeconds(),
+            )
+            .finally(() => {
+              isBooked = true
+            }),
+        )
+        await new Promise((resolve) => setTimeout(resolve, 300))
+        expect(isBooked).toBe(false)
+      })
+
+      expect(await Promise.all(bookings)).toEqual([100])
+    })
+  })
+
+  describe('linkCard', () => {
+    it('should store the normalized uid, and the user is found by it however it is written', async () => {
+      const user = await seedUser()
+      const now = nowInSeconds()
+
+      await repository.linkCard(user.id, 'a1:b2:c3:d4', now)
+
+      expect(await repository.findCardOf(user.id)).toEqual({
+        uid: 'A1B2C3D4',
+        userId: user.id,
+        linkedAt: now,
+      })
+      expect(await repository.findUserIdByCard('A1B2C3D4')).toBe(user.id)
+      expect(await repository.findUserIdByCard('a1 b2 c3 d4')).toBe(user.id)
+    })
+
+    it('should find nobody by an invalid or unknown uid', async () => {
+      expect(await repository.findUserIdByCard('zz')).toBeNull()
+      expect(await repository.findUserIdByCard('')).toBeNull()
+      expect(await repository.findUserIdByCard('0F0F0F0F0F')).toBeNull()
+    })
+
+    it("should replace the user's card when a second one is linked", async () => {
+      const user = await seedUser()
+      await repository.linkCard(user.id, 'a1:b2:c3:d4', nowInSeconds())
+
+      await repository.linkCard(user.id, '04-A2-2B-1C', nowInSeconds())
+
+      expect(await repository.findCardOf(user.id)).toMatchObject({
+        uid: '04A22B1C',
+      })
+      expect(await repository.findUserIdByCard('A1B2C3D4')).toBeNull()
+      expect(await repository.findUserIdByCard('04A22B1C')).toBe(user.id)
+    })
+
+    it('should change nothing when the same card is linked again', async () => {
+      const user = await seedUser()
+      const linkedAt = nowInSeconds()
+      await repository.linkCard(user.id, 'a1b2c3d4', linkedAt)
+
+      await repository.linkCard(
+        user.id,
+        'A1:B2:C3:D4',
+        new Date(linkedAt.getTime() + 60_000),
+      )
+
+      expect(await repository.findCardOf(user.id)).toEqual({
+        uid: 'A1B2C3D4',
+        userId: user.id,
+        linkedAt,
+      })
+    })
+
+    it("should refuse another user's card and keep both users' cards", async () => {
+      const user = await seedUser()
+      const otherUser = await seedUser()
+      await repository.linkCard(user.id, 'a1b2c3d4', nowInSeconds())
+      await repository.linkCard(otherUser.id, '04a22b1c', nowInSeconds())
+
+      await expectOrderError(
+        repository.linkCard(otherUser.id, 'A1:B2:C3:D4', nowInSeconds()),
+        ErrorCodes.orderCardTaken,
+      )
+
+      expect(await repository.findUserIdByCard('A1B2C3D4')).toBe(user.id)
+      expect(await repository.findUserIdByCard('04A22B1C')).toBe(otherUser.id)
+    })
+
+    it('should refuse an uid that is not hexadecimal or too short', async () => {
+      const user = await seedUser()
+
+      await expectOrderError(
+        repository.linkCard(user.id, 'zz', nowInSeconds()),
+        ErrorCodes.orderCardInvalid,
+      )
+      await expectOrderError(
+        repository.linkCard(user.id, 'abc', nowInSeconds()),
+        ErrorCodes.orderCardInvalid,
+      )
+      expect(await repository.findCardOf(user.id)).toBeNull()
+    })
+
+    it('should refuse a user that does not exist', async () => {
+      const gone = await usersRepository.seedEntry({ permissionGroupId })
+      await usersRepository.deleteEntry(gone.id)
+
+      await expectOrderError(
+        repository.linkCard(gone.id, 'a1b2c3d4', nowInSeconds()),
+        ErrorCodes.notFound,
+      )
+      expect(await repository.findUserIdByCard('A1B2C3D4')).toBeNull()
+    })
+
+    it('should give a card to only one of two users that link it at once', async () => {
+      const user = await seedUser()
+      const otherUser = await seedUser()
+
+      const results = await Promise.allSettled([
+        poolRepository.linkCard(user.id, 'dd:ee:ff:00', nowInSeconds()),
+        poolRepository.linkCard(otherUser.id, 'DDEEFF00', nowInSeconds()),
+      ])
+
+      const outcomes = results.map(outcomeOf)
+      expect(outcomes).toHaveLength(2)
+      expect(outcomes).toContainEqual({ value: undefined })
+      expect(outcomes).toContainEqual({ refused: ErrorCodes.orderCardTaken })
+      expect([user.id, otherUser.id]).toContain(
+        await repository.findUserIdByCard('DDEEFF00'),
+      )
+    })
+  })
+
+  describe('unlinkCard', () => {
+    it("should remove the user's card, and say whether there was one", async () => {
+      const user = await seedUser()
+      await repository.linkCard(user.id, 'a1b2c3d4', nowInSeconds())
+
+      expect(await repository.unlinkCard(user.id)).toBe(true)
+      expect(await repository.unlinkCard(user.id)).toBe(false)
+
+      expect(await repository.findUserIdByCard('A1B2C3D4')).toBeNull()
+    })
+  })
+
+  describe('users', () => {
+    it('should delete the card of a deleted user and keep its transactions without the user', async () => {
+      const user = await seedUser()
+      await repository.linkCard(user.id, 'a1b2c3d4', nowInSeconds())
+      const transactionId = await repository.seedTransaction(user.id, 500)
+      transactionIds.push(transactionId)
+
+      await usersRepository.deleteEntry(user.id)
+
+      expect(await repository.findUserIdByCard('A1B2C3D4')).toBeNull()
+      expect(await repository.findTransaction(transactionId)).toMatchObject({
+        id: transactionId,
+        userId: null,
+        amount: 500,
+      })
+    })
+
+    it('should keep the transactions a deleted staff user booked, without the staff user', async () => {
+      const user = await seedUser()
+      const staff = await seedUser()
+      await repository.book(
+        user.id,
+        BalanceTransactionKind.TOP_UP,
+        300,
+        staff.id,
+        nowInSeconds(),
+      )
+
+      await usersRepository.deleteEntry(staff.id)
+
+      expect(await repository.findTransactionsOf(user.id)).toEqual([
+        expect.objectContaining({ amount: 300, createdByUserId: null }),
+      ])
+    })
+  })
+
+  describe('findOwn', () => {
+    it('should give a user without a card and transactions an empty balance', async () => {
+      const user = await seedUser()
+
+      expect(await repository.findOwn(user.id)).toEqual({
+        balance: 0,
+        hasCard: false,
+        transactions: [],
+      })
+    })
+
+    it('should give whether the user has a card, the balance and the transactions', async () => {
+      const user = await seedUser()
+      await repository.linkCard(user.id, 'a1b2c3d4', nowInSeconds())
+      const topUpId = await repository.seedTransaction(user.id, 2000)
+      const paymentId = await repository.seedTransaction(
+        user.id,
+        -600,
+        BalanceTransactionKind.PAYMENT,
+      )
+
+      expect(await repository.findOwn(user.id)).toEqual({
+        balance: 1400,
+        hasCard: true,
+        transactions: [
+          {
+            id: paymentId,
+            kind: BalanceTransactionKind.PAYMENT,
+            amount: -600,
+            orderId: null,
+            createdAt: expect.stringMatching(/^\d{4}-\d\d-\d\dT.*Z$/),
+          },
+          {
+            id: topUpId,
+            kind: BalanceTransactionKind.TOP_UP,
+            amount: 2000,
+            orderId: null,
+            createdAt: expect.stringMatching(/^\d{4}-\d\d-\d\dT.*Z$/),
+          },
+        ],
+      })
+    })
+
+    it('should give the newest 50 transactions first, and the balance of all of them', async () => {
+      const user = await seedUser()
+      for (let amount = 1; amount <= 55; amount++) {
+        await repository.seedTransaction(user.id, amount)
+      }
+
+      const own = await repository.findOwn(user.id)
+
+      expect(own.balance).toBe((55 * 56) / 2)
+      expect(own.transactions).toHaveLength(50)
+      expect(own.transactions[0].amount).toBe(55)
+      expect(own.transactions[49].amount).toBe(6)
+    })
+  })
+
+  describe('findAccounts and findAccount', () => {
+    it('should give every user with the card and the balance, sorted by username', async () => {
+      const prefix = randomUUID()
+      const second = await seedUser(`${prefix}-b`)
+      const first = await seedUser(`${prefix}-a`)
+      await repository.linkCard(first.id, 'a1b2c3d4', nowInSeconds())
+      await repository.seedTransaction(first.id, 1000)
+      await repository.seedTransaction(
+        first.id,
+        -250,
+        BalanceTransactionKind.PAYMENT,
+      )
+
+      const accounts = await repository.findAccounts()
+
+      expect(
+        accounts.filter(({ userId }) => [first.id, second.id].includes(userId)),
+      ).toEqual([
+        {
+          userId: first.id,
+          username: first.username,
+          cardUid: 'A1B2C3D4',
+          balance: 750,
+        },
+        {
+          userId: second.id,
+          username: second.username,
+          cardUid: null,
+          balance: 0,
+        },
+      ])
+    })
+
+    it('should give one user with the transactions, and null for a user that does not exist', async () => {
+      const user = await seedUser()
+      await repository.linkCard(user.id, 'a1b2c3d4', nowInSeconds())
+      const transactionId = await repository.seedTransaction(user.id, 900)
+      const gone = await usersRepository.seedEntry({ permissionGroupId })
+      await usersRepository.deleteEntry(gone.id)
+
+      expect(await repository.findAccount(user.id)).toEqual({
+        userId: user.id,
+        username: user.username,
+        cardUid: 'A1B2C3D4',
+        balance: 900,
+        transactions: [
+          {
+            id: transactionId,
+            kind: BalanceTransactionKind.TOP_UP,
+            amount: 900,
+            orderId: null,
+            createdAt: expect.any(String),
+          },
+        ],
+      })
+      expect(await repository.findAccount(gone.id)).toBeNull()
+    })
+  })
+
+  describe('totals', () => {
+    it('should grow by the top-ups, payouts, payments and refunds of the test', async () => {
+      const user = await seedUser()
+      const staff = await seedUser()
+      const before = await repository.totals()
+
+      await repository.book(
+        user.id,
+        BalanceTransactionKind.TOP_UP,
+        3000,
+        staff.id,
+        nowInSeconds(),
+      )
+      await repository.book(
+        user.id,
+        BalanceTransactionKind.PAYOUT,
+        1000,
+        staff.id,
+        nowInSeconds(),
+      )
+      await repository.seedTransaction(
+        user.id,
+        -500,
+        BalanceTransactionKind.PAYMENT,
+      )
+      await repository.seedTransaction(
+        user.id,
+        200,
+        BalanceTransactionKind.REFUND,
+      )
+      const after = await repository.totals()
+
+      // spent is what the payments took without the refunds; outstanding is what the users still hold
+      expect({
+        topUps: after.topUps - before.topUps,
+        payouts: after.payouts - before.payouts,
+        spent: after.spent - before.spent,
+        outstanding: after.outstanding - before.outstanding,
+      }).toEqual({ topUps: 3000, payouts: 1000, spent: 300, outstanding: 1700 })
+    })
+
+    it('should not count the transactions of a deleted user as outstanding', async () => {
+      const user = await seedUser()
+      const before = await repository.totals()
+      await repository.seedTransaction(user.id, 800)
+
+      await deleteUser(user.id)
+      const after = await repository.totals()
+
+      expect({
+        topUps: after.topUps - before.topUps,
+        outstanding: after.outstanding - before.outstanding,
+      }).toEqual({ topUps: 800, outstanding: 0 })
     })
   })
 })

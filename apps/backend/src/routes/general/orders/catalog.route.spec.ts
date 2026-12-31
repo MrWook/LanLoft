@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+import { PaymentMethodKind } from '@repo/shared/src/api/general/orders/orderTypes'
 import type { OrderCatalogPayload } from '@repo/shared/src/api/general/orders/orderCatalog.schema'
 import OrderCatalogRepository from '../../../db/repository/OrderCatalog'
 import {
@@ -29,7 +30,7 @@ const offer: OrderCatalogPayload = {
       contents: [{ itemId: 1, name: 'Cola', quantity: 1 }],
     },
   ],
-  paymentMethods: [{ id: 3, name: 'Bar' }],
+  paymentMethods: [{ id: 3, name: 'Bar', kind: PaymentMethodKind.MANUAL }],
 }
 
 describe('GET /general/orders/catalog', () => {

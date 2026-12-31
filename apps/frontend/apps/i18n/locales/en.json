@@ -1262,7 +1262,13 @@
       "orderStatusInvalid": "The order can't change to this status.",
       "orderItemInBundle": "The item is still part of a bundle.",
       "orderPaymentMethodInUse": "Orders use this payment method.",
-      "orderImageType": "The image must be a PNG, JPEG or WebP file."
+      "orderImageType": "The image must be a PNG, JPEG or WebP file.",
+      "orderBalanceInsufficient": "Your balance isn't enough.",
+      "orderCardInvalid": "This card id is invalid.",
+      "orderCardTaken": "This card belongs to someone else.",
+      "orderCardUnknown": "This card isn't linked to anyone.",
+      "orderPaidByBalance": "Paid from the balance; canceling refunds it.",
+      "userHasBalance": "The user still has a balance. Pay it out first."
     }
   },
   "server": {

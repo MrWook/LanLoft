@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+import { PaymentMethodKind } from '@repo/shared/src/api/general/orders/orderTypes'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import OrderCatalogRepository from '../../../../db/repository/OrderCatalog'
 import {
@@ -7,7 +8,11 @@ import {
 } from '../../../../../tests/tournament/routeHarness'
 import editPaymentMethodRoute from './editPaymentMethod.route'
 
-const method = { name: 'Bar', isActive: false }
+const method = {
+  name: 'Bar',
+  isActive: false,
+  kind: PaymentMethodKind.BALANCE,
+}
 
 const edit = async (
   body: object = method,
@@ -58,6 +63,8 @@ describe('PUT /admin/orders/catalog/payment-methods/:id', () => {
   it.each([
     ['an empty name', { ...method, name: '' }],
     ['a name of whitespace', { ...method, name: '   ' }],
+    ['no kind', { name: 'Bar', isActive: false }],
+    ['an unknown kind', { ...method, kind: 'cheque' }],
   ])('should reject %s', async (_name, body) => {
     const updateMock = vi.spyOn(
       OrderCatalogRepository.prototype,

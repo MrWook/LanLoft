@@ -11,6 +11,7 @@ import {
 import {
   OrderLineKind,
   OrderStatus,
+  PaymentMethodKind,
 } from '@repo/shared/src/api/general/orders/orderTypes'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import useUser from '~/composables/useUser'
@@ -84,8 +85,8 @@ const catalog: OrderCatalogPayload = {
     },
   ],
   paymentMethods: [
-    { id: 1, name: 'Bar' },
-    { id: 2, name: 'PayPal' },
+    { id: 1, name: 'Bar', kind: PaymentMethodKind.MANUAL },
+    { id: 2, name: 'PayPal', kind: PaymentMethodKind.MANUAL },
   ],
 }
 const withoutCola: OrderCatalogPayload = {

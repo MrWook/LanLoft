@@ -4,6 +4,7 @@ import { screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { flushPromises } from '@vue/test-utils'
 import { type AdminPaymentMethod } from '@repo/shared/src/api/admin/orders/orderCatalogAdmin.schema'
+import { PaymentMethodKind } from '@repo/shared/src/api/general/orders/orderTypes'
 import renderComponent from '~~/tests/utils/renderComponent'
 import DialogPaymentMethod from './DialogPaymentMethod.vue'
 
@@ -18,6 +19,7 @@ const paymentMethod: AdminPaymentMethod = {
   id: 2,
   name: 'Bar',
   isActive: true,
+  kind: PaymentMethodKind.MANUAL,
 }
 
 const texts = 'pages.ordersAdmin'
@@ -71,7 +73,7 @@ describe('DialogPaymentMethod', () => {
       await submit()
 
       expect(apiSavePaymentMethod).toHaveBeenCalledExactlyOnceWith(
-        { name: 'Bar', isActive: true },
+        { name: 'Bar', isActive: true, kind: PaymentMethodKind.MANUAL },
         undefined,
       )
       expect(view.emitted('saved')).toHaveLength(1)
@@ -87,7 +89,7 @@ describe('DialogPaymentMethod', () => {
       await submit()
 
       expect(apiSavePaymentMethod).toHaveBeenCalledExactlyOnceWith(
-        { name: 'Bar', isActive: false },
+        { name: 'Bar', isActive: false, kind: PaymentMethodKind.MANUAL },
         undefined,
       )
     })
@@ -100,7 +102,7 @@ describe('DialogPaymentMethod', () => {
       await submit()
 
       expect(apiSavePaymentMethod).toHaveBeenCalledExactlyOnceWith(
-        { name: 'Bar', isActive: true },
+        { name: 'Bar', isActive: true, kind: PaymentMethodKind.MANUAL },
         undefined,
       )
     })
@@ -190,11 +192,24 @@ describe('DialogPaymentMethod', () => {
       await submit('form.edit')
 
       expect(apiSavePaymentMethod).toHaveBeenCalledExactlyOnceWith(
-        { name: 'Bargeld', isActive: true },
+        { name: 'Bargeld', isActive: true, kind: PaymentMethodKind.MANUAL },
         2,
       )
       expect(view.emitted('saved')).toHaveLength(1)
       expect(view.emitted('update:modelValue')).toEqual([[false]])
+    })
+
+    it('should keep the kind of the payment method when it is changed', async () => {
+      renderDialog({ ...paymentMethod, kind: PaymentMethodKind.BALANCE })
+      await screen.findByText(`${labels}.editHeader`)
+
+      await type('name', 'Guthaben')
+      await submit('form.edit')
+
+      expect(apiSavePaymentMethod).toHaveBeenCalledExactlyOnceWith(
+        { name: 'Guthaben', isActive: true, kind: PaymentMethodKind.BALANCE },
+        2,
+      )
     })
 
     it('should stay open and keep the input when saving fails', async () => {

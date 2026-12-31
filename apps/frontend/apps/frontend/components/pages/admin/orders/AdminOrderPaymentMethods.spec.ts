@@ -7,6 +7,7 @@ import {
   type AdminOrderCatalogPayload,
   type AdminPaymentMethod,
 } from '@repo/shared/src/api/admin/orders/orderCatalogAdmin.schema'
+import { PaymentMethodKind } from '@repo/shared/src/api/general/orders/orderTypes'
 import grantPermissions from '~~/tests/utils/grantPermissions'
 import renderComponent from '~~/tests/utils/renderComponent'
 import AdminOrderPaymentMethods from './AdminOrderPaymentMethods.vue'
@@ -52,8 +53,18 @@ const DialogPaymentMethod = defineComponent({
   },
 })
 
-const cash: AdminPaymentMethod = { id: 1, name: 'Bar', isActive: true }
-const paypal: AdminPaymentMethod = { id: 2, name: 'PayPal', isActive: false }
+const cash: AdminPaymentMethod = {
+  id: 1,
+  name: 'Bar',
+  isActive: true,
+  kind: PaymentMethodKind.MANUAL,
+}
+const paypal: AdminPaymentMethod = {
+  id: 2,
+  name: 'PayPal',
+  isActive: false,
+  kind: PaymentMethodKind.MANUAL,
+}
 
 const createCatalog = (
   paymentMethods: AdminPaymentMethod[] = [cash, paypal],

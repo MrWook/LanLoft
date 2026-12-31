@@ -4,6 +4,7 @@ import {
   isOrderCancelable,
   isOrderFinal,
   isOrderStatusChangeAllowed,
+  normalizeCardUid,
   orderTotal,
 } from '@repo/shared/src/api/general/orders/orderTypes'
 
@@ -64,5 +65,28 @@ describe('orderTotal', () => {
 
   it('is 0 for no lines', () => {
     expect(orderTotal([])).toBe(0)
+  })
+})
+
+describe('normalizeCardUid', () => {
+  it.each([
+    [' a1:b2:c3:d4 ', 'A1B2C3D4'],
+    ['04-A2-2B-1C', '04A22B1C'],
+    ['a1 b2 c3 d4', 'A1B2C3D4'],
+    ['1234567890', '1234567890'],
+    ['A1B2', 'A1B2'],
+    ['a'.repeat(64), 'A'.repeat(64)],
+  ])('turns %j into %j', (input, uid) => {
+    expect(normalizeCardUid(input)).toBe(uid)
+  })
+
+  it.each([
+    ['too short', 'abc'],
+    ['not hexadecimal', 'XYZ1'],
+    ['too long', 'a'.repeat(65)],
+    ['empty', ''],
+    ['only separators', ' : - '],
+  ])('rejects an uid that is %s', (_reason, input) => {
+    expect(normalizeCardUid(input)).toBeNull()
   })
 })

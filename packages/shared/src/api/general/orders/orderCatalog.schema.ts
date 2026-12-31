@@ -1,4 +1,5 @@
 import { type Static, Type } from '@fastify/type-provider-typebox'
+import { PaymentMethodKind } from './orderTypes'
 
 // What a bundle holds, and what a bundle line of an order held when it was placed
 export const orderLineContentTypebox = Type.Object({
@@ -31,6 +32,8 @@ export const offerBundleTypebox = Type.Object({
 export const offerPaymentMethodTypebox = Type.Object({
   id: Type.Integer(),
   name: Type.String(),
+  // manual: paid by hand at the counter, balance: paid from the attendee's balance
+  kind: Type.Enum(PaymentMethodKind),
 })
 
 // The public offer: the active items, bundles and payment methods

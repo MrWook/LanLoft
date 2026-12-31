@@ -7,6 +7,7 @@ import getDrizzleClient, { DrizzleSetup } from '~/tests/setup/getDrizzleClient'
 import ordersTable from '~/src/db/schema/orders/orders'
 import OrderError from '~/src/services/orders/OrderError'
 import { ErrorCodes } from '~/src/fastify/errors/customErrors'
+import { PaymentMethodKind } from '@repo/shared/src/api/general/orders/orderTypes'
 import type {
   OrderBundleBody,
   OrderItemBody,
@@ -244,8 +245,29 @@ describe('OrderCatalogRepository', () => {
       const { paymentMethods } = await repository.findOffer()
 
       expect(ownOf(paymentMethods, [activeId, inactiveId])).toEqual([
-        { id: activeId, name },
+        { id: activeId, name, kind: PaymentMethodKind.MANUAL },
       ])
+    })
+
+    it('should offer the kind of a payment method, manual unless it was set', async () => {
+      const manualId = await seedPaymentMethod()
+      const balanceId = await seedPaymentMethod({
+        kind: PaymentMethodKind.BALANCE,
+      })
+
+      const { paymentMethods } = await repository.findOffer()
+
+      expect(
+        Object.fromEntries(
+          ownOf(paymentMethods, [manualId, balanceId]).map((method) => [
+            method.id,
+            method.kind,
+          ]),
+        ),
+      ).toEqual({
+        [manualId]: PaymentMethodKind.MANUAL,
+        [balanceId]: PaymentMethodKind.BALANCE,
+      })
     })
 
     it('should sort the items, bundles and payment methods by name, then by id', async () => {
@@ -307,6 +329,7 @@ describe('OrderCatalogRepository', () => {
       const methodId = await seedPaymentMethod({
         name: methodName,
         isActive: false,
+        kind: PaymentMethodKind.BALANCE,
       })
 
       const catalog = await repository.findAll()
@@ -335,7 +358,12 @@ describe('OrderCatalogRepository', () => {
         },
       ])
       expect(ownOf(catalog.paymentMethods, [methodId])).toEqual([
-        { id: methodId, name: methodName, isActive: false },
+        {
+          id: methodId,
+          name: methodName,
+          isActive: false,
+          kind: PaymentMethodKind.BALANCE,
+        },
       ])
     })
   })
@@ -521,15 +549,38 @@ describe('OrderCatalogRepository', () => {
       const { id } = await repository.createPaymentMethod({
         name: uniqueName('Bar'),
         isActive: true,
+        kind: PaymentMethodKind.MANUAL,
       })
       paymentMethodIds.push(id)
-      const changed = { name: uniqueName('Karte'), isActive: false }
+      const changed = {
+        name: uniqueName('Guthaben'),
+        isActive: false,
+        kind: PaymentMethodKind.BALANCE,
+      }
 
       expect(await repository.updatePaymentMethod(id, changed)).toBe(true)
       expect(await repository.updatePaymentMethod(999999, changed)).toBe(false)
 
       const { paymentMethods } = await repository.findAll()
       expect(ownOf(paymentMethods, [id])).toEqual([{ id, ...changed }])
+    })
+
+    it('should store the kind a payment method is created with, also the balance', async () => {
+      const { id } = await repository.createPaymentMethod({
+        name: uniqueName('Guthaben'),
+        isActive: true,
+        kind: PaymentMethodKind.BALANCE,
+      })
+      paymentMethodIds.push(id)
+
+      const offer = await repository.findOffer()
+      const { paymentMethods } = await repository.findAll()
+      expect(ownOf(offer.paymentMethods, [id])).toEqual([
+        expect.objectContaining({ id, kind: PaymentMethodKind.BALANCE }),
+      ])
+      expect(ownOf(paymentMethods, [id])).toEqual([
+        expect.objectContaining({ id, kind: PaymentMethodKind.BALANCE }),
+      ])
     })
 
     it('should refuse to remove a payment method that an order uses and keep it', async () => {
@@ -626,6 +677,7 @@ describe('OrderCatalogRepository', () => {
       const { id } = await repository.createPaymentMethod({
         name: uniqueName('Bar'),
         isActive: true,
+        kind: PaymentMethodKind.MANUAL,
         id: otherId,
       } as PaymentMethodBody)
       paymentMethodIds.push(id)
@@ -635,6 +687,7 @@ describe('OrderCatalogRepository', () => {
         await repository.updatePaymentMethod(id, {
           name: uniqueName('Karte'),
           isActive: true,
+          kind: PaymentMethodKind.MANUAL,
           id: otherId,
         } as PaymentMethodBody),
       ).toBe(true)

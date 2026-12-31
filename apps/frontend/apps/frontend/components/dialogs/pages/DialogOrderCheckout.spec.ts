@@ -7,6 +7,7 @@ import { type OfferPaymentMethod } from '@repo/shared/src/api/general/orders/ord
 import {
   ORDER_NOTE_MAX_LENGTH,
   OrderLineKind,
+  PaymentMethodKind,
 } from '@repo/shared/src/api/general/orders/orderTypes'
 import { type CartRow } from '~/utils/orderCart'
 import renderComponent from '~~/tests/utils/renderComponent'
@@ -40,8 +41,8 @@ const rows: CartRow[] = [
   },
 ]
 const paymentMethods: OfferPaymentMethod[] = [
-  { id: 2, name: 'Bar' },
-  { id: 5, name: 'PayPal' },
+  { id: 2, name: 'Bar', kind: PaymentMethodKind.MANUAL },
+  { id: 5, name: 'PayPal', kind: PaymentMethodKind.MANUAL },
 ]
 
 const renderDialog = async (

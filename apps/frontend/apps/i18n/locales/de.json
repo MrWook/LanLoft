@@ -1263,7 +1263,13 @@
       "orderStatusInvalid": "Die Bestellung kann nicht in diesen Status wechseln.",
       "orderItemInBundle": "Der Artikel steckt noch in einem Paket.",
       "orderPaymentMethodInUse": "Die Zahlungsart wird von Bestellungen verwendet.",
-      "orderImageType": "Das Bild muss eine PNG-, JPEG- oder WebP-Datei sein."
+      "orderImageType": "Das Bild muss eine PNG-, JPEG- oder WebP-Datei sein.",
+      "orderBalanceInsufficient": "Dein Guthaben reicht nicht.",
+      "orderCardInvalid": "Diese Karten-ID ist ungültig.",
+      "orderCardTaken": "Die Karte gehört schon jemand anderem.",
+      "orderCardUnknown": "Diese Karte gehört niemandem.",
+      "orderPaidByBalance": "Mit Guthaben bezahlt, das ändert sich beim Stornieren.",
+      "userHasBalance": "Der Nutzer hat noch Guthaben. Zahle es erst aus."
     }
   },
   "server": {

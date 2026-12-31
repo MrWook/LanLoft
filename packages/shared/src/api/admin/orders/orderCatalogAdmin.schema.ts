@@ -10,6 +10,7 @@ import {
   ORDER_LINE_MAX_QUANTITY,
   ORDER_NAME_MAX_LENGTH,
   ORDER_PRICE_MAX,
+  PaymentMethodKind,
   nullableStockTypebox,
 } from '../../general/orders/orderTypes'
 
@@ -49,6 +50,7 @@ export const orderBundleBodySchema = Type.Object({
 export const paymentMethodBodySchema = Type.Object({
   name: nameTypebox,
   isActive: Type.Boolean(),
+  kind: Type.Enum(PaymentMethodKind),
 })
 
 export const catalogImageParamsSchema = Type.Object({

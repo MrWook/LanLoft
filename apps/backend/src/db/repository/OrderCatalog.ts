@@ -51,6 +51,7 @@ const bundleColumns = {
 const paymentMethodColumns = {
   id: paymentMethodsTable.id,
   name: paymentMethodsTable.name,
+  kind: paymentMethodsTable.kind,
 }
 
 // The columns an admin sets. A body may carry more keys than its schema names, and drizzle writes every column among
@@ -68,9 +69,10 @@ const bundleFields = ({
   price,
   isActive,
 }: OrderBundleBody) => ({ name, description, price, isActive })
-const paymentMethodFields = ({ name, isActive }: PaymentMethodBody) => ({
+const paymentMethodFields = ({ name, isActive, kind }: PaymentMethodBody) => ({
   name,
   isActive,
+  kind,
 })
 
 const toLineContent = ({

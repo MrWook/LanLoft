@@ -20,6 +20,21 @@ export enum OrderScope {
   CLOSED = 'closed',
 }
 
+// How a payment method is paid: by hand at the counter, or from the attendee's balance
+export enum PaymentMethodKind {
+  MANUAL = 'manual',
+  BALANCE = 'balance',
+}
+
+// What a booking on a balance stands for: the counter takes cash in (top-up) or hands it back (payout), an order is
+// paid from the balance (payment), and a canceled or rejected one gives it back (refund)
+export enum BalanceTransactionKind {
+  TOP_UP = 'topUp',
+  PAYOUT = 'payout',
+  PAYMENT = 'payment',
+  REFUND = 'refund',
+}
+
 export const OPEN_ORDER_STATUSES = [OrderStatus.ORDERED, OrderStatus.READY]
 export const CLOSED_ORDER_STATUSES = [
   OrderStatus.DONE,
@@ -39,6 +54,10 @@ export const ORDER_NOTE_MAX_LENGTH = 191
 // The length of the varchar(191) column of the name of an item, a bundle and a payment method
 export const ORDER_NAME_MAX_LENGTH = 191
 export const ORDER_DESCRIPTION_MAX_LENGTH = 1000
+// A top-up and a payout, in cents
+export const BALANCE_AMOUNT_MAX = 50_000
+// The length of the varchar(64) column of a card's uid
+export const CARD_UID_MAX_LENGTH = 64
 
 // An integer or null, where 0 is a stock (sold out) and null is no limit. Fastify coerces the body, and a union of
 // the two would turn one of them into the other, so this is one schema with both types (see nullableIntegerTypebox).
@@ -88,3 +107,13 @@ export const isOrderCancelable = (order: {
 export const orderTotal = (
   lines: { price: number; quantity: number }[],
 ): number => lines.reduce((sum, line) => sum + line.price * line.quantity, 0)
+
+// The uid of an NFC card as the reader sends it or a person types it ('a1:b2:c3:d4', '04-A2-2B-1C'): without spaces,
+// colons and dashes, in capitals. null unless what is left are 4 to 64 hexadecimal digits.
+export const normalizeCardUid = (input: string): string | null => {
+  const uid = input
+    .trim()
+    .replace(/[\s:-]/g, '')
+    .toUpperCase()
+  return /^[0-9A-F]{4,64}$/.test(uid) ? uid : null
+}

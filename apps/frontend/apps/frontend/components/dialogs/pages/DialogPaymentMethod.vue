@@ -39,7 +39,10 @@ import DialogEditAdd from '~/components/dialogs/DialogEditAdd.vue'
 import useOrderCatalogAdmin from '~/composables/pages/admin/useOrderCatalogAdmin'
 import useModelWrapper from '~/composables/utils/useModelWrapper'
 import { type AdminPaymentMethod } from '@repo/shared/src/api/admin/orders/orderCatalogAdmin.schema'
-import { ORDER_NAME_MAX_LENGTH } from '@repo/shared/src/api/general/orders/orderTypes'
+import {
+  ORDER_NAME_MAX_LENGTH,
+  PaymentMethodKind,
+} from '@repo/shared/src/api/general/orders/orderTypes'
 
 interface Props {
   modelValue: boolean
@@ -60,15 +63,21 @@ const isEdit = computed(() => {
   return Boolean(props.data)
 })
 
+// The dialog has no field for the kind: a new payment method is a manual one, a changed one keeps its kind
 interface PaymentMethodForm {
   name: string
   isActive: boolean
+  kind: PaymentMethodKind
 }
 
 const createForm = (): PaymentMethodForm =>
   props.data
-    ? { name: props.data.name, isActive: props.data.isActive }
-    : { name: '', isActive: true }
+    ? {
+        name: props.data.name,
+        isActive: props.data.isActive,
+        kind: props.data.kind,
+      }
+    : { name: '', isActive: true, kind: PaymentMethodKind.MANUAL }
 const model = ref<PaymentMethodForm>(createForm())
 
 // The form shows the payment method whenever the dialog opens, not what was left in it when it closed
@@ -88,7 +97,11 @@ const onSubmit = async () => {
   isSaving.value = true
   try {
     const response = await $catalog.apiSavePaymentMethod(
-      { name: model.value.name.trim(), isActive: model.value.isActive },
+      {
+        name: model.value.name.trim(),
+        isActive: model.value.isActive,
+        kind: model.value.kind,
+      },
       props.data?.id,
     )
     if (response) {
