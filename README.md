@@ -92,6 +92,22 @@ one machine: mount the lan-server's data folder into the backend in `docker-comp
 the `.env`. Both clients can run at the same time, but they know nothing of each other: a person who runs both on one PC
 counts as two players. Without the variable the sync stays off.
 
+### Game servers of an online LanLoft
+
+A LanLoft in the LAN queries the game servers itself. A LanLoft hosted online cannot reach them, so a small agent on
+any machine of the LAN with Node 24 queries them and reports to it. Generate the agent token under Admin → Settings,
+download `lanloft-poll-agent.mjs` from the [release](https://github.com/MrWook/LanLoft/releases) of your version and
+start it:
+
+```sh
+node lanloft-poll-agent.mjs --url https://<address of the LanLoft> --token <agent token>
+```
+
+`LANLOFT_URL` and `LANLOFT_AGENT_TOKEN` work instead of the flags. The agent queries the servers every 30 seconds and
+logs how many answer; while it reports nothing, the game servers page shows them as unknown. Clearing the token in the
+settings refuses the agent (it logs the refused token and keeps trying) and lets the LanLoft query the servers itself
+again.
+
 ### Backup and restore
 
 The database is in the volume `mariadbdata`, the uploads (downloads, images of the catalog and the

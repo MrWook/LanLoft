@@ -1,0 +1,23 @@
+{
+  "name": "@lan-loft/poll-agent",
+  "version": "0.0.0",
+  "private": true,
+  "license": "MIT",
+  "scripts": {
+    "build": "node build.mjs",
+    "lint": "eslint --ext .ts --fix .",
+    "lint:check": "eslint --ext .ts .",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@repo/shared": "*",
+    "gamedig": "5.3.3"
+  },
+  "devDependencies": {
+    "@repo/eslint-config": "*",
+    "@repo/typescript-config": "*",
+    "esbuild": "0.28.2",
+    "vitest": "5.1.2"
+  }
+}

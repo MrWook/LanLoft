@@ -16,6 +16,10 @@
       ],
       "dependsOn": ["^build"]
     },
+    "@lan-loft/poll-agent#build": {
+      "outputs": ["dist/**"],
+      "dependsOn": ["^build"]
+    },
     "transit": {
       "dependsOn": ["^transit"]
     },

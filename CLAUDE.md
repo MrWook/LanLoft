@@ -11,6 +11,7 @@ LanLoft is a companion web app for running LAN parties: game/timetable info, a l
 - `apps/backend` — Fastify 5 API, TypeScript, Drizzle ORM over MySQL/MariaDB (`@lan-loft/backend`)
 - `apps/frontend` — Nuxt 4 app, Vue 3 + Vuetify (`@lan-loft/frontend`)
 - `apps/e2e` — Playwright end-to-end tests that run against an already running environment (`@lan-loft/e2e`)
+- `apps/poll-agent` — standalone Node agent that queries the game servers of the LAN with GameDig and reports them to an online LanLoft, bundled by esbuild into one `.mjs` that the release attaches (`@lan-loft/poll-agent`)
 - `packages/shared` — TypeBox request/response schemas and shared types, imported by both apps as `@repo/shared` (import paths look like `@repo/shared/src/api/...`)
 - `packages/eslint-config`, `packages/typescript-config` — shared lint/tsconfig presets consumed via `@repo/eslint-config` / `@repo/typescript-config`
 

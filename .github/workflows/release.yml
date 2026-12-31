@@ -84,6 +84,11 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+        with:
+          turbo-cache: release
+      - run: yarn workspace @lan-loft/poll-agent build
       # a pre-release is never GitHub's latest release, so the setup scripts never pin it
       - run: |
           flags=(--latest="$IS_LATEST")
@@ -91,6 +96,8 @@ jobs:
             flags+=(--prerelease)
           fi
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes "${flags[@]}"
+          # the poll agent for an online LanLoft, see the README
+          gh release upload "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" apps/poll-agent/dist/lanloft-poll-agent.mjs
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           IS_LATEST: ${{ needs.channel.outputs.latest }}
