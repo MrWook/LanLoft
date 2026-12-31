@@ -141,7 +141,7 @@ const model = ref<CreateGameServerBodySchema>({
   customServer: false,
 })
 
-// TODO for some reason the data ist not loaded
+// TODO for some reason the data ist not loaded on SSR
 const { data: games, status: gamesLoading } = await useAsyncData(
   'games-list',
   async () => {

@@ -29,7 +29,7 @@
               <div class="mb-2 d-flex align-center">
                 <strong class="mr-2">IP Address:</strong>
                 <span class="mr-2">{{ server.info.socketAddress }}</span>
-                <CopyToClipboard v-model="server.ip" />
+                <ClientOnly><CopyToClipboard v-model="server.ip" /></ClientOnly>
               </div>
               <template v-if="!server.customServer">
                 <div class="mb-2">
