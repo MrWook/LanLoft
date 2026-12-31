@@ -48,21 +48,23 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         auditRequest(request, { targetId: ticket.id, scope: 'staff' })
       }
 
-      // The conditional update settles two closes at once, so only one of them notifies.
-      if (
-        ticket.closedAt !== null ||
-        !(await tickets.close(ticket.id, new Date()))
-      ) {
+      // The close locks the ticket, which settles two closes at once, so only one of them notifies, and reads the
+      // claimer of that moment, since the ticket may have been claimed or released since the read above.
+      const closed =
+        ticket.closedAt === null
+          ? await tickets.close(ticket.id, new Date())
+          : null
+      if (!closed) {
         throw fastify.customErrors.helpDeskTicketClosed({
           origin: 'helpDeskClose',
         })
       }
 
       if (isAsker) {
-        if (ticket.claimedByUserId !== null) {
+        if (closed.claimedByUserId !== null) {
           const asker = await new UsersRepository(fastify.db).findById(userId)
           await fastify.notifier.notify(
-            [ticket.claimedByUserId],
+            [closed.claimedByUserId],
             NotificationKey.HELP_DESK_WITHDRAWN,
             { displayName: asker?.nickname ?? asker?.username ?? '' },
             userId,

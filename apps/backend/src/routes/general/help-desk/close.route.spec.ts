@@ -39,7 +39,7 @@ describe('POST /general/help-desk/:id/close', () => {
       .mockResolvedValue(ticketRow({ claimedByUserId: 6 }))
     closeMock = vi
       .spyOn(HelpDeskTicketsRepository.prototype, 'close')
-      .mockResolvedValue(true)
+      .mockResolvedValue({ claimedByUserId: 6 })
     vi.spyOn(UsersRepository.prototype, 'findById').mockResolvedValue(
       storedUser({ id: 5, username: 'user1' }),
     )
@@ -77,11 +77,35 @@ describe('POST /general/help-desk/:id/close', () => {
 
   it('the asker withdraws an unclaimed ticket without a notification', async () => {
     findByIdMock.mockResolvedValue(ticketRow())
+    closeMock.mockResolvedValue({ claimedByUserId: null })
 
     const response = await send()
 
     expect(response.statusCode).toBe(200)
     expect(closeMock).toHaveBeenCalledOnce()
+    expect(notifyMock).not.toHaveBeenCalled()
+  })
+
+  it('the withdrawal reaches the claimer of the moment of the close', async () => {
+    closeMock.mockResolvedValue({ claimedByUserId: 7 })
+
+    const response = await send()
+
+    expect(response.statusCode).toBe(200)
+    expect(notifyMock).toHaveBeenCalledExactlyOnceWith(
+      [7],
+      NotificationKey.HELP_DESK_WITHDRAWN,
+      { displayName: 'user1' },
+      5,
+    )
+  })
+
+  it('the withdrawal notifies nobody when the claim was released in between', async () => {
+    closeMock.mockResolvedValue({ claimedByUserId: null })
+
+    const response = await send()
+
+    expect(response.statusCode).toBe(200)
     expect(notifyMock).not.toHaveBeenCalled()
   })
 
@@ -133,7 +157,7 @@ describe('POST /general/help-desk/:id/close', () => {
   })
 
   it('refuses a ticket closed in between', async () => {
-    closeMock.mockResolvedValue(false)
+    closeMock.mockResolvedValue(null)
 
     const response = await send()
 

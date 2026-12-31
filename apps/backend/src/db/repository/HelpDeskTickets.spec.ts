@@ -169,11 +169,28 @@ describe('HelpDeskTicketsRepository', () => {
     const asker = await seedUser()
     const ticket = await seed(asker.id)
 
-    expect(await repository.close(ticket.id, at('11:00'))).toBe(true)
-    expect(await repository.close(ticket.id, at('11:05'))).toBe(false)
+    expect(await repository.close(ticket.id, at('11:00'))).toEqual({
+      claimedByUserId: null,
+    })
+    expect(await repository.close(ticket.id, at('11:05'))).toBeNull()
     expect((await repository.findById(ticket.id))?.closedAt).toEqual(
       at('11:00'),
     )
+  })
+
+  it('close returns the claimer of the moment', async () => {
+    const asker = await seedUser()
+    const orga = await seedUser()
+    const ticket = await seed(asker.id)
+    await repository.claim(ticket.id, orga.id, at('10:30'))
+
+    expect(await repository.close(ticket.id, at('11:00'))).toEqual({
+      claimedByUserId: orga.id,
+    })
+  })
+
+  it('close of a missing ticket returns null', async () => {
+    expect(await repository.close(2_000_000_000, at('11:00'))).toBeNull()
   })
 
   it('a ticket whose claimer was deleted is open again', async () => {

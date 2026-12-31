@@ -168,19 +168,35 @@ class HelpDeskTicketsRepository {
     return result[0].affectedRows > 0
   }
 
-  // False when the ticket is gone or already closed
-  async close(id: number, now: Date): Promise<boolean> {
-    const result = await this.db
-      .update(helpDeskTicketsTable)
-      .set({ closedAt: now })
-      .where(
-        and(
-          eq(helpDeskTicketsTable.id, id),
-          isNull(helpDeskTicketsTable.closedAt),
-        ),
-      )
-      .execute()
-    return result[0].affectedRows > 0
+  // Null when the ticket is gone or already closed. Returns the claimer of the moment of the close, read under the lock,
+  // so a claim or a release in between can't send the withdrawal to the wrong orga.
+  async close(
+    id: number,
+    now: Date,
+  ): Promise<{ claimedByUserId: number | null } | null> {
+    return await this.db.transaction(
+      async (transaction) => {
+        const [ticket] = await transaction
+          .select({
+            claimedByUserId: helpDeskTicketsTable.claimedByUserId,
+            closedAt: helpDeskTicketsTable.closedAt,
+          })
+          .from(helpDeskTicketsTable)
+          .where(eq(helpDeskTicketsTable.id, id))
+          .for('update')
+          .execute()
+        if (ticket?.closedAt !== null) {
+          return null
+        }
+        await transaction
+          .update(helpDeskTicketsTable)
+          .set({ closedAt: now })
+          .where(eq(helpDeskTicketsTable.id, id))
+          .execute()
+        return { claimedByUserId: ticket.claimedByUserId }
+      },
+      { isolationLevel: 'read committed' },
+    )
   }
 }
 
