@@ -1,0 +1,1 @@
+DROP INDEX `gameInformation_slug_unique` ON `gameInformation`;
