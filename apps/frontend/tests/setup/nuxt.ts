@@ -126,6 +126,11 @@ beforeEach(() => {
     'useRequestHeaders',
     vi.fn(() => ({})),
   )
+  // undefined like in the browser, a spec of the server returns an event
+  vi.stubGlobal(
+    'useRequestEvent',
+    vi.fn(() => undefined),
+  )
   vi.stubGlobal('$fetch', vi.fn())
   // Runs the handler right away, mock the api composable the handler calls. Like Nuxt's, the result is a promise that
   // carries its refs at once, so a composable can register its refreshes before it awaits the first load.

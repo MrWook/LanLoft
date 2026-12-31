@@ -1,11 +1,35 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { FetchError } from 'ofetch'
+import { FetchError, type FetchContext } from 'ofetch'
+import { appendResponseHeader, type H3Event } from 'h3'
+import type { NitroFetchOptions } from 'nitropack'
 import useToast, { ToastType } from './useToast'
 import useApiCall from './useApiCall'
 
+vi.mock('h3', () => ({ appendResponseHeader: vi.fn() }))
+
 // The route types of $fetch are too deep to mock it directly
 const fetchMock = () =>
-  vi.mocked($fetch as unknown as (url: string) => Promise<unknown>)
+  vi.mocked(
+    $fetch as unknown as (
+      url: string,
+      options: NitroFetchOptions<string>,
+    ) => Promise<unknown>,
+  )
+
+// Runs the response hook the way ofetch does, with the headers of a response the backend sent
+const respond = async (
+  options: NitroFetchOptions<string>,
+  headers: Headers,
+) => {
+  const hook = options.onResponse
+  if (typeof hook !== 'function') {
+    throw new Error('no response hook')
+  }
+  // the hook reads the headers only, a whole fetch context would need a request and its options
+  await hook({ response: { headers } } as unknown as FetchContext & {
+    response: Response
+  })
+}
 
 const fetchError = (data?: unknown) => {
   const error = new FetchError('Request failed')
@@ -51,6 +75,39 @@ describe('useApiCall', () => {
         headers: { 'cookie': 'session=abc', 'x-custom': 'yes' },
       },
     )
+  })
+
+  it('should pass the cookies of the backend on to the response of the page on the server', async () => {
+    // the composable only hands the event on to h3
+    const event = { path: '/' } as unknown as H3Event
+    vi.mocked(useRequestEvent).mockReturnValue(event)
+    fetchMock().mockResolvedValue(true)
+
+    await useApiCall('/authenticate/logout', { method: 'post' })
+
+    const headers = new Headers()
+    headers.append('set-cookie', 'session=; Max-Age=1; Path=/')
+    headers.append('set-cookie', 'other=1; Path=/')
+    await respond(fetchMock().mock.calls[0][1], headers)
+
+    expect(appendResponseHeader).toHaveBeenCalledWith(
+      event,
+      'set-cookie',
+      'session=; Max-Age=1; Path=/',
+    )
+    expect(appendResponseHeader).toHaveBeenCalledWith(
+      event,
+      'set-cookie',
+      'other=1; Path=/',
+    )
+  })
+
+  it('should leave the cookies to the browser on the client', async () => {
+    fetchMock().mockResolvedValue({ id: 1 })
+
+    await useApiCall('/general/rules', {})
+
+    expect(fetchMock().mock.calls[0][1]).not.toHaveProperty('onResponse')
   })
 
   it('should return the response', async () => {

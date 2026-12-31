@@ -1,6 +1,7 @@
 import type { NitroFetchOptions } from 'nitropack'
 import useToast from '~/composables/utils/useToast'
 import { FetchError } from 'ofetch'
+import { appendResponseHeader } from 'h3'
 
 const useApiCall = async <Response>(
   url: string,
@@ -50,6 +51,21 @@ const useApiCall = async <Response>(
     ...(options.headers && { ...options.headers }),
   }
 
+  // On the server the backend answers Nuxt, not the browser, so a cookie it sets or clears (e.g. the logout of an
+  // invalid session) is passed on to the page's response; otherwise the browser keeps sending the old one. In the
+  // browser there is no request event, and the cookie lands on its own.
+  const event = useRequestEvent()
+  const forwardCookies: NitroFetchOptions<string>['onResponse'] = ({
+    response,
+  }) => {
+    if (!event) {
+      return
+    }
+    for (const cookie of response.headers.getSetCookie()) {
+      appendResponseHeader(event, 'set-cookie', cookie)
+    }
+  }
+
   let { apiUrl } = $config.public
   if (import.meta.server) {
     // eslint-disable-next-line prefer-destructuring
@@ -59,6 +75,7 @@ const useApiCall = async <Response>(
     credentials: 'include',
     ...options,
     headers,
+    ...(event && { onResponse: forwardCookies }),
   })
     .then((response) => {
       const successMessage =
