@@ -9,23 +9,17 @@ These are the minor findings the reviews of `feat/attendee-profiles` deferred. N
 - `ProfileCard.spec.ts` covers the read-only mode: without `profileEdit`, every field is read-only and there is no save button.
 - The handles on the attendee cards are copied through `CopyToClipboard`, so copying works over plain http (fixed in 5b48b89).
 - A new username that equals another user's nickname is refused (fixed in da20e03).
-
-## Backend
-
-- **Deadlock risk from the all-row lock.** `Users.updateProfile` locks every user row to serialize nickname claims. Concurrent user writes wait briefly. Nobody has checked other code that updates several users at once for a deadlock.
-- **The name check outside a transaction.** `register`, `usersCreate` and `usersEdit` call `Users.isNameTaken` without a lock. Two people claiming the same name within milliseconds could both get it, and an admin would have to rename one.
-- **The length is checked before trimming.** AJV checks `maxLength` on the raw value, so a value at the limit plus surrounding spaces is refused although the stored value would fit.
-- **`LOWER(col) = ?` scans the users table.** The nickname and username comparisons can't use an index. That's fine at LAN scale.
-- **ETI keys are lowercased in JS.** The attendee list lowercases the ETI keys in JS instead of through the DB collation, so the two can disagree on accented names.
-- **The edit spec relies on AJV coercion.** `profile/edit.route.spec.ts` depends on AJV coercing `null` to `''`.
-- **404 is declared, 400 is answered (older code).** `password.route.ts` and `admin/users/edit.route.ts` declare a 404 response, but `userNotFound` answers 400.
-- **A repeated union in the shared schema.** `listAttendees.schema.ts` repeats `Type.Union([Type.String(), Type.Null()])`, and a `nullableString` helper would shorten it.
-
-## Frontend
-
-- **The length limits are written twice.** `ProfileCard.vue` hard-codes the 32/8/64 limits that `profile.schema.ts` already defines.
-- **Two messages for one error.** `nicknameTaken` shows both the toast and the field error.
-- **`?seat=` is read only on mount.** `seating.vue` reads the query once, so a query change on the same route is ignored.
-- **The attendee page can fetch twice.** ATTENDEES and PLAYING arriving almost together cause two fetches.
-- **All copy buttons share one label.** Every `CopyToClipboard` button on an attendee card is labelled `copyToClipboard`, so a screen reader can't tell the handles apart.
-- **`useAttendees.spec.ts` never failed first.** It was written after the composable, so it was never seen failing.
+- **The all-row lock is gone.** A name claim locks the one `userNames` row of the new `locks` table (`Users.withNameLock`) instead of every user row. Only name claims take that row, always before any user row, so it can't deadlock with other user writes. `Users.spec.ts` runs concurrent claims against the database.
+- **Every name check runs under the lock.** `register`, `usersCreate`, `usersEdit` and `updateProfile` check and write the name inside `withNameLock`, so two claims of one name run one after the other.
+- **The length is checked after trimming.** `profile.schema.ts` checks the length of the trimmed value through a pattern (`PROFILE_FIELD_MAX_LENGTHS`), so surrounding spaces no longer count.
+- **The name comparison uses the indexes.** `isNameTaken` compares through the case-insensitive collation of the columns instead of `LOWER()`, and the nickname has an index now.
+- **ETI keys match through the DB collation.** The attendee list joins the ETI rows in SQL on the nickname or the username, so accents and case compare like everywhere else.
+- **The edit spec no longer relies on AJV coercion.** `nullableString()` keeps a `null` as `null`, and the spec sends and expects the nulls.
+- **The declared status matches.** `password.route.ts` and `admin/users/edit.route.ts` declare 400 for `userNotFound`.
+- **A `nullableString` helper.** `listAttendees.schema.ts` and the profile schema use `packages/shared/src/api/nullableString.schema.ts`.
+- **The length limits are written once.** `ProfileCard.vue` takes them from `PROFILE_FIELD_MAX_LENGTHS`.
+- **One message for one error.** `useApiCall`'s `onError` returns true when the field shows the error, which leaves out the toast; `useProfile` does so for `nicknameTaken`.
+- **`?seat=` follows the query.** `seating.vue` watches the query, so a change on the same route moves the highlight.
+- **The attendee page fetches once per change.** `useLiveUpdates` takes several topics and reloads once per message, and a message names each listener once.
+- **Each copy button has its own label.** `CopyToClipboard` takes a `label`, and the attendee card names the platform of the handle.
+- **`useAttendees.spec.ts` never failed first.** Kept as it is: the spec covers loading, a failed load and reload, every search field, the cleared search and the permission, and its assertions would fail against a wrong composable.

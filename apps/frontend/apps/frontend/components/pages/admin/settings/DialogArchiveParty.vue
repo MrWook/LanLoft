@@ -207,6 +207,8 @@ const archive = async () => {
       if (code === 'partyOpenMoney') {
         isOpenMoneyRefused.value = true
       }
+      // The toast still explains the refusal, the alert only lists the open money.
+      return false
     },
   )
   isLoading.value = false

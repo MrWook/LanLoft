@@ -17,8 +17,8 @@
           name="nickname"
           :label="$t('pages.profile.fields.nickname')"
           :hint="$t('pages.profile.fields.nicknameHint')"
-          :maxlength="NICKNAME_MAX_LENGTH"
-          :counter="NICKNAME_MAX_LENGTH"
+          :maxlength="PROFILE_FIELD_MAX_LENGTHS.nickname"
+          :counter="PROFILE_FIELD_MAX_LENGTHS.nickname"
           :readonly="!isAllowedToEdit"
           :error-messages="nicknameErrors"
           @update:model-value="nicknameTaken = false"
@@ -29,8 +29,8 @@
           v-model="model.clanTag"
           name="clanTag"
           :label="$t('pages.profile.fields.clanTag')"
-          :maxlength="CLAN_TAG_MAX_LENGTH"
-          :counter="CLAN_TAG_MAX_LENGTH"
+          :maxlength="PROFILE_FIELD_MAX_LENGTHS.clanTag"
+          :counter="PROFILE_FIELD_MAX_LENGTHS.clanTag"
           :readonly="!isAllowedToEdit"
         />
       </VCol>
@@ -39,8 +39,8 @@
           v-model="model[field]"
           :name="field"
           :label="$t(`pages.profile.fields.${field}`)"
-          :maxlength="HANDLE_MAX_LENGTH"
-          :counter="HANDLE_MAX_LENGTH"
+          :maxlength="PROFILE_FIELD_MAX_LENGTHS[field]"
+          :counter="PROFILE_FIELD_MAX_LENGTHS[field]"
           :readonly="!isAllowedToEdit"
         />
       </VCol>
@@ -53,12 +53,11 @@ import { useI18n } from 'vue-i18n'
 import LayoutWidgetForm from '~/components/layout/Widget/LayoutWidgetForm.vue'
 import useProfile from '~/composables/pages/general/useProfile'
 import useUser from '~/composables/useUser'
-import type { ProfileFields } from '@repo/shared/src/api/profile/profile.schema'
+import {
+  PROFILE_FIELD_MAX_LENGTHS,
+  type ProfileFields,
+} from '@repo/shared/src/api/profile/profile.schema'
 
-// the limits of the columns, see profile.schema.ts
-const NICKNAME_MAX_LENGTH = 32
-const CLAN_TAG_MAX_LENGTH = 8
-const HANDLE_MAX_LENGTH = 64
 const handleFields = ['steam', 'discord', 'battleNet', 'epic'] as const
 
 const $i18n = useI18n()

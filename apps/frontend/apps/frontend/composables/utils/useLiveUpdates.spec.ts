@@ -10,10 +10,12 @@ import useLiveUpdates from './useLiveUpdates'
 
 let scope: EffectScope
 
-const setup = () => {
+const setup = (
+  topics: LiveUpdateTopic | LiveUpdateTopic[] = LiveUpdateTopic.PLAYING,
+) => {
   const refresh = vi.fn<() => Promise<void>>().mockResolvedValue(undefined)
   scope.run(() => {
-    useLiveUpdates(LiveUpdateTopic.PLAYING, refresh)
+    useLiveUpdates(topics, refresh)
   })
   return refresh
 }
@@ -45,6 +47,32 @@ describe('useLiveUpdates', () => {
     publishLiveUpdate(LiveUpdateTopic.RULES)
 
     expect(refresh).not.toHaveBeenCalled()
+  })
+
+  it('should refresh on a live update of any of its topics', () => {
+    setLiveUpdatesConnected(true)
+    const refresh = setup([LiveUpdateTopic.PLAYING, LiveUpdateTopic.SEATING])
+
+    publishLiveUpdate(LiveUpdateTopic.SEATING)
+
+    expect(refresh).toHaveBeenCalledOnce()
+  })
+
+  it('should refresh once on a live update of several of its topics', () => {
+    setLiveUpdatesConnected(true)
+    const refresh = setup([LiveUpdateTopic.PLAYING, LiveUpdateTopic.SEATING])
+
+    publishLiveUpdate(LiveUpdateTopic.PLAYING, LiveUpdateTopic.SEATING)
+
+    expect(refresh).toHaveBeenCalledOnce()
+  })
+
+  it('should poll once per poll interval for several topics while disconnected', async () => {
+    const refresh = setup([LiveUpdateTopic.PLAYING, LiveUpdateTopic.SEATING])
+
+    await vi.advanceTimersByTimeAsync(pollInterval)
+
+    expect(refresh).toHaveBeenCalledOnce()
   })
 
   it('should not poll while connected', async () => {

@@ -126,6 +126,17 @@ describe('CopyToClipboard', () => {
     ).toBeInTheDocument()
   })
 
+  it('should be named after what it copies, when given', () => {
+    mockClipboard()
+    renderComponent(CopyToClipboard, {
+      props: { modelValue: 'Name#1234', label: 'Copy the Discord handle' },
+    })
+
+    expect(
+      screen.getByRole('button', { name: 'Copy the Discord handle' }),
+    ).toBeInTheDocument()
+  })
+
   it('should show a check after copying', async () => {
     mockClipboard()
     renderComponent(CopyToClipboard, { props: { modelValue: '10.0.0.1' } })

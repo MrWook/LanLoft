@@ -19,7 +19,7 @@ export default function useProfile() {
   })
 
   const profile = ref<ProfileDetail | null>(null)
-  // the field shows it, as the toast alone does not say which input is meant
+  // the field shows it instead of a toast, as a toast does not say which input is meant
   const nicknameTaken = ref(false)
 
   const load = async () => {
@@ -38,6 +38,7 @@ export default function useProfile() {
       'pages.profile.fields',
       (code) => {
         nicknameTaken.value = code === 'nicknameTaken'
+        return nicknameTaken.value
       },
     )
     if (!stored) {

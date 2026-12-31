@@ -116,6 +116,27 @@ describe('AttendeeCard', () => {
     expect(useToast().message.value).toBe('pages.attendees.copied')
   })
 
+  it('should name every copy button after its handle for screen readers', () => {
+    renderComponent(AttendeeCard, {
+      props: { attendee: { ...attendee, steam: 'gfreeman' } },
+      global: {
+        mocks: {
+          $t: (key: string, params?: Record<string, string>) =>
+            params ? `${key} ${Object.values(params).join(' ')}` : key,
+        },
+      },
+    })
+
+    expect(
+      screen
+        .getAllByTestId('copy-to-clipboard')
+        .map((button) => button.getAttribute('aria-label')),
+    ).toEqual([
+      'pages.attendees.copyHandle pages.attendees.platforms.steam',
+      'pages.attendees.copyHandle pages.attendees.platforms.discord',
+    ])
+  })
+
   it('should only list the handles that are set', () => {
     renderComponent(AttendeeCard, { props: { attendee } })
 

@@ -102,6 +102,22 @@ describe('attendees page', () => {
     expect(screen.getByText('bernd')).toBeInTheDocument()
   })
 
+  it('should tell that nobody matches the search, not that nobody is there', async () => {
+    mockAttendees([entry(1, 'anna'), entry(2, 'bernd')])
+    await renderAsyncComponent(Attendees)
+
+    await userEvent.type(
+      screen.getByLabelText('pages.attendees.search'),
+      'carla',
+    )
+
+    expect(screen.queryAllByTestId('attendee-card')).toHaveLength(0)
+    expect(screen.getByText('pages.attendees.noMatch')).toBeInTheDocument()
+    expect(
+      screen.queryByText('pages.attendees.noAttendees'),
+    ).not.toBeInTheDocument()
+  })
+
   it.each([
     LiveUpdateTopic.ATTENDEES,
     LiveUpdateTopic.PLAYING,
@@ -113,6 +129,17 @@ describe('attendees page', () => {
     $attendees.load.mockClear()
 
     publishLiveUpdate(topic)
+    await flushPromises()
+
+    expect($attendees.load).toHaveBeenCalledOnce()
+  })
+
+  it('should reload once on a change that names several of its topics', async () => {
+    const $attendees = mockAttendees([entry(1, 'anna')])
+    await renderAsyncComponent(Attendees)
+    $attendees.load.mockClear()
+
+    publishLiveUpdate(LiveUpdateTopic.SEATING, LiveUpdateTopic.ATTENDEES)
     await flushPromises()
 
     expect($attendees.load).toHaveBeenCalledOnce()

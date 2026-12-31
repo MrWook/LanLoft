@@ -54,6 +54,11 @@
           <CopyToClipboard
             :model-value="handle.value"
             :copied-message="$t('pages.attendees.copied')"
+            :label="
+              $t('pages.attendees.copyHandle', {
+                platform: $t(`pages.attendees.platforms.${handle.platform}`),
+              })
+            "
           />
         </div>
       </div>

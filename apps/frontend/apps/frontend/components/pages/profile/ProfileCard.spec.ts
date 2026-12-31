@@ -5,7 +5,10 @@ import { screen, waitFor } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import useUser from '~/composables/useUser'
 import renderComponent from '~~/tests/utils/renderComponent'
-import type { ProfileDetail } from '@repo/shared/src/api/profile/profile.schema'
+import {
+  PROFILE_FIELD_MAX_LENGTHS,
+  type ProfileDetail,
+} from '@repo/shared/src/api/profile/profile.schema'
 import ProfileCard from './ProfileCard.vue'
 
 const profile = ref<ProfileDetail | null>(null)
@@ -58,6 +61,17 @@ describe('ProfileCard', () => {
       '',
     )
   })
+
+  it.each(Object.entries(PROFILE_FIELD_MAX_LENGTHS))(
+    'should limit the %s to the length of the shared schema, %i',
+    (field, maxLength) => {
+      renderComponent(ProfileCard)
+
+      expect(
+        screen.getByLabelText(`pages.profile.fields.${field}`),
+      ).toHaveAttribute('maxlength', String(maxLength))
+    },
+  )
 
   it('should render nothing before the profile arrived', () => {
     profile.value = null

@@ -30,13 +30,20 @@
         <template #widget-content>
           <div class="text-center">
             <VIcon
-              :icon="mdiAccountOff"
+              :icon="attendees.length ? mdiMagnifyClose : mdiAccountOff"
               size="64"
               color="grey-lighten-1"
               class="mb-4"
             />
+            <!-- attendees that the search hides are still there -->
             <div class="text-h6 text-grey-lighten-1">
-              {{ $t('pages.attendees.noAttendees') }}
+              {{
+                $t(
+                  attendees.length
+                    ? 'pages.attendees.noMatch'
+                    : 'pages.attendees.noAttendees',
+                )
+              }}
             </div>
           </div>
         </template>
@@ -46,7 +53,7 @@
 </template>
 
 <script lang="ts" setup>
-import { mdiAccountOff, mdiMagnify } from '@mdi/js'
+import { mdiAccountOff, mdiMagnify, mdiMagnifyClose } from '@mdi/js'
 import AttendeeCard from '~/components/pages/general/AttendeeCard.vue'
 import LayoutWidgetGrid from '~/components/layout/Widget/LayoutWidgetGrid.vue'
 import useAttendees from '~/composables/pages/general/useAttendees'
@@ -58,14 +65,20 @@ useHead({
   title: $i18n.t('menu.general.attendees'),
 })
 
-const { load, isLoaded, search, filtered } = useAttendees()
+const { load, isLoaded, attendees, search, filtered } = useAttendees()
 
 // the list sits behind the login, so the browser loads it and the server renders no list
 onMounted(load)
 // the games come from the ETI reports, the seats from the seating plan, the tournaments from their sign-ups and the
-// rest from profiles and users
-useLiveUpdates(LiveUpdateTopic.ATTENDEES, load)
-useLiveUpdates(LiveUpdateTopic.PLAYING, load)
-useLiveUpdates(LiveUpdateTopic.SEATING, load)
-useLiveUpdates(LiveUpdateTopic.TOURNAMENTS, load)
+// rest from profiles and users. A seat or tournament change publishes its own topic and ATTENDEES, so the topics share
+// one call, which loads once per change.
+useLiveUpdates(
+  [
+    LiveUpdateTopic.ATTENDEES,
+    LiveUpdateTopic.PLAYING,
+    LiveUpdateTopic.SEATING,
+    LiveUpdateTopic.TOURNAMENTS,
+  ],
+  load,
+)
 </script>

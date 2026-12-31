@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /* eslint-disable vue/one-component-per-file -- test stubs */
 import { describe, expect, it, vi } from 'vitest'
-import { computed, defineComponent, h, type PropType } from 'vue'
+import { computed, defineComponent, h, nextTick, type PropType } from 'vue'
 import { screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { flushPromises } from '@vue/test-utils'
@@ -189,6 +189,18 @@ describe('seating page', () => {
 
     expect(screen.getByTestId('seat-1')).toHaveClass('seat--highlighted')
     expect(screen.getByTestId('seat-2')).not.toHaveClass('seat--highlighted')
+  })
+
+  it('should follow a query change on the same page', async () => {
+    mockSeating({ plan })
+    useRoute().query.seat = '10'
+    await renderPage()
+
+    useRoute().query.seat = '11'
+    await nextTick()
+
+    expect(screen.getByTestId('seat-1')).not.toHaveClass('seat--highlighted')
+    expect(screen.getByTestId('seat-2')).toHaveClass('seat--highlighted')
   })
 
   it('should highlight nothing for a seat the plan does not have', async () => {

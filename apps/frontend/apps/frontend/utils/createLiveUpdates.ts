@@ -48,6 +48,20 @@ const createLiveUpdates = (apiUrl: string): LiveUpdates => {
   // what changed while disconnected isn't sent again, so every page refreshes once reconnected
   let hasMissedUpdates = false
 
+  // A page that follows several topics subscribes one listener to each, and a message often names more than one of
+  // them (a seat change publishes SEATING and ATTENDEES), so the set calls that listener once, not once per topic.
+  const notify = (topics: LiveUpdateTopic[]) => {
+    const toCall = new Set<Listener>()
+    topics.forEach((topic) => {
+      listeners.get(topic)?.forEach((listener) => {
+        toCall.add(listener)
+      })
+    })
+    toCall.forEach((listener) => {
+      listener()
+    })
+  }
+
   const { status } = useWebSocket(getUrl(apiUrl), {
     autoReconnect: { delay: reconnectDelay },
     heartbeat: {
@@ -60,22 +74,14 @@ const createLiveUpdates = (apiUrl: string): LiveUpdates => {
     onConnected() {
       if (hasMissedUpdates) {
         hasMissedUpdates = false
-        listeners.forEach((topicListeners) => {
-          topicListeners.forEach((listener) => {
-            listener()
-          })
-        })
+        notify([...listeners.keys()])
       }
     },
     onDisconnected() {
       hasMissedUpdates = true
     },
     onMessage(_ws, event) {
-      getTopics(event.data).forEach((topic) => {
-        listeners.get(topic)?.forEach((listener) => {
-          listener()
-        })
-      })
+      notify(getTopics(event.data))
     },
   })
 

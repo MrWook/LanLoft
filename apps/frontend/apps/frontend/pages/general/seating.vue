@@ -142,13 +142,19 @@ const onSearch = (seatKey: string) => {
 
 // the attendee list links to a seat with ?seat=<id of the seat>, which the plan draws under the key `s<id>`
 const $route = useRoute()
-onMounted(() => {
+const highlightQuerySeat = () => {
   const queryValue = $route.query.seat
   const seatId = Number(Array.isArray(queryValue) ? queryValue[0] : queryValue)
   const seat = seats.value.find((entry) => entry.id === seatId)
   if (seat) {
     onSearch(seat.key)
   }
+}
+// The viewport exists only once mounted. The back button or a link to another seat while the plan is open keeps the
+// page and changes only the query, so the highlight follows it.
+onMounted(() => {
+  highlightQuerySeat()
+  watch(() => $route.query.seat, highlightQuerySeat)
 })
 
 const isPopoverOpen = ref(false)

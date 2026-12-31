@@ -106,6 +106,18 @@ describe('createLiveUpdates', () => {
     expect(listenerB).toHaveBeenCalledOnce()
   })
 
+  it('should call a listener of several topics once per message', () => {
+    const liveUpdates = create()
+    const listener = vi.fn()
+    liveUpdates.subscribe(LiveUpdateTopic.PLAYING, listener)
+    liveUpdates.subscribe(LiveUpdateTopic.TIMETABLE, listener)
+    latestSocket().open()
+
+    latestSocket().receive(JSON.stringify({ topics: ['playing', 'timetable'] }))
+
+    expect(listener).toHaveBeenCalledOnce()
+  })
+
   it('should no longer call an unsubscribed listener', () => {
     const liveUpdates = create()
     const listener = vi.fn()
@@ -160,6 +172,20 @@ describe('createLiveUpdates', () => {
     expect(liveUpdates.isConnected.value).toBe(true)
     expect(onPlaying).toHaveBeenCalledOnce()
     expect(onRules).toHaveBeenCalledOnce()
+  })
+
+  it('should call a listener of several topics once after a reconnect', async () => {
+    const liveUpdates = create()
+    const listener = vi.fn()
+    liveUpdates.subscribe(LiveUpdateTopic.PLAYING, listener)
+    liveUpdates.subscribe(LiveUpdateTopic.RULES, listener)
+    latestSocket().open()
+
+    latestSocket().drop()
+    await vi.advanceTimersByTimeAsync(1000)
+    latestSocket().open()
+
+    expect(listener).toHaveBeenCalledOnce()
   })
 
   it('should call every listener once connected after the first attempt failed', async () => {

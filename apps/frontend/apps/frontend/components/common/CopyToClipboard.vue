@@ -5,7 +5,7 @@
     size="small"
     variant="text"
     :color="copied ? 'success' : undefined"
-    :aria-label="$t('copyToClipboard')"
+    :aria-label="label ?? $t('copyToClipboard')"
     data-testid="copy-to-clipboard"
     @click="onCopy"
   >
@@ -23,6 +23,8 @@ interface Props {
   modelValue?: string | number
   // the toast after copying, e.g. what was copied
   copiedMessage?: string
+  // the name for screen readers, which tells several buttons next to each other apart
+  label?: string
 }
 
 const props = defineProps<Props>()

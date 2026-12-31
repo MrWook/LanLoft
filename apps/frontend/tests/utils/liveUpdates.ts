@@ -6,7 +6,7 @@ import type { LiveUpdates } from '~/utils/createLiveUpdates'
 // Disconnected unless a spec connects it, so the pages poll like without live updates.
 interface FakeLiveUpdates extends LiveUpdates {
   isConnected: Ref<boolean>
-  publish: (topic: LiveUpdateTopic) => void
+  publish: (...topics: LiveUpdateTopic[]) => void
 }
 
 export const createFakeLiveUpdates = (): FakeLiveUpdates => {
@@ -23,8 +23,15 @@ export const createFakeLiveUpdates = (): FakeLiveUpdates => {
         listeners.get(topic)?.delete(listener)
       }
     },
-    publish(topic) {
-      listeners.get(topic)?.forEach((listener) => {
+    // like one message of the backend, it calls a listener of several of the topics once
+    publish(...topics) {
+      const toCall = new Set<() => void>()
+      topics.forEach((topic) => {
+        listeners.get(topic)?.forEach((listener) => {
+          toCall.add(listener)
+        })
+      })
+      toCall.forEach((listener) => {
         listener()
       })
     },
@@ -35,9 +42,9 @@ const getFake = () => {
   return useNuxtApp().$liveUpdates as FakeLiveUpdates
 }
 
-// As if the backend reported a change of the topic
-export const publishLiveUpdate = (topic: LiveUpdateTopic) => {
-  getFake().publish(topic)
+// As if the backend reported a change of the topics in one message
+export const publishLiveUpdate = (...topics: LiveUpdateTopic[]) => {
+  getFake().publish(...topics)
 }
 
 export const setLiveUpdatesConnected = (isConnected: boolean) => {

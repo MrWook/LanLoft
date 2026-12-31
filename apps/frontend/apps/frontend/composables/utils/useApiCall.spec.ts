@@ -142,6 +142,29 @@ describe('useApiCall', () => {
     expect(onError).toHaveBeenCalledWith('nicknameTaken')
   })
 
+  it('should leave out the toast when the caller shows the error itself', async () => {
+    fetchMock().mockRejectedValue(fetchError({ code: 'nicknameTaken' }))
+
+    const result = await useApiCall(
+      '/profile',
+      { method: 'put' },
+      undefined,
+      () => true,
+    )
+
+    expect(result).toBeNull()
+    expect(useToast().active.value).toBe(false)
+  })
+
+  it('should keep the toast when the caller does not show the error', async () => {
+    fetchMock().mockRejectedValue(fetchError({ code: 'markupAlreadyExists' }))
+
+    await useApiCall('/markup', { method: 'post' }, undefined, () => false)
+
+    expect(useToast().active.value).toBe(true)
+    expect(useToast().message.value).toBe('server.API_FAILED')
+  })
+
   it.each([
     ['an untranslated code', { code: 'FST_ERR_VALIDATION' }],
     ['a code that is no string', { code: 400 }],

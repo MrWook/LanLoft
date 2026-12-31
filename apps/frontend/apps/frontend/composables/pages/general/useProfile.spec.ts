@@ -85,4 +85,25 @@ describe('useProfile', () => {
     await $profile.save(fields)
     expect($profile.nicknameTaken.value).toBe(false)
   })
+
+  it.each([
+    ['nicknameTaken', true],
+    ['userNotFound', false],
+    [undefined, false],
+  ])(
+    'should show the error code %s under the field instead of a toast: %s',
+    async (code, isShownByField) => {
+      let shownByField: boolean | undefined
+      vi.mocked(useApiCall).mockImplementation(
+        async (_url, _options, _path, onError) => {
+          shownByField = onError?.(code)
+          return null
+        },
+      )
+
+      await useProfile().save(fields)
+
+      expect(shownByField).toBe(isShownByField)
+    },
+  )
 })

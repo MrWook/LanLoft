@@ -15,6 +15,7 @@ const waitForServerHistory = async (page: Page) => {
 const pages: {
   name: string
   path: string
+  // an element of the content the browser loads, not of the frame the server renders before it
   readyTestId?: string
   // what the admin does on the page before the screenshot
   prepare?: (page: Page) => Promise<void>
@@ -54,7 +55,7 @@ const pages: {
   {
     name: 'attendees',
     path: '/general/attendees',
-    readyTestId: 'attendees-search',
+    readyTestId: 'attendee-card',
   },
   // the shop of seedExampleData.ts with a sold out item and bundle, and the admin's own orders
   { name: 'orders', path: '/general/orders' },
@@ -132,8 +133,8 @@ const pages: {
     path: '/admin/seating/1',
     readyTestId: 'seating-editor-tools',
   },
+  { name: 'profile', path: '/profile', readyTestId: 'profile-card' },
   // the error page, shown for every page that does not exist
-  { name: 'profile', path: '/profile', readyTestId: 'profile-username' },
   { name: 'error-not-found', path: '/visual-unknown-page' },
 ]
 
@@ -179,7 +180,8 @@ for (const { name, path, readyTestId, prepare } of pages) {
     await page.goto(path)
     await waitForHydration(page)
     if (readyTestId) {
-      await expect(page.getByTestId(readyTestId)).toBeVisible()
+      // a list shows many, the first one says it loaded
+      await expect(page.getByTestId(readyTestId).first()).toBeVisible()
     }
     await prepare?.(page)
     await loadLazyImages(page)
