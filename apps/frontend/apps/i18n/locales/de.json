@@ -944,7 +944,8 @@
         "items": "Artikel",
         "bundles": "Pakete",
         "paymentMethods": "Zahlungsarten",
-        "report": "Auswertung"
+        "report": "Auswertung",
+        "shoppingList": "Einkaufsliste"
       },
       "status": "Status",
       "actions": "Aktionen",
@@ -992,6 +993,16 @@
         "outstanding": "Offen",
         "debt": "Geschuldet"
       },
+      "shoppingList": {
+        "item": "Artikel",
+        "stock": "Bestand",
+        "minStock": "Minimum",
+        "since": "Knapp seit",
+        "toBuy": "Zu kaufen",
+        "quantity": "Gekaufte Menge",
+        "bought": "Gekauft",
+        "empty": "Nichts zu kaufen"
+      },
       "validation": {
         "priceInvalid": "Gib einen Preis von {min} bis {max} € an, mit höchstens zwei Nachkommastellen.",
         "stockInvalid": "Gib eine ganze Zahl von {min} bis {max} an oder lass das Feld leer.",
@@ -1011,7 +1022,10 @@
         "isActive": "Im Angebot",
         "isInactive": "Nicht im Angebot",
         "image": "Bild",
-        "removeImage": "Bild entfernen"
+        "removeImage": "Bild entfernen",
+        "minStock": "Mindestbestand",
+        "minStockHint": "Leer = keine Warnung. Darunter bekommt das Team eine Push-Nachricht.",
+        "short": "Knapp"
       },
       "bundles": {
         "header": "Paket hinzufügen",
@@ -1059,6 +1073,9 @@
         },
         "save": {
           "success": "Gespeichert."
+        },
+        "restock": {
+          "success": "Bestand aktualisiert."
         },
         "delete": {
           "success": "Gelöscht."

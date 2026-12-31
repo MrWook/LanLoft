@@ -155,6 +155,20 @@ describe('AdminOrderItems', () => {
       ).toHaveTextContent(/^0$/)
     })
 
+    it('should mark an item whose restock alert went out as short', () => {
+      renderTable(
+        createCatalog([
+          { ...cola, minStock: 20, restockAlertedAt: '2026-11-30T18:30:00Z' },
+          pizza,
+        ]),
+      )
+
+      expect(
+        within(getRow('Cola')).getByTestId('item-short'),
+      ).toHaveTextContent('pages.ordersAdmin.items.short')
+      expect(within(getRow('Pizza')).queryByTestId('item-short')).toBeNull()
+    })
+
     it('should show the image of an item that has one', () => {
       renderTable()
 

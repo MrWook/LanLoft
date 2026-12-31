@@ -42,6 +42,16 @@
               : item.stock
           }}
         </span>
+        <!-- the restock alert went out and the stock has not reached the minimum since -->
+        <VChip
+          v-if="item.restockAlertedAt !== null"
+          color="warning"
+          size="small"
+          class="ml-2"
+          data-testid="item-short"
+        >
+          {{ $t('pages.ordersAdmin.items.short') }}
+        </VChip>
       </template>
       <template #[`item.isActive`]="{ item }">
         <VChip

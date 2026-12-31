@@ -55,6 +55,18 @@
           />
         </VCol>
         <VCol cols="12">
+          <VTextField
+            v-model="model.minStock"
+            name="minStock"
+            type="number"
+            min="0"
+            :label="$t('pages.ordersAdmin.items.minStock')"
+            :hint="$t('pages.ordersAdmin.items.minStockHint')"
+            :rules="[ruleStock]"
+            persistent-hint
+          />
+        </VCol>
+        <VCol cols="12">
           <VSwitch
             v-model="model.isActive"
             name="isActive"
@@ -116,6 +128,8 @@ interface ItemForm {
   price: string
   // empty for no limit
   stock: string
+  // empty for no alert
+  minStock: string
   isActive: boolean
   image: File | null
   removeImage: boolean
@@ -141,6 +155,8 @@ const createForm = (): ItemForm =>
         description: props.data.description,
         price: formatPriceInput(props.data.price),
         stock: props.data.stock === null ? '' : String(props.data.stock),
+        minStock:
+          props.data.minStock === null ? '' : String(props.data.minStock),
         isActive: props.data.isActive,
         image: null,
         removeImage: false,
@@ -150,6 +166,7 @@ const createForm = (): ItemForm =>
         description: '',
         price: '',
         stock: '',
+        minStock: '',
         isActive: true,
         image: null,
         removeImage: false,
@@ -193,13 +210,19 @@ const ruleStock = (value: string) => {
   return $i18n.t('pages.ordersAdmin.validation.stockInvalid', stockLimits)
 }
 
-// null for a price or a stock the rules refuse
+// null for a price, a stock or a minimum the rules refuse
 const toBody = (): OrderItemBody | null => {
   const price = parsePriceInput(model.value.price)
   const stockText = model.value.stock.trim()
   // 0 is sold out, which is not what an empty field is
   const stock = stockText === '' ? null : parseStock(stockText)
-  if (price === null || (stock === null && stockText !== '')) {
+  const minStockText = model.value.minStock.trim()
+  const minStock = minStockText === '' ? null : parseStock(minStockText)
+  if (
+    price === null ||
+    (stock === null && stockText !== '') ||
+    (minStock === null && minStockText !== '')
+  ) {
     return null
   }
   return {
@@ -207,8 +230,7 @@ const toBody = (): OrderItemBody | null => {
     description: model.value.description.trim(),
     price,
     stock,
-    // The field for the minimum comes with the shopping list, so an edit hands the item's own minimum back
-    minStock: props.data?.minStock ?? null,
+    minStock,
     isActive: model.value.isActive,
   }
 }
