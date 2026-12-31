@@ -2194,7 +2194,7 @@
       "userChanged": "Der Benutzer wurde inzwischen geändert. Die Liste zeigt jetzt den aktuellen Stand.",
       "permissionGroupNotFound": "Die Berechtigungsgruppe gibt es nicht mehr. Lade die Seite neu und wähle eine andere.",
       "gameServerNotFound": "Den Game-Server gibt es nicht mehr. Lade die Seite neu und wähle einen anderen.",
-      "agentTokenInvalid": "Der Token des Poll-Agents fehlt oder ist falsch.",
+      "agentTokenInvalid": "Das Token des Poll-Agenten fehlt oder ist falsch.",
       "timetableEntryInvalid": "Ein Termin muss nach seinem Beginn enden.",
       "timetableEntryChanged": "Der Termin hat sich inzwischen geändert, bitte prüfe ihn erneut.",
       "helpDeskTooManyOpen": "Du hast schon zu viele offene Hilfeanfragen. Warte, bis eine geschlossen wurde.",
