@@ -47,7 +47,8 @@ class PlayingService {
     const now = this.now()
 
     // One transaction per player that locks its row first, so two reports of one machine at once run one after the
-    // other and the second one sees the session the first opened.
+    // other and the second one sees the session the first opened. A new machine has no row to lock yet; there the
+    // upsert waits instead, as the unique index makes the second insert wait for the first one's commit.
     const result = await this.playersRepository.transaction(async (tx) => {
       const players = new EtiPlayersRepository(tx)
       const sessions = new EtiGameSessionsRepository(tx)

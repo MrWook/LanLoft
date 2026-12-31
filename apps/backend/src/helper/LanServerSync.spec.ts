@@ -599,4 +599,55 @@ describe('LanServerSync', () => {
     expect(copied[0].lanServerSessionId).toBe(10)
     expect(onChanged).toHaveBeenCalledTimes(1)
   })
+
+  // Stored as game '' the session would hide the player from the page and count as its open session.
+  it('should not copy a session without a game', async () => {
+    const path = fixture({
+      players: [{ uid: 'uid-1', nickname: 'Anna' }],
+      sessions: [{ id: 1, uid: 'uid-1', gameId: '' }],
+    })
+
+    await createSync(path).syncNow()
+
+    expect(await allSessions()).toEqual([])
+    expect(onChanged).not.toHaveBeenCalled()
+  })
+
+  it('should write only the players that changed since the last tick', async () => {
+    const path = fixture({
+      players: [
+        { uid: 'uid-1', nickname: 'Anna' },
+        { uid: 'uid-2', nickname: 'Bert' },
+      ],
+      sessions: [{ id: 1, uid: 'uid-1', gameId: 'CSGO' }],
+    })
+    const sync = createSync(path)
+    await sync.syncNow()
+    const upsert = vi.spyOn(players, 'upsert')
+
+    write(path, "UPDATE players SET nickname = 'Bertie' WHERE uid = 'uid-2'")
+    await sync.syncNow()
+
+    expect(upsert).toHaveBeenCalledOnce()
+    expect(upsert.mock.calls[0][0]).toMatchObject({ sourceKey: 'uid-2' })
+    expect(await sessions.findOpenSummary()).toHaveLength(1)
+    upsert.mockRestore()
+  })
+
+  // The archive wipes the players, so an id kept from before it would point nowhere.
+  it('should write every player again once the cutoff changed', async () => {
+    const path = fixture({
+      players: [{ uid: 'uid-1', nickname: 'Anna' }],
+      sessions: [{ id: 1, uid: 'uid-1', gameId: 'CSGO' }],
+    })
+    const sync = createSync(path)
+    await sync.syncNow()
+    const upsert = vi.spyOn(players, 'upsert')
+
+    cutoff = new Date('2026-11-26T08:30:00Z')
+    await sync.syncNow()
+
+    expect(upsert).toHaveBeenCalledOnce()
+    upsert.mockRestore()
+  })
 })

@@ -96,6 +96,12 @@ export default class LanServerSync {
   // While above 0 no tick starts, see pause.
   private pauses = 0
 
+  // The row last upserted per uid, so a tick skips the players that didn't change instead of writing every one of
+  // them every 5 seconds. Only the archive deletes players, so it holds until the cutoff changes or a tick fails.
+  private storedPlayers = new Map<string, { id: number; rowKey: string }>()
+
+  private storedCutoff: Date | null = null
+
   private read: typeof readLanServerDb
 
   constructor(
@@ -107,9 +113,17 @@ export default class LanServerSync {
 
   private async tick() {
     const { players, sessions, parties, log } = this.deps
-    const cutoff = await parties.findLastArchivedAt()
-    const afterSessionId = await sessions.findMaxLanServerSessionId()
-    const openSessionIds = await sessions.findOpenLanServerSessionIds()
+    const [cutoff, afterSessionId, openSessionIds] = await Promise.all([
+      parties.findLastArchivedAt(),
+      sessions.findMaxLanServerSessionId(),
+      sessions.findOpenLanServerSessionIds(),
+    ])
+
+    // The archive wipes the players, so the stored ids of an earlier party point nowhere.
+    if (cutoff?.getTime() !== this.storedCutoff?.getTime()) {
+      this.storedPlayers.clear()
+      this.storedCutoff = cutoff
+    }
 
     const source = this.read(this.path, { afterSessionId, openSessionIds })
     if (source.skippedRows > 0) {
@@ -165,14 +179,24 @@ export default class LanServerSync {
         }
         continue
       }
-      const id = await players.upsert(toPlayer(player))
+      const row = toPlayer(player)
+      const rowKey = JSON.stringify(row)
+      const stored = this.storedPlayers.get(player.uid)
+      if (stored?.rowKey === rowKey) {
+        playerIds.set(player.uid, stored.id)
+        continue
+      }
+      const id = await players.upsert(row)
+      this.storedPlayers.set(player.uid, { id, rowKey })
       playerIds.set(player.uid, id)
     }
 
     const copied: (EtiGameSessionNew & { lanServerSessionId: number })[] = []
     for (const session of keptSessions) {
       const playerId = playerIds.get(session.uid)
-      if (playerId === undefined) {
+      // A session without a game plays nothing: stored as game '' it would hide the player from the page, while still
+      // counting as its one open session. The session before it has its end from withEnd all the same.
+      if (playerId === undefined || session.gameId === '') {
         continue
       }
       copied.push({
@@ -204,7 +228,9 @@ export default class LanServerSync {
         this.deps.log.info('Syncing the lan-server database works again')
       }
     } catch (error) {
-      // a missing file, a lock or a schema mismatch, which the next tick tries again
+      // a missing file, a lock or a schema mismatch, which the next tick tries again; it writes every player again
+      // then, in case a stored id was the cause
+      this.storedPlayers.clear()
       if (!this.isFailing) {
         this.isFailing = true
         this.deps.log.warn(

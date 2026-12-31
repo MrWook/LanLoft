@@ -43,7 +43,8 @@ class EtiPlayersRepository {
 
   async upsert(player: EtiPlayerNew): Promise<number> {
     // firstSeenAt stays out of the update, so a known player keeps the time it first showed up. LAST_INSERT_ID(id)
-    // makes the insert report the id of the updated row too.
+    // makes the insert report the id of the updated row too. An update that changes nothing (the same report within
+    // a second, lastSeenAt has no fractions) may report 0 depending on the server, so the row is read then.
     const updatable: Partial<EtiPlayerNew> = { ...player }
     delete updatable.firstSeenAt
     const result = await this.db
@@ -53,7 +54,16 @@ class EtiPlayersRepository {
         set: { ...updatable, id: sql`LAST_INSERT_ID(${etiPlayersTable.id})` },
       })
       .execute()
-    return result[0].insertId
+    if (result[0].insertId !== 0) {
+      return result[0].insertId
+    }
+    const stored = await this.findBySourceKey(player.source, player.sourceKey)
+    if (!stored) {
+      throw new Error(
+        `The eti player ${player.source}/${player.sourceKey} vanished after its upsert`,
+      )
+    }
+    return stored.id
   }
 
   async findBySourceKey(

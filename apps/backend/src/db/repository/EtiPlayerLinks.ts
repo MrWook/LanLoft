@@ -36,14 +36,9 @@ class EtiPlayerLinksRepository {
   async claim(playerId: number, userId: number): Promise<boolean> {
     return await this.db.transaction(
       async (tx) => {
-        const [player] = await tx
-          .select({
-            source: etiPlayersTable.source,
-            sourceKey: etiPlayersTable.sourceKey,
-          })
-          .from(etiPlayersTable)
-          .where(eq(etiPlayersTable.id, playerId))
-          .execute()
+        const player = await new EtiPlayerLinksRepository(tx).findPlayerKey(
+          playerId,
+        )
         if (!player) {
           return false
         }
