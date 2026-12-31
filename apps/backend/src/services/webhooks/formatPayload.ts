@@ -86,7 +86,7 @@ const modeLabelOf = (mode: TournamentMode): string => {
       return 'Swiss'
     default: {
       const unknownMode: never = mode
-      return unknownMode
+      throw new Error(`Unhandled mode ${JSON.stringify(unknownMode)}`)
     }
   }
 }
@@ -112,7 +112,7 @@ const toJson = (event: WebhookEvent, party: string, sentAt: Date) => {
       }
     default: {
       const unknownEvent: never = event
-      return unknownEvent
+      throw new Error(`Unhandled event ${JSON.stringify(unknownEvent)}`)
     }
   }
 }
@@ -152,7 +152,7 @@ const toDiscord = (event: WebhookEvent, party: string, sentAt: Date) => {
     }
     default: {
       const unknownEvent: never = event
-      return unknownEvent
+      throw new Error(`Unhandled event ${JSON.stringify(unknownEvent)}`)
     }
   }
 }
@@ -171,7 +171,7 @@ export default function formatPayload(
       return toDiscord(event, party, sentAt)
     default: {
       const unknownFormat: never = format
-      return unknownFormat
+      throw new Error(`Unhandled format ${JSON.stringify(unknownFormat)}`)
     }
   }
 }

@@ -447,7 +447,7 @@ watch(
     if (id === null) {
       return
     }
-    if (hit !== null && hit.conversationId === id) {
+    if (hit?.conversationId === id) {
       await showMessage(id, hit.messageId)
     } else {
       await open(id)

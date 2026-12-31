@@ -745,7 +745,7 @@ const toBody = (): CreateTournamentBodySchema | null => {
   }
   return {
     name: model.value.name.trim(),
-    gameName: model.value.gameName ?? null,
+    gameName: model.value.gameName,
     mode: model.value.mode,
     startsAt: instantOf(model.value.startsAt).toISOString(),
     teamSize: Number(model.value.teamSize),

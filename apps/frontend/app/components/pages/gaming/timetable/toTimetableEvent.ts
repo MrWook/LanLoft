@@ -60,7 +60,7 @@ export const getTimetableEntryStatus = (
       return getEventStatus(start, getTournamentDrawnEnd(start), entry, now)
     default: {
       const exhaustive: never = entry
-      return exhaustive
+      throw new Error(`Unhandled entry ${JSON.stringify(exhaustive)}`)
     }
   }
 }
@@ -131,7 +131,7 @@ const toTimetableEvent = (
       }
     default: {
       const exhaustive: never = entry
-      return exhaustive
+      throw new Error(`Unhandled entry ${JSON.stringify(exhaustive)}`)
     }
   }
 }

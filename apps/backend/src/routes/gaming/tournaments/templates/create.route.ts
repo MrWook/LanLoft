@@ -47,7 +47,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
           })
         default: {
           const unreachable: never = result
-          return unreachable
+          throw new Error(`Unhandled result ${JSON.stringify(unreachable)}`)
         }
       }
     },

@@ -613,7 +613,7 @@ const toRepeatHours = () => {
       return Number(repeatHours.value)
     default: {
       const unreachable: never = repeatMode.value
-      return unreachable
+      throw new Error(`Unhandled value ${JSON.stringify(unreachable)}`)
     }
   }
 }

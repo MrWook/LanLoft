@@ -69,7 +69,7 @@ const computeFfaStandings = (
       rounds,
     ).fill(null)
     // How often the team got the 1st, 2nd, … place of a match
-    const rankCounts: number[] = new Array<number>(biggestMatch).fill(0)
+    const rankCounts = new Array<number>(biggestMatch).fill(0)
 
     for (const match of played) {
       const entry = match.teams.find(

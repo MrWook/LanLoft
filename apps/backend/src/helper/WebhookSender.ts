@@ -198,7 +198,7 @@ export default class WebhookSender {
         return { kind: 'refused' }
       default: {
         const unknownKind: never = outcome
-        return unknownKind
+        throw new Error(`Unhandled outcome ${JSON.stringify(unknownKind)}`)
       }
     }
   }

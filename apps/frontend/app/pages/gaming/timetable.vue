@@ -162,7 +162,7 @@ const toShownEvent = (event: TimetableEvent): TimetableEvent => {
       }
     default: {
       const exhaustive: never = withStatus
-      return exhaustive
+      throw new Error(`Unhandled with status ${JSON.stringify(exhaustive)}`)
     }
   }
 }
@@ -185,7 +185,7 @@ const onRemind = async (event: TimetableEvent) => {
       return
     default: {
       const exhaustive: never = event
-      return exhaustive
+      throw new Error(`Unhandled event ${JSON.stringify(exhaustive)}`)
     }
   }
 }

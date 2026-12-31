@@ -83,7 +83,7 @@ export const isDiscountValueValid = (
       return true
     default: {
       const unknownKind: never = discount.kind
-      return unknownKind
+      throw new Error(`Unhandled kind ${JSON.stringify(unknownKind)}`)
     }
   }
 }

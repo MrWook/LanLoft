@@ -51,6 +51,13 @@ const mockList = (shifts: DutyShiftEntry[]) => {
   )
 }
 
+// The slide group under VTabs stamps a click with Date.now() in its capture listener, and Vue skips a handler attached
+// at or after that stamp. With the date frozen the tab's handler counts as attached too late, so the clock moves first.
+const clickTab = async (testId: string) => {
+  vi.setSystemTime(Date.now() + 1)
+  await fireEvent.click(screen.getByTestId(testId))
+}
+
 describe('duty page', () => {
   beforeEach(() => {
     vi.useFakeTimers({ now, toFake: ['Date'] })
@@ -262,7 +269,7 @@ describe('duty page', () => {
       expect(screen.getByTestId('duty-availability-card')).toBeTruthy()
       expect(screen.queryByTestId('duty-availability-overview')).toBeNull()
 
-      await fireEvent.click(screen.getByTestId('duty-tab-availability'))
+      await clickTab('duty-tab-availability')
 
       expect(
         await screen.findByTestId('duty-availability-overview'),
@@ -280,9 +287,9 @@ describe('duty page', () => {
       await fireEvent.click(await screen.findByTestId('duty-availability-add'))
       expect(screen.getAllByTestId('duty-availability-row')).toHaveLength(1)
 
-      await fireEvent.click(screen.getByTestId('duty-tab-availability'))
+      await clickTab('duty-tab-availability')
       await screen.findByTestId('duty-availability-overview')
-      await fireEvent.click(screen.getByTestId('duty-tab-roster'))
+      await clickTab('duty-tab-roster')
 
       expect(screen.getAllByTestId('duty-availability-row')).toHaveLength(1)
     })

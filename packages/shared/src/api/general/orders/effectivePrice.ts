@@ -111,7 +111,7 @@ export const isTargeted = (
       return entry.kind === 'item' && entry.tagIds.includes(target.targetId)
     default: {
       const unknownKind: never = target.kind
-      return unknownKind
+      throw new Error(`Unhandled kind ${JSON.stringify(unknownKind)}`)
     }
   }
 }
@@ -128,7 +128,7 @@ const discountedPrice = (
       return discount.value
     default: {
       const unknownKind: never = discount.kind
-      return unknownKind
+      throw new Error(`Unhandled kind ${JSON.stringify(unknownKind)}`)
     }
   }
 }

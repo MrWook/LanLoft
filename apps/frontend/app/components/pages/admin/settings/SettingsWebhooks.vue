@@ -276,7 +276,7 @@ const testAlert = (
       }
     default: {
       const unknownOutcome: never = response
-      return unknownOutcome
+      throw new Error(`Unhandled response ${JSON.stringify(unknownOutcome)}`)
     }
   }
 }

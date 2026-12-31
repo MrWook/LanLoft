@@ -253,7 +253,7 @@ const todo = computed(() => {
       return open
     default: {
       const unknown: never = status
-      return unknown
+      throw new Error(`Unhandled status ${JSON.stringify(unknown)}`)
     }
   }
 })

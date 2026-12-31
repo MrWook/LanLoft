@@ -185,7 +185,7 @@ const valueText = (discount: Discount): string => {
       return $i18n.n(discount.value / 100, 'currency')
     default: {
       const unknownKind: never = discount.kind
-      return unknownKind
+      throw new Error(`Unhandled kind ${JSON.stringify(unknownKind)}`)
     }
   }
 }
@@ -211,7 +211,7 @@ const targetName = (target: DiscountTarget): string | null => {
     }
     default: {
       const unknownKind: never = target.kind
-      return unknownKind
+      throw new Error(`Unhandled kind ${JSON.stringify(unknownKind)}`)
     }
   }
 }
@@ -259,7 +259,7 @@ const announcementOf = (discount: Discount): string => {
       })
     default: {
       const unknownKind: never = discount.kind
-      return unknownKind
+      throw new Error(`Unhandled kind ${JSON.stringify(unknownKind)}`)
     }
   }
 }

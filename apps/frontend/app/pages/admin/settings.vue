@@ -768,7 +768,7 @@ const isAllowed = (tab: TabName) => {
       return isSimulationShown.value
     default: {
       const unknownTab: never = tab
-      return unknownTab
+      throw new Error(`Unhandled tab ${JSON.stringify(unknownTab)}`)
     }
   }
 }
@@ -1196,7 +1196,7 @@ const isUnsaved = (tab: TabName) => {
       return false
     default: {
       const unknownTab: never = tab
-      return unknownTab
+      throw new Error(`Unhandled tab ${JSON.stringify(unknownTab)}`)
     }
   }
 }

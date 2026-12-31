@@ -63,7 +63,7 @@ export default function useOwnBalance() {
   })
 
   const balance = computed(() => {
-    return state.value !== null && state.value.userId === user.value.userId
+    return state.value?.userId === user.value.userId
       ? state.value.payload.balance
       : null
   })

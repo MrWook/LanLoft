@@ -23,7 +23,7 @@ const canPinInConversation = async (
       return true
     default: {
       const unreachable: never = conversation.kind
-      return unreachable
+      throw new Error(`Unhandled kind ${JSON.stringify(unreachable)}`)
     }
   }
 }

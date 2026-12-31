@@ -756,7 +756,7 @@ const lanBadge = (download: ListDownloadsEntry): LanBadge | null => {
         : null
     default: {
       const unreachable: never = lan.status
-      return unreachable
+      throw new Error(`Unhandled status ${JSON.stringify(unreachable)}`)
     }
   }
 }

@@ -39,7 +39,7 @@ export const expectedPriceKey = (
       return `itemGroup:${id}`
     default: {
       const unknownKind: never = kind
-      return unknownKind
+      throw new Error(`Unhandled kind ${JSON.stringify(unknownKind)}`)
     }
   }
 }

@@ -30,12 +30,12 @@ const isRunning = (entry: TimetableEntry, now: Date): boolean => {
           )
         default: {
           const exhaustive: never = entry.progress
-          return exhaustive
+          throw new Error(`Unhandled progress ${JSON.stringify(exhaustive)}`)
         }
       }
     default: {
       const exhaustive: never = entry
-      return exhaustive
+      throw new Error(`Unhandled entry ${JSON.stringify(exhaustive)}`)
     }
   }
 }

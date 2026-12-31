@@ -66,7 +66,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
           })
         default: {
           const unknownKind: never = result
-          return unknownKind
+          throw new Error(`Unhandled result ${JSON.stringify(unknownKind)}`)
         }
       }
     },

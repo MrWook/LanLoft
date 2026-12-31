@@ -221,7 +221,7 @@ const namePlacementOf = (
 const seats = computed(() =>
   props.plan.elements.flatMap((element) => {
     const counts = seatCountsBySide(element.seats)
-    return element.seats.map((seat: DraftSeat) => {
+    return element.seats.map((seat) => {
       const center = seatCenter(
         element,
         seat.side,

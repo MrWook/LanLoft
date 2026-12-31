@@ -429,7 +429,7 @@ const canSetStreamMatch = computed(
   () => !props.match?.isBye && $tournaments.isAllowedToSetStreamMatch.value,
 )
 const isOnStream = computed(
-  () => props.match !== null && props.details.streamMatchId === props.match.id,
+  () => props.details.streamMatchId === props.match?.id,
 )
 
 const submitKey = computed(() => {

@@ -41,7 +41,7 @@ const toProgress = (status: TournamentStatus): TimetableTournamentProgress => {
       return 'done'
     default: {
       const exhaustive: never = status
-      return exhaustive
+      throw new Error(`Unhandled status ${JSON.stringify(exhaustive)}`)
     }
   }
 }

@@ -25,6 +25,26 @@ if (typeof window !== 'undefined') {
     }),
   })
 
+  // jsdom answers matchMedia for a fixed width of 1024 pixels, while the specs resize the window through innerWidth.
+  // Vuetify reads its breakpoints from matchMedia since 4.4, so the width queries go by innerWidth here.
+  const jsdomMatchMedia = window.matchMedia.bind(window)
+  window.matchMedia = (query: string) => {
+    const list = jsdomMatchMedia(query)
+    const widthQuery = /^\((min|max)-width:\s*(\d+(?:\.\d+)?)px\)$/.exec(
+      query.trim(),
+    )
+    if (widthQuery) {
+      const [, bound, pixels] = widthQuery
+      Object.defineProperty(list, 'matches', {
+        get: () =>
+          bound === 'min'
+            ? window.innerWidth >= Number(pixels)
+            : window.innerWidth <= Number(pixels),
+      })
+    }
+    return list
+  }
+
   // jsdom has no layout, so it has no scrollIntoView either
   Element.prototype.scrollIntoView = vi.fn()
 

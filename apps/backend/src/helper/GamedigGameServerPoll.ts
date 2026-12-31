@@ -13,8 +13,7 @@ const isSameInfo = (
   info: GameServersInfoTable,
   previous: GameServersInfoTable | null,
 ) =>
-  previous !== null &&
-  info.online === previous.online &&
+  info.online === previous?.online &&
   info.name === previous.name &&
   info.map === previous.map &&
   info.maxPlayers === previous.maxPlayers &&

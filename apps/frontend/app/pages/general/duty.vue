@@ -388,7 +388,7 @@ const { user } = useUser()
 const isUpcoming = ({ start }: DutyShiftEntry) => new Date(start) > now.value
 const isEnded = ({ end }: DutyShiftEntry) => new Date(end) <= now.value
 const isOwn = ({ user: holder }: DutyShiftEntry) =>
-  holder !== null && holder.id === user.value.userId
+  holder?.id === user.value.userId
 const canOffer = (shift: DutyShiftEntry) =>
   $duty.isAllowedToOffer.value &&
   isOwn(shift) &&

@@ -215,7 +215,7 @@ const knownIds = (kind: DiscountTargetKind): readonly number[] => {
       return ITEM_TAGS.map(({ id }) => id)
     default: {
       const unknownKind: never = kind
-      return unknownKind
+      throw new Error(`Unhandled kind ${JSON.stringify(unknownKind)}`)
     }
   }
 }
@@ -314,7 +314,7 @@ const parseValue = (form: DiscountForm): number | null => {
       return parseTypedPrice(form.value)
     default: {
       const unknownKind: never = form.kind
-      return unknownKind
+      throw new Error(`Unhandled kind ${JSON.stringify(unknownKind)}`)
     }
   }
 }

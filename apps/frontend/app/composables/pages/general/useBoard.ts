@@ -67,9 +67,7 @@ export default function useBoard() {
     ),
     borrowed: allPosts.value.filter(
       ({ kind, borrower }) =>
-        kind === BoardPostKind.LEND &&
-        borrower !== null &&
-        borrower.id === user.value.userId,
+        kind === BoardPostKind.LEND && borrower?.id === user.value.userId,
     ),
   }))
 

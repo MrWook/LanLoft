@@ -70,7 +70,7 @@ export default function useChatPing(): {
       '/profile/notifications',
       {},
     )
-    preferences.value = payload ?? null
+    preferences.value = payload
   }
 
   const isQuietNow = () => {

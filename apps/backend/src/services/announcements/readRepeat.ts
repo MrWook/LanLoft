@@ -36,7 +36,7 @@ export default async function readRepeat(
       throw errors.noEnd()
     default: {
       const unreachable: never = repeat
-      return unreachable
+      throw new Error(`Unhandled repeat ${JSON.stringify(unreachable)}`)
     }
   }
 }

@@ -27,7 +27,7 @@ const useHighlight = (isReady: Ref<boolean>) => {
 
   const queryId = () => {
     const { highlight } = route.query
-    const value = Array.isArray(highlight) ? highlight[0] : highlight
+    const value = Array.isArray(highlight) ? highlight.at(0) : highlight
     return value === '' ? null : (value ?? null)
   }
 

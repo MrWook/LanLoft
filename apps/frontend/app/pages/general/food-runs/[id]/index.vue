@@ -551,7 +551,7 @@ const refresh = async () => {
       break
     default: {
       const unknownStatus: never = ownBalance
-      return unknownStatus
+      throw new Error(`Unhandled own balance ${JSON.stringify(unknownStatus)}`)
     }
   }
   if (loaded) {

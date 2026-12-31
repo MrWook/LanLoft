@@ -13,7 +13,7 @@
   "dependencies": {
     "@repo/shared": "*",
     "gamedig": "5.3.3",
-    "typebox": "1.4.7"
+    "typebox": "1.4.13"
   },
   "devDependencies": {
     "@repo/eslint-config": "*",

@@ -50,7 +50,7 @@
 <script lang="ts" setup>
 import { mdiRefresh, mdiVideoOff } from '@mdi/js'
 import type FlvJs from 'flv.js'
-import { VVideo } from 'vuetify/labs/VVideo'
+import { VVideo } from 'vuetify/components/VVideo'
 
 interface Props {
   // the FLV stream, e.g. OBS streaming to an RTMP server that serves it as HTTP-FLV

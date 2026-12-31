@@ -193,7 +193,7 @@ const isAllowed = (tab: TabName) => {
       return checkPermissionByRouteName('chatBlocks')
     default: {
       const unknownTab: never = tab
-      return unknownTab
+      throw new Error(`Unhandled tab ${JSON.stringify(unknownTab)}`)
     }
   }
 }

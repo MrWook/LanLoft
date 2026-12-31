@@ -4,7 +4,7 @@ const isMissingReference = (
   error: unknown,
   foreignKeyName: string,
 ): boolean => {
-  let current: unknown = error
+  let current = error
   while (current instanceof Error) {
     if (
       (current as { code?: unknown }).code === 'ER_NO_REFERENCED_ROW_2' &&
