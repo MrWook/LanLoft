@@ -8,7 +8,7 @@ import {
   it,
   vi,
 } from 'vitest'
-import { count, eq, sql } from 'drizzle-orm'
+import { count, eq, inArray, sql } from 'drizzle-orm'
 import {
   BalanceTransactionKind,
   OrderLineKind,
@@ -24,6 +24,13 @@ import etiGameSessionsTable from '~/src/db/schema/independent/etiGameSessions'
 import balanceTransactionsTable from '~/src/db/schema/orders/balanceTransactions'
 import ordersTable from '~/src/db/schema/orders/orders'
 import partiesTable from '~/src/db/schema/independent/parties'
+import usersTable from '~/src/db/schema/users'
+import balanceCardsTable from '~/src/db/schema/orders/balanceCards'
+import pushSubscriptionsTable from '~/src/db/schema/pushSubscriptions'
+import timetableRemindersTable from '~/src/db/schema/timetableReminders'
+import BoardPostsTestRepository from '~/tests/db/repositories/BoardPostsTest'
+import TimetableTestRepository from '~/tests/db/repositories/TimetableTest'
+import { BoardPostKind } from '@repo/shared/src/api/general/board/boardFields.schema'
 import UsersTestRepository from '~/tests/db/repositories/UsersTest'
 import PermissionGroupsTestRepository from '~/tests/db/repositories/PermissionGroupsTest'
 import EtiPlayersTestRepository from '~/tests/db/repositories/EtiPlayersTest'
@@ -150,6 +157,56 @@ describe('archiveParty', () => {
         end: new Date('2026-11-22T00:00:00.000Z'),
       },
     )
+  })
+
+  it('deletes the simulated users and keeps the real ones', async () => {
+    const users = new UsersTestRepository(isolated.db)
+    const [{ permissionGroupId }] = await isolated.db
+      .select({ permissionGroupId: usersTable.permissionGroupId })
+      .from(usersTable)
+      .where(eq(usersTable.id, userId))
+      .execute()
+    const simulated = await users.seedEntry({
+      permissionGroupId,
+      isSimulated: true,
+    })
+    const entry = await new TimetableTestRepository(isolated.db).seedEntry()
+    await isolated.db
+      .insert(balanceCardsTable)
+      .values({
+        uid: `sim-${simulated.id}`,
+        userId: simulated.id,
+        linkedAt: new Date(),
+      })
+      .execute()
+    await new BoardPostsTestRepository(isolated.db).seedEntry(simulated.id, {
+      kind: BoardPostKind.LEND,
+    })
+    await isolated.db
+      .insert(pushSubscriptionsTable)
+      .values({
+        userId: simulated.id,
+        endpoint: `https://push.example/${simulated.id}`,
+        p256dh: 'key',
+        auth: 'auth',
+        createdAt: new Date(),
+      })
+      .execute()
+    await isolated.db
+      .insert(timetableRemindersTable)
+      .values({ timetableId: entry.id, userId: simulated.id })
+      .execute()
+
+    await expect(archiveParty(isolated.db, NEXT_PARTY)).resolves.toBeTypeOf(
+      'number',
+    )
+
+    const remaining = await isolated.db
+      .select({ id: usersTable.id })
+      .from(usersTable)
+      .where(inArray(usersTable.id, [userId, simulated.id]))
+      .execute()
+    expect(remaining).toEqual([{ id: userId }])
   })
 
   it('refuses a setting that holds no day and keeps the party', async () => {

@@ -5,6 +5,7 @@ import PartiesRepository from '../../db/repository/Parties'
 import SettingsRepository from '../../db/repository/Settings'
 import buildRecap from './buildRecap'
 import wipeParty from './wipeParty'
+import deleteSimulatedUsers from './deleteSimulatedUsers'
 import PartyArchiveError from './PartyArchiveError'
 
 // The settings hold a day as yyyy-MM-dd, or as the ISO time of its midnight UTC once the settings page saved it, so the
@@ -61,6 +62,7 @@ const archiveParty = async (
         recap,
       })
       await wipeParty(tx)
+      await deleteSimulatedUsers(tx)
 
       await settings.update('name', next.name)
       await settings.update('lanPartyStart', next.start)
