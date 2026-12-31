@@ -68,19 +68,6 @@ describe('auth.global middleware', () => {
     expect(navigateTo).not.toHaveBeenCalled()
   })
 
-  // the i18n module serves every page under the English prefix too, which no menu entry names
-  it('should abort navigating to the English copy of a protected page without permission', async () => {
-    await authMiddleware(route('/en/admin/users'), route('/general/rules'))
-
-    expect(abortNavigation).toHaveBeenCalled()
-  })
-
-  it('should send a logged out visitor from the English profile home', async () => {
-    await authMiddleware(route('/en/profile'), route('/en/profile'))
-
-    expect(navigateTo).toHaveBeenCalledWith('/')
-  })
-
   it('should send a protected page without permission home on page load', async () => {
     // on page load (or a reload) from and to are the same route
     await authMiddleware(
@@ -90,36 +77,6 @@ describe('auth.global middleware', () => {
 
     expect(navigateTo).toHaveBeenCalledWith('/')
     expect(abortNavigation).not.toHaveBeenCalled()
-  })
-
-  describe('on the English pages', () => {
-    beforeEach(() => {
-      useNuxtApp().$i18n.locale.value = 'en'
-    })
-
-    it('should send a protected page without permission to the English home on page load', async () => {
-      await authMiddleware(route('/en/admin/users'), route('/en/admin/users'))
-
-      expect(navigateTo).toHaveBeenCalledWith('/en')
-    })
-
-    it('should send a user with a password to change to the English profile', async () => {
-      useUser().user.value.mustChangePassword = true
-      grantPermissions()
-
-      await authMiddleware(route('/en/general/rules'), route('/en'))
-
-      expect(navigateTo).toHaveBeenCalledWith('/en/profile')
-    })
-
-    it('should send a visitor with an expired session to the English home', async () => {
-      grantPermissions('usersList')
-      useUser().user.value.exp = '2026-10-15T11:00:00.000Z'
-
-      await authMiddleware(route('/en/admin/users'), route('/en'))
-
-      expect(navigateTo).toHaveBeenCalledWith('/en')
-    })
   })
 
   describe('with a password to change', () => {

@@ -26,7 +26,8 @@ export default defineConfig({
   ],
   use: {
     baseURL: env.baseUrl,
-    // de is the default locale; a different browser locale lets @nuxtjs/i18n redirect to another language
+    // the app follows the `language` setting (de in the e2e seed) whatever the browser says; de-DE keeps the dates of
+    // the browser itself in line with it
     locale: 'de-DE',
     trace: 'on-first-retry',
     screenshot: 'only-on-failure',

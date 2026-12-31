@@ -54,14 +54,11 @@ each one.
 
 ## Switch the language
 
-LanLoft has two languages, German and English, and two things decide which one you see:
-
-- **The buttons and pages** follow the address. `http://<address>/` shows them in German, `http://<address>/en/` in
-  English. This guide uses the English names, so open the `/en/` address while you follow it. Every person picks
-  their own, so give the `/en/` address to attendees who don't read German.
-- **The content** (the rules, the FAQ and the game guides) follows the **Language** setting under **System →
-  Settings** (**System → Einstellungen** on the German pages). It counts for everyone and starts with German. Set it to
-  English if your party writes its rules in English. See [Settings, menu and language](./settings).
+LanLoft speaks German or English, and your party picks one for everyone: the **Language** setting under **System →
+Einstellungen** (**System → Settings** once it is English). It starts with German. The buttons and pages follow it, and
+so do the rules, the FAQ and the game guides, so write your content in the language you pick. This guide uses the
+English names; switch the setting to English first if you want to follow it word for word. See
+[Settings, menu and language](./settings).
 
 ## Next steps
 

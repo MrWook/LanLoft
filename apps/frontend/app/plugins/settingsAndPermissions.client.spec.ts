@@ -17,8 +17,6 @@ describe('settingsAndPermissions plugin', () => {
   const user = ref({ isLoggedIn: true })
   const listeners = new Map<LiveUpdateTopic, () => void>()
   const nuxtApp = {
-    $i18n: { localeCodes: ref(['de', 'en']) },
-    $localePath: (path: string) => `/en${path === '/' ? '' : path}`,
     $liveUpdates: {
       subscribe: (topic: LiveUpdateTopic, listener: () => void) => {
         listeners.set(topic, listener)
@@ -37,7 +35,7 @@ describe('settingsAndPermissions plugin', () => {
     checkIfRouteIsAllowed.mockReturnValue(true)
     getSettings.mockResolvedValue(undefined)
     checkUser.mockResolvedValue(undefined)
-    useRoute().path = '/en/admin/games'
+    useRoute().path = '/admin/games'
     vi.mocked(usePermissions).mockReturnValue({
       checkIfRouteIsAllowed,
     } as unknown as ReturnType<typeof usePermissions>)
@@ -72,14 +70,14 @@ describe('settingsAndPermissions plugin', () => {
     expect(checkUser).not.toHaveBeenCalled()
   })
 
-  it('should send the viewer to the localized home once the open page is revoked by a permission', async () => {
+  it('should send the viewer home once the open page is revoked by a permission', async () => {
     checkIfRouteIsAllowed.mockReturnValue(false)
 
     listeners.get(LiveUpdateTopic.PERMISSIONS)!()
     await flushPromises()
 
     expect(checkIfRouteIsAllowed).toHaveBeenCalledWith('/admin/games')
-    expect(navigateTo).toHaveBeenCalledWith('/en')
+    expect(navigateTo).toHaveBeenCalledWith('/')
   })
 
   it('should send the viewer away once the open page is switched off in the settings', async () => {
@@ -88,7 +86,7 @@ describe('settingsAndPermissions plugin', () => {
     listeners.get(LiveUpdateTopic.SETTINGS)!()
     await flushPromises()
 
-    expect(navigateTo).toHaveBeenCalledWith('/en')
+    expect(navigateTo).toHaveBeenCalledWith('/')
   })
 
   it('should keep the viewer on a page that is still allowed', async () => {
@@ -114,6 +112,6 @@ describe('settingsAndPermissions plugin', () => {
 
     finish()
     await flushPromises()
-    expect(navigateTo).toHaveBeenCalledWith('/en')
+    expect(navigateTo).toHaveBeenCalledWith('/')
   })
 })

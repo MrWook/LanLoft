@@ -7,8 +7,8 @@ them come to you.
 
 ::: warning One language at a time
 Rules, the FAQ and the game guides are stored per language. LanLoft comes with example rules, an example FAQ and
-example game guides in German and in English. Only the ones of the **Language** setting show, whatever language the
-pages are in (see [Switch the language](./getting-started#switch-the-language)), so a change to the German rules does
+example game guides in German and in English. Only the ones of the **Language** setting show, the language the pages
+are in as well (see [Switch the language](./getting-started#switch-the-language)), so a change to the German rules does
 not change the English ones: edit the language you use.
 :::
 

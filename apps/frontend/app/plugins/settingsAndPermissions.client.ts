@@ -2,7 +2,6 @@ import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.sc
 import usePermissions from '~/composables/usePermissions'
 import useSettings from '~/composables/useSettings'
 import useUser from '~/composables/useUser'
-import pathWithoutLocale from '~/utils/pathWithoutLocale'
 
 // The menu, the party dates and the buttons a user sees come from the settings and the permissions, which an admin
 // changes while every tab stays open, so the whole app follows them, not a single page. Runs after liveUpdates.client,
@@ -16,9 +15,8 @@ export default defineNuxtPlugin((nuxtApp) => {
   // The auth middleware runs on a navigation only, so a page whose permission or menu entry was just revoked stays
   // open, with every action answered by a 403, unless the open route is checked again after the reload.
   const leaveRouteIfNotAllowed = () => {
-    const path = pathWithoutLocale(route.path, nuxtApp.$i18n.localeCodes.value)
-    if (!checkIfRouteIsAllowed(path)) {
-      void navigateTo(nuxtApp.$localePath('/'))
+    if (!checkIfRouteIsAllowed(route.path)) {
+      void navigateTo('/')
     }
   }
 

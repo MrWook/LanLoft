@@ -71,7 +71,6 @@ beforeEach(() => {
     d: vi.fn((date: Date, format: string) => `${format} ${date.toISOString()}`),
     te: vi.fn((_key: string) => false),
     locale: ref('de'),
-    localeCodes: ref(['de', 'en']),
   }
   const runtimeConfig = {
     apiUrl: 'http://backend:3000',
@@ -82,14 +81,8 @@ beforeEach(() => {
       imageNotFound: '/image-not-found.png',
     },
   }
-  // The default language ('de') has no prefix, every other one has, like the i18n module's own
-  const localePath = (path: string) =>
-    i18n.locale.value === 'de'
-      ? path
-      : `/${i18n.locale.value}${path === '/' ? '' : path}`
   const nuxtApp = {
     $i18n: i18n,
-    $localePath: localePath,
     // disconnected, change it with tests/utils/liveUpdates.ts
     $liveUpdates: createFakeLiveUpdates(),
     runWithContext: <Result>(callback: () => Result) => callback(),
@@ -121,7 +114,6 @@ beforeEach(() => {
   vi.stubGlobal('useRuntimeConfig', () => runtimeConfig)
   vi.stubGlobal('useNuxtApp', () => nuxtApp)
   vi.stubGlobal('useI18n', () => i18n)
-  vi.stubGlobal('useLocalePath', () => localePath)
   vi.stubGlobal(
     'useRequestHeaders',
     vi.fn(() => ({})),
