@@ -1,0 +1,123 @@
+import useApiCall from '~/composables/utils/useApiCall'
+import useLastLoaded from '~/composables/utils/useLastLoaded'
+import usePermissions from '~/composables/usePermissions'
+import type { CreateHelpDeskTicketBodySchema } from '@repo/shared/src/api/general/helpDesk/createHelpDeskTicket.schema'
+import type { HelpDeskTicketEntry } from '@repo/shared/src/api/general/helpDesk/helpDeskFields.schema'
+import type { ListHelpDeskPayloadSchema } from '@repo/shared/src/api/general/helpDesk/listHelpDesk.schema'
+
+export default function useHelpDesk() {
+  const apiBasePath = '/general/help-desk'
+  const $permissions = usePermissions()
+
+  const isAllowedToAsk = computed(() =>
+    $permissions.checkPermissionByRouteName('helpDeskCreate'),
+  )
+  const isAllowedToSeeQueue = computed(() =>
+    $permissions.checkPermissionByRouteName('helpDeskQueue'),
+  )
+  const isAllowedToClaim = computed(() =>
+    $permissions.checkPermissionByRouteName('helpDeskClaim'),
+  )
+
+  const apiMine = async () => {
+    return await useApiCall<ListHelpDeskPayloadSchema>(
+      `${apiBasePath}/mine`,
+      {},
+    )
+  }
+
+  const apiQueue = async () => {
+    return await useApiCall<ListHelpDeskPayloadSchema>(apiBasePath, {})
+  }
+
+  // a failed reload leaves null here, and the shown list stays
+  const loadedMine = ref<HelpDeskTicketEntry[] | null>(null)
+  const loadedQueue = ref<HelpDeskTicketEntry[] | null>(null)
+  const mine = useLastLoaded<HelpDeskTicketEntry[]>(loadedMine, [])
+  const queue = useLastLoaded<HelpDeskTicketEntry[]>(loadedQueue, [])
+  // tells the empty list of the first load from a desk nobody asked for help
+  const isMineLoaded = ref(false)
+  const isQueueLoaded = ref(false)
+
+  const loadMine = async () => {
+    const payload = await apiMine()
+    loadedMine.value = payload?.tickets ?? null
+    if (payload) {
+      isMineLoaded.value = true
+    }
+  }
+
+  // the route is behind helpDeskQueue, so the call of someone without it would only fail
+  const loadQueue = async () => {
+    if (!isAllowedToSeeQueue.value) {
+      return
+    }
+    const payload = await apiQueue()
+    loadedQueue.value = payload?.tickets ?? null
+    if (payload) {
+      isQueueLoaded.value = true
+    }
+  }
+
+  const load = async () => {
+    await loadMine()
+    await loadQueue()
+  }
+
+  // both lists show what the change did, so every change that went through reloads them
+  const changeAndReload = async (request: Promise<unknown>) => {
+    if (!(await request)) {
+      return false
+    }
+    await load()
+    return true
+  }
+
+  const create = async (body: CreateHelpDeskTicketBodySchema) => {
+    return await changeAndReload(
+      useApiCall(
+        apiBasePath,
+        { method: 'post', body },
+        'pages.helpDesk.messages.create',
+      ),
+    )
+  }
+
+  const claim = async (id: number) => {
+    return await changeAndReload(
+      useApiCall(
+        `${apiBasePath}/${id}/claim`,
+        { method: 'post' },
+        'pages.helpDesk.messages.claim',
+      ),
+    )
+  }
+
+  const close = async (id: number) => {
+    return await changeAndReload(
+      useApiCall(
+        `${apiBasePath}/${id}/close`,
+        { method: 'post' },
+        'pages.helpDesk.messages.close',
+      ),
+    )
+  }
+
+  return {
+    apiMine,
+    apiQueue,
+    mine,
+    queue,
+    isMineLoaded,
+    isQueueLoaded,
+    loadMine,
+    loadQueue,
+    load,
+    create,
+    claim,
+    close,
+    isAllowedToAsk,
+    isAllowedToSeeQueue,
+    isAllowedToClaim,
+  }
+}

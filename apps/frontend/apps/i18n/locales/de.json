@@ -1462,6 +1462,48 @@
         "note": "Notiz",
         "endAfterStart": "Das Ende muss nach dem Beginn liegen."
       }
+    },
+    "helpDesk": {
+      "header": "Helpdesk",
+      "mine": "Meine Anfragen",
+      "queue": "Offene Anfragen",
+      "noneMine": "Du hast keine Anfragen an den Helpdesk.",
+      "noneQueue": "Gerade braucht niemand Hilfe.",
+      "seat": "Platz {seat}",
+      "noSeat": "Kein Platz",
+      "claimedBy": "{name} kümmert sich darum",
+      "askedBy": "{name}, {date}",
+      "claim": "Übernehmen",
+      "close": "Schließen",
+      "form": {
+        "header": "Die Orga um Hilfe bitten",
+        "category": "Worum geht es?",
+        "text": "Beschreibe das Problem",
+        "textRequired": "Bitte beschreibe das Problem.",
+        "submit": "Anfrage senden"
+      },
+      "categories": {
+        "hardware": "Hardware",
+        "network": "Netzwerk",
+        "supplies": "Verbrauchsmaterial",
+        "other": "Sonstiges"
+      },
+      "statuses": {
+        "open": "Offen",
+        "claimed": "In Bearbeitung",
+        "closed": "Geschlossen"
+      },
+      "messages": {
+        "create": {
+          "success": "Die Orga weiß Bescheid."
+        },
+        "claim": {
+          "success": "Du kümmerst dich um die Anfrage."
+        },
+        "close": {
+          "success": "Die Anfrage wurde geschlossen."
+        }
+      }
     }
   },
   "feedback": {
@@ -1515,6 +1557,7 @@
       "board": "Schwarzes Brett",
       "recap": "Rückblick",
       "duty": "Dienstplan",
+      "helpDesk": "Helpdesk",
       "orders": "Bestellen"
     },
     "gaming": {

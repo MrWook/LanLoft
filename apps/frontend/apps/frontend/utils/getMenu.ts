@@ -7,6 +7,7 @@ import {
   mdiBookOpenPageVariant,
   mdiBulletinBoard,
   mdiCalendarClock,
+  mdiLifebuoy,
   mdiBullhorn,
   mdiCardAccountDetails,
   mdiCart,
@@ -88,6 +89,13 @@ export default () => {
           props: { to: '/general/duty', prependIcon: mdiCalendarClock },
           needPermission: true,
           permissionRouteName: 'dutyList',
+        },
+        {
+          id: 35,
+          key: 'helpDesk',
+          props: { to: '/general/help-desk', prependIcon: mdiLifebuoy },
+          needPermission: true,
+          permissionRouteName: 'helpDeskCreate',
         },
         {
           id: 32,

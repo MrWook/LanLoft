@@ -1,0 +1,110 @@
+// @vitest-environment jsdom
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { screen, waitFor, within } from '@testing-library/vue'
+import userEvent from '@testing-library/user-event'
+import {
+  HelpDeskCategory,
+  HelpDeskStatus,
+  type HelpDeskTicketEntry,
+} from '@repo/shared/src/api/general/helpDesk/helpDeskFields.schema'
+import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
+import { renderAsyncComponent } from '~~/tests/utils/renderComponent'
+import grantPermissions from '~~/tests/utils/grantPermissions'
+import { publishLiveUpdate } from '~~/tests/utils/liveUpdates'
+import useApiCall from '~/composables/utils/useApiCall'
+import HelpDeskPage from './help-desk.vue'
+
+vi.mock('~/composables/utils/useApiCall')
+
+const ticket = (
+  id: number,
+  overrides: Partial<HelpDeskTicketEntry> = {},
+): HelpDeskTicketEntry => ({
+  id,
+  category: HelpDeskCategory.NETWORK,
+  text: `Problem ${id}`,
+  seat: 'A1',
+  status: HelpDeskStatus.OPEN,
+  createdAt: '2019-11-22T10:00:00.000Z',
+  claimedAt: null,
+  closedAt: null,
+  asker: { id: 1, displayName: 'Gordon' },
+  claimer: null,
+  ...overrides,
+})
+
+let mineTickets: HelpDeskTicketEntry[] = []
+let queueTickets: HelpDeskTicketEntry[] = []
+
+describe('help desk page', () => {
+  beforeEach(() => {
+    vi.mocked(useApiCall).mockReset()
+    mineTickets = [ticket(1), ticket(2, { status: HelpDeskStatus.CLOSED })]
+    queueTickets = [ticket(3)]
+    vi.mocked(useApiCall).mockImplementation(async (url, options) => {
+      if (options?.method === 'post') {
+        return { ok: true }
+      }
+      return { tickets: url.endsWith('/mine') ? mineTickets : queueTickets }
+    })
+    grantPermissions('helpDeskCreate', 'helpDeskMine', 'helpDeskClose')
+  })
+
+  it('shows my requests with their state', async () => {
+    await renderAsyncComponent(HelpDeskPage)
+
+    const mine = await screen.findByTestId('help-desk-mine')
+    await within(mine).findByText('Problem 1')
+    const statuses = within(mine)
+      .getAllByTestId('help-desk-status')
+      .map((chip) => chip.textContent?.trim())
+    expect(statuses).toEqual([
+      'pages.helpDesk.statuses.open',
+      'pages.helpDesk.statuses.closed',
+    ])
+    expect(screen.getByTestId('help-desk-form')).toBeInTheDocument()
+  })
+
+  it('shows the queue only with helpDeskQueue', async () => {
+    const view = await renderAsyncComponent(HelpDeskPage)
+    await screen.findByText('Problem 1')
+    expect(screen.queryByTestId('help-desk-queue')).not.toBeInTheDocument()
+    expect(useApiCall).not.toHaveBeenCalledWith('/general/help-desk', {})
+    view.unmount()
+
+    grantPermissions('helpDeskMine', 'helpDeskQueue', 'helpDeskClaim')
+    await renderAsyncComponent(HelpDeskPage)
+
+    const queue = await screen.findByTestId('help-desk-queue')
+    await within(queue).findByText('Problem 3')
+    expect(within(queue).getByTestId('help-desk-claim')).toBeInTheDocument()
+  })
+
+  it('claims a ticket of the queue', async () => {
+    grantPermissions('helpDeskMine', 'helpDeskQueue', 'helpDeskClaim')
+    await renderAsyncComponent(HelpDeskPage)
+    const queue = await screen.findByTestId('help-desk-queue')
+    await within(queue).findByText('Problem 3')
+
+    await userEvent.click(within(queue).getByTestId('help-desk-claim'))
+
+    await waitFor(() => {
+      expect(useApiCall).toHaveBeenCalledWith(
+        '/general/help-desk/3/claim',
+        { method: 'post' },
+        expect.any(String),
+      )
+    })
+  })
+
+  it('reloads on a help desk push', async () => {
+    await renderAsyncComponent(HelpDeskPage)
+    await screen.findByText('Problem 1')
+
+    mineTickets = [ticket(9)]
+    publishLiveUpdate(LiveUpdateTopic.HELP_DESK)
+
+    await screen.findByText('Problem 9')
+    expect(screen.queryByText('Problem 1')).not.toBeInTheDocument()
+  })
+})

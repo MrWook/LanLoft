@@ -141,6 +141,16 @@ describe('getMenu', () => {
     })
   })
 
+  it('lists the help desk with helpDeskCreate', () => {
+    const general = getMenu().find((entry) => entry.id === 1)
+    expect(general?.children?.find((entry) => entry.id === 35)).toMatchObject({
+      key: 'helpDesk',
+      props: { to: '/general/help-desk' },
+      needPermission: true,
+      permissionRouteName: 'helpDeskCreate',
+    })
+  })
+
   it('should have the public recap entry with id 32', () => {
     const general = getMenu().find((entry) => entry.key === 'general')
 

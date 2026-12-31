@@ -1462,6 +1462,48 @@
         "note": "Note",
         "endAfterStart": "The end must be after the start."
       }
+    },
+    "helpDesk": {
+      "header": "Help desk",
+      "mine": "My requests",
+      "queue": "Open requests",
+      "noneMine": "You have no help requests.",
+      "noneQueue": "Nobody needs help right now.",
+      "seat": "Seat {seat}",
+      "noSeat": "No seat",
+      "claimedBy": "{name} takes care of it",
+      "askedBy": "{name}, {date}",
+      "claim": "Take it",
+      "close": "Close",
+      "form": {
+        "header": "Ask the orga for help",
+        "category": "What is it about?",
+        "text": "Describe the problem",
+        "textRequired": "Please describe the problem.",
+        "submit": "Send request"
+      },
+      "categories": {
+        "hardware": "Hardware",
+        "network": "Network",
+        "supplies": "Supplies",
+        "other": "Other"
+      },
+      "statuses": {
+        "open": "Open",
+        "claimed": "Being handled",
+        "closed": "Closed"
+      },
+      "messages": {
+        "create": {
+          "success": "The orga was told."
+        },
+        "claim": {
+          "success": "You take care of the request."
+        },
+        "close": {
+          "success": "The request is closed."
+        }
+      }
     }
   },
   "feedback": {
@@ -1515,6 +1557,7 @@
       "board": "Board",
       "recap": "Recap",
       "duty": "Duty rota",
+      "helpDesk": "Help desk",
       "orders": "Order"
     },
     "gaming": {

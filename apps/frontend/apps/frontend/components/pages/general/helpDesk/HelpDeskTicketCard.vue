@@ -1,0 +1,126 @@
+<template>
+  <LayoutWidget
+    :title="$t(`pages.helpDesk.categories.${ticket.category}`)"
+    :enable-content-actions="canClaimNow || canCloseNow"
+    wrap-title
+    class="help-desk-ticket"
+    :class="{ 'help-desk-ticket--closed': ticket.status === 'closed' }"
+    data-testid="help-desk-ticket"
+  >
+    <template #widget-title-prepend>
+      <VIcon
+        :icon="HELP_DESK_CATEGORIES[ticket.category].icon"
+        size="small"
+        data-testid="help-desk-category-icon"
+      />
+    </template>
+    <template #widget-header-action>
+      <VChip
+        :color="STATUS_COLORS[ticket.status]"
+        size="small"
+        class="mr-2"
+        data-testid="help-desk-status"
+      >
+        {{ $t(`pages.helpDesk.statuses.${ticket.status}`) }}
+      </VChip>
+    </template>
+    <template #widget-content>
+      <p class="help-desk-ticket__text" data-testid="help-desk-text">
+        {{ ticket.text }}
+      </p>
+      <p class="text-body-2 mt-3 mb-0" data-testid="help-desk-seat">
+        {{
+          ticket.seat === null
+            ? $t('pages.helpDesk.noSeat')
+            : $t('pages.helpDesk.seat', { seat: ticket.seat })
+        }}
+      </p>
+      <p
+        v-if="ticket.claimer"
+        class="text-body-2 mb-0"
+        data-testid="help-desk-claimer"
+      >
+        {{
+          $t('pages.helpDesk.claimedBy', { name: ticket.claimer.displayName })
+        }}
+      </p>
+      <p class="text-caption text-medium-emphasis mt-3 mb-0">
+        {{
+          $t('pages.helpDesk.askedBy', {
+            name: ticket.asker.displayName,
+            date: $d(new Date(ticket.createdAt), 'dateDayTime'),
+          })
+        }}
+      </p>
+    </template>
+    <template #widget-content-action>
+      <VBtn
+        v-if="canClaimNow"
+        :prepend-icon="mdiHandBackRight"
+        variant="text"
+        data-testid="help-desk-claim"
+        @click="$emit('claim')"
+      >
+        {{ $t('pages.helpDesk.claim') }}
+      </VBtn>
+      <VBtn
+        v-if="canCloseNow"
+        :prepend-icon="mdiCheck"
+        variant="text"
+        data-testid="help-desk-close"
+        @click="$emit('close')"
+      >
+        {{ $t('pages.helpDesk.close') }}
+      </VBtn>
+    </template>
+  </LayoutWidget>
+</template>
+
+<script lang="ts" setup>
+import { mdiCheck, mdiHandBackRight } from '@mdi/js'
+import {
+  HelpDeskStatus,
+  type HelpDeskTicketEntry,
+} from '@repo/shared/src/api/general/helpDesk/helpDeskFields.schema'
+import { HELP_DESK_CATEGORIES } from '~/utils/helpDeskCategories'
+
+interface Props {
+  ticket: HelpDeskTicketEntry
+  canClaim: boolean
+  canClose: boolean
+}
+
+const props = defineProps<Props>()
+defineEmits<{
+  claim: []
+  close: []
+}>()
+
+const STATUS_COLORS: Record<HelpDeskStatus, string> = {
+  [HelpDeskStatus.OPEN]: 'warning',
+  [HelpDeskStatus.CLAIMED]: 'info',
+  [HelpDeskStatus.CLOSED]: 'success',
+}
+
+// a claimed ticket has a holder already, the backend would refuse a second claim
+const canClaimNow = computed(
+  () => props.canClaim && props.ticket.status === HelpDeskStatus.OPEN,
+)
+const canCloseNow = computed(
+  () => props.canClose && props.ticket.status !== HelpDeskStatus.CLOSED,
+)
+</script>
+
+<style lang="scss" scoped>
+.help-desk-ticket--closed {
+  // greyed out, the ticket stays readable as a record of what happened
+  opacity: 0.6;
+}
+
+.help-desk-ticket__text {
+  margin: 0;
+  // keeps the line breaks of the text and breaks long words instead of widening the card
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+</style>

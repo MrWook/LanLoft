@@ -1,0 +1,94 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { nextTick } from 'vue'
+import {
+  HelpDeskCategory,
+  HelpDeskStatus,
+  type HelpDeskTicketEntry,
+} from '@repo/shared/src/api/general/helpDesk/helpDeskFields.schema'
+import useApiCall from '~/composables/utils/useApiCall'
+import grantPermissions from '~~/tests/utils/grantPermissions'
+import useHelpDesk from './useHelpDesk'
+
+vi.mock('~/composables/utils/useApiCall')
+
+const ticket = (id: number): HelpDeskTicketEntry => ({
+  id,
+  category: HelpDeskCategory.NETWORK,
+  text: 'No link',
+  seat: 'A1',
+  status: HelpDeskStatus.OPEN,
+  createdAt: '2019-11-22T10:00:00.000Z',
+  claimedAt: null,
+  closedAt: null,
+  asker: { id: 1, displayName: 'Gordon' },
+  claimer: null,
+})
+
+describe('useHelpDesk', () => {
+  beforeEach(() => {
+    vi.mocked(useApiCall).mockReset()
+    grantPermissions('helpDeskCreate', 'helpDeskMine')
+  })
+
+  it('creates and reloads mine', async () => {
+    vi.mocked(useApiCall).mockImplementation(async (_url, options) =>
+      options.method === 'post' ? { id: 5 } : { tickets: [ticket(5)] },
+    )
+    const $helpDesk = useHelpDesk()
+
+    const body = { category: HelpDeskCategory.NETWORK, text: 'No link' }
+    expect(await $helpDesk.create(body)).toBe(true)
+    await nextTick()
+
+    expect(useApiCall).toHaveBeenCalledWith(
+      '/general/help-desk',
+      { method: 'post', body },
+      expect.any(String),
+    )
+    expect($helpDesk.mine.value).toEqual([ticket(5)])
+  })
+
+  it('does not load the queue without helpDeskQueue', async () => {
+    vi.mocked(useApiCall).mockResolvedValue({ tickets: [] })
+    const $helpDesk = useHelpDesk()
+
+    await $helpDesk.loadQueue()
+
+    expect(useApiCall).not.toHaveBeenCalled()
+  })
+
+  it('loads the queue with helpDeskQueue', async () => {
+    grantPermissions('helpDeskQueue')
+    vi.mocked(useApiCall).mockResolvedValue({ tickets: [ticket(2)] })
+    const $helpDesk = useHelpDesk()
+
+    await $helpDesk.loadQueue()
+    await nextTick()
+
+    expect(useApiCall).toHaveBeenCalledWith('/general/help-desk', {})
+    expect($helpDesk.queue.value).toEqual([ticket(2)])
+  })
+
+  it('keeps the shown list when a reload fails', async () => {
+    vi.mocked(useApiCall).mockResolvedValueOnce({ tickets: [ticket(1)] })
+    const $helpDesk = useHelpDesk()
+    await $helpDesk.loadMine()
+    await nextTick()
+
+    vi.mocked(useApiCall).mockResolvedValueOnce(null)
+    await $helpDesk.loadMine()
+    await nextTick()
+
+    expect($helpDesk.mine.value).toEqual([ticket(1)])
+  })
+
+  it('does not reload when a claim fails', async () => {
+    grantPermissions('helpDeskQueue', 'helpDeskClaim')
+    vi.mocked(useApiCall).mockResolvedValue(null)
+    const $helpDesk = useHelpDesk()
+
+    expect(await $helpDesk.claim(3)).toBe(false)
+
+    expect(useApiCall).toHaveBeenCalledTimes(1)
+  })
+})

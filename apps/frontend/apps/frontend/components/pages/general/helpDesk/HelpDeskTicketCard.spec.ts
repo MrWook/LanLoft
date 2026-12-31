@@ -1,0 +1,98 @@
+// @vitest-environment jsdom
+import { describe, expect, it } from 'vitest'
+import { screen } from '@testing-library/vue'
+import userEvent from '@testing-library/user-event'
+import {
+  HelpDeskCategory,
+  HelpDeskStatus,
+  type HelpDeskTicketEntry,
+} from '@repo/shared/src/api/general/helpDesk/helpDeskFields.schema'
+import renderComponent from '~~/tests/utils/renderComponent'
+import translateWithParams from '~~/tests/utils/translateWithParams'
+import HelpDeskTicketCard from './HelpDeskTicketCard.vue'
+
+const openTicket: HelpDeskTicketEntry = {
+  id: 1,
+  category: HelpDeskCategory.HARDWARE,
+  text: 'My monitor is dark',
+  seat: 'B4',
+  status: HelpDeskStatus.OPEN,
+  createdAt: '2019-11-22T10:00:00.000Z',
+  claimedAt: null,
+  closedAt: null,
+  asker: { id: 1, displayName: 'Gordon' },
+  claimer: null,
+}
+
+const render = (
+  ticket: HelpDeskTicketEntry,
+  props: { canClaim?: boolean; canClose?: boolean } = {},
+) =>
+  renderComponent(HelpDeskTicketCard, {
+    props: { canClaim: false, canClose: false, ticket, ...props },
+    global: { mocks: { $t: translateWithParams } },
+  })
+
+describe('HelpDeskTicketCard', () => {
+  it('shows the text, the seat and the state', () => {
+    render(openTicket)
+
+    expect(screen.getByText('My monitor is dark')).toBeInTheDocument()
+    expect(screen.getByTestId('help-desk-seat')).toHaveTextContent(
+      'pages.helpDesk.seat {"seat":"B4"}',
+    )
+    expect(screen.getByTestId('help-desk-status')).toHaveTextContent(
+      'pages.helpDesk.statuses.open',
+    )
+    expect(screen.queryByTestId('help-desk-claimer')).not.toBeInTheDocument()
+  })
+
+  it('shows the claimer of a claimed ticket', () => {
+    render({
+      ...openTicket,
+      status: HelpDeskStatus.CLAIMED,
+      claimedAt: '2019-11-22T10:05:00.000Z',
+      claimer: { id: 2, displayName: 'Alyx' },
+    })
+
+    expect(screen.getByTestId('help-desk-claimer')).toHaveTextContent(
+      'pages.helpDesk.claimedBy {"name":"Alyx"}',
+    )
+    expect(screen.getByTestId('help-desk-status')).toHaveTextContent(
+      'pages.helpDesk.statuses.claimed',
+    )
+  })
+
+  it('offers claim only on an open ticket with canClaim', async () => {
+    const view = render(openTicket, { canClaim: true })
+    await userEvent.click(screen.getByTestId('help-desk-claim'))
+    expect(view.emitted().claim).toHaveLength(1)
+    view.unmount()
+
+    render(openTicket)
+    expect(screen.queryByTestId('help-desk-claim')).not.toBeInTheDocument()
+  })
+
+  it('does not offer claim on a claimed ticket', () => {
+    render(
+      { ...openTicket, status: HelpDeskStatus.CLAIMED },
+      { canClaim: true },
+    )
+
+    expect(screen.queryByTestId('help-desk-claim')).not.toBeInTheDocument()
+  })
+
+  it('offers close only with canClose and not on a closed ticket', async () => {
+    const view = render(openTicket, { canClose: true })
+    await userEvent.click(screen.getByTestId('help-desk-close'))
+    expect(view.emitted().close).toHaveLength(1)
+    view.unmount()
+
+    render(openTicket)
+    expect(screen.queryByTestId('help-desk-close')).not.toBeInTheDocument()
+    document.body.innerHTML = ''
+
+    render({ ...openTicket, status: HelpDeskStatus.CLOSED }, { canClose: true })
+    expect(screen.queryByTestId('help-desk-close')).not.toBeInTheDocument()
+  })
+})
