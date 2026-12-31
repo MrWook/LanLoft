@@ -679,6 +679,30 @@ describe('settings page', () => {
     expect(screen.queryByRole('option', { name: 'Hall' })).toBeNull()
   })
 
+  it('should show the select as loading until the rooms are there', async () => {
+    grantPermissions('chatRoomsManage')
+    let finishLoad: (value: null) => void = () => undefined
+    vi.mocked(useApiCall).mockImplementation((url) =>
+      url === '/admin/chat-rooms'
+        ? new Promise((resolve) => {
+            finishLoad = resolve
+          })
+        : Promise.resolve(null),
+    )
+    await renderPage()
+    const select = await screen.findByLabelText(
+      'pages.settings.announcementsChatRoom',
+    )
+    const field = select.closest('.v-select')
+    const bar = field?.querySelector('[role="progressbar"]')
+
+    expect(bar).toHaveAttribute('aria-hidden', 'false')
+
+    finishLoad(null)
+
+    await waitFor(() => expect(bar).toHaveAttribute('aria-hidden', 'true'))
+  })
+
   it('should save the screen panels in the order they were selected', async () => {
     await renderPage([], { screenPanels: [] })
 

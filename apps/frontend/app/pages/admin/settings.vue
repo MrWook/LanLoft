@@ -391,6 +391,7 @@
               v-model="form.announcementsChatRoomId"
               name="announcementsChatRoom"
               :items="announcementRoomItems"
+              :loading="isLoadingChatRooms"
               :label="$t('pages.settings.announcementsChatRoom')"
               :hint="$t('pages.settings.announcementsChatRoomHint')"
               persistent-hint
@@ -675,6 +676,8 @@ const canManageChatRooms = computed(() =>
   checkPermissionByRouteName('chatRoomsManage'),
 )
 const readOnlyRooms = shallowRef<ChatRoom[]>([])
+// Until the rooms are there (or when the load failed) the select could only show the raw id of the stored room.
+const isLoadingChatRooms = ref(false)
 const announcementRoomItems = computed(() => [
   { title: $i18n.t('pages.settings.announcementsChatRoomNone'), value: '' },
   ...readOnlyRooms.value.map((room) => ({
@@ -683,10 +686,15 @@ const announcementRoomItems = computed(() => [
   })),
 ])
 const loadChatRooms = async () => {
-  const response = await useApiCall<ChatRoomsPayload>('/admin/chat-rooms', {})
-  readOnlyRooms.value = (response?.rooms ?? []).filter(
-    (room) => room.isReadOnly && room.ownerFeature === null,
-  )
+  isLoadingChatRooms.value = true
+  try {
+    const response = await useApiCall<ChatRoomsPayload>('/admin/chat-rooms', {})
+    readOnlyRooms.value = (response?.rooms ?? []).filter(
+      (room) => room.isReadOnly && room.ownerFeature === null,
+    )
+  } finally {
+    isLoadingChatRooms.value = false
+  }
 }
 
 // The tabs, each shown with the permission its card needs. The general settings and the menu come with the page.
