@@ -16,18 +16,11 @@ export interface StoredFile {
   filePath: string
 }
 
-// A taken name is refused, as a download is offered under its name, or with renameTaken stored under the name with a
-// random suffix; an image always gets one, since nobody sees its name
-export interface CreateFileOptions {
-  renameTaken?: boolean
-}
-
 // Only a file gets its size and checksum, a download offers both; an image is never hashed, as nothing shows them.
 export interface CreateFile {
   (
     part: MultipartFile,
     isFile?: true,
-    options?: CreateFileOptions,
   ): Promise<StoredFile & { size: number; checksum: string }>
   (part: MultipartFile, isFile: false): Promise<StoredFile>
 }
@@ -139,7 +132,6 @@ const createFilePlugin: FastifyPluginAsync = async (fastify) => {
   async function createFile(
     part: MultipartFile,
     isFile?: true,
-    options?: CreateFileOptions,
   ): Promise<StoredFile & { size: number; checksum: string }>
   async function createFile(
     part: MultipartFile,
@@ -148,7 +140,6 @@ const createFilePlugin: FastifyPluginAsync = async (fastify) => {
   async function createFile(
     part: MultipartFile,
     isFile = true,
-    { renameTaken = !isFile }: CreateFileOptions = {},
   ): Promise<StoredFile & Partial<{ size: number; checksum: string }>> {
     const receivedFile = receivedFiles.get(part)
     if (!receivedFile) {
@@ -201,14 +192,13 @@ const createFilePlugin: FastifyPluginAsync = async (fastify) => {
 
     // The name of a download file is what attendees download, so a taken one is refused. An image's name is never
     // shown, so it always gets a random suffix: its path never serves another picture, not even once it was deleted
-    // and a logo.png uploaded again, so the browser may keep it for good (see uploadHeaders.ts). A taken name with
-    // renameTaken gets a suffix as well, e.g. a pasted screenshot, which every browser names image.png
+    // and a logo.png uploaded again, so the browser may keep it for good (see uploadHeaders.ts)
     const suffixedName = () =>
       withRandomSuffix(uploadedName, FILE_PATH_MAX_LENGTH - folder.length)
     let claimed = await claimName(isFile ? uploadedName : suffixedName())
     for (
       let attempt = 0;
-      !claimed && renameTaken && attempt < NAME_ATTEMPTS;
+      !claimed && !isFile && attempt < NAME_ATTEMPTS;
       attempt++
     ) {
       claimed = await claimName(suffixedName())

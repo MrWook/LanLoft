@@ -8,10 +8,13 @@ const INLINE_EXTENSIONS = ['.png', '.jpg', '.jpeg', '.gif', '.webp', '.avif']
 // An image is stored under a name with a random suffix that no other upload gets again (createFile.ts), so the browser
 // keeps it instead of asking for every view whether it changed. A download's name comes back once it was deleted.
 const IMAGE_CACHE_CONTROL = 'public, max-age=31536000, immutable'
+// The shipped assets (the covers of the ETI games, the image placeholder) only change with a release but keep their
+// paths, so the browser keeps them for a day rather than asking for every cover of a page each time it is shown
+const ASSET_CACHE_CONTROL = 'public, max-age=86400'
 
 // The setHeaders of the static route. An upload is served from the origin of the API, where an uploaded html page or
 // script would run with the viewer's cookie: the sandbox keeps it from running a script, and anything but a picture is
-// downloaded rather than opened. The shipped assets are left as they are.
+// downloaded rather than opened. The shipped assets only get their cache.
 const createUploadHeaders =
   ({
     uploadPath,
@@ -19,6 +22,7 @@ const createUploadHeaders =
   }: Pick<UploadPaths, 'uploadPath' | 'imagesPath'>) =>
   (reply: FastifyReply, filePath: string) => {
     if (!filePath.startsWith(`${uploadPath}${path.sep}`)) {
+      reply.header('cache-control', ASSET_CACHE_CONTROL)
       return
     }
     if (filePath.startsWith(`${imagesPath}${path.sep}`)) {

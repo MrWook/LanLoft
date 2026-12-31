@@ -98,7 +98,7 @@ describe('upload headers', () => {
     expect(response.headers['cache-control']).toBe('public, max-age=0')
   })
 
-  it('should serve a shipped asset as it is', async () => {
+  it('should serve a shipped asset without a sandbox and keep it for a day', async () => {
     fs.writeFileSync(path.join(assetsPath, 'images', 'placeholder.png'), 'png')
     const app = await setupApp()
 
@@ -107,7 +107,7 @@ describe('upload headers', () => {
     expect(response.statusCode).toBe(200)
     expect(response.body).toBe('png')
     expect(response.headers['content-security-policy']).not.toContain('sandbox')
-    expect(response.headers['cache-control']).toBe('public, max-age=0')
+    expect(response.headers['cache-control']).toBe('public, max-age=86400')
   })
 
   it('should prefer the asset over an upload of the same name', async () => {

@@ -44,9 +44,6 @@ describe('createFile plugin', () => {
         if (folder?.value === 'none') {
           return {}
         }
-        if (folder?.value === 'pasted') {
-          return app.createFile(file, true, { renameTaken: true })
-        }
         return folder?.value === 'images'
           ? app.createFile(file, false)
           : app.createFile(file)
@@ -306,34 +303,6 @@ describe('createFile plugin', () => {
       filePath: `/images/${filename}`,
     })
     expect(fs.readdirSync(path.join(uploadPath, 'images'))).toEqual([filename])
-  })
-
-  it('should store a second pasted image.png as a file under a suffixed name', async () => {
-    vi.spyOn(FilesRepository.prototype, 'create').mockResolvedValue({
-      id: 11,
-      name: '',
-      filePath: '',
-    })
-    const app = await setupApp()
-
-    const first = await upload(app, 'image.png', 'first', 'pasted')
-    const second = await upload(app, 'image.png', 'second', 'pasted')
-
-    expect(first.json()).toMatchObject({
-      filename: 'image.png',
-      filePath: '/files/image.png',
-    })
-    expect(second.statusCode).toBe(200)
-    const { filename, filePath } = second.json()
-    expect(filename).toMatch(/^image-[0-9a-f]{8}\.png$/)
-    // still a file, so the markup's /public/files/<name> link finds it
-    expect(filePath).toBe(`/files/${filename}`)
-    expect(
-      fs.readFileSync(path.join(uploadPath, 'files', filename), 'utf8'),
-    ).toBe('second')
-    expect(
-      fs.readFileSync(path.join(uploadPath, 'files', 'image.png'), 'utf8'),
-    ).toBe('first')
   })
 
   it('should keep a suffixed image name within its column', async () => {

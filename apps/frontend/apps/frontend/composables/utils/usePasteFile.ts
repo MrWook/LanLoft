@@ -57,7 +57,7 @@ const usePasteFile = () => {
     )
     if (response) {
       // relative, the markdown renderer puts the API url of the moment in front, so the image survives a change of it
-      const imageUrl = `/public/files/${response.filename}`
+      const imageUrl = `/public/images/${response.filename}`
       return `![${response.filename}](${imageUrl})`
     }
     return null

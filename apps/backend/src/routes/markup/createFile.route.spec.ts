@@ -25,10 +25,9 @@ describe('POST /markup/file', () => {
     expect(response.statusCode).toBe(200)
     expect(response.json()).toEqual({ filename: 'banner.png', fileId: 7 })
     expect(createFile).toHaveBeenCalledOnce()
-    const [part, isFile, options] = createFile.mock.calls[0]
-    // a pasted screenshot is always image.png, so a taken name gets a suffix
-    expect(isFile).toBe(true)
-    expect(options).toEqual({ renameTaken: true })
+    const [part, isFile] = createFile.mock.calls[0]
+    // an image, which always gets a random suffix and is kept by the browser for good
+    expect(isFile).toBe(false)
     expect(part.filename).toBe('banner.png')
     expect((await part.toBuffer()).toString()).toBe('image-bytes')
   })

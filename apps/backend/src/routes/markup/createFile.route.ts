@@ -22,10 +22,9 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     { schema, config: { isPermissionNeeded: true, name: 'markupCreateFile' } },
     async (request) => {
       const file = request.body.file as MultipartFile
-      // the browser names every pasted screenshot image.png, and the markup links whatever name it gets back
-      const { id: fileId, filename } = await fastify.createFile(file, true, {
-        renameTaken: true,
-      })
+      // Stored as an image: the markup shows it as one, and an image always gets a random suffix, so the browser
+      // keeps it for good (see uploadHeaders.ts) and every pasted screenshot, which the browser names image.png, fits
+      const { id: fileId, filename } = await fastify.createFile(file, false)
       return {
         filename,
         fileId,
