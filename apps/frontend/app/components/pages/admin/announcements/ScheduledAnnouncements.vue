@@ -21,7 +21,7 @@
         >
           <VIcon :icon="mdiRepeat" size="x-small" />
           {{
-            item.repeatEveryHours === 24
+            item.repeatEveryHours === REPEAT_MAX_HOURS
               ? $t('pages.announcementsAdmin.repeatDaily')
               : $t('pages.announcementsAdmin.repeatHours', {
                   n: item.repeatEveryHours,
@@ -110,6 +110,7 @@
 <script lang="ts" setup>
 import DataTableCards from '~/components/common/DataTableCards.vue'
 import { mdiRepeat, mdiSend } from '@mdi/js'
+import { REPEAT_MAX_HOURS } from '@repo/shared/src/api/general/announcements/createAnnouncement.schema'
 import ButtonDelete from '~/components/common/buttons/ButtonDelete.vue'
 import ButtonEdit from '~/components/common/buttons/ButtonEdit.vue'
 import DialogConfirm from '~/components/dialogs/DialogConfirm.vue'

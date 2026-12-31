@@ -495,10 +495,8 @@ describe('DialogAnnouncement', () => {
       vi.spyOn(Date, 'now').mockReturnValue(
         new Date('2026-06-01T10:00:00.000Z').getTime(),
       )
-      // 18:00 in Berlin
-      useSettings().settings.value.config.lanPartyEnd = new Date(
-        '2026-12-03T17:00:00.000Z',
-      )
+      // a date, which the settings read as its UTC midnight
+      useSettings().settings.value.config.lanPartyEnd = new Date('2026-12-03')
     })
     afterEach(() => {
       vi.restoreAllMocks()
@@ -539,7 +537,6 @@ describe('DialogAnnouncement', () => {
         message: 'Pizza ist da',
         sendAt: '2026-12-01T19:30:00.000Z',
         repeatEveryHours: 24,
-        repeatUntil: '2026-12-03T17:00:00.000Z',
       })
     })
 
@@ -558,11 +555,10 @@ describe('DialogAnnouncement', () => {
         message: 'Pizza ist da',
         sendAt: '2026-12-01T19:30:00.000Z',
         repeatEveryHours: 3,
-        repeatUntil: '2026-12-03T17:00:00.000Z',
       })
     })
 
-    it("prefills the party's end", async () => {
+    it("leaves the end empty and names the party's end", async () => {
       renderComponent(DialogAnnouncement, { props: { modelValue: true } })
       await fillSchedule()
 
@@ -570,7 +566,32 @@ describe('DialogAnnouncement', () => {
 
       expect(
         screen.getByLabelText('pages.announcements.dialog.repeatUntil'),
-      ).toHaveValue('2026-12-03T18:00')
+      ).toHaveValue('')
+      // 00:00 of the day after the last day, in Berlin
+      expect(useNuxtApp().$i18n.t).toHaveBeenCalledWith(
+        'pages.announcements.dialog.repeatUntilHint',
+        { end: '2026-12-04 00:00' },
+      )
+    })
+
+    it('sends an end that was typed', async () => {
+      apiCreate.mockResolvedValue({ id: null, scheduledId: 5 })
+      renderComponent(DialogAnnouncement, { props: { modelValue: true } })
+      await fillSchedule()
+      await pickRepeat('pages.announcements.dialog.repeatDaily')
+      await fireEvent.update(
+        screen.getByLabelText('pages.announcements.dialog.repeatUntil'),
+        '2026-12-02T18:00',
+      )
+
+      await schedule()
+
+      expect(apiCreate).toHaveBeenCalledExactlyOnceWith({
+        message: 'Pizza ist da',
+        sendAt: '2026-12-01T19:30:00.000Z',
+        repeatEveryHours: 24,
+        repeatUntil: '2026-12-02T17:00:00.000Z',
+      })
     })
 
     it('sends no repeat by default', async () => {
@@ -644,6 +665,35 @@ describe('DialogAnnouncement', () => {
         sendAt: '2026-12-01T19:30:00.000Z',
         repeatEveryHours: 6,
         repeatUntil: '2026-12-02T17:00:00.000Z',
+      })
+    })
+
+    it('keeps the end of a series without one empty on an edit', async () => {
+      apiScheduledEdit.mockResolvedValue({})
+      renderComponent(DialogAnnouncement, {
+        props: {
+          modelValue: true,
+          data: {
+            id: 4,
+            message: 'Essen im Saal',
+            sendAt: '2026-12-01T19:30:00.000Z',
+            createdBy: 'anna',
+            takeoverSeconds: null,
+            repeatEveryHours: 24,
+            repeatUntil: null,
+            isTargeted: false,
+            targets: [],
+          },
+        },
+      })
+      await screen.findByText('pages.announcements.dialog.editHeader')
+
+      await userEvent.click(screen.getByRole('button', { name: 'form.edit' }))
+
+      expect(apiScheduledEdit).toHaveBeenCalledExactlyOnceWith(4, {
+        message: 'Essen im Saal',
+        sendAt: '2026-12-01T19:30:00.000Z',
+        repeatEveryHours: 24,
       })
     })
   })

@@ -174,7 +174,7 @@
               name="repeatUntil"
               type="datetime-local"
               :label="$t('pages.announcements.dialog.repeatUntil')"
-              :hint="$t('pages.announcements.dialog.repeatUntilHint')"
+              :hint="repeatUntilHint"
               persistent-hint
             />
           </VCol>
@@ -190,7 +190,10 @@ import useFormRules from '~/composables/utils/useFormRules'
 import useModelWrapper from '~/composables/utils/useModelWrapper'
 import useAnnouncements from '~/composables/pages/general/useAnnouncements'
 import useUsers from '~/composables/pages/admin/useUsers'
-import { ANNOUNCEMENT_MAX_LENGTH } from '@repo/shared/src/api/general/announcements/createAnnouncement.schema'
+import {
+  ANNOUNCEMENT_MAX_LENGTH,
+  REPEAT_MAX_HOURS,
+} from '@repo/shared/src/api/general/announcements/createAnnouncement.schema'
 import type { ListUserPayloadSchema } from '@repo/shared/src/api/admin/users/listUser.schema'
 import {
   type AnnouncementTarget,
@@ -202,7 +205,7 @@ import type {
 } from '@repo/shared/src/api/admin/announcements/scheduledAnnouncements.schema'
 import useTimeZone from '~/composables/useTimeZone'
 import { TZDate } from '@date-fns/tz'
-import { format } from 'date-fns'
+import { addDays, format, isValid, parseISO } from 'date-fns'
 import { UserStatus } from '@repo/shared/src/api/userTypes'
 import useSettings from '~/composables/useSettings'
 
@@ -251,11 +254,11 @@ enum RepeatMode {
   DAILY = 'daily',
   HOURS = 'hours',
 }
-const DAILY_HOURS = 24
+const DAILY_HOURS = REPEAT_MAX_HOURS
 const DEFAULT_REPEAT_HOURS = 3
 const repeatMode = ref(RepeatMode.NEVER)
 const repeatHours = ref(String(DEFAULT_REPEAT_HOURS))
-// the local time of the field like `sendAt`, the end of the party while nothing else is picked
+// the local time of the field like `sendAt`, empty means the end of the party (the server follows its dates)
 const repeatUntil = ref('')
 const sendAtField = ref<{ $el: HTMLElement } | null>(null)
 
@@ -269,7 +272,31 @@ const toLocalDateTime = (date: Date) => {
   }
   return format(date, "yyyy-MM-dd'T'HH:mm", { in: inTimeZone.value })
 }
-const partyEnd = () => toLocalDateTime(partySettings.value.config.lanPartyEnd)
+// Like the server's `partyWindow`: 00:00 of the day after the `lanPartyEnd` day in the party's zone. The setting is a
+// date, which the settings read as the UTC midnight of that day, so only its date part counts.
+const partyEnd = computed(() => {
+  const { lanPartyEnd } = partySettings.value.config
+  if (Number.isNaN(lanPartyEnd.getTime())) {
+    return ''
+  }
+  const endDay = parseISO(lanPartyEnd.toISOString().slice(0, 10), {
+    in: inTimeZone.value,
+  })
+  if (!isValid(endDay)) {
+    return ''
+  }
+  return toLocalDateTime(
+    new Date(addDays(endDay, 1, { in: inTimeZone.value }).getTime()),
+  )
+})
+const repeatUntilHint = computed(() => {
+  if (!partyEnd.value) {
+    return $i18n.t('pages.announcements.dialog.repeatUntilHintNoEnd')
+  }
+  return $i18n.t('pages.announcements.dialog.repeatUntilHint', {
+    end: partyEnd.value.replace('T', ' '),
+  })
+})
 
 const isEdit = computed(() => props.data !== null)
 // targeted, but every target was deleted: saved without new ones, it would go to everyone instead of nobody
@@ -322,8 +349,8 @@ watch(
         repeatMode.value = RepeatMode.HOURS
         repeatHours.value = String(repeatEveryHours)
       }
-      // a series without an end of its own runs to the end of the party
-      repeatUntil.value = until ? toLocalDateTime(new Date(until)) : partyEnd()
+      // a series without an end of its own stays empty, so it runs to the end of the party
+      repeatUntil.value = until ? toLocalDateTime(new Date(until)) : ''
       isFilledFromEntry = true
     } else if (isFilledFromEntry) {
       reset()
@@ -488,13 +515,6 @@ const repeatModeOptions = computed(() => [
     value: RepeatMode.HOURS,
   },
 ])
-// the first pick of a repeat starts from the end of the party, a picked end stays
-watch(repeatMode, (mode) => {
-  if (mode !== RepeatMode.NEVER && !repeatUntil.value) {
-    repeatUntil.value = partyEnd()
-  }
-})
-
 // daily has its own entry, so the hours stop before the 24
 const ruleRepeatHours = (value: string) => {
   const hours = Number(value)
