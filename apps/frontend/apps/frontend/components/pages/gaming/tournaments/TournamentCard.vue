@@ -95,8 +95,8 @@ import {
 } from '@mdi/js'
 import ImageWithFallback from '~/components/common/ImageWithFallback.vue'
 import getGameImage from '~/utils/getGameImage'
+import { tournamentStatusColors } from '~/components/pages/gaming/tournaments/tournamentLabels'
 import { type TournamentListEntry } from '@repo/shared/src/api/gaming/tournaments/listTournaments.schema'
-import { TournamentStatus } from '@repo/shared/src/api/gaming/tournaments/tournamentTypes'
 
 interface Props {
   tournament: TournamentListEntry
@@ -106,14 +106,9 @@ const props = defineProps<Props>()
 
 const $config = useRuntimeConfig()
 
-const statusColors: Record<TournamentStatus, string | undefined> = {
-  [TournamentStatus.DRAFT]: undefined,
-  [TournamentStatus.REGISTRATION]: 'primary',
-  [TournamentStatus.CHECK_IN]: 'warning',
-  [TournamentStatus.RUNNING]: 'success',
-  [TournamentStatus.DONE]: undefined,
-}
-const statusColor = computed(() => statusColors[props.tournament.status])
+const statusColor = computed(
+  () => tournamentStatusColors[props.tournament.status],
+)
 </script>
 
 <style lang="scss" scoped>

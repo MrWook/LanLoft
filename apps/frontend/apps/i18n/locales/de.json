@@ -328,6 +328,11 @@
           "header": "Aus dem Turnier austreten",
           "text": "Möchtest du aus „{name}“ austreten? Dein Platz im Team wird frei. Bist du allein im Team, wird das Team gelöscht.",
           "confirm": "Austreten"
+        },
+        "removeMemberDialog": {
+          "header": "Mitglied entfernen",
+          "text": "Soll {name} aus dem Team „{team}“ entfernt werden? Der Platz im Team wird frei.",
+          "confirm": "Entfernen"
         }
       },
       "admin": {
@@ -361,6 +366,11 @@
           "header": "Turnier löschen",
           "text": "Soll „{name}“ wirklich gelöscht werden? Teams, Matches und Ergebnisse gehen dabei verloren.",
           "confirm": "Löschen"
+        },
+        "removeTeamDialog": {
+          "header": "Team entfernen",
+          "text": "Soll das Team „{name}“ mit allen Mitgliedern aus dem Turnier entfernt werden?",
+          "confirm": "Entfernen"
         }
       },
       "match": {

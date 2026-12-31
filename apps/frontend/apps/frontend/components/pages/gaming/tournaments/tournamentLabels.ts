@@ -2,6 +2,8 @@ import { type TournamentDetails } from '@repo/shared/src/api/gaming/tournaments/
 import {
   TournamentMatchStage,
   TournamentMode,
+  TournamentStatus,
+  TournamentTeamStatus,
 } from '@repo/shared/src/api/gaming/tournaments/tournamentTypes'
 
 // A translation key with the parameters of its text, the caller translates it: $t(label.key, label.params ?? {}). A
@@ -12,6 +14,28 @@ export interface TournamentLabel {
 }
 
 type TournamentSettingsView = TournamentDetails['tournament']['settings']
+
+// The color of the chip of a status, the ones without are plain
+export const tournamentStatusColors: Record<
+  TournamentStatus,
+  string | undefined
+> = {
+  [TournamentStatus.DRAFT]: undefined,
+  [TournamentStatus.REGISTRATION]: 'primary',
+  [TournamentStatus.CHECK_IN]: 'warning',
+  [TournamentStatus.RUNNING]: 'success',
+  [TournamentStatus.DONE]: undefined,
+}
+
+export const teamStatusColors: Record<
+  TournamentTeamStatus,
+  string | undefined
+> = {
+  [TournamentTeamStatus.REGISTERED]: undefined,
+  [TournamentTeamStatus.CHECKED_IN]: 'success',
+  [TournamentTeamStatus.PLAYING]: 'primary',
+  [TournamentTeamStatus.NOT_STARTED]: 'warning',
+}
 
 const stageKey = 'pages.tournaments.stages'
 const settingsKey = 'pages.tournaments.settings'

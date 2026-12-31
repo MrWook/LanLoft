@@ -328,6 +328,11 @@
           "header": "Leave tournament",
           "text": "Do you want to leave “{name}”? Your place in the team becomes free. If you are alone in the team, the team is deleted.",
           "confirm": "Leave"
+        },
+        "removeMemberDialog": {
+          "header": "Remove member",
+          "text": "Remove {name} from the team “{team}”? Their place in the team becomes free.",
+          "confirm": "Remove"
         }
       },
       "admin": {
@@ -361,6 +366,11 @@
           "header": "Delete tournament",
           "text": "Really delete “{name}”? Its teams, matches and results are lost.",
           "confirm": "Delete"
+        },
+        "removeTeamDialog": {
+          "header": "Remove team",
+          "text": "Remove the team “{name}” with all its members from the tournament?",
+          "confirm": "Remove"
         }
       },
       "match": {
