@@ -32,6 +32,9 @@ const createServer = async () => {
   )
   await fastify.register(routeRegister)
 
+  // eslint-disable-next-line @typescript-eslint/no-empty-function
+  fastify.get('/.well-known/server-health', async () => {})
+
   await fastify.ready()
   fastify.swagger()
   return fastify

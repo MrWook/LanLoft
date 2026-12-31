@@ -13,7 +13,6 @@ export default async function seedMarkupContent(db: MySql2Database) {
         status: UserStatus.ACTIVE,
         isSuper: true,
         permissionGroupId: 1,
-        createdAt: new Date(),
       },
     ])
     .execute()

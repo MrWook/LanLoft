@@ -9,15 +9,12 @@ import routeAdmin from './admin'
 
 // Register plugins
 const routesRegister: FastifyPluginAsync = async (fastify) => {
-  await fastify.register(routeFeedbackCreate)
-  await fastify.register(routeAuthenticate)
-  await fastify.register(routeTypeList)
-  await fastify.register(routeSettingsList)
-  await fastify.register(routeGaming)
-  await fastify.register(routeAdmin)
-
-  // eslint-disable-next-line @typescript-eslint/no-empty-function
-  fastify.get('/.well-known/server-health', async () => {})
+  await fastify.register(routeFeedbackCreate, { prefix: 'api/' })
+  await fastify.register(routeAuthenticate, { prefix: 'api/auth/' })
+  await fastify.register(routeTypeList, { prefix: 'api/' })
+  await fastify.register(routeSettingsList, { prefix: 'api/admin/' })
+  await fastify.register(routeGaming, { prefix: 'api/' })
+  await fastify.register(routeAdmin, { prefix: 'api/admin/' })
 }
 
 export default fastifyPlugin(routesRegister)

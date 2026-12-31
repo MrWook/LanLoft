@@ -1,7 +1,7 @@
 import { MySql2Database } from 'drizzle-orm/mysql2'
 import settingsTable from '../schema/independent/settings'
 
-export default async function seedConfig(db: MySql2Database) {
+export default async function seedSettings(db: MySql2Database) {
   await db
     .insert(settingsTable)
     .values([

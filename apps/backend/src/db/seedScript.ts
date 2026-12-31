@@ -2,7 +2,7 @@ import mysql from 'mysql2/promise'
 // eslint-disable-next-line import/no-extraneous-dependencies
 import 'dotenv/config'
 import { drizzle } from 'drizzle-orm/mysql2'
-import seedConfig from './seeds/seedConfig'
+import seedSettings from './seeds/seedSettings'
 import seedMarkupContent from './seeds/seedMarkupContent'
 import seedMenu from './seeds/seedMenu'
 import seedPermissionGroups from './seeds/seedPermissionGroups'
@@ -19,7 +19,7 @@ const run = async () => {
   })
   const db = drizzle(poolConnection)
 
-  await seedConfig(db)
+  await seedSettings(db)
   await seedMarkupContent(db)
   await seedMenu(db)
   await seedPermissionGroups(db)
