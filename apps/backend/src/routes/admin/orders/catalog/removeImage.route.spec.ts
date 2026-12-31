@@ -1,15 +1,23 @@
+import type { FastifyInstance } from 'fastify'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import OrderCatalogRepository from '../../../../db/repository/OrderCatalog'
 import FilesRepository from '../../../../db/repository/Files'
 import setupFastify from '../../../../../tests/setup/setupFastify'
-import { routeConfigsOf } from '../../../../../tests/tournament/routeHarness'
+import {
+  captureAudits,
+  routeConfigsOf,
+} from '../../../../../tests/tournament/routeHarness'
 import removeImageRoute from './removeImage.route'
 
 const removeFile = vi.fn()
 
-const remove = async (url = '/admin/orders/catalog/items/5/image') => {
+const remove = async (
+  url = '/admin/orders/catalog/items/5/image',
+  prepare?: (app: FastifyInstance) => void,
+) => {
   const app = await setupFastify()
+  prepare?.(app)
   app.decorate('removeFile', removeFile)
   app.register(removeImageRoute, { prefix: '/admin/orders/catalog' })
   return await app.inject({ method: 'DELETE', url })
@@ -56,6 +64,22 @@ describe('DELETE /admin/orders/catalog/:kind/:id/image', () => {
     expect(setImageMock.mock.invocationCallOrder[0]).toBeLessThan(
       removeRowMock.mock.invocationCallOrder[0],
     )
+  })
+
+  it('should audit the kind next to the id, which alone could be an item or a bundle', async () => {
+    vi.spyOn(OrderCatalogRepository.prototype, 'findImage').mockResolvedValue({
+      imageId: 7,
+      imagePath: '/images/pizza.png',
+    })
+    vi.spyOn(OrderCatalogRepository.prototype, 'setImage').mockResolvedValue(
+      true,
+    )
+    vi.spyOn(FilesRepository.prototype, 'remove').mockResolvedValue(true)
+    const { audits, prepare } = captureAudits()
+
+    await remove('/admin/orders/catalog/bundles/4/image', prepare)
+
+    expect(audits[0]?.change).toEqual({ kind: 'bundles' })
   })
 
   it('should take the image off a bundle', async () => {

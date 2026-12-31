@@ -5,6 +5,7 @@ import {
   removeGameInformationPayloadSchema,
 } from '@repo/shared/src/api/gaming/gameInformation/removeGameInformation.schema'
 import GameInformationRepository from '../../../db/repository/GameInformation'
+import { auditRequest } from '../../../services/auditLog/auditContext'
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   const schema = {
@@ -34,6 +35,13 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         fastify.db,
       )
 
+      // A delete has no body and the slug is no id, so without this the row would not say what went.
+      auditRequest(request, {
+        change: {
+          slug: request.params.slug,
+          language: request.query.language,
+        },
+      })
       await gameInformationRepository.remove(
         request.params.slug,
         request.query.language,

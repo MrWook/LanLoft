@@ -5,6 +5,7 @@ import {
   catalogImagePayloadSchema,
 } from '@repo/shared/src/api/admin/orders/orderCatalogAdmin.schema'
 import OrderCatalogRepository from '../../../../db/repository/OrderCatalog'
+import { auditRequest } from '../../../../services/auditLog/auditContext'
 import rethrowOrderError from '../../../../services/orders/rethrowOrderError'
 import removeCatalogImage from './helper/removeCatalogImage'
 
@@ -30,6 +31,8 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     },
     async (request) => {
       const { kind, id } = request.params
+      // The id alone could be an item or a bundle.
+      auditRequest(request, { change: { kind } })
       const catalogRepository = new OrderCatalogRepository(fastify.db)
 
       try {

@@ -16,6 +16,7 @@ import OrderError from '../../../../services/orders/OrderError'
 import setupFastify from '../../../../../tests/setup/setupFastify'
 import registerMultipart from '../../../../../tests/setup/registerMultipart'
 import { routeConfigsOf } from '../../../../../tests/tournament/routeHarness'
+import { readAudit } from '../../../../services/auditLog/auditContext'
 import setImageRoute from './setImage.route'
 
 const oldImage = { imageId: 7, imagePath: '/images/old.png' }
@@ -37,10 +38,14 @@ describe('PUT /admin/orders/catalog/:kind/:id/image', () => {
   // strings, and the route schema is a module-level object, so a second app would reject every file
   const createFile = vi.fn()
   const removeFile = vi.fn()
+  const audits: ReturnType<typeof readAudit>[] = []
   let app: FastifyInstance
 
   beforeAll(async () => {
     app = await setupFastify()
+    app.addHook('onResponse', async (request) => {
+      audits.push(readAudit(request))
+    })
     await registerMultipart(app)
     app.decorate('createFile', createFile)
     app.decorate('removeFile', removeFile)
@@ -53,6 +58,7 @@ describe('PUT /admin/orders/catalog/:kind/:id/image', () => {
   })
 
   beforeEach(() => {
+    audits.length = 0
     createFile.mockReset()
     removeFile.mockReset()
   })
@@ -106,6 +112,21 @@ describe('PUT /admin/orders/catalog/:kind/:id/image', () => {
     expect(setImageMock.mock.invocationCallOrder[0]).toBeLessThan(
       removeRowMock.mock.invocationCallOrder[0],
     )
+  })
+
+  it('should audit the kind next to the id, which alone could be an item or a bundle', async () => {
+    vi.spyOn(OrderCatalogRepository.prototype, 'findImage').mockResolvedValue(
+      oldImage,
+    )
+    createFile.mockResolvedValue(storedImage)
+    vi.spyOn(OrderCatalogRepository.prototype, 'setImage').mockResolvedValue(
+      true,
+    )
+    vi.spyOn(FilesRepository.prototype, 'remove').mockResolvedValue(true)
+
+    await putImage('/admin/orders/catalog/bundles/5/image')
+
+    expect(audits[0]?.change).toEqual({ kind: 'bundles' })
   })
 
   it('should set the image of a bundle', async () => {
