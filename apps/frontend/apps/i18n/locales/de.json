@@ -224,6 +224,9 @@
           "copiedToClipboard": "IP-Adresse in die Zwischenablage kopiert",
           "copyError": "Fehler beim Kopieren in die Zwischenablage"
         }
+      },
+      "games": {
+        "noGames": "Momentan werden keine Spiele gespielt"
       }
     }
   },

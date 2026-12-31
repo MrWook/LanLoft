@@ -2,7 +2,7 @@ import { createVuetify } from 'vuetify'
 
 export default defineNuxtPlugin((nuxtApp) => {
   const vuetify = createVuetify({
-    ssr: false,
+    ssr: true,
     theme: {
       defaultTheme: 'dark',
     },

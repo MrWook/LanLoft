@@ -126,6 +126,9 @@
           "copiedToClipboard": "IP address copied to clipboard",
           "copyError": "Failed to copy to clipboard"
         }
+      },
+      "games": {
+        "noGames": "No games are currently being played"
       }
     },
     "feedback": {

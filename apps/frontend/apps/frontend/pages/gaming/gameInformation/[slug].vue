@@ -49,8 +49,8 @@ const { data } = await useAsyncData('game-details', async () => {
 useHead({
   title: computed(() => {
     return data.value?.name
-      ? `${data.value.name} - ${$i18n.t('menu.gaming.games')}`
-      : $i18n.t('menu.gaming.games')
+      ? `${data.value.name} - ${$i18n.t('menu.gaming.gameInformation')}`
+      : $i18n.t('menu.gaming.gameInformation')
   }),
 })
 
