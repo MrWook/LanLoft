@@ -1,0 +1,142 @@
+// @vitest-environment jsdom
+import { describe, expect, it } from 'vitest'
+import { screen } from '@testing-library/vue'
+import userEvent from '@testing-library/user-event'
+import {
+  SeatingElementKind,
+  SeatingSide,
+} from '@repo/shared/src/api/general/seating/seatingTypes'
+import renderComponent from '~~/tests/utils/renderComponent'
+import type { DraftPlan } from '~/utils/seating/draft'
+import SeatingPlanDrawing from './SeatingPlanDrawing.vue'
+
+const plan: DraftPlan = {
+  name: 'Halle',
+  widthCm: 1200,
+  depthCm: 1960,
+  elements: [
+    {
+      id: 1,
+      key: 'e1',
+      kind: SeatingElementKind.AREA,
+      label: 'Bühne',
+      x: 0,
+      y: 0,
+      widthCm: 1200,
+      depthCm: 150,
+      seats: [],
+    },
+    {
+      id: 2,
+      key: 'e2',
+      kind: SeatingElementKind.WALL,
+      label: '',
+      x: 450,
+      y: 1420,
+      widthCm: 750,
+      depthCm: 30,
+      seats: [],
+    },
+    {
+      id: 3,
+      key: 'e3',
+      kind: SeatingElementKind.TABLE,
+      label: '',
+      x: 130,
+      y: 160,
+      widthCm: 80,
+      depthCm: 180,
+      seats: [
+        {
+          id: 10,
+          key: 's10',
+          side: SeatingSide.LEFT,
+          position: 0,
+          label: '1',
+          occupant: { id: 4, username: 'anna' },
+        },
+        {
+          id: 11,
+          key: 's11',
+          side: SeatingSide.LEFT,
+          position: 1,
+          label: '2',
+          occupant: null,
+        },
+      ],
+    },
+  ],
+}
+
+type Props = InstanceType<typeof SeatingPlanDrawing>['$props']
+
+const renderDrawing = (props: Partial<Props> = {}) =>
+  renderComponent(SeatingPlanDrawing, { props: { plan, ...props } })
+
+describe('SeatingPlanDrawing', () => {
+  it('should draw a chair with its label for every seat', () => {
+    renderDrawing()
+
+    expect(screen.getByTestId('seat-1')).toHaveTextContent('1')
+    expect(screen.getByTestId('seat-2')).toHaveTextContent('2')
+  })
+
+  it('should name the occupant of a taken seat and mark a free one as free', () => {
+    renderDrawing()
+
+    expect(screen.getByText('anna')).toBeInTheDocument()
+    expect(screen.getByTestId('seat-1')).toHaveClass('seat--taken')
+    expect(screen.getByTestId('seat-2')).toHaveClass('seat--free')
+    expect(screen.getByTestId('seat-2')).toHaveAttribute(
+      'aria-label',
+      'pages.seating.seatFree',
+    )
+  })
+
+  it('should hide the names when asked to', () => {
+    renderDrawing({ showNames: false })
+
+    expect(screen.queryByText('anna')).not.toBeInTheDocument()
+  })
+
+  it('should mark the seat of the viewer', () => {
+    renderDrawing({ ownUserId: 4 })
+
+    expect(screen.getByTestId('seat-1')).toHaveClass('seat--own')
+    expect(screen.getByTestId('seat-2')).not.toHaveClass('seat--own')
+  })
+
+  it('should mark the highlighted seat', () => {
+    renderDrawing({ highlightedSeatKey: 's11' })
+
+    expect(screen.getByTestId('seat-2')).toHaveClass('seat--highlighted')
+    expect(screen.getByTestId('seat-1')).not.toHaveClass('seat--highlighted')
+  })
+
+  it('should tell which seat was clicked', async () => {
+    const view = renderDrawing()
+
+    await userEvent.click(screen.getByTestId('seat-2'))
+
+    const emitted = view.emitted<[string, SVGElement]>('seatClick')
+    expect(emitted).toHaveLength(1)
+    expect(emitted[0][0]).toBe('s11')
+    expect(emitted[0][1]).toBe(screen.getByTestId('seat-2'))
+  })
+
+  it('should label an area and leave a wall without text', () => {
+    renderDrawing()
+
+    expect(screen.getByText('Bühne')).toBeInTheDocument()
+    expect(screen.getByTestId('element-e2')).toHaveTextContent('')
+  })
+
+  it('should mark the selected elements', () => {
+    renderDrawing({ selectedKeys: ['e3'] })
+
+    expect(screen.getByTestId('element-e3')).toHaveClass('element--selected')
+    expect(screen.getByTestId('element-e2')).not.toHaveClass(
+      'element--selected',
+    )
+  })
+})

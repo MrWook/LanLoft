@@ -847,6 +847,10 @@
       "games": {
         "noGames": "Es gibt noch keine Spielinformationen."
       }
+    },
+    "seating": {
+      "seatFree": "Platz {label}, frei",
+      "seatTaken": "Platz {label}, {name}"
     }
   },
   "feedback": {

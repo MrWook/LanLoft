@@ -780,6 +780,10 @@
         "seatingPlanActivate": "Activate a seating plan",
         "seatingClear": "Clear every seat"
       }
+    },
+    "seating": {
+      "seatFree": "Seat {label}, free",
+      "seatTaken": "Seat {label}, {name}"
     }
   },
   "feedback": {
