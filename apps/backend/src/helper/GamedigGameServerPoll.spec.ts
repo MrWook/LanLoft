@@ -1163,6 +1163,79 @@ describe('GamedigGameServerPoll', () => {
       expect(agent.poll.isAgentOffline).toBe(false)
     })
 
+    // a store held until released, as on a slow database
+    const holdStore = (
+      updateMock: ReturnType<typeof setupAgent>['updateMock'],
+    ) => {
+      let release: (() => void) | undefined
+      updateMock.mockReturnValueOnce(
+        new Promise((resolve) => {
+          release = () => {
+            resolve(undefined)
+          }
+        }),
+      )
+      return () => release?.()
+    }
+
+    it('should store a report only once the own poll stored its results', async () => {
+      const { poll, updateMock, readAgentToken } = setupAgent()
+      readAgentToken.mockResolvedValue('')
+      const release = holdStore(updateMock)
+      const polling = poll.handlePolling()
+      await vi.advanceTimersByTimeAsync(0)
+      expect(updateMock).toHaveBeenCalledOnce()
+
+      const receiving = poll.receiveReport(report())
+      await vi.advanceTimersByTimeAsync(0)
+      expect(updateMock).toHaveBeenCalledOnce()
+
+      release()
+      await Promise.all([polling, receiving])
+      expect(updateMock).toHaveBeenCalledTimes(2)
+    })
+
+    it('should drop the results of an own poll when a token was saved while it queried', async () => {
+      const { poll, updateMock, readAgentToken } = setupAgent()
+      readAgentToken.mockResolvedValueOnce('')
+
+      await poll.handlePolling()
+
+      expect(queryMock).toHaveBeenCalledOnce()
+      expect(updateMock).not.toHaveBeenCalled()
+    })
+
+    it('should store the next report after one that failed', async () => {
+      const { poll, updateMock, onPolled } = setupAgent()
+      onPolled.mockImplementationOnce(() => {
+        throw new Error('socket closed')
+      })
+
+      await expect(poll.receiveReport(report())).rejects.toThrow(
+        'socket closed',
+      )
+      await poll.receiveReport(report())
+
+      expect(updateMock).toHaveBeenCalledTimes(2)
+    })
+
+    it('should wait on stop for a report that is still stored', async () => {
+      const { poll, updateMock } = setupAgent()
+      const release = holdStore(updateMock)
+      const receiving = poll.receiveReport(report())
+      let isStopped = false
+      void poll.stopPoll().then(() => {
+        isStopped = true
+      })
+      await vi.advanceTimersByTimeAsync(0)
+      expect(isStopped).toBe(false)
+
+      release()
+      await receiving
+      await vi.advanceTimersByTimeAsync(0)
+      expect(isStopped).toBe(true)
+    })
+
     it('should not poll on pollNow while a token is set', async () => {
       const { poll, readAgentToken } = setupAgent()
 
