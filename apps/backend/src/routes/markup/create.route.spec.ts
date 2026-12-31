@@ -30,6 +30,31 @@ describe('POST /markup', () => {
     })
   })
 
+  it('should store only the fields of the form', async () => {
+    vi.spyOn(
+      MarkupContentRepository.prototype,
+      'findByNameAndLanguage',
+    ).mockResolvedValue(null)
+    const createMock = vi
+      .spyOn(MarkupContentRepository.prototype, 'create')
+      .mockResolvedValue({ id: 9 })
+
+    const app = await setupFastify()
+    app.register(createMarkupRoute, { prefix: '/markup' })
+    const response = await app.inject({
+      method: 'POST',
+      url: '/markup',
+      payload: { name: 'home', language: 'en', content: '', id: 2 },
+    })
+
+    expect(response.statusCode).toBe(200)
+    expect(createMock).toHaveBeenCalledWith({
+      name: 'home',
+      language: 'en',
+      content: '',
+    })
+  })
+
   it('should not create a second entry with the same name and language', async () => {
     vi.spyOn(
       MarkupContentRepository.prototype,

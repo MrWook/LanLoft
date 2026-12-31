@@ -7,12 +7,17 @@ export const gameServerPortTypebox = Type.String({
     '^(|[1-9]\\d{0,3}|[1-5]\\d{4}|6[0-4]\\d{3}|65[0-4]\\d{2}|655[0-2]\\d|6553[0-5])$',
 })
 
-export const createGameServerBodySchema = Type.Object({
-  gamedigId: Type.String(),
-  ip: Type.String(),
-  port: gameServerPortTypebox,
-  customServer: Type.Boolean(),
-})
+// closed, so that the route, which hands the body on to the repository, stores
+// no other column
+export const createGameServerBodySchema = Type.Object(
+  {
+    gamedigId: Type.String(),
+    ip: Type.String(),
+    port: gameServerPortTypebox,
+    customServer: Type.Boolean(),
+  },
+  { additionalProperties: false },
+)
 
 export const createGameServerPayloadSchema = Type.Object({ id: Type.Number() })
 

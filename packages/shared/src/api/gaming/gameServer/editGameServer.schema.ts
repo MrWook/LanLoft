@@ -5,12 +5,17 @@ export const editGameServerParamsSchema = Type.Object({
   id: Type.Number(),
 })
 
-export const editGameServerBodySchema = Type.Object({
-  gamedigId: Type.String(),
-  ip: Type.String(),
-  port: gameServerPortTypebox,
-  customServer: Type.Boolean(),
-})
+// closed, so that the route, which hands the body on to the repository, stores
+// no other column
+export const editGameServerBodySchema = Type.Object(
+  {
+    gamedigId: Type.String(),
+    ip: Type.String(),
+    port: gameServerPortTypebox,
+    customServer: Type.Boolean(),
+  },
+  { additionalProperties: false },
+)
 
 export const editGameServerPayloadSchema = Type.Object({ id: Type.Number() })
 

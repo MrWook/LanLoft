@@ -10,11 +10,16 @@ const hallLengthTypebox = Type.Integer({
   maximum: SEATING_HALL_MAX_CM,
 })
 
-export const createSeatingPlanBodySchema = Type.Object({
-  name: seatingPlanNameTypebox,
-  widthCm: hallLengthTypebox,
-  depthCm: hallLengthTypebox,
-})
+// closed, so that the route, which hands the body on to the repository, stores
+// no other column
+export const createSeatingPlanBodySchema = Type.Object(
+  {
+    name: seatingPlanNameTypebox,
+    widthCm: hallLengthTypebox,
+    depthCm: hallLengthTypebox,
+  },
+  { additionalProperties: false },
+)
 export type CreateSeatingPlanBodySchema = Static<
   typeof createSeatingPlanBodySchema
 >

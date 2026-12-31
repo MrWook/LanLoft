@@ -43,6 +43,33 @@ describe('POST /gaming/game-server', () => {
     expect(pollNow).toHaveBeenCalledOnce()
   })
 
+  it('should store only the fields of the form', async () => {
+    const createMock = vi
+      .spyOn(GameServersRepository.prototype, 'create')
+      .mockResolvedValue({ id: 2 })
+    const { app } = await setupApp()
+    const response = await app.inject({
+      method: 'POST',
+      url: '/game-server',
+      payload: {
+        gamedigId: 'counterstrike2',
+        ip: '192.168.1.10',
+        port: '27015',
+        customServer: true,
+        id: 99,
+        name: 'Foreign',
+      },
+    })
+
+    expect(response.statusCode).toBe(200)
+    expect(createMock).toHaveBeenCalledWith({
+      gamedigId: 'counterstrike2',
+      ip: '192.168.1.10',
+      port: '27015',
+      customServer: true,
+    })
+  })
+
   it('should create a custom server with an empty port without polling', async () => {
     const createMock = vi
       .spyOn(GameServersRepository.prototype, 'create')
