@@ -259,3 +259,38 @@ export const chatBlockBody = Type.Object(
 export type ChatBlockBody = Static<typeof chatBlockBody>
 
 export const chatBlockParamsTypebox = Type.Object({ userId: idTypebox })
+
+export const CHAT_SEARCH_MIN_LENGTH = 3
+export const CHAT_SEARCH_MAX_LENGTH = 100
+export const CHAT_SEARCH_PAGE_LIMIT = 20
+
+// `before` pages through the message hits only; the users and groups come with the first page.
+export const chatSearchQuery = Type.Object({
+  q: Type.String({
+    minLength: CHAT_SEARCH_MIN_LENGTH,
+    maxLength: CHAT_SEARCH_MAX_LENGTH,
+  }),
+  before: Type.Optional(idTypebox),
+})
+export type ChatSearchQuery = Static<typeof chatSearchQuery>
+
+export const chatSearchMessageTypebox = Type.Object({
+  id: Type.Number(),
+  conversationId: Type.Number(),
+  conversationKind: Type.Enum(ChatConversationKind),
+  // the partner's name for a direct message, null only if the partner is gone
+  conversationName: Type.Union([Type.String(), Type.Null()]),
+  authorId: Type.Number(),
+  authorName: Type.String(),
+  createdAt: Type.String({ format: 'date-time' }),
+  body: Type.String(),
+})
+export type ChatSearchMessage = Static<typeof chatSearchMessageTypebox>
+
+// Messages newest first. A page shorter than CHAT_SEARCH_PAGE_LIMIT is the last one.
+export const chatSearchPayloadTypebox = Type.Object({
+  users: Type.Array(chatUserTypebox),
+  groups: Type.Array(Type.Object({ id: Type.Number(), name: Type.String() })),
+  messages: Type.Array(chatSearchMessageTypebox),
+})
+export type ChatSearchPayload = Static<typeof chatSearchPayloadTypebox>

@@ -13,6 +13,7 @@ import sponsorsTable from '../../db/schema/independent/sponsors'
 import itemsTable from '../../db/schema/orders/items'
 import itemGroupsTable from '../../db/schema/orders/itemGroups'
 import helpDeskTicketsTable from '../../db/schema/helpDeskTickets'
+import escapeLike from '../../helper/escapeLike'
 
 const GIB = 1024 ** 3
 const LARGEST_COUNT = 10
@@ -172,9 +173,6 @@ export const createDatabaseQuery =
   }
 
 const UNUSED: FileUse = { usedBy: 'unused', link: null }
-
-// Escapes the wildcards of LIKE, as a name may hold an underscore
-const escapeLike = (value: string) => value.replace(/[\\%_]/g, '\\$&')
 
 const hasRow = async (rows: Promise<readonly unknown[]>): Promise<boolean> =>
   (await rows).length > 0
