@@ -83,7 +83,12 @@
           <VAutocomplete
             v-model="seatingTableIds"
             name="seatingTableIds"
-            :items="toOptions(targetOptions.seatingTables)"
+            :items="
+              toOptionsWithPending(
+                targetOptions.seatingTables,
+                AnnouncementTargetKind.SEATING_TABLE,
+              )
+            "
             :label="$t('pages.announcements.dialog.seatingTables')"
             multiple
             chips
@@ -94,7 +99,12 @@
           <VAutocomplete
             v-model="seatingAreaIds"
             name="seatingAreaIds"
-            :items="toOptions(targetOptions.seatingAreas)"
+            :items="
+              toOptionsWithPending(
+                targetOptions.seatingAreas,
+                AnnouncementTargetKind.SEATING_AREA,
+              )
+            "
             :label="$t('pages.announcements.dialog.seatingAreas')"
             multiple
             chips
@@ -105,7 +115,12 @@
           <VAutocomplete
             v-model="gameIds"
             name="gameIds"
-            :items="toOptions(targetOptions.games)"
+            :items="
+              toOptionsWithPending(
+                targetOptions.games,
+                AnnouncementTargetKind.GAME,
+              )
+            "
             :label="$t('pages.announcements.dialog.games')"
             multiple
             chips
@@ -440,6 +455,18 @@ const targetOptions = ref<AnnouncementTargetOptionsPayloadSchema>({
 })
 const toOptions = (entries: { id: number; name: string }[]) => {
   return entries.map(({ id, name }) => ({ title: name, value: id }))
+}
+// A pending target that the options no longer list (a table of a plan that is not active, a game that lost its ETI ID)
+// keeps its stored name, so its chip does not show a bare id.
+const toOptionsWithPending = (
+  entries: { id: number; name: string }[],
+  kind: AnnouncementTargetKind,
+) => {
+  const listedIds = new Set(entries.map(({ id }) => id))
+  const pending = (props.data?.targets ?? []).filter(
+    (target) => target.kind === kind && !listedIds.has(target.id),
+  )
+  return toOptions([...entries, ...pending])
 }
 const loadTargets = async () => {
   const response = await $announcements.apiTargets()
