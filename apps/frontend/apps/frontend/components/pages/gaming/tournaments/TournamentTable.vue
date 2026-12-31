@@ -5,7 +5,9 @@
         <th scope="col" class="tournament-table__place">
           {{ $t('pages.tournaments.table.place') }}
         </th>
-        <th scope="col">{{ $t('pages.tournaments.table.team') }}</th>
+        <th scope="col" class="tournament-table__team">
+          {{ $t('pages.tournaments.table.team') }}
+        </th>
         <th
           v-for="column in columns"
           :key="column.key"
@@ -106,10 +108,30 @@ const entries = computed(() =>
 .tournament-table {
   min-width: 0;
   max-width: 100%;
+
+  // The texts for screen readers are positioned absolutely: without a positioned scroll container they belong to
+  // the page and widen it by the columns scrolled out of sight
+  :deep(.v-table__wrapper) {
+    position: relative;
+  }
+}
+
+// On a phone the numbers scroll sideways below the place and the team, which stay pinned at the start. A pinned cell
+// covers the ones scrolling below it, so it gets the table's background, and the place a fixed width the team is
+// pinned behind.
+$place-width: 5rem;
+
+.tournament-table__place,
+.tournament-table__team {
+  position: sticky;
+  z-index: 1;
+  background: rgb(var(--v-theme-surface));
 }
 
 .tournament-table__place {
-  width: 1%;
+  left: 0;
+  width: $place-width;
+  min-width: $place-width;
   white-space: nowrap;
 }
 
@@ -120,8 +142,13 @@ const entries = computed(() =>
   font-variant-numeric: tabular-nums;
 }
 
+// Wide enough for a name of two short words a line, and the seam at its end shows where the numbers scroll below
 .tournament-table__team {
-  overflow-wrap: anywhere;
+  left: $place-width;
+  min-width: 9rem;
+  overflow-wrap: break-word;
+  hyphens: auto;
+  border-inline-end: var(--arena-seam);
 }
 
 .tournament-table__total {
@@ -134,6 +161,17 @@ const entries = computed(() =>
 
   td:first-child {
     box-shadow: inset 3px 0 0 rgb(var(--v-theme-primary));
+  }
+
+  // the tint of the row over the opaque background of a pinned cell
+  .tournament-table__place,
+  .tournament-table__team {
+    background:
+      linear-gradient(
+        rgba(var(--v-theme-primary), 0.16),
+        rgba(var(--v-theme-primary), 0.16)
+      ),
+      rgb(var(--v-theme-surface));
   }
 }
 </style>
