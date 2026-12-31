@@ -6,6 +6,7 @@ import gameServersTable, {
 import gameServersInfoTable, {
   GameServersInfoTable,
 } from '@repo/shared/src/db/schema/gameServersInfo'
+import { gamesTable } from '@repo/shared/src/db/schema/independent/games'
 
 class GameServersRepository {
   constructor(private db: MySql2Database) {
@@ -19,6 +20,10 @@ class GameServersRepository {
       .leftJoin(
         gameServersInfoTable,
         eq(gameServersTable.id, gameServersInfoTable.serverId),
+      )
+      .innerJoin(
+        gamesTable,
+        eq(gameServersTable.gamedigId, gamesTable.gamedigId),
       )
       .execute()
     return result

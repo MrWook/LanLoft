@@ -1,9 +1,6 @@
 import useApiCall from '~/composables/utils/useApiCall'
 import usePermissions from '~/composables/usePermissions'
-import {
-  type ListGameServerPayloadSchema,
-  type ListGameServerEntry,
-} from '@repo/shared/src/api/gaming/gameServer/listGameServer.schema'
+import { type ListGameServerPayloadSchema } from '@repo/shared/src/api/gaming/gameServer/listGameServer.schema'
 import {
   type CreateGameServerBodySchema,
   type CreateGameServerPayloadSchema,
@@ -52,54 +49,6 @@ export default function useGameServers() {
     })
   }
 
-  // Utility Methods
-
-  /**
-   * Format server display name
-   */
-  const getServerDisplayName = (server: ListGameServerEntry): string => {
-    if (server.gameServerInfo?.name) {
-      return server.gameServerInfo.name
-    }
-    if (server.game?.gameName) {
-      return `${server.game.gameName} Server`
-    }
-    return 'Unknown Server'
-  }
-
-  /**
-   * Get server status
-   */
-  const getServerStatus = (
-    server: GameServerListItem,
-  ): 'online' | 'offline' => {
-    return server.gameServerInfo ? 'online' : 'offline'
-  }
-
-  /**
-   * Format socket address
-   */
-  const getSocketAddress = (server: ListGameServerEntry): string => {
-    if (server.port) {
-      return `${server.ip}:${server.port}`
-    }
-    return server.ip
-  }
-
-  /**
-   * Get player count display
-   */
-  const getPlayerCountDisplay = (
-    server: ListGameServerEntry,
-  ): string | null => {
-    if (server.gameServerInfo?.players !== undefined) {
-      const current = server.gameServerInfo.players
-      const max = server.gameServerInfo.maxPlayers
-      return max ? `${current}/${max}` : `${current}`
-    }
-    return null
-  }
-
   /**
    * Validate IP address format
    */
@@ -141,7 +90,7 @@ export default function useGameServers() {
   // Permission Checks
   const $permissions = usePermissions()
 
-  const isAllowedToCreate = computed(() => {
+  const isAllowedToAdd = computed(() => {
     return $permissions.checkPermissionByRouteName('gameServerCreate')
   })
 
@@ -164,10 +113,6 @@ export default function useGameServers() {
     isAllowedToDelete,
 
     // Utility methods
-    getServerDisplayName,
-    getServerStatus,
-    getSocketAddress,
-    getPlayerCountDisplay,
     validateIpAddress,
     validatePort,
     getValidationRules,

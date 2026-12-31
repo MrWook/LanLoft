@@ -11,11 +11,7 @@
 
       <!-- Server Cards Grid -->
       <VCol v-for="server in servers" :key="server.id" cols="12" sm="6" md="4">
-        <LayoutWidget>
-          <template #widget-header-text>
-            <h4>{{ server.game?.gameName || 'Unknown Game' }}</h4>
-          </template>
-
+        <LayoutWidget :title="server?.gameName">
           <template #widget-header-action>
             <ButtonEdit
               v-if="$gameServers.isAllowedToUpdate.value"
@@ -29,59 +25,48 @@
 
           <template #widget-content>
             <!-- Server Information Display -->
-            <div v-if="server.gameServerInfo">
-              <div class="mb-2">
-                <strong>Server Name:</strong>
-                {{ server.gameServerInfo.name || 'N/A' }}
-              </div>
+            <div v-if="server.info">
               <div class="mb-2 d-flex align-center">
                 <strong class="mr-2">IP Address:</strong>
-                <span class="mr-2">{{ server.ip }}</span>
+                <span class="mr-2">{{ server.info.socketAddress }}</span>
                 <CopyToClipboard v-model="server.ip" />
               </div>
-              <div v-if="server.port" class="mb-2">
-                <strong>Port:</strong>
-                {{ server.port }}
-              </div>
-              <div v-if="server.port" class="mb-2">
-                <strong>Socket Address:</strong>
-                {{ server.ip }}:{{ server.port }}
-              </div>
-              <div class="mb-2">
-                <strong>Status:</strong>
-                <VChip
-                  :color="server.gameServerInfo ? 'success' : 'error'"
-                  size="small"
-                  class="ml-2"
-                >
-                  {{ server.gameServerInfo ? 'Online' : 'Offline' }}
-                </VChip>
-              </div>
-              <div
-                v-if="server.gameServerInfo.players !== undefined"
-                class="mb-2"
-              >
-                <strong>Players:</strong>
-                {{ server.gameServerInfo.players
-                }}{{
-                  server.gameServerInfo.maxPlayers
-                    ? `/${server.gameServerInfo.maxPlayers}`
-                    : ''
-                }}
-              </div>
-              <div v-if="server.gameServerInfo.map" class="mb-2">
-                <strong>Map:</strong>
-                {{ server.gameServerInfo.map }}
-              </div>
-            </div>
+              <template v-if="!server.customServer">
+                <div class="mb-2">
+                  <strong>Server Name:</strong>
+                  {{ server.info.name || 'N/A' }}
+                </div>
+                <div class="mb-2">
+                  <strong>Status:</strong>
+                  <VChip
+                    :color="server.info ? 'success' : 'error'"
+                    size="small"
+                    class="ml-2"
+                  >
+                    {{ server.info ? 'Online' : 'Offline' }}
+                  </VChip>
+                </div>
+                <div v-if="server.info.players !== undefined" class="mb-2">
+                  <strong>Players:</strong>
+                  {{ server.info.players
+                  }}{{
+                    server.info.maxPlayers ? `/${server.info.maxPlayers}` : ''
+                  }}
+                </div>
+                <div v-if="server.info.map" class="mb-2">
+                  <strong>Map:</strong>
+                  {{ server.info.map }}
+                </div>
+              </template>
 
-            <!-- Empty State -->
-            <div v-else class="text-center py-4">
-              <VIcon size="48" color="grey-lighten-1" class="mb-2">
-                mdi-server-network-off
-              </VIcon>
-              <div class="text-body-2 text-grey-lighten-1">
-                No server information available
+              <!-- Empty State -->
+              <div v-else class="text-center py-4">
+                <VIcon size="48" color="grey-lighten-1" class="mb-2">
+                  mdi-server-network-off
+                </VIcon>
+                <div class="text-body-2 text-grey-lighten-1">
+                  No further server information available
+                </div>
               </div>
             </div>
           </template>

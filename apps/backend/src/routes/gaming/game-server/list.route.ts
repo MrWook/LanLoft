@@ -12,6 +12,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       404: { $ref: 'HttpError' },
     },
   }
+  console.log(JSON.stringify(listGameServerPayloadSchema, null, 2))
 
   fastify.get(
     '',
@@ -24,14 +25,14 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         .map((entry) => {
           return {
             id: entry.gameServers.id,
-            gameName: entry.gameServers.gameName,
+            gameName: entry.games.name,
             ip: entry.gameServers.ip,
             port: entry.gameServers.port,
             customServer: entry.gameServers.customServer,
             info: {
-              serverName: entry.gameServerInfo?.name,
-              map: entry.gameServerInfo?.map,
-              maxPlayers: entry.gameServerInfo?.maxPlayers,
+              serverName: entry.gameServerInfo?.name ?? null,
+              map: entry.gameServerInfo?.map ?? null,
+              maxPlayers: entry.gameServerInfo?.maxPlayers ?? null,
               players: entry.gameServerInfo?.players
                 ? (JSON.parse(entry.gameServerInfo.players) as Player[])
                 : [],

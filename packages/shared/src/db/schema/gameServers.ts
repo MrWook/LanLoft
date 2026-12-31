@@ -4,7 +4,7 @@ import { Type } from '@fastify/type-provider-typebox'
 
 const gameServersTable = mysqlTable('gameServers', {
   id: int('id').autoincrement().primaryKey(),
-  gameName: varchar('gameName', { length: 191 }).notNull(),
+  gamedigId: varchar('gamedigId', { length: 191 }).notNull(),
   ip: varchar('ip', { length: 191 }).notNull(),
   port: varchar('port', { length: 5 }).notNull(),
   customServer: boolean('customServer').default(false).notNull(),
