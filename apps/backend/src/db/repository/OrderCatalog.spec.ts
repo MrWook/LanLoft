@@ -1,6 +1,8 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { inArray } from 'drizzle-orm'
 import { randomUUID } from 'node:crypto'
+import mysql, { type Pool } from 'mysql2/promise'
+import { drizzle } from 'drizzle-orm/mysql2'
 import OrderCatalogTestRepository from '~/tests/db/repositories/OrderCatalogTest'
 import FilesTestRepository from '~/tests/db/repositories/FilesTest'
 import getDrizzleClient, { DrizzleSetup } from '~/tests/setup/getDrizzleClient'
@@ -696,18 +698,24 @@ describe('OrderCatalogRepository', () => {
     })
   })
 
-  describe('findImage and setImage', () => {
-    it('should set, find and clear the image of an item', async () => {
+  describe('findImage and swapImage', () => {
+    it('should set, find and clear the image of an item, resolving the one it replaced', async () => {
       const file = await seedFile()
       const id = await seedItem()
 
-      await repository.setImage('items', id, file.id)
+      expect(await repository.swapImage('items', id, file.id)).toEqual({
+        imageId: null,
+        imagePath: null,
+      })
       expect(await repository.findImage('items', id)).toEqual({
         imageId: file.id,
         imagePath: file.filePath,
       })
 
-      await repository.setImage('items', id, null)
+      expect(await repository.swapImage('items', id, null)).toEqual({
+        imageId: file.id,
+        imagePath: file.filePath,
+      })
       expect(await repository.findImage('items', id)).toEqual({
         imageId: null,
         imagePath: null,
@@ -719,7 +727,7 @@ describe('OrderCatalogRepository', () => {
       const itemId = await seedItem()
       const id = await seedBundle([{ itemId, quantity: 1 }])
 
-      await repository.setImage('bundles', id, file.id)
+      await repository.swapImage('bundles', id, file.id)
 
       expect(await repository.findImage('bundles', id)).toEqual({
         imageId: file.id,
@@ -736,27 +744,67 @@ describe('OrderCatalogRepository', () => {
       expect(await repository.findImage('bundles', 999999)).toBeNull()
     })
 
-    it('should resolve whether an item or bundle matched, even when the image stays as it was', async () => {
-      const file = await seedFile()
-      const itemId = await seedItem()
-      const bundleId = await seedBundle([{ itemId, quantity: 1 }])
-
-      expect(await repository.setImage('items', itemId, file.id)).toBe(true)
-      expect(await repository.setImage('items', itemId, file.id)).toBe(true)
-      expect(await repository.setImage('items', itemId, null)).toBe(true)
-      expect(await repository.setImage('items', itemId, null)).toBe(true)
-      expect(await repository.setImage('bundles', bundleId, file.id)).toBe(true)
-    })
-
-    it('should resolve false for an item or bundle that does not exist, and set nothing', async () => {
+    it('should resolve null for an item or bundle that does not exist, and set nothing', async () => {
       const file = await seedFile()
       const itemId = await seedItem()
 
-      expect(await repository.setImage('items', 999999, file.id)).toBe(false)
-      expect(await repository.setImage('bundles', 999999, file.id)).toBe(false)
+      expect(await repository.swapImage('items', 999999, file.id)).toBeNull()
+      expect(await repository.swapImage('bundles', 999999, file.id)).toBeNull()
       expect(await repository.findImage('items', itemId)).toEqual({
         imageId: null,
         imagePath: null,
+      })
+    })
+
+    // The swaps need connections of their own to run at once; the client of the specs has a single one
+    describe('at the same time', () => {
+      let pool: Pool
+      let poolRepository: OrderCatalogTestRepository
+
+      beforeAll(async () => {
+        pool = mysql.createPool({
+          host: process.env.TEST_DB_HOST!,
+          port: Number(process.env.TEST_DB_PORT),
+          user: process.env.TEST_DB_USER!,
+          password: process.env.TEST_DB_PASSWORD!,
+          database: process.env.TEST_DB_NAME!,
+          connectionLimit: 2,
+        })
+        // opens both connections up front, so the swaps start together
+        const connections = await Promise.all(
+          Array.from({ length: 2 }, () => pool.getConnection()),
+        )
+        for (const connection of connections) {
+          connection.release()
+        }
+        poolRepository = new OrderCatalogTestRepository(
+          drizzle({ client: pool }),
+        )
+      })
+
+      afterAll(async () => {
+        await pool.end()
+      })
+
+      // Without the lock both would read the empty image before either set its own, and the first one's would be
+      // orphaned
+      it('should hand each of two swaps a different image to delete', async () => {
+        const [first, second] = [await seedFile(), await seedFile()]
+        const id = await seedItem()
+
+        const replaced = await Promise.all([
+          poolRepository.swapImage('items', id, first.id),
+          poolRepository.swapImage('items', id, second.id),
+        ])
+
+        const current = await repository.findImage('items', id)
+        const overwritten = current?.imageId === first.id ? second : first
+        expect(replaced).toEqual(
+          expect.arrayContaining([
+            { imageId: null, imagePath: null },
+            { imageId: overwritten.id, imagePath: overwritten.filePath },
+          ]),
+        )
       })
     })
   })

@@ -12,7 +12,7 @@ const removeCatalogImage = async (
     return
   }
   if (image.imagePath) {
-    fastify.removeFile(image.imagePath)
+    await fastify.removeFile(image.imagePath)
   }
   await new FilesRepository(fastify.db).remove(image.imageId)
 }

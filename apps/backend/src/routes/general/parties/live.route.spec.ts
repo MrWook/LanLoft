@@ -78,6 +78,7 @@ describe('GET /general/parties/live', () => {
     const app = await setupPartiesApp(liveRoute)
     const cookies = sessionCookies(app, 'admin')
     vi.spyOn(UsersRepository.prototype, 'findSession').mockResolvedValue({
+      username: 'user1',
       status: UserStatus.ACTIVE,
       permissionGroupId: 1,
       isSuper: false,

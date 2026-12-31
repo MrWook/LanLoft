@@ -105,6 +105,7 @@ describe('UsersRepository', () => {
 
     expect(await usersRepository.findSession(seeded.id)).toEqual({
       status: UserStatus.BLOCKED,
+      username: seeded.username,
       permissionGroupId: permissionGroup.id,
       isSuper: true,
       mustChangePassword: true,

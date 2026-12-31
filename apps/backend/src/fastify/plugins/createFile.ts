@@ -36,7 +36,8 @@ export type ReceiveUpload = (
 // so they double as the URL path below the public static route
 export type ResolvePublicFile = (storedPath: string) => string
 
-export type RemoveFile = (storedPath: string) => void
+// Asynchronous, as a large download would hold every other request for the time of the unlink
+export type RemoveFile = (storedPath: string) => Promise<void>
 
 // the received file of a part, and the received files of a request that the cleanup deletes once it answered
 const receivedFiles = new WeakMap<MultipartFile, string>()
@@ -55,8 +56,8 @@ const createFilePlugin: FastifyPluginAsync = async (fastify) => {
   const resolvePublicFile: ResolvePublicFile = (storedPath) =>
     path.join(uploadPaths.uploadPath, storedPath)
 
-  const removeFile: RemoveFile = (storedPath) => {
-    fs.rmSync(resolvePublicFile(storedPath), { force: true })
+  const removeFile: RemoveFile = async (storedPath) => {
+    await fs.promises.rm(resolvePublicFile(storedPath), { force: true })
   }
 
   const receiveUpload: ReceiveUpload = async (request, part) => {
@@ -156,7 +157,7 @@ const createFilePlugin: FastifyPluginAsync = async (fastify) => {
         ...hash,
       }
     } catch (error) {
-      removeFile(storedPath)
+      await removeFile(storedPath)
       // the name is unique across both folders, so a file can't take the name of an image
       if (isDuplicateEntry(error, FILES_NAME_INDEX)) {
         throw fileAlreadyExists()

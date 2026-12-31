@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import GameInformationRepository from '../../../db/repository/GameInformation'
+import { GAME_INFORMATION_ETI_ID_MAX_LENGTH } from '@repo/shared/src/api/gaming/gameInformation/createGameInformation.schema'
 import setupFastify from '../../../../tests/setup/setupFastify'
 import editGameInformationRoute from './edit.route'
 
@@ -91,6 +92,18 @@ describe('PUT /gaming/game-information/:id', () => {
     const updateMock = vi.spyOn(GameInformationRepository.prototype, 'update')
 
     const response = await renameGame('/game-information/5', {})
+
+    expect(response.statusCode).toBe(400)
+    expect(updateMock).not.toHaveBeenCalled()
+  })
+
+  it('should reject an eti id longer than its column', async () => {
+    const updateMock = vi.spyOn(GameInformationRepository.prototype, 'update')
+
+    const response = await renameGame('/game-information/5', {
+      name: 'Age of Empires II',
+      etiId: 'a'.repeat(GAME_INFORMATION_ETI_ID_MAX_LENGTH + 1),
+    })
 
     expect(response.statusCode).toBe(400)
     expect(updateMock).not.toHaveBeenCalled()

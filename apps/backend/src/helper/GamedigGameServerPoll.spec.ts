@@ -247,10 +247,10 @@ describe('GamedigGameServerPoll', () => {
   it('should poll again after a failed poll', async () => {
     const findAllWithInfoMock = vi
       .spyOn(GameServersRepository.prototype, 'findAllWithInfo')
+      .mockRejectedValueOnce(new Error('Database error'))
       .mockResolvedValue([createServerRow(1)])
     const updateMock = vi
       .spyOn(GameServersRepository.prototype, 'updateGameServerInfos')
-      .mockRejectedValueOnce(new Error('Database error'))
       .mockResolvedValue(undefined)
     queryMock.mockResolvedValue(queryResult)
     const poll = createPoll()
@@ -259,7 +259,53 @@ describe('GamedigGameServerPoll', () => {
     await poll.handlePolling()
 
     expect(findAllWithInfoMock).toHaveBeenCalledTimes(2)
-    expect(updateMock).toHaveBeenCalledTimes(2)
+    expect(updateMock).toHaveBeenCalledOnce()
+  })
+
+  it('should log a server whose info cannot be stored and still store and report the others', async () => {
+    vi.spyOn(
+      GameServersRepository.prototype,
+      'findAllWithInfo',
+    ).mockResolvedValue([createServerRow(1), createServerRow(2)])
+    const updateMock = vi
+      .spyOn(GameServersRepository.prototype, 'updateGameServerInfos')
+      .mockRejectedValueOnce(new Error('Data too long'))
+      .mockResolvedValue(undefined)
+    queryMock.mockResolvedValue(queryResult)
+    const onPolled = vi.fn()
+
+    await createPoll(onPolled).handlePolling()
+
+    expect(updateMock).toHaveBeenCalledWith(2, queriedInfo(2))
+    expect(log.error).toHaveBeenCalledWith(
+      { err: expect.any(Error), serverId: 1 },
+      'Storing the info of the game server failed',
+    )
+    expect(onPolled).toHaveBeenCalledOnce()
+  })
+
+  it('should cut a name and map longer than their columns', async () => {
+    vi.spyOn(
+      GameServersRepository.prototype,
+      'findAllWithInfo',
+    ).mockResolvedValue([createServerRow(1)])
+    const updateMock = vi
+      .spyOn(GameServersRepository.prototype, 'updateGameServerInfos')
+      .mockResolvedValue(undefined)
+    // an emoji is one character of the column, but two of a JavaScript string
+    queryMock.mockResolvedValue({
+      ...queryResult,
+      name: '🎮'.repeat(200),
+      map: 'm'.repeat(300),
+    })
+
+    await createPoll().handlePolling()
+
+    expect(updateMock).toHaveBeenCalledWith(1, {
+      ...queriedInfo(1),
+      name: '🎮'.repeat(191),
+      map: 'm'.repeat(191),
+    })
   })
 
   it('should report a poll once the info of every server is stored', async () => {

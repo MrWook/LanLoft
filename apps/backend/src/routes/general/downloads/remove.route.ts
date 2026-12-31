@@ -46,10 +46,10 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         throw fastify.customErrors.notFound({ origin: 'downloadsDelete' })
       }
       if (downloadData.filePath) {
-        fastify.removeFile(downloadData.filePath)
+        await fastify.removeFile(downloadData.filePath)
       }
       if (downloadData.imagePath) {
-        fastify.removeFile(downloadData.imagePath)
+        await fastify.removeFile(downloadData.imagePath)
       }
     },
   )

@@ -22,6 +22,7 @@ const setupApp = async () => {
 
 const mockSession = () =>
   vi.spyOn(UsersRepository.prototype, 'findSession').mockResolvedValue({
+    username: 'user1',
     status: UserStatus.ACTIVE,
     permissionGroupId: 2,
     isSuper: false,

@@ -36,15 +36,10 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       const catalogRepository = new OrderCatalogRepository(fastify.db)
 
       try {
-        const image = await catalogRepository.findImage(kind, id)
+        // the item lets go of the image first, since it references the row; the swap resolves the image it held
+        // under a lock, so a change of the image at the same moment can't leave one behind
+        const image = await catalogRepository.swapImage(kind, id, null)
         if (!image) {
-          throw fastify.customErrors.notFound({ origin: 'ordersCatalogEdit' })
-        }
-
-        // the item lets go of the image first, since it references the row
-        const isSet = await catalogRepository.setImage(kind, id, null)
-        if (!isSet) {
-          // deleted meanwhile, which deletes the image with it
           throw fastify.customErrors.notFound({ origin: 'ordersCatalogEdit' })
         }
         await removeCatalogImage(fastify, image)

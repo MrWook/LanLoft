@@ -36,6 +36,7 @@ const setupApp = async () => {
 
 const mockStoredUser = ({
   status = UserStatus.ACTIVE,
+  username = 'user1',
   permissionGroupId = 2,
   isSuper = false,
   mustChangePassword = false,
@@ -43,6 +44,7 @@ const mockStoredUser = ({
 } = {}) =>
   vi.spyOn(UsersRepository.prototype, 'findSession').mockResolvedValue({
     status,
+    username,
     permissionGroupId,
     isSuper,
     mustChangePassword,
@@ -234,6 +236,27 @@ describe('authentication plugin', () => {
         permissionGroupId: 7,
         isSuper: false,
       })
+    })
+
+    it('should hand the routes the name the user has now', async () => {
+      vi.spyOn(
+        PermissionsRepository.prototype,
+        'findRoutePermission',
+      ).mockResolvedValue({
+        id: 1,
+        routeName: 'protectedRoute',
+        permissionGroupId: 2,
+      })
+      mockStoredUser({ username: 'renamed' })
+      const app = await setupApp()
+
+      const response = await app.inject({
+        method: 'GET',
+        url: '/protected',
+        cookies: { authorization: signToken(app) },
+      })
+
+      expect(response.json().user).toMatchObject({ username: 'renamed' })
     })
 
     it('should not take the super user from the token alone', async () => {

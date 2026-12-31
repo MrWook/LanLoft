@@ -35,7 +35,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         }
         throw error
       }
-      fastify.removeFile(file.filePath)
+      await fastify.removeFile(file.filePath)
     },
   )
 }

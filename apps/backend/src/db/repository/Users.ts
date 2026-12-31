@@ -40,6 +40,7 @@ class UsersRepository {
     const result = await this.db
       .select({
         status: usersTable.status,
+        username: usersTable.username,
         permissionGroupId: usersTable.permissionGroupId,
         isSuper: usersTable.isSuper,
         mustChangePassword: usersTable.mustChangePassword,

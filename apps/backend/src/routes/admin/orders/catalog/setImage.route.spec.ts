@@ -86,9 +86,9 @@ describe('PUT /admin/orders/catalog/:kind/:id/image', () => {
       .spyOn(OrderCatalogRepository.prototype, 'findImage')
       .mockResolvedValue(oldImage)
     createFile.mockResolvedValue(storedImage)
-    const setImageMock = vi
-      .spyOn(OrderCatalogRepository.prototype, 'setImage')
-      .mockResolvedValue(true)
+    const swapImageMock = vi
+      .spyOn(OrderCatalogRepository.prototype, 'swapImage')
+      .mockResolvedValue(oldImage)
     const removeRowMock = vi
       .spyOn(FilesRepository.prototype, 'remove')
       .mockResolvedValue(true)
@@ -105,13 +105,34 @@ describe('PUT /admin/orders/catalog/:kind/:id/image', () => {
     )
     const [imagePart] = createFile.mock.calls[0]
     expect((await imagePart.toBuffer()).toString()).toBe('png-bytes')
-    expect(setImageMock).toHaveBeenCalledWith('items', 5, 21)
+    expect(swapImageMock).toHaveBeenCalledWith('items', 5, 21)
     expect(removeFile).toHaveBeenCalledExactlyOnceWith('/images/old.png')
     expect(removeRowMock).toHaveBeenCalledExactlyOnceWith(7)
     // items.imageId references files with ON DELETE RESTRICT, so the item has to let go of the old one first
-    expect(setImageMock.mock.invocationCallOrder[0]).toBeLessThan(
+    expect(swapImageMock.mock.invocationCallOrder[0]).toBeLessThan(
       removeRowMock.mock.invocationCallOrder[0],
     )
+  })
+
+  it('should delete the image the swap replaced, not the one read before', async () => {
+    vi.spyOn(OrderCatalogRepository.prototype, 'findImage').mockResolvedValue(
+      oldImage,
+    )
+    createFile.mockResolvedValue(storedImage)
+    // another request set its image between the read and the swap
+    vi.spyOn(OrderCatalogRepository.prototype, 'swapImage').mockResolvedValue({
+      imageId: 9,
+      imagePath: '/images/between.png',
+    })
+    const removeRowMock = vi
+      .spyOn(FilesRepository.prototype, 'remove')
+      .mockResolvedValue(true)
+
+    const response = await putImage()
+
+    expect(response.statusCode).toBe(200)
+    expect(removeFile).toHaveBeenCalledExactlyOnceWith('/images/between.png')
+    expect(removeRowMock).toHaveBeenCalledExactlyOnceWith(9)
   })
 
   it('should audit the kind next to the id, which alone could be an item or a bundle', async () => {
@@ -119,8 +140,8 @@ describe('PUT /admin/orders/catalog/:kind/:id/image', () => {
       oldImage,
     )
     createFile.mockResolvedValue(storedImage)
-    vi.spyOn(OrderCatalogRepository.prototype, 'setImage').mockResolvedValue(
-      true,
+    vi.spyOn(OrderCatalogRepository.prototype, 'swapImage').mockResolvedValue(
+      oldImage,
     )
     vi.spyOn(FilesRepository.prototype, 'remove').mockResolvedValue(true)
 
@@ -135,14 +156,14 @@ describe('PUT /admin/orders/catalog/:kind/:id/image', () => {
       imagePath: null,
     })
     createFile.mockResolvedValue(storedImage)
-    const setImageMock = vi
-      .spyOn(OrderCatalogRepository.prototype, 'setImage')
-      .mockResolvedValue(true)
+    const swapImageMock = vi
+      .spyOn(OrderCatalogRepository.prototype, 'swapImage')
+      .mockResolvedValue({ imageId: null, imagePath: null })
 
     const response = await putImage('/admin/orders/catalog/bundles/4/image')
 
     expect(response.statusCode).toBe(200)
-    expect(setImageMock).toHaveBeenCalledWith('bundles', 4, 21)
+    expect(swapImageMock).toHaveBeenCalledWith('bundles', 4, 21)
   })
 
   it('should delete nothing when there was no image before', async () => {
@@ -151,9 +172,10 @@ describe('PUT /admin/orders/catalog/:kind/:id/image', () => {
       imagePath: null,
     })
     createFile.mockResolvedValue(storedImage)
-    vi.spyOn(OrderCatalogRepository.prototype, 'setImage').mockResolvedValue(
-      true,
-    )
+    vi.spyOn(OrderCatalogRepository.prototype, 'swapImage').mockResolvedValue({
+      imageId: null,
+      imagePath: null,
+    })
     const removeRowMock = vi.spyOn(FilesRepository.prototype, 'remove')
 
     const response = await putImage()
@@ -168,7 +190,7 @@ describe('PUT /admin/orders/catalog/:kind/:id/image', () => {
       oldImage,
     )
     createFile.mockResolvedValue(storedImage)
-    vi.spyOn(OrderCatalogRepository.prototype, 'setImage').mockRejectedValue(
+    vi.spyOn(OrderCatalogRepository.prototype, 'swapImage').mockRejectedValue(
       new Error('database down'),
     )
     const removeRowMock = vi
@@ -187,7 +209,7 @@ describe('PUT /admin/orders/catalog/:kind/:id/image', () => {
       oldImage,
     )
     createFile.mockResolvedValue(storedImage)
-    vi.spyOn(OrderCatalogRepository.prototype, 'setImage').mockRejectedValue(
+    vi.spyOn(OrderCatalogRepository.prototype, 'swapImage').mockRejectedValue(
       new OrderError(ErrorCodes.notFound),
     )
     const removeRowMock = vi
@@ -206,8 +228,8 @@ describe('PUT /admin/orders/catalog/:kind/:id/image', () => {
       oldImage,
     )
     createFile.mockResolvedValue(storedImage)
-    vi.spyOn(OrderCatalogRepository.prototype, 'setImage').mockResolvedValue(
-      false,
+    vi.spyOn(OrderCatalogRepository.prototype, 'swapImage').mockResolvedValue(
+      null,
     )
     const removeRowMock = vi
       .spyOn(FilesRepository.prototype, 'remove')
@@ -226,8 +248,8 @@ describe('PUT /admin/orders/catalog/:kind/:id/image', () => {
       oldImage,
     )
     createFile.mockResolvedValue(storedImage)
-    vi.spyOn(OrderCatalogRepository.prototype, 'setImage').mockResolvedValue(
-      false,
+    vi.spyOn(OrderCatalogRepository.prototype, 'swapImage').mockResolvedValue(
+      null,
     )
     vi.spyOn(FilesRepository.prototype, 'remove').mockRejectedValue(
       new Error('database down'),
@@ -242,13 +264,16 @@ describe('PUT /admin/orders/catalog/:kind/:id/image', () => {
     vi.spyOn(OrderCatalogRepository.prototype, 'findImage').mockResolvedValue(
       null,
     )
-    const setImageMock = vi.spyOn(OrderCatalogRepository.prototype, 'setImage')
+    const swapImageMock = vi.spyOn(
+      OrderCatalogRepository.prototype,
+      'swapImage',
+    )
 
     const response = await putImage()
 
     expect(response.statusCode).toBe(404)
     expect(createFile).not.toHaveBeenCalled()
-    expect(setImageMock).not.toHaveBeenCalled()
+    expect(swapImageMock).not.toHaveBeenCalled()
   })
 
   it('should answer with the code of a file name that exists already and change nothing', async () => {
@@ -258,14 +283,17 @@ describe('PUT /admin/orders/catalog/:kind/:id/image', () => {
     createFile.mockRejectedValue(
       app.customErrors.fileAlreadyExists({ origin: 'test' }),
     )
-    const setImageMock = vi.spyOn(OrderCatalogRepository.prototype, 'setImage')
+    const swapImageMock = vi.spyOn(
+      OrderCatalogRepository.prototype,
+      'swapImage',
+    )
     const removeRowMock = vi.spyOn(FilesRepository.prototype, 'remove')
 
     const response = await putImage()
 
     expect(response.statusCode).toBe(400)
     expect(response.json().code).toBe(ErrorCodes.fileAlreadyExists)
-    expect(setImageMock).not.toHaveBeenCalled()
+    expect(swapImageMock).not.toHaveBeenCalled()
     expect(removeFile).not.toHaveBeenCalled()
     expect(removeRowMock).not.toHaveBeenCalled()
   })
@@ -307,9 +335,9 @@ describe('PUT /admin/orders/catalog/:kind/:id/image', () => {
         OrderCatalogRepository.prototype,
         'findImage',
       )
-      const setImageMock = vi.spyOn(
+      const swapImageMock = vi.spyOn(
         OrderCatalogRepository.prototype,
-        'setImage',
+        'swapImage',
       )
 
       const response = await putImage(
@@ -321,7 +349,7 @@ describe('PUT /admin/orders/catalog/:kind/:id/image', () => {
       expect(response.json().code).toBe(ErrorCodes.orderImageType)
       expect(createFile).not.toHaveBeenCalled()
       expect(findImageMock).not.toHaveBeenCalled()
-      expect(setImageMock).not.toHaveBeenCalled()
+      expect(swapImageMock).not.toHaveBeenCalled()
     },
   )
 
@@ -338,9 +366,10 @@ describe('PUT /admin/orders/catalog/:kind/:id/image', () => {
       imagePath: null,
     })
     createFile.mockResolvedValue(storedImage)
-    vi.spyOn(OrderCatalogRepository.prototype, 'setImage').mockResolvedValue(
-      true,
-    )
+    vi.spyOn(OrderCatalogRepository.prototype, 'swapImage').mockResolvedValue({
+      imageId: null,
+      imagePath: null,
+    })
 
     const response = await putImage(
       '/admin/orders/catalog/items/5/image',

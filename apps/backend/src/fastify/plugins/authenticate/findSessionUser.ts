@@ -10,6 +10,7 @@ const findSessionUser = async (
   db: MySql2Database,
   token: Pick<JwtContent, 'userId' | 'passwordChangedAt'>,
 ): Promise<{
+  username: string
   permissionGroupId: number
   isSuper: boolean
   mustChangePassword: boolean
@@ -26,7 +27,9 @@ const findSessionUser = async (
   ) {
     return null
   }
+  // the name of now too, as an admin may have renamed the user since the login
   return {
+    username: user.username,
     permissionGroupId: user.permissionGroupId,
     isSuper: user.isSuper,
     mustChangePassword: user.mustChangePassword,

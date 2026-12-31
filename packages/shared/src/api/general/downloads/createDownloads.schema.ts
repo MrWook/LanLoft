@@ -1,6 +1,9 @@
 import { Type, type Static } from '@fastify/type-provider-typebox'
 import { DOWNLOAD_URL_MAX_LENGTH } from './downloadUrl'
 
+// the length of the column downloads.name
+export const DOWNLOAD_NAME_MAX_LENGTH = 191
+
 export const createDownloadsBodySchema = Type.Object({
   // a download is either this file or the url below, the route checks that exactly one is given
   file: Type.Optional(
@@ -20,8 +23,14 @@ export const createDownloadsBodySchema = Type.Object({
   image: Type.Ref('#multipartSharedSchema', {
     isFile: true,
   }),
+  // checked with the body, so a name the column can't hold is refused before the files are stored and hashed; at
+  // least one character that is not whitespace, the route trims it
   name: Type.Object({
-    value: Type.String(),
+    value: Type.String({
+      minLength: 1,
+      maxLength: DOWNLOAD_NAME_MAX_LENGTH,
+      pattern: '\\S',
+    }),
   }),
   description: Type.Optional(
     Type.Object({

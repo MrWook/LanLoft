@@ -6,7 +6,9 @@ import {
   catalogImageParamsSchema,
   catalogImagePayloadSchema,
 } from '@repo/shared/src/api/admin/orders/orderCatalogAdmin.schema'
-import OrderCatalogRepository from '../../../../db/repository/OrderCatalog'
+import OrderCatalogRepository, {
+  type CatalogImage,
+} from '../../../../db/repository/OrderCatalog'
 import { auditRequest } from '../../../../services/auditLog/auditContext'
 import rethrowOrderError from '../../../../services/orders/rethrowOrderError'
 import isCatalogImage from './helper/isCatalogImage'
@@ -46,8 +48,9 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       }
       const catalogRepository = new OrderCatalogRepository(fastify.db)
 
-      const oldImage = await catalogRepository.findImage(kind, id)
-      if (!oldImage) {
+      // Only spares storing a file for an unknown item, the image to delete is the one the swap replaces
+      const currentImage = await catalogRepository.findImage(kind, id)
+      if (!currentImage) {
         throw fastify.customErrors.notFound({ origin: 'ordersCatalogEdit' })
       }
 
@@ -61,14 +64,14 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         }
       }
 
-      let isSet: boolean
+      let oldImage: CatalogImage | null
       try {
-        isSet = await catalogRepository.setImage(kind, id, imageId)
+        oldImage = await catalogRepository.swapImage(kind, id, imageId)
       } catch (error) {
         await discardNewImage()
         return rethrowOrderError(fastify, error, 'ordersCatalogEdit')
       }
-      if (!isSet) {
+      if (!oldImage) {
         // the item or bundle was deleted meanwhile
         await discardNewImage()
         throw fastify.customErrors.notFound({ origin: 'ordersCatalogEdit' })

@@ -336,19 +336,31 @@ class OrderCatalogRepository {
     return await this.findImageOf(this.db, kind, id)
   }
 
-  // false when there is no such item or bundle, which can be deleted between findImage and here
-  async setImage(
+  // Swaps the image under a lock of the row and resolves the image it held before, for the caller to delete; two swaps
+  // at once would otherwise both read the same old image and orphan the one the first of them set. null when there is
+  // no such item or bundle, which can be deleted between findImage and here.
+  async swapImage(
     kind: CatalogImageKind,
     id: number,
     imageId: number | null,
-  ): Promise<boolean> {
-    const table = catalogTables[kind]
-    const result = await this.db
-      .update(table)
-      .set({ imageId })
-      .where(eq(table.id, id))
-      .execute()
-    return result[0].affectedRows > 0
+  ): Promise<CatalogImage | null> {
+    return await this.db.transaction(
+      async (transaction) => {
+        const isLocked = await this.lockRow(transaction, kind, id)
+        if (!isLocked) {
+          return null
+        }
+        const previous = await this.findImageOf(transaction, kind, id)
+        const table = catalogTables[kind]
+        await transaction
+          .update(table)
+          .set({ imageId })
+          .where(eq(table.id, id))
+          .execute()
+        return previous
+      },
+      { isolationLevel: 'read committed' },
+    )
   }
 
   private async findImageOf(

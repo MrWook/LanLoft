@@ -1,6 +1,9 @@
 import { describe, expect, it, vi } from 'vitest'
 import GameInformationRepository from '../../../db/repository/GameInformation'
-import { GAME_INFORMATION_NAME_MAX_LENGTH } from '@repo/shared/src/api/gaming/gameInformation/createGameInformation.schema'
+import {
+  GAME_INFORMATION_ETI_ID_MAX_LENGTH,
+  GAME_INFORMATION_NAME_MAX_LENGTH,
+} from '@repo/shared/src/api/gaming/gameInformation/createGameInformation.schema'
 import setupFastify from '../../../../tests/setup/setupFastify'
 import createGameInformationRoute from './create.route'
 
@@ -96,6 +99,14 @@ describe('POST /gaming/game-information', () => {
       {
         name: 'a'.repeat(GAME_INFORMATION_NAME_MAX_LENGTH + 1),
         language: 'en',
+      },
+    ],
+    [
+      'an eti id longer than its column',
+      {
+        name: 'Age of Empires II',
+        language: 'en',
+        etiId: 'a'.repeat(GAME_INFORMATION_ETI_ID_MAX_LENGTH + 1),
       },
     ],
     ['an unknown language', { name: 'Age of Empires II', language: 'fr' }],

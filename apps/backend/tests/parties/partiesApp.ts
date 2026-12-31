@@ -30,6 +30,7 @@ export const sessionCookies = (
   const permissionGroupId =
     role === 'admin' ? ADMIN_GROUP_ID : ATTENDEE_GROUP_ID
   vi.spyOn(UsersRepository.prototype, 'findSession').mockResolvedValue({
+    username: 'user1',
     status: UserStatus.ACTIVE,
     permissionGroupId,
     isSuper: false,

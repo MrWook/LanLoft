@@ -396,11 +396,9 @@ describe('createFile plugin', () => {
     fs.writeFileSync(storedFile, 'zip')
 
     expect(app.resolvePublicFile('/files/old.zip')).toBe(storedFile)
-    app.removeFile('/files/old.zip')
+    await app.removeFile('/files/old.zip')
     expect(fs.existsSync(storedFile)).toBe(false)
     // removing an already missing file is not an error
-    expect(() => {
-      app.removeFile('/files/old.zip')
-    }).not.toThrow()
+    await expect(app.removeFile('/files/old.zip')).resolves.toBeUndefined()
   })
 })

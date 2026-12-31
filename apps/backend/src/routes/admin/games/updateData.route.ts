@@ -56,9 +56,15 @@ export const fetchEtiGames = async (): Promise<EtiGame[]> => {
   }
 }
 
+// The name is the primary key, and the collation compares it without case, accents or trailing spaces
+const toNameKey = (name: string) =>
+  name.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trimEnd()
+
 // Decides which external games are new. A gamedig game is merged with the
 // first ETI game that has the same name or id, games with a known id are
 // skipped. Ids are compared lower cased, like the database compares them.
+// A game whose name is taken, by a known game or one inserted before it, is
+// skipped as well, since a single clash would fail the whole insert.
 export const matchGames = (
   gamedigGames: GamedigGames,
   etiGames: EtiGame[],
@@ -70,6 +76,7 @@ export const matchGames = (
     existingGames.map((game) => game.gamedigId),
   )
   const existingEtiIds = toIdSet(existingGames.map((game) => game.etiId))
+  const takenNames = new Set(existingGames.map((game) => toNameKey(game.name)))
 
   const firstEtiIndexBy = (key: (game: EtiGame) => string) => {
     const indexes = new Map<string, number>()
@@ -103,15 +110,24 @@ export const matchGames = (
     }
 
     const matchingEtiGame = findMatchingEtiGame(gamedigId, gameData.name)
+    if (
+      matchingEtiGame &&
+      existingEtiIds.has(matchingEtiGame.gameId.toLowerCase())
+    ) {
+      skipped += 1
+      return
+    }
+    // the matching ETI game stays unmerged, so the ETI loop decides about it on its own
+    if (takenNames.has(toNameKey(gameData.name))) {
+      skipped += 1
+      return
+    }
     if (matchingEtiGame) {
-      if (existingEtiIds.has(matchingEtiGame.gameId.toLowerCase())) {
-        skipped += 1
-        return
-      }
       mergedEntries += 1
       mergedEtiIds.add(matchingEtiGame.gameId)
     }
 
+    takenNames.add(toNameKey(gameData.name))
     gamesToInsert.push({
       name: gameData.name,
       gamedigId,
@@ -122,11 +138,15 @@ export const matchGames = (
   etiGames.forEach((etiGame) => {
     if (mergedEtiIds.has(etiGame.gameId)) return
 
-    if (existingEtiIds.has(etiGame.gameId.toLowerCase())) {
+    if (
+      existingEtiIds.has(etiGame.gameId.toLowerCase()) ||
+      takenNames.has(toNameKey(etiGame.gameName))
+    ) {
       skipped += 1
       return
     }
 
+    takenNames.add(toNameKey(etiGame.gameName))
     gamesToInsert.push({
       name: etiGame.gameName,
       gamedigId: null,

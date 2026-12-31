@@ -253,11 +253,11 @@ describe('matchGames', () => {
     )
 
     expect(result).toEqual({
+      // the second ETI game takes the name of the merged one, so it is skipped
       gamesToInsert: [
         { name: 'Counter-Strike 2', gamedigId: 'cs2', etiId: 'CS2' },
-        { name: 'Counter-Strike 2', gamedigId: null, etiId: 'csgo2' },
       ],
-      skipped: 0,
+      skipped: 1,
       mergedEntries: 1,
     })
   })
@@ -270,5 +270,59 @@ describe('matchGames', () => {
     )
 
     expect(result).toEqual({ gamesToInsert: [], skipped: 2, mergedEntries: 0 })
+  })
+
+  it('should skip an ETI game named like a known game', () => {
+    const result = matchGames(
+      { minecraft: gamedigGame('Minecraft') },
+      [
+        { gameId: 'mc', gameName: 'Minecraft' },
+        { gameId: 'factorio', gameName: 'Factorio' },
+      ],
+      // imported from gamedig before the ETI database listed it
+      [{ name: 'minecraft ', gamedigId: 'minecraft', etiId: null }],
+    )
+
+    expect(result).toEqual({
+      gamesToInsert: [{ name: 'Factorio', gamedigId: null, etiId: 'factorio' }],
+      skipped: 2,
+      mergedEntries: 0,
+    })
+  })
+
+  it('should skip a game named like one inserted before it', () => {
+    const result = matchGames(
+      {},
+      [
+        { gameId: 'ql', gameName: 'Quake Live' },
+        { gameId: 'quakelive', gameName: 'QUAKE LIVE' },
+        { gameId: 'poke', gameName: 'Pokémon' },
+        { gameId: 'pokemon', gameName: 'Pokemon' },
+      ],
+      [],
+    )
+
+    expect(result).toEqual({
+      gamesToInsert: [
+        { name: 'Quake Live', gamedigId: null, etiId: 'ql' },
+        { name: 'Pokémon', gamedigId: null, etiId: 'poke' },
+      ],
+      skipped: 2,
+      mergedEntries: 0,
+    })
+  })
+
+  it('should skip a gamedig game named like a known game and leave its ETI match to the ETI games', () => {
+    const result = matchGames(
+      { cs2: gamedigGame('Counter-Strike 2') },
+      [{ gameId: 'CS2', gameName: 'CS 2' }],
+      [{ name: 'Counter-Strike 2', gamedigId: null, etiId: 'csgo2' }],
+    )
+
+    expect(result).toEqual({
+      gamesToInsert: [{ name: 'CS 2', gamedigId: null, etiId: 'CS2' }],
+      skipped: 1,
+      mergedEntries: 0,
+    })
   })
 })

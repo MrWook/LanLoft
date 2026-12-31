@@ -42,12 +42,9 @@ describe('DELETE /admin/orders/catalog/:kind/:id/image', () => {
   })
 
   it('should let go of the image and delete its file and row', async () => {
-    const findImageMock = vi
-      .spyOn(OrderCatalogRepository.prototype, 'findImage')
+    const swapImageMock = vi
+      .spyOn(OrderCatalogRepository.prototype, 'swapImage')
       .mockResolvedValue({ imageId: 7, imagePath: '/images/cola.png' })
-    const setImageMock = vi
-      .spyOn(OrderCatalogRepository.prototype, 'setImage')
-      .mockResolvedValue(true)
     const removeRowMock = vi
       .spyOn(FilesRepository.prototype, 'remove')
       .mockResolvedValue(true)
@@ -56,24 +53,20 @@ describe('DELETE /admin/orders/catalog/:kind/:id/image', () => {
 
     expect(response.statusCode).toBe(200)
     expect(response.json()).toEqual({ imagePath: null })
-    expect(findImageMock).toHaveBeenCalledWith('items', 5)
-    expect(setImageMock).toHaveBeenCalledWith('items', 5, null)
+    expect(swapImageMock).toHaveBeenCalledExactlyOnceWith('items', 5, null)
     expect(removeFile).toHaveBeenCalledExactlyOnceWith('/images/cola.png')
     expect(removeRowMock).toHaveBeenCalledExactlyOnceWith(7)
     // items.imageId references files with ON DELETE RESTRICT, so the item has to let go of it first
-    expect(setImageMock.mock.invocationCallOrder[0]).toBeLessThan(
+    expect(swapImageMock.mock.invocationCallOrder[0]).toBeLessThan(
       removeRowMock.mock.invocationCallOrder[0],
     )
   })
 
   it('should audit the kind next to the id, which alone could be an item or a bundle', async () => {
-    vi.spyOn(OrderCatalogRepository.prototype, 'findImage').mockResolvedValue({
+    vi.spyOn(OrderCatalogRepository.prototype, 'swapImage').mockResolvedValue({
       imageId: 7,
       imagePath: '/images/pizza.png',
     })
-    vi.spyOn(OrderCatalogRepository.prototype, 'setImage').mockResolvedValue(
-      true,
-    )
     vi.spyOn(FilesRepository.prototype, 'remove').mockResolvedValue(true)
     const { audits, prepare } = captureAudits()
 
@@ -83,30 +76,23 @@ describe('DELETE /admin/orders/catalog/:kind/:id/image', () => {
   })
 
   it('should take the image off a bundle', async () => {
-    vi.spyOn(OrderCatalogRepository.prototype, 'findImage').mockResolvedValue({
-      imageId: 7,
-      imagePath: '/images/pizza.png',
-    })
-    const setImageMock = vi
-      .spyOn(OrderCatalogRepository.prototype, 'setImage')
-      .mockResolvedValue(true)
+    const swapImageMock = vi
+      .spyOn(OrderCatalogRepository.prototype, 'swapImage')
+      .mockResolvedValue({ imageId: 7, imagePath: '/images/pizza.png' })
     vi.spyOn(FilesRepository.prototype, 'remove').mockResolvedValue(true)
 
     const response = await remove('/admin/orders/catalog/bundles/4/image')
 
     expect(response.statusCode).toBe(200)
-    expect(setImageMock).toHaveBeenCalledWith('bundles', 4, null)
+    expect(swapImageMock).toHaveBeenCalledWith('bundles', 4, null)
     expect(removeFile).toHaveBeenCalledWith('/images/pizza.png')
   })
 
   it('should answer without an image for an item that has none', async () => {
-    vi.spyOn(OrderCatalogRepository.prototype, 'findImage').mockResolvedValue({
+    vi.spyOn(OrderCatalogRepository.prototype, 'swapImage').mockResolvedValue({
       imageId: null,
       imagePath: null,
     })
-    vi.spyOn(OrderCatalogRepository.prototype, 'setImage').mockResolvedValue(
-      true,
-    )
     const removeRowMock = vi.spyOn(FilesRepository.prototype, 'remove')
 
     const response = await remove()
@@ -117,26 +103,9 @@ describe('DELETE /admin/orders/catalog/:kind/:id/image', () => {
     expect(removeRowMock).not.toHaveBeenCalled()
   })
 
-  it('should answer 404 for an unknown item', async () => {
-    vi.spyOn(OrderCatalogRepository.prototype, 'findImage').mockResolvedValue(
+  it('should answer 404 for an unknown or meanwhile deleted item and leave its image to its deletion', async () => {
+    vi.spyOn(OrderCatalogRepository.prototype, 'swapImage').mockResolvedValue(
       null,
-    )
-    const setImageMock = vi.spyOn(OrderCatalogRepository.prototype, 'setImage')
-
-    const response = await remove()
-
-    expect(response.statusCode).toBe(404)
-    expect(setImageMock).not.toHaveBeenCalled()
-    expect(removeFile).not.toHaveBeenCalled()
-  })
-
-  it('should answer 404 and leave the image to the request that deleted the item meanwhile', async () => {
-    vi.spyOn(OrderCatalogRepository.prototype, 'findImage').mockResolvedValue({
-      imageId: 7,
-      imagePath: '/images/cola.png',
-    })
-    vi.spyOn(OrderCatalogRepository.prototype, 'setImage').mockResolvedValue(
-      false,
     )
     const removeRowMock = vi.spyOn(FilesRepository.prototype, 'remove')
 
@@ -154,14 +123,14 @@ describe('DELETE /admin/orders/catalog/:kind/:id/image', () => {
     ],
     ['a non-numeric id', '/admin/orders/catalog/items/abc/image'],
   ])('should reject %s', async (_name, url) => {
-    const findImageMock = vi.spyOn(
+    const swapImageMock = vi.spyOn(
       OrderCatalogRepository.prototype,
-      'findImage',
+      'swapImage',
     )
 
     const response = await remove(url)
 
     expect(response.statusCode).toBe(400)
-    expect(findImageMock).not.toHaveBeenCalled()
+    expect(swapImageMock).not.toHaveBeenCalled()
   })
 })

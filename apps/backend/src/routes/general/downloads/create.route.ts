@@ -40,7 +40,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     async (request) => {
       const downloadsRepository = new DownloadsRepository(fastify.db)
       const filesRepository = new FilesRepository(fastify.db)
-      const name = request.body.name.value
+      const name = request.body.name.value.trim()
       const downloadNameTaken = () =>
         fastify.customErrors.downloadNameTaken({ origin: 'downloadsCreate' })
 
@@ -95,7 +95,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         for (const storedFile of storedFiles) {
           try {
             await filesRepository.remove(storedFile.id)
-            fastify.removeFile(storedFile.filePath)
+            await fastify.removeFile(storedFile.filePath)
           } catch (error) {
             request.log.error({ err: error }, 'Could not delete a stored file')
           }

@@ -9,6 +9,12 @@ import type GameServerStatusEventsRepository from '../db/repository/GameServerSt
 // GameDig's attempt timeout of 10 s, and a poll that still runs skips the next one
 export const GAME_SERVER_POLL_INTERVAL_MS = 30_000
 
+// the length of the columns gameServerInfo.name and map; a server's name can be longer (colour codes, a MOTD), and the
+// column counts characters, so a pair of surrogates stays together
+const INFO_TEXT_MAX_LENGTH = 191
+const toColumnLength = (value: string) =>
+  Array.from(value).slice(0, INFO_TEXT_MAX_LENGTH).join('')
+
 const isSameInfo = (
   info: GameServersInfoTable,
   previous: GameServersInfoTable | null,
@@ -122,8 +128,8 @@ export default class GamedigGameServerPoll {
         if (result.name) {
           info = {
             serverId: gameServer.id,
-            name: result.name,
-            map: result.map,
+            name: toColumnLength(result.name),
+            map: toColumnLength(result.map),
             maxPlayers: result.maxplayers,
             players: JSON.stringify(result.players),
             bots: JSON.stringify(result.bots),
@@ -155,10 +161,20 @@ export default class GamedigGameServerPoll {
           gameServer.gameServers,
           gameServer.gameServerInfo,
         )
-        await this.gameServersRepository.updateGameServerInfos(
-          gameServer.gameServers.id,
-          info,
-        )
+        // one server whose info can't be stored must not cost the others their round, nor itself its status
+        let isStored = true
+        try {
+          await this.gameServersRepository.updateGameServerInfos(
+            gameServer.gameServers.id,
+            info,
+          )
+        } catch (error) {
+          isStored = false
+          this.options.log.error(
+            { err: error, serverId: gameServer.gameServers.id },
+            'Storing the info of the game server failed',
+          )
+        }
         // a custom server is not queried, so it has no status
         if (!gameServer.gameServers.customServer) {
           await this.recordStatus(
@@ -169,7 +185,7 @@ export default class GamedigGameServerPoll {
             Boolean(info.name),
           )
         }
-        return !isSameInfo(info, gameServer.gameServerInfo)
+        return isStored && !isSameInfo(info, gameServer.gameServerInfo)
       }),
     )
     if (changed.includes(true)) {

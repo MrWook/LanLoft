@@ -12,7 +12,9 @@
             name="text"
             :label="$t('pages.downloads.dialog.name')"
             autocomplete="new-text"
-            :rules="[ruleRequire]"
+            :counter="DOWNLOAD_NAME_MAX_LENGTH"
+            :maxlength="DOWNLOAD_NAME_MAX_LENGTH"
+            :rules="[ruleRequireName]"
             type="text"
           />
         </VCol>
@@ -115,6 +117,7 @@ import {
   DOWNLOAD_URL_MAX_LENGTH,
   isAllowedDownloadUrl,
 } from '@repo/shared/src/api/general/downloads/downloadUrl'
+import { DOWNLOAD_NAME_MAX_LENGTH } from '@repo/shared/src/api/general/downloads/createDownloads.schema'
 
 export interface Props extends LayoutWidgetFormProps {
   modelValue: boolean
@@ -149,6 +152,8 @@ const $i18n = useI18n()
 // The example path goes into the message as a parameter, since the compiled messages turn its two leading backslashes
 // into one.
 const SHARE_EXAMPLE = String.raw`\\server\share`
+// the backend trims the name and refuses a blank one
+const ruleRequireName = (value: string) => ruleRequire(value.trim())
 // size and checksum are optional, so an empty value passes and the backend stores none
 const ruleUrl = (value: string) =>
   isAllowedDownloadUrl(value.trim()) ||
@@ -176,7 +181,8 @@ const $downloads = useDownloads()
 // add
 const onSave = async () => {
   // only the fields of the chosen source are sent, so a hidden field cannot make the download both
-  const { name, description, image } = model.value
+  const { description, image } = model.value
+  const name = model.value.name.trim()
   const body =
     source.value === 'file'
       ? { name, description, file: model.value.file, image }

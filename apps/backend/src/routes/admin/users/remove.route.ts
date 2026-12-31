@@ -5,6 +5,7 @@ import {
   removeUserPayloadSchema,
 } from '@repo/shared/src/api/admin/users/removeUser.schema'
 import UsersRepository from '../../../db/repository/Users'
+import { requireHeldGroup } from '../permission-groups/helper/requireHeldPermissions'
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   const schema = {
@@ -44,9 +45,20 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       },
     },
     async (request) => {
-      const result = await new UsersRepository(fastify.db).remove(
-        request.params.id,
+      const usersRepository = new UsersRepository(fastify.db)
+      const user = await usersRepository.findById(request.params.id)
+      if (!user) {
+        throw fastify.customErrors.notFound({ origin: 'usersDelete' })
+      }
+      // as on the edit, no one removes a user whose group holds more permissions than their own
+      await requireHeldGroup(
+        fastify,
+        request,
+        user.permissionGroupId,
+        'usersDelete',
       )
+
+      const result = await usersRepository.remove(request.params.id)
       if (result === 'notFound') {
         throw fastify.customErrors.notFound({ origin: 'usersDelete' })
       }

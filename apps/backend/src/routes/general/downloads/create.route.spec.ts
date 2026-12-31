@@ -20,6 +20,7 @@ function createForm({
   withFile = true,
   withImage = true,
   withName = true,
+  name = 'Cool Game',
   description,
   url,
   size,
@@ -28,6 +29,7 @@ function createForm({
   withFile?: boolean
   withImage?: boolean
   withName?: boolean
+  name?: string
   description?: string
   url?: string
   size?: string
@@ -50,7 +52,7 @@ function createForm({
     form.append('image', new Blob(['png-bytes']), 'cover.png')
   }
   if (withName) {
-    form.append('name', 'Cool Game')
+    form.append('name', name)
   }
   if (description !== undefined) {
     form.append('description', description)
@@ -383,6 +385,50 @@ describe('POST /general/downloads', () => {
     )
     expect(createFile).not.toHaveBeenCalled()
     expect(createMock).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['an empty', '', 'must NOT have fewer than 1 characters'],
+    ['a blank', '  ', 'must match pattern "\\S"'],
+    ['an overlong', 'a'.repeat(192), 'must NOT have more than 191 characters'],
+  ])(
+    'should reject %s name before storing anything',
+    async (_kind, name, message) => {
+      const createMock = vi.spyOn(DownloadsRepository.prototype, 'create')
+
+      const response = await app.inject({
+        method: 'POST',
+        url: '/general/downloads',
+        payload: createForm({ name }),
+      })
+
+      expect(response.statusCode).toBe(400)
+      expect(response.json().message).toBe(`body/name/value ${message}`)
+      expect(createFile).not.toHaveBeenCalled()
+      expect(createMock).not.toHaveBeenCalled()
+    },
+  )
+
+  it('should store the trimmed name of the download', async () => {
+    mockStoredFiles()
+    const findByNameMock = vi
+      .spyOn(DownloadsRepository.prototype, 'findByName')
+      .mockResolvedValue(null)
+    const createMock = vi
+      .spyOn(DownloadsRepository.prototype, 'create')
+      .mockResolvedValue(createdDownload)
+
+    const response = await app.inject({
+      method: 'POST',
+      url: '/general/downloads',
+      payload: createForm({ name: ' Cool Game ' }),
+    })
+
+    expect(response.statusCode).toBe(200)
+    expect(findByNameMock).toHaveBeenCalledWith('Cool Game')
+    expect(createMock).toHaveBeenCalledWith(
+      expect.objectContaining({ name: 'Cool Game' }),
+    )
   })
 
   it('should refuse a taken name before storing anything', async () => {

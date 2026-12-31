@@ -34,6 +34,7 @@ const userPayload = {
 describe('POST /authenticate/me', () => {
   beforeEach(() => {
     vi.spyOn(UsersRepository.prototype, 'findSession').mockResolvedValue({
+      username: 'user1',
       status: UserStatus.ACTIVE,
       permissionGroupId: 2,
       isSuper: false,
@@ -96,8 +97,36 @@ describe('POST /authenticate/me', () => {
     expect(findHeldRouteNamesMock).toHaveBeenCalledWith(2)
   })
 
+  // an admin may have renamed the user since the login, and the token keeps the name of then
+  it('should answer the name of the user now, not the one in the token', async () => {
+    vi.spyOn(UsersRepository.prototype, 'findSession').mockResolvedValue({
+      status: UserStatus.ACTIVE,
+      username: 'renamed',
+      permissionGroupId: 2,
+      isSuper: false,
+      mustChangePassword: false,
+      passwordChangedAt: null,
+    })
+    vi.spyOn(
+      PermissionsRepository.prototype,
+      'findHeldRouteNames',
+    ).mockResolvedValue([])
+    const app = await setupApp()
+
+    const response = await app.inject({
+      method: 'POST',
+      url: '/me',
+      cookies: {
+        authorization: app.jwt.sign(userPayload, { expiresIn: '3d' }),
+      },
+    })
+
+    expect(response.json().username).toBe('renamed')
+  })
+
   it('should report a token from before the last password change as invalid', async () => {
     vi.spyOn(UsersRepository.prototype, 'findSession').mockResolvedValue({
+      username: 'user1',
       status: UserStatus.ACTIVE,
       permissionGroupId: 2,
       isSuper: false,
@@ -120,6 +149,7 @@ describe('POST /authenticate/me', () => {
   // read from the database, as the password may have been changed or reset since the login
   it('should tell when the user has to change the password', async () => {
     vi.spyOn(UsersRepository.prototype, 'findSession').mockResolvedValue({
+      username: 'user1',
       status: UserStatus.ACTIVE,
       permissionGroupId: 2,
       isSuper: false,
@@ -170,6 +200,7 @@ describe('POST /authenticate/me', () => {
     async (status) => {
       vi.spyOn(UsersRepository.prototype, 'findSession').mockResolvedValue({
         status,
+        username: 'user1',
         permissionGroupId: 2,
         isSuper: false,
         mustChangePassword: false,
@@ -191,6 +222,7 @@ describe('POST /authenticate/me', () => {
 
   it('should return the permissions of the group the user is in now', async () => {
     vi.spyOn(UsersRepository.prototype, 'findSession').mockResolvedValue({
+      username: 'user1',
       status: UserStatus.ACTIVE,
       permissionGroupId: 7,
       isSuper: false,
