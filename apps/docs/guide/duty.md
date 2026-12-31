@@ -78,12 +78,13 @@ see [Settings](./settings#notifications)).
 ## Next party {#next-party}
 
 Archiving a party moves the duty rota to the next one. Every shift moves by the days between the two start days and
-keeps its time of day and its length, also across a change to or from summer time.
+keeps its time of day, also across a change to or from summer time. A single shift keeps its length; the shifts of a
+series keep the clock times of their start and end, so a shift that spans the change lasts an hour more or less.
 
 - **Single shifts** come along with title, note, start and end, but **without their holder**: they start unassigned, and
   an offer to swap is gone. Assign them again.
 - **A series** is created again as a series and its shifts are generated again. A shift you deleted from the old series
   comes back, since the series is the template.
 
-A shift that would start on or after the end of the next party is left out. A series that is too long for it is cut after
-its last shift that fits. The archive dialog lists what was left out, with its start.
+A single shift that would start on or after the end of the next party is left out. A shift of a series that would end
+after the end of the next party is cut, and so are the ones after it. The archive dialog lists what was left out, with its start.

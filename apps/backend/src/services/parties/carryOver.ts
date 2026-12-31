@@ -84,15 +84,27 @@ export const readCarryOver = async (
     .execute(),
 })
 
-// Recreates the timetable entries, the single duty shifts and the duty series for the next party, each moved by the calendar days
-// between the two starts, with the length kept. A shift comes without holder and offer. What would start at or after
-// the end of the next party is left out and listed, unless it already lay after the end of the old party: such an
-// entry, a teardown on the Monday say, moves like the rest.
+// Recreates the timetable entries, the single duty shifts and the duty series for the next party, each moved by the
+// calendar days between the two starts, with the length kept. A shift comes without holder and offer. An entry or a
+// single shift that would start at or after the end of the next party is left out and listed, and so is a shift of a
+// series that would end after it. What already lay after the end of the old party is not left out: such an entry, a
+// teardown on the Monday say, moves like the rest.
 export const writeCarryOver = async (
   tx: Transaction,
   source: CarryOverSource,
   parties: { old: PartyDays; next: PartyDays; timeZone: string },
 ): Promise<CarryOverResult> => {
+  // Nothing to move needs no window, so an archive without a timetable and a rota never depends on the days.
+  const isEmpty =
+    source.timetable.length === 0 &&
+    source.dutyShifts.length === 0 &&
+    source.dutySeries.length === 0
+  if (isEmpty) {
+    return {
+      carriedOver: { timetable: 0, dutyShifts: 0, dutySeries: 0 },
+      leftOut: [],
+    }
+  }
   const oldWindow = partyWindow(
     parties.old.start,
     parties.old.end,
@@ -165,9 +177,9 @@ export const writeCarryOver = async (
     }
   }
 
-  // A series is the template of its shifts, so it comes back whole, also with the shifts that were deleted by hand. The
-  // shifts that would end after the next party are cut and listed once per series; a series without a shift left is
-  // not created.
+  // A series is the template of its shifts, so it comes back whole, also with the shifts that were deleted by hand. A
+  // shift that would end after the next party is cut and listed once per series, unless the old shift already ended
+  // after the old party, like a single entry after the end. A series without a shift left is not created.
   const seriesToCreate = []
   for (const series of source.dutySeries) {
     const moved = {
@@ -176,8 +188,13 @@ export const writeCarryOver = async (
       lastStart: moveToNextParty(series.lastStart, move),
     }
     const generated = buildSeriesShifts(moved, parties.timeZone)
-    const kept = generated.filter((shift) => shift.end <= nextWindow.end)
-    const cut = generated.slice(kept.length)
+    const oldShifts = buildSeriesShifts(series, parties.timeZone)
+    // The old and the moved series have the same number of shifts, so the shifts are compared by their position.
+    const isCut = (index: number, end: Date): boolean =>
+      end > nextWindow.end &&
+      (oldShifts.at(index)?.end ?? oldWindow.end) <= oldWindow.end
+    const kept = generated.filter((shift, index) => !isCut(index, shift.end))
+    const cut = generated.filter((shift, index) => isCut(index, shift.end))
     const firstCut = cut.at(0)
     const lastKept = kept.at(-1)
     if (firstCut !== undefined) {
@@ -195,6 +212,9 @@ export const writeCarryOver = async (
       })
     }
   }
+
+  // The entries of the three kinds are listed by their time, not by their kind.
+  leftOut.sort((a, b) => a.start.getTime() - b.start.getTime())
 
   if (timetable.length > 0) {
     await tx.insert(timetableTable).values(timetable).execute()

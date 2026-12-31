@@ -14,7 +14,7 @@ export const partyMove = (
   timeZone: string,
 ): PartyMove => {
   const inTimeZone = tz(timeZone)
-  // Only the date part, as archiveParty reads the settings
+  // Only the date part, as archiveParty reads the settings.
   const from = parseISO(oldStart.slice(0, 10), { in: inTimeZone })
   const to = parseISO(newStart.slice(0, 10), { in: inTimeZone })
 

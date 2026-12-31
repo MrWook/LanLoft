@@ -1009,16 +1009,16 @@
         "confirm": "Type {name} to unlock the button.",
         "confirmLabel": "Name of the current party",
         "submit": "Export and archive",
-        "success": "The party was archived.",
-        "carryOverHint": "The timetable and the duty rota of this party move to the next one by the days between the two starts and keep their times of day, without the holders of the duty shifts and without the reminders. What would start after the end of the next party is left out, and the result lists it.",
+        "done": "The party was archived.",
+        "carryOverHint": "The timetable and the duty rota of this party move to the next one by the days between the two starts and keep their times of day, without the holders of the duty shifts and without the reminders. What would not fit into the next party is left out, and the result lists it.",
         "carriedOver": {
           "title": "Carried over to the next party",
           "timetable": "Timetable entries",
-          "dutyShifts": "Duty shifts",
+          "dutyShifts": "Single duty shifts",
           "dutySeries": "Series of duty shifts"
         },
         "leftOut": {
-          "title": "Left out, because it would start after the end of the next party:",
+          "title": "Left out, because it would not fit into the next party:",
           "timetable": "timetable entry",
           "dutyShift": "duty shift",
           "dutySeries": "series, {count} shift cut | series, {count} shifts cut"

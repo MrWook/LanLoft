@@ -11,7 +11,7 @@
 
       <VCardText v-if="carryOver" data-testid="archive-done">
         <VAlert type="success" class="mb-4">
-          {{ $t('pages.settings.archive.success') }}
+          {{ $t('pages.settings.archive.done') }}
         </VAlert>
         <div class="text-subtitle-2 mb-1">
           {{ $t('pages.settings.archive.carriedOver.title') }}
@@ -32,8 +32,8 @@
           <div>{{ $t('pages.settings.archive.leftOut.title') }}</div>
           <ul class="ml-4 mt-1">
             <li
-              v-for="entry in carryOver.leftOut"
-              :key="`${entry.kind}-${entry.start}-${entry.title}`"
+              v-for="(entry, index) in carryOver.leftOut"
+              :key="`${index}-${entry.kind}-${entry.title}`"
             >
               <strong>{{ entry.title }}</strong>
               ({{

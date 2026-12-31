@@ -791,6 +791,130 @@ describe('archiveParty', () => {
       ])
     })
 
+    it('cuts the last shift of a series that runs over midnight into the day after a shorter party', async () => {
+      await startParty('2026-05-01', '2026-05-03')
+      // Every 4 hours from Friday 18:00, the last shift from Saturday 22:00 to Sunday 02:00
+      await seedSeries({
+        title: 'Night',
+        lastStart: new Date('2026-05-02T20:00:00.000Z'),
+      })
+
+      const result = await archiveParty(isolated.db, {
+        ...NEXT_PARTY,
+        start: '2026-05-15',
+        end: '2026-05-16',
+      })
+
+      const allSeries = await isolated.db.select().from(dutyShiftSeriesTable)
+      expect(allSeries[0]?.lastStart).toEqual(
+        new Date('2026-05-16T16:00:00.000Z'),
+      )
+      expect(await readShifts()).toHaveLength(7)
+      expect(result.leftOut).toEqual([
+        {
+          kind: 'dutySeries',
+          title: 'Night',
+          start: new Date('2026-05-16T20:00:00.000Z'),
+          count: 1,
+        },
+      ])
+    })
+
+    it("keeps the shifts of a series that lay after the old party's end", async () => {
+      // The party was shortened after the series was made, so its last shift ends after the end
+      await startParty('2026-05-01', '2026-05-02')
+      await seedSeries({
+        title: 'Late',
+        lastStart: new Date('2026-05-02T20:00:00.000Z'),
+      })
+
+      const result = await archiveParty(isolated.db, {
+        ...NEXT_PARTY,
+        start: '2026-05-15',
+        end: '2026-05-16',
+      })
+
+      expect(await readShifts()).toHaveLength(8)
+      expect(result.leftOut).toEqual([])
+    })
+
+    it('leaves out a single duty shift that falls after a shorter party', async () => {
+      await startParty('2026-05-01', '2026-05-03')
+      await shifts().seedEntry({
+        title: 'Friday',
+        start: new Date('2026-05-01T18:00:00.000Z'),
+        end: new Date('2026-05-01T20:00:00.000Z'),
+      })
+      await shifts().seedEntry({
+        title: 'Sunday',
+        start: new Date('2026-05-03T10:00:00.000Z'),
+        end: new Date('2026-05-03T12:00:00.000Z'),
+      })
+
+      const result = await archiveParty(isolated.db, {
+        ...NEXT_PARTY,
+        start: '2026-05-15',
+        end: '2026-05-16',
+      })
+
+      expect((await readShifts()).map((shift) => shift.title)).toEqual([
+        'Friday',
+      ])
+      expect(result.carriedOver.dutyShifts).toBe(1)
+      expect(result.leftOut).toEqual([
+        {
+          kind: 'dutyShift',
+          title: 'Sunday',
+          start: new Date('2026-05-17T10:00:00.000Z'),
+          count: 1,
+        },
+      ])
+    })
+
+    it('keeps the local time of a series across a change of the clocks', async () => {
+      await startParty('2027-03-19', '2027-03-21')
+      // One shift a day at 18:00 Berlin time, which is 17:00 UTC before the change
+      await seedSeries({
+        title: 'Daily',
+        firstStart: new Date('2027-03-19T17:00:00.000Z'),
+        lastStart: new Date('2027-03-20T17:00:00.000Z'),
+        durationMinutes: 60,
+        intervalMinutes: 1440,
+      })
+
+      await archiveParty(isolated.db, {
+        ...NEXT_PARTY,
+        start: '2027-04-02',
+        end: '2027-04-04',
+      })
+
+      expect((await readShifts()).map((shift) => shift.start)).toEqual([
+        new Date('2027-04-02T16:00:00.000Z'),
+        new Date('2027-04-03T16:00:00.000Z'),
+      ])
+    })
+
+    it('rolls back what the carry-over already wrote when it fails', async () => {
+      await timetable().seedEntry({ title: 'Opening' })
+      vi.spyOn(carryOver, 'writeCarryOver').mockImplementation(async (tx) => {
+        await tx
+          .insert(timetableTable)
+          .values({
+            title: 'Partial',
+            start: new Date('2026-12-01T10:00:00.000Z'),
+            end: new Date('2026-12-01T11:00:00.000Z'),
+          })
+          .execute()
+        throw new Error('lost the connection')
+      })
+
+      await expect(archiveParty(isolated.db, NEXT_PARTY)).rejects.toThrow(
+        'lost the connection',
+      )
+
+      expect(await readTimetable()).toMatchObject([{ title: 'Opening' }])
+    })
+
     it('rolls back the archive when the carry-over fails', async () => {
       await timetable().seedEntry({ title: 'Opening' })
       vi.spyOn(carryOver, 'writeCarryOver').mockRejectedValue(

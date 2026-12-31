@@ -278,6 +278,44 @@ describe('DialogArchiveParty', () => {
     expect(screen.queryByTestId('archive-carry-over-hint')).toBeNull()
   })
 
+  it('names the kind of each left-out entry and lists a series per cut shift count', async () => {
+    mockApi()
+    archiveResult.leftOut = [
+      {
+        kind: 'dutyShift',
+        title: 'Door',
+        start: '2026-10-19T08:00:00.000Z',
+        count: 1,
+      },
+      {
+        kind: 'dutySeries',
+        title: 'Bar',
+        start: '2026-10-19T10:00:00.000Z',
+        count: 1,
+      },
+      {
+        kind: 'dutySeries',
+        title: 'Night',
+        start: '2026-10-19T12:00:00.000Z',
+        count: 2,
+      },
+    ]
+    await renderDialog()
+    await typeName()
+    await waitFor(() => expect(submit()).toBeEnabled())
+
+    await userEvent.click(submit())
+
+    const items = within(await screen.findByTestId('archive-left-out'))
+      .getAllByRole('listitem')
+      .map((item) => item.textContent)
+    expect(items).toHaveLength(3)
+    expect(items[0]).toContain('pages.settings.archive.leftOut.dutyShift')
+    expect(items[1]).toContain('pages.settings.archive.leftOut.dutySeries')
+    expect(items[2]).toContain('pages.settings.archive.leftOut.dutySeries')
+    expect(items[2]).toContain('Night')
+  })
+
   it('exports first, then archives', async () => {
     mockApi()
     await renderDialog()

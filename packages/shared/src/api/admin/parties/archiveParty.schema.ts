@@ -12,8 +12,9 @@ export const archivePartyBodySchema = Type.Object({
   acceptOpenMoney: Type.Boolean(),
 })
 
-// What the archive did not carry over to the next party: a timetable entry, a duty shift or a series whose first shift
-// would start after the new party's end. `count` is the number of shifts of a series and 1 for a single entry.
+// What the archive did not carry over to the next party: a timetable entry or a duty shift that would start after the
+// new party's end, or a series with shifts that would end after it, listed from the first cut one. `count` is the number
+// of cut shifts of a series and 1 for a single entry.
 export const carryOverLeftOutTypebox = Type.Object({
   kind: Type.Union([
     Type.Literal('timetable'),

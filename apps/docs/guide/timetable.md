@@ -21,7 +21,8 @@ The calendar shows the days of the party, an entry with a reminder carries a bel
 ## Next party {#next-party}
 
 Archiving a party moves its timetable to the next one. Every entry moves by the days between the two start days and
-keeps its time of day, also across a change to or from summer time, and keeps its length. The title and the details come
+keeps its time of day, also across a change to or from summer time, and keeps its length (so an entry that spans the
+change ends an hour earlier or later on the clock). The title and the details come
 along, the reminders don't, so attendees set them again. Entries after the end of the old party, such as a teardown on
 Monday, move like the rest.
 

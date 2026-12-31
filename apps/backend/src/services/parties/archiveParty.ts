@@ -2,12 +2,13 @@ import type { MySql2Database } from 'drizzle-orm/mysql2'
 import type { ArchivePartyBody } from '@repo/shared/src/api/admin/parties/archiveParty.schema'
 import { ErrorCodes } from '../../fastify/errors/customErrors'
 import PartiesRepository from '../../db/repository/Parties'
-import SettingsRepository from '../../db/repository/Settings'
+import SettingsRepository, {
+  DEFAULT_TIME_ZONE,
+} from '../../db/repository/Settings'
 import buildRecap from './buildRecap'
 import wipeParty from './wipeParty'
 import deleteSimulatedUsers from './deleteSimulatedUsers'
 import deleteSimulatedGameServers from './deleteSimulatedGameServers'
-import { DEFAULT_TIME_ZONE } from '../../db/repository/Settings'
 import {
   readCarryOver,
   writeCarryOver,
@@ -27,9 +28,10 @@ const toDay = (name: string, value: string | null): Date => {
 }
 
 // Stores the recap of the running party, empties its tables and sets up the next one, all in one transaction: a
-// failure anywhere leaves the party as it was. It resolves with the id of the stored party and what the next party took over from the timetable and the duty rota. beforeWipe runs once every
-// refusal has been checked, so a refused archive leaves what it would stop (the party simulation) running. onImagesWiped
-// gets the stored paths of the help desk pictures, whose files the caller removes once the transaction committed.
+// failure anywhere leaves the party as it was. It resolves with the id of the stored party and what the next party took
+// over from the timetable and the duty rota. beforeWipe runs once every refusal has been checked, so a refused archive
+// leaves what it would stop (the party simulation) running. onImagesWiped gets the stored paths of the help desk
+// pictures, whose files the caller removes once the transaction committed.
 const archiveParty = async (
   db: MySql2Database,
   next: ArchivePartyBody,
@@ -75,7 +77,7 @@ const archiveParty = async (
 
       const timeZone =
         (await settings.findValue('timeZone')) ?? DEFAULT_TIME_ZONE
-      // The next party takes the timetable and the single shifts over, so they are read before the wipe empties them.
+      // The next party takes the timetable, the single shifts and the series over, so they are read before the wipe empties them.
       const carryOverSource = await readCarryOver(tx)
 
       // The transaction holds only the name setting and the parties rows here, which the simulation never touches,

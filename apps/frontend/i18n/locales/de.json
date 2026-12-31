@@ -941,16 +941,16 @@
         "confirm": "Tippe {name} ein, um den Button freizugeben.",
         "confirmLabel": "Name der aktuellen Party",
         "submit": "Exportieren und archivieren",
-        "success": "Die Party wurde archiviert.",
-        "carryOverHint": "Der Zeitplan und der Dienstplan dieser Party ziehen um die Tage zwischen den beiden Beginnen in die nächste um und behalten ihre Uhrzeiten, ohne die Besetzung der Dienste und ohne die Erinnerungen. Was nach dem Ende der nächsten Party beginnen würde, bleibt draußen, und das Ergebnis führt es auf.",
+        "done": "Die Party wurde archiviert.",
+        "carryOverHint": "Der Zeitplan und der Dienstplan dieser Party ziehen um die Tage zwischen den beiden Beginnen in die nächste um und behalten ihre Uhrzeiten, ohne die Besetzung der Dienste und ohne die Erinnerungen. Was nicht mehr in die nächste Party passt, bleibt draußen, und das Ergebnis führt es auf.",
         "carriedOver": {
           "title": "In die nächste Party übernommen",
           "timetable": "Zeitplaneinträge",
-          "dutyShifts": "Dienste",
+          "dutyShifts": "Einzelne Dienste",
           "dutySeries": "Dienstserien"
         },
         "leftOut": {
-          "title": "Nicht übernommen, weil es nach dem Ende der nächsten Party beginnen würde:",
+          "title": "Nicht übernommen, weil es nicht mehr in die nächste Party passt:",
           "timetable": "Zeitplaneintrag",
           "dutyShift": "Dienst",
           "dutySeries": "Serie, {count} Dienst gekürzt | Serie, {count} Dienste gekürzt"
