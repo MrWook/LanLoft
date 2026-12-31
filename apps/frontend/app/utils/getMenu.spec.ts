@@ -99,7 +99,10 @@ describe('getMenu', () => {
           'feedback',
         ],
       ],
-      ['system', ['users', 'permissionGroups', 'settings', 'auditLog']],
+      [
+        'system',
+        ['users', 'permissionGroups', 'settings', 'launcher', 'auditLog'],
+      ],
     ])
   })
 

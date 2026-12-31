@@ -26,6 +26,7 @@ import {
   mdiPartyPopper,
   mdiPizza,
   mdiPoll,
+  mdiRocketLaunch,
   mdiSeat,
   mdiServer,
   mdiShieldAccount,
@@ -274,6 +275,13 @@ export default () => {
           needPermission: true,
           // every visitor loads the settings, only editing them is restricted
           permissionRouteName: 'settingsEdit',
+        },
+        {
+          id: 44,
+          key: 'launcher',
+          props: { to: '/admin/launcher', prependIcon: mdiRocketLaunch },
+          needPermission: true,
+          permissionRouteName: 'launcherSettingsList',
         },
         {
           id: 38,
