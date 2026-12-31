@@ -1,5 +1,9 @@
 import { createHash, timingSafeEqual } from 'node:crypto'
-import type { FastifyInstance, preHandlerAsyncHookHandler } from 'fastify'
+import type {
+  FastifyInstance,
+  FastifyRequest,
+  preHandlerAsyncHookHandler,
+} from 'fastify'
 import SettingsRepository from '../../../../../db/repository/Settings'
 
 const BEARER_PREFIX = 'Bearer '
@@ -18,14 +22,18 @@ export function isAgentTokenValid(
   return timingSafeEqual(digest(sent), digest(stored))
 }
 
+export const sentAgentToken = (request: FastifyRequest) => {
+  const header = request.headers.authorization
+  return header?.startsWith(BEARER_PREFIX)
+    ? header.slice(BEARER_PREFIX.length)
+    : undefined
+}
+
 export function agentTokenPreHandler(
   fastify: FastifyInstance,
 ): preHandlerAsyncHookHandler {
   return async (request) => {
-    const header = request.headers.authorization
-    const sent = header?.startsWith(BEARER_PREFIX)
-      ? header.slice(BEARER_PREFIX.length)
-      : undefined
+    const sent = sentAgentToken(request)
     const stored = await new SettingsRepository(fastify.db).findValue(
       'gameServerPollAgentToken',
     )

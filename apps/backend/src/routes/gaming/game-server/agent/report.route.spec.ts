@@ -42,7 +42,7 @@ describe('POST /gaming/game-server/agent/report', () => {
       GameServersRepository.prototype,
       'findAllWithInfo',
     ).mockResolvedValue([row(1, false), row(2, true)] as never)
-    const receiveReport = vi.fn().mockResolvedValue(undefined)
+    const receiveReport = vi.fn().mockResolvedValue(true)
     const app = await setupFastify()
     app.decorate('gameServerPoll', { receiveReport } as never)
     app.register(reportRoute, { prefix: '/agent' })
@@ -76,29 +76,46 @@ describe('POST /gaming/game-server/agent/report', () => {
     const response = await post(app, [result(1)])
 
     expect(response.statusCode).toBe(204)
-    expect(receiveReport).toHaveBeenCalledWith([
-      {
-        server: expect.objectContaining({
-          gameServers: expect.objectContaining({ id: 1 }),
-        }),
-        info: {
-          serverId: 1,
-          online: true,
-          name: 'LAN',
-          map: 'de_dust2',
-          maxPlayers: 10,
-          players: JSON.stringify([{ name: 'Player1' }]),
-          bots: '[]',
+    expect(receiveReport).toHaveBeenCalledWith(
+      [
+        {
+          server: expect.objectContaining({
+            gameServers: expect.objectContaining({ id: 1 }),
+          }),
+          info: {
+            serverId: 1,
+            online: true,
+            name: 'LAN',
+            map: 'de_dust2',
+            maxPlayers: 10,
+            players: JSON.stringify([{ name: 'Player1' }]),
+            bots: '[]',
+          },
         },
-      },
-    ])
+      ],
+      TOKEN,
+    )
   })
 
-  it('should skip a deleted and a custom server', async () => {
+  it('should refuse a report the poll did not store, as its token was cleared or replaced meanwhile', async () => {
     const { app, receiveReport } = await setupApp()
+    receiveReport.mockResolvedValue(false)
+
+    const response = await post(app, [result(1)])
+
+    expect(response.statusCode).toBe(401)
+  })
+
+  it('should skip a deleted and a custom server, and log them', async () => {
+    const { app, receiveReport } = await setupApp()
+    const info = vi.spyOn(app.log, 'info')
 
     await post(app, [result(1), result(2), result(99)])
 
+    expect(info).toHaveBeenCalledWith(
+      { serverIds: [2, 99] },
+      'Skipped results of game servers that were deleted, made custom or moved',
+    )
     const passed = receiveReport.mock.calls[0][0] as {
       info: { serverId: number }
     }[]
@@ -116,7 +133,7 @@ describe('POST /gaming/game-server/agent/report', () => {
 
       await post(app, [{ ...result(1), ...change }])
 
-      expect(receiveReport).toHaveBeenCalledWith([])
+      expect(receiveReport).toHaveBeenCalledWith([], TOKEN)
     },
   )
 

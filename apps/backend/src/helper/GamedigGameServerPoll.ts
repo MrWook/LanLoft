@@ -21,6 +21,12 @@ const isSameInfo = (
   info.players === previous.players &&
   info.bots === previous.bots
 
+// The address a server is queried at; a server edited to another one is a new server to the poll.
+export const isSameAddress = (
+  a: Pick<GameServersTable, 'gamedigId' | 'ip' | 'port'>,
+  b: Pick<GameServersTable, 'gamedigId' | 'ip' | 'port'>,
+) => a.gamedigId === b.gamedigId && a.ip === b.ip && a.port === b.port
+
 // A single lost reply must not wake the orga, so an outage is told on the second down poll in a row: the first one
 // logs the event with the push owed, the next one that still finds the server down sends it.
 // A push still owed after this long is dropped instead, as a restart after a long stop would tell an old outage.
@@ -70,6 +76,10 @@ export default class GamedigGameServerPoll {
   private storing: Promise<void> = Promise.resolve()
 
   private isPollRequested = false
+
+  // Raised whenever the admin saves another agent token, so a poll learns that the token may have changed while it
+  // queried without reading it from the database once more every round.
+  private agentTokenVersion = 0
 
   private intervalId: NodeJS.Timeout | null = null
 
@@ -217,15 +227,38 @@ export default class GamedigGameServerPoll {
 
   // The own poll and the agent's report store their results the same way, so the status events, SERVER_DOWN and the
   // live update work alike for both. Only call it inside storeSerially.
+  // The rows were read before the servers were queried or the report waited for its turn, so a store before this one
+  // may have changed the info, and an admin may have deleted or moved the server. The rows are read again here, and
+  // a result is dropped when its server is gone, became custom or points at another address now.
   private async storeResults(results: ServerResult[], isNews: boolean) {
-    const isChanged = await this.storeInfos(results)
+    const rows = await this.gameServersRepository.findAllWithInfo()
+    const rowsById = new Map(rows.map((row) => [row.gameServers.id, row]))
+    const current = results.flatMap(({ server, info }) => {
+      const row = rowsById.get(server.gameServers.id)
+      if (
+        row?.gameServers.customServer !== server.gameServers.customServer ||
+        !isSameAddress(row.gameServers, server.gameServers)
+      ) {
+        return []
+      }
+      return [{ server: row, info }]
+    })
+    const isChanged = await this.storeInfos(current)
     if (isChanged || isNews) {
       this.options.onPolled?.()
     }
   }
 
-  public receiveReport(results: ServerResult[]) {
-    return this.storeSerially(async () => {
+  // A report checked against the token before the admin cleared or replaced it must not be stored after the own poll
+  // took over, so the token is compared again in its turn. Answers whether the report was stored.
+  public async receiveReport(results: ServerResult[], token: string) {
+    let isStored = false
+    await this.storeSerially(async () => {
+      const currentToken = await this.readAgentToken()
+      if (currentToken === '' || currentToken !== token) {
+        return
+      }
+      isStored = true
       const wasOffline = this.agentOffline
       this.heartbeat = Date.now()
       this.waitingSince = null
@@ -233,6 +266,7 @@ export default class GamedigGameServerPoll {
       // the end of an offline period is news to the page, which drops its hint, even when no info changed
       await this.storeResults(results, wasOffline)
     })
+    return isStored
   }
 
   private async checkHeartbeat() {
@@ -262,6 +296,7 @@ export default class GamedigGameServerPoll {
   }
 
   private async pollServers() {
+    const tokenVersion = this.agentTokenVersion
     const gameServers = await this.fetchServersToPoll()
     const results = await Promise.all(
       gameServers.map(async (server) => ({
@@ -275,35 +310,34 @@ export default class GamedigGameServerPoll {
     await this.storeSerially(async () => {
       // A token saved while the servers were queried hands them to the agent, whose report may already be stored, so
       // these older results would overwrite it.
-      const token = await this.readAgentToken()
-      if (token) {
-        return
+      if (tokenVersion !== this.agentTokenVersion) {
+        const token = await this.readAgentToken()
+        if (token) {
+          return
+        }
       }
       await this.storeResults(results, false)
     })
   }
 
-  // The token is read on every tick, so setting or clearing it takes effect without a restart.
+  // The token is read on every tick, so setting or clearing it takes effect without a restart. A poll asked for while
+  // one ran reads it again too, as the ask may come from a token saved meanwhile, which hands the servers to the agent.
   private async tick() {
-    const token = await this.readAgentToken()
-    if (token) {
-      await this.checkHeartbeat()
-      return
-    }
-    const wasOffline = this.agentOffline
-    // a token set again later counts the time without a report from its first tick
-    this.heartbeat = null
-    this.waitingSince = null
-    this.agentOffline = false
-    if (wasOffline) {
-      this.options.onPolled?.()
-    }
-    await this.pollUntilDone()
-  }
-
-  private async pollUntilDone() {
     do {
       this.isPollRequested = false
+      const token = await this.readAgentToken()
+      if (token) {
+        await this.checkHeartbeat()
+        return
+      }
+      const wasOffline = this.agentOffline
+      // a token set again later counts the time without a report from its first tick
+      this.heartbeat = null
+      this.waitingSince = null
+      this.agentOffline = false
+      if (wasOffline) {
+        this.options.onPolled?.()
+      }
       await this.pollServers()
     } while (this.isPollRequested)
   }
@@ -330,6 +364,13 @@ export default class GamedigGameServerPoll {
       return
     }
     await this.handlePolling()
+  }
+
+  // Called by the settings once another token is saved, so a running poll does not store over the agent's reports and
+  // a cleared token polls the servers right away instead of keeping them unknown until the next interval.
+  public agentTokenChanged() {
+    this.agentTokenVersion += 1
+    return this.pollNow()
   }
 
   public async startPoll() {

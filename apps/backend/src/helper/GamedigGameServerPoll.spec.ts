@@ -209,9 +209,10 @@ describe('GamedigGameServerPoll', () => {
   })
 
   it('should skip a poll while the previous one is still running', async () => {
-    const findAllWithInfoMock = vi
-      .spyOn(GameServersRepository.prototype, 'findAllWithInfo')
-      .mockResolvedValue([createServerRow(1)])
+    vi.spyOn(
+      GameServersRepository.prototype,
+      'findAllWithInfo',
+    ).mockResolvedValue([createServerRow(1)])
     vi.spyOn(
       GameServersRepository.prototype,
       'updateGameServerInfos',
@@ -220,17 +221,18 @@ describe('GamedigGameServerPoll', () => {
     const poll = createPoll()
 
     await Promise.all([poll.handlePolling(), poll.handlePolling()])
-    expect(findAllWithInfoMock).toHaveBeenCalledTimes(1)
+    expect(queryMock).toHaveBeenCalledTimes(1)
 
     await poll.handlePolling()
-    expect(findAllWithInfoMock).toHaveBeenCalledTimes(2)
+    expect(queryMock).toHaveBeenCalledTimes(2)
   })
 
   describe('pollNow', () => {
     it('should poll right away when no poll is running', async () => {
-      const findAllWithInfoMock = vi
-        .spyOn(GameServersRepository.prototype, 'findAllWithInfo')
-        .mockResolvedValue([createServerRow(1)])
+      vi.spyOn(
+        GameServersRepository.prototype,
+        'findAllWithInfo',
+      ).mockResolvedValue([createServerRow(1)])
       vi.spyOn(
         GameServersRepository.prototype,
         'updateGameServerInfos',
@@ -239,7 +241,7 @@ describe('GamedigGameServerPoll', () => {
 
       await createPoll().pollNow()
 
-      expect(findAllWithInfoMock).toHaveBeenCalledOnce()
+      expect(queryMock).toHaveBeenCalledOnce()
     })
 
     it('should poll once more after a running poll, however often it was asked meanwhile', async () => {
@@ -270,7 +272,7 @@ describe('GamedigGameServerPoll', () => {
       finishRead?.()
       await running
 
-      expect(findAllWithInfoMock).toHaveBeenCalledTimes(2)
+      expect(queryMock).toHaveBeenCalledTimes(2)
     })
   })
 
@@ -288,7 +290,8 @@ describe('GamedigGameServerPoll', () => {
     await expect(poll.handlePolling()).rejects.toThrow('Database error')
     await poll.handlePolling()
 
-    expect(findAllWithInfoMock).toHaveBeenCalledTimes(2)
+    // the failed read, then the read of the second poll and the one of its store
+    expect(findAllWithInfoMock).toHaveBeenCalledTimes(3)
     expect(updateMock).toHaveBeenCalledOnce()
   })
 
@@ -528,7 +531,8 @@ describe('GamedigGameServerPoll', () => {
       await stopping
       await vi.advanceTimersByTimeAsync(GAME_SERVER_POLL_INTERVAL_MS * 2)
 
-      expect(held.findAllWithInfo).toHaveBeenCalledOnce()
+      // the read of the held poll and the one of its store
+      expect(held.findAllWithInfo).toHaveBeenCalledTimes(2)
     })
 
     it('should log a failed poll and keep polling', async () => {
@@ -916,7 +920,7 @@ describe('GamedigGameServerPoll', () => {
 
     // an agent whose last report is older than the limit, seen by a tick
     const goOffline = async (agent: ReturnType<typeof setupAgent>) => {
-      await agent.poll.receiveReport(report())
+      await agent.poll.receiveReport(report(), AGENT_TOKEN)
       vi.advanceTimersByTime(AGENT_OFFLINE_AFTER_MS + 1)
       await agent.poll.handlePolling()
     }
@@ -952,13 +956,17 @@ describe('GamedigGameServerPoll', () => {
     it('should store a report like an own poll', async () => {
       const { poll, updateMock, onPolled } = setupAgent()
 
-      await poll.receiveReport(report())
+      await poll.receiveReport(report(), AGENT_TOKEN)
 
       expect(updateMock).toHaveBeenCalledWith(1, queriedInfo(1))
       expect(onPolled).toHaveBeenCalledOnce()
     })
 
     it('should push SERVER_DOWN on the second down report', async () => {
+      vi.spyOn(
+        GameServersRepository.prototype,
+        'findAllWithInfo',
+      ).mockResolvedValue([createServerRow(1)])
       vi.spyOn(
         GameServersRepository.prototype,
         'updateGameServerInfos',
@@ -996,10 +1004,10 @@ describe('GamedigGameServerPoll', () => {
       })
 
       vi.advanceTimersByTime(GAME_SERVER_POLL_INTERVAL_MS)
-      await poll.receiveReport(report(false))
+      await poll.receiveReport(report(false), AGENT_TOKEN)
       expect(onDown).not.toHaveBeenCalled()
       vi.advanceTimersByTime(GAME_SERVER_POLL_INTERVAL_MS)
-      await poll.receiveReport(report(false))
+      await poll.receiveReport(report(false), AGENT_TOKEN)
 
       expect(onDown).toHaveBeenCalledOnce()
     })
@@ -1018,7 +1026,7 @@ describe('GamedigGameServerPoll', () => {
 
     it('should let the page know when the agent goes offline', async () => {
       const agent = setupAgent()
-      await agent.poll.receiveReport(report())
+      await agent.poll.receiveReport(report(), AGENT_TOKEN)
       agent.onPolled.mockClear()
       vi.advanceTimersByTime(AGENT_OFFLINE_AFTER_MS + 1)
 
@@ -1029,7 +1037,7 @@ describe('GamedigGameServerPoll', () => {
 
     it('should not go offline within two minutes of a report', async () => {
       const agent = setupAgent()
-      await agent.poll.receiveReport(report())
+      await agent.poll.receiveReport(report(), AGENT_TOKEN)
       vi.advanceTimersByTime(AGENT_OFFLINE_AFTER_MS)
 
       await agent.poll.handlePolling()
@@ -1091,12 +1099,15 @@ describe('GamedigGameServerPoll', () => {
       await poll.handlePolling()
       onPolled.mockClear()
 
-      await poll.receiveReport([
-        {
-          server: createServerRow(1, false, queriedInfo(1)),
-          info: queriedInfo(1),
-        },
-      ])
+      await poll.receiveReport(
+        [
+          {
+            server: createServerRow(1, false, queriedInfo(1)),
+            info: queriedInfo(1),
+          },
+        ],
+        AGENT_TOKEN,
+      )
 
       expect(poll.isAgentOffline).toBe(false)
       expect(onPolled).toHaveBeenCalledOnce()
@@ -1122,12 +1133,15 @@ describe('GamedigGameServerPoll', () => {
       await goOffline(agent)
       agent.onPolled.mockClear()
       // the same info as the last report, so only the end of the offline period is news
-      await agent.poll.receiveReport([
-        {
-          server: createServerRow(1, false, queriedInfo(1)),
-          info: queriedInfo(1),
-        },
-      ])
+      await agent.poll.receiveReport(
+        [
+          {
+            server: createServerRow(1, false, queriedInfo(1)),
+            info: queriedInfo(1),
+          },
+        ],
+        AGENT_TOKEN,
+      )
 
       expect(agent.poll.isAgentOffline).toBe(false)
       expect(agent.onPolled).toHaveBeenCalledOnce()
@@ -1152,7 +1166,7 @@ describe('GamedigGameServerPoll', () => {
 
     it('should forget the heartbeat once the token is cleared, so a token set again counts from its first tick', async () => {
       const agent = setupAgent()
-      await agent.poll.receiveReport(report())
+      await agent.poll.receiveReport(report(), AGENT_TOKEN)
       agent.readAgentToken.mockResolvedValue('')
       await agent.poll.handlePolling()
       agent.readAgentToken.mockResolvedValue(AGENT_TOKEN)
@@ -1186,7 +1200,9 @@ describe('GamedigGameServerPoll', () => {
       await vi.advanceTimersByTimeAsync(0)
       expect(updateMock).toHaveBeenCalledOnce()
 
-      const receiving = poll.receiveReport(report())
+      // the token saved after the poll began, which the agent reports with
+      readAgentToken.mockResolvedValue(AGENT_TOKEN)
+      const receiving = poll.receiveReport(report(), AGENT_TOKEN)
       await vi.advanceTimersByTimeAsync(0)
       expect(updateMock).toHaveBeenCalledOnce()
 
@@ -1195,13 +1211,103 @@ describe('GamedigGameServerPoll', () => {
       expect(updateMock).toHaveBeenCalledTimes(2)
     })
 
+    // a query held until released, as on a server that is slow to answer
+    const holdQuery = () => {
+      let release: (() => void) | undefined
+      queryMock.mockReturnValueOnce(
+        new Promise((resolve) => {
+          release = () => {
+            resolve(queryResult)
+          }
+        }),
+      )
+      return () => release?.()
+    }
+
     it('should drop the results of an own poll when a token was saved while it queried', async () => {
       const { poll, updateMock, readAgentToken } = setupAgent()
       readAgentToken.mockResolvedValueOnce('')
+      const release = holdQuery()
+      const polling = poll.handlePolling()
+      await vi.advanceTimersByTimeAsync(0)
+
+      const asking = poll.agentTokenChanged()
+      release()
+      await Promise.all([polling, asking])
+
+      expect(queryMock).toHaveBeenCalledOnce()
+      expect(updateMock).not.toHaveBeenCalled()
+    })
+
+    it('should read the token once a round while no other one is saved', async () => {
+      const { poll, updateMock, readAgentToken } = setupAgent('')
 
       await poll.handlePolling()
 
+      expect(readAgentToken).toHaveBeenCalledOnce()
+      expect(updateMock).toHaveBeenCalledOnce()
+    })
+
+    it('should not poll again when the token saved during a poll hands the servers to the agent', async () => {
+      const { poll, readAgentToken } = setupAgent()
+      readAgentToken.mockResolvedValueOnce('')
+      const release = holdQuery()
+      const polling = poll.handlePolling()
+      await vi.advanceTimersByTimeAsync(0)
+
+      const asking = poll.agentTokenChanged()
+      release()
+      await Promise.all([polling, asking])
+
       expect(queryMock).toHaveBeenCalledOnce()
+      expect(poll.isAgentOffline).toBe(false)
+    })
+
+    it('should not store a report checked against a token that was cleared or replaced since', async () => {
+      const { poll, updateMock, readAgentToken } = setupAgent()
+      readAgentToken.mockResolvedValueOnce('')
+      readAgentToken.mockResolvedValueOnce('n'.repeat(32))
+
+      const isStoredAfterClear = await poll.receiveReport(report(), AGENT_TOKEN)
+      const isStoredAfterReplace = await poll.receiveReport(
+        report(),
+        AGENT_TOKEN,
+      )
+
+      expect(isStoredAfterClear).toBe(false)
+      expect(isStoredAfterReplace).toBe(false)
+      expect(updateMock).not.toHaveBeenCalled()
+    })
+
+    it('should compare a report with the info stored meanwhile, not with the one read before it waited', async () => {
+      const { poll, onPolled } = setupAgent()
+      vi.spyOn(
+        GameServersRepository.prototype,
+        'findAllWithInfo',
+      ).mockResolvedValue([createServerRow(1, false, queriedInfo(1))])
+
+      // the report was read with empty info, but a report before it stored the same info already
+      const isStored = await poll.receiveReport(report(), AGENT_TOKEN)
+
+      expect(isStored).toBe(true)
+      expect(onPolled).not.toHaveBeenCalled()
+    })
+
+    it('should drop a result whose server was deleted or moved while the report waited', async () => {
+      const { poll, updateMock } = setupAgent()
+      const row = createServerRow(1)
+      vi.spyOn(
+        GameServersRepository.prototype,
+        'findAllWithInfo',
+      ).mockResolvedValue([
+        { ...row, gameServers: { ...row.gameServers, ip: '10.0.0.99' } },
+      ])
+
+      await poll.receiveReport(
+        [...report(), { server: createServerRow(2), info: queriedInfo(2) }],
+        AGENT_TOKEN,
+      )
+
       expect(updateMock).not.toHaveBeenCalled()
     })
 
@@ -1211,10 +1317,10 @@ describe('GamedigGameServerPoll', () => {
         throw new Error('socket closed')
       })
 
-      await expect(poll.receiveReport(report())).rejects.toThrow(
+      await expect(poll.receiveReport(report(), AGENT_TOKEN)).rejects.toThrow(
         'socket closed',
       )
-      await poll.receiveReport(report())
+      await poll.receiveReport(report(), AGENT_TOKEN)
 
       expect(updateMock).toHaveBeenCalledTimes(2)
     })
@@ -1222,7 +1328,7 @@ describe('GamedigGameServerPoll', () => {
     it('should wait on stop for a report that is still stored', async () => {
       const { poll, updateMock } = setupAgent()
       const release = holdStore(updateMock)
-      const receiving = poll.receiveReport(report())
+      const receiving = poll.receiveReport(report(), AGENT_TOKEN)
       let isStopped = false
       void poll.stopPoll().then(() => {
         isStopped = true

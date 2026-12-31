@@ -17,16 +17,16 @@ const transaction = vi.fn(async (run: (tx: MySql2Database) => Promise<void>) =>
 )
 
 // mockReset drops a module-level implementation before each test, so every app gets a fresh one
-let pollNow = vi.fn()
+let agentTokenChanged = vi.fn()
 
-// the shared poll of createServer, which the route only asks to run
+// the shared poll of createServer, which the route only tells of another token
 const setupApp = async () => {
-  pollNow = vi.fn().mockResolvedValue(undefined)
+  agentTokenChanged = vi.fn().mockResolvedValue(undefined)
   const app = await setupFastify({
     db: { transaction } as unknown as MySql2Database,
   })
   app.decorate('gameServerPoll', {
-    pollNow,
+    agentTokenChanged,
   } as unknown as GamedigGameServerPoll)
   app.register(editSettingsRoute, { prefix: '/edit' })
   return app
@@ -145,12 +145,19 @@ describe('PUT /admin/settings/edit', () => {
 
     expect(response.statusCode).toBe(400)
     expect(updateSettingMock).not.toHaveBeenCalled()
-    expect(pollNow).not.toHaveBeenCalled()
+    expect(agentTokenChanged).not.toHaveBeenCalled()
   })
 
-  it.each(['', 'x'.repeat(43)])(
-    'should save the poll agent token "%s"',
-    async (token) => {
+  it.each([
+    ['', 'x'.repeat(43)],
+    ['x'.repeat(43), ''],
+    ['x'.repeat(43), 'y'.repeat(43)],
+  ])(
+    'should save the poll agent token "%s" over "%s"',
+    async (token, storedToken) => {
+      vi.spyOn(SettingsRepository.prototype, 'findValue').mockResolvedValue(
+        storedToken,
+      )
       const updateSettingMock = vi
         .spyOn(SettingsRepository.prototype, 'update')
         .mockResolvedValue(undefined)
@@ -164,9 +171,41 @@ describe('PUT /admin/settings/edit', () => {
         token,
       )
       // the poll switches between its own polling and the agent's reports at once, not on its next tick
-      expect(pollNow).toHaveBeenCalledOnce()
+      expect(agentTokenChanged).toHaveBeenCalledOnce()
     },
   )
+
+  // the settings page sends the token with every save
+  it.each(['', 'x'.repeat(43)])(
+    'should not tell the poll of the token "%s" it already has',
+    async (token) => {
+      vi.spyOn(SettingsRepository.prototype, 'findValue').mockResolvedValue(
+        token,
+      )
+      vi.spyOn(SettingsRepository.prototype, 'update').mockResolvedValue(
+        undefined,
+      )
+      vi.spyOn(MenuRepository.prototype, 'findAll').mockResolvedValue([])
+
+      const response = await edit({ gameServerPollAgentToken: token })
+
+      expect(response.statusCode).toBe(200)
+      expect(agentTokenChanged).not.toHaveBeenCalled()
+    },
+  )
+
+  it('should take a token that was never stored as an empty one', async () => {
+    vi.spyOn(SettingsRepository.prototype, 'findValue').mockResolvedValue(null)
+    vi.spyOn(SettingsRepository.prototype, 'update').mockResolvedValue(
+      undefined,
+    )
+    vi.spyOn(MenuRepository.prototype, 'findAll').mockResolvedValue([])
+
+    const response = await edit({ gameServerPollAgentToken: '' })
+
+    expect(response.statusCode).toBe(200)
+    expect(agentTokenChanged).not.toHaveBeenCalled()
+  })
 
   it('should not ask the poll to run when the token is not saved', async () => {
     vi.spyOn(SettingsRepository.prototype, 'update').mockResolvedValue(
@@ -177,7 +216,7 @@ describe('PUT /admin/settings/edit', () => {
     const response = await edit({ language: 'en' })
 
     expect(response.statusCode).toBe(200)
-    expect(pollNow).not.toHaveBeenCalled()
+    expect(agentTokenChanged).not.toHaveBeenCalled()
   })
 
   it.each(['Europe/Atlantis', 'CET+1', ''])(

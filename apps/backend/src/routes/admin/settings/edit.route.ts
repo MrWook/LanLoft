@@ -84,6 +84,14 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         }
       }
 
+      // The page sends the token with every save, so only another one than stored is news to the poll.
+      const sentToken = request.body.settings.gameServerPollAgentToken
+      const storedToken =
+        sentToken === undefined
+          ? undefined
+          : ((await settingsRepository.findValue('gameServerPollAgentToken')) ??
+            '')
+
       // the schema coerced the interval to a number, the table stores every value as text
       const settings = Object.fromEntries(
         Object.entries(request.body.settings).map(([name, value]) => [
@@ -93,10 +101,9 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       )
       await saveSettings(fastify.db, settings, request.body.menu)
 
-      // The poll reads the token on its tick only, so a set or cleared one would wait for the next interval, and a
-      // cleared one would keep the servers unknown until then. Not awaited, as clearing it starts a poll of every server.
-      if (request.body.settings.gameServerPollAgentToken !== undefined) {
-        fastify.gameServerPoll.pollNow().catch((error: unknown) => {
+      // not awaited, as clearing the token starts a poll of every server
+      if (sentToken !== undefined && sentToken !== storedToken) {
+        fastify.gameServerPoll.agentTokenChanged().catch((error: unknown) => {
           fastify.log.error({ err: error }, 'Polling the game servers failed')
         })
       }
