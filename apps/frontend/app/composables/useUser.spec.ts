@@ -578,7 +578,20 @@ describe('useUser', () => {
       expect(storage.has('lanloft-last-user')).toBe(false)
     })
 
-    it('keeps the cached pages of a guest', async () => {
+    it('clears the cached pages of a user whose session ended while the browser was closed', async () => {
+      vi.mocked(useApiCall).mockResolvedValue({
+        status: MeStatus.NOT_LOGGED_IN,
+      })
+      storage.set('lanloft-last-user', '1')
+
+      // a fresh load: the state starts logged out
+      expect(await useUser().checkUser()).toBe(false)
+
+      expect(cacheDelete).toHaveBeenCalledExactlyOnceWith('pages-offline')
+      expect(storage.has('lanloft-last-user')).toBe(false)
+    })
+
+    it('keeps the cached pages of a guest who never logged in', async () => {
       vi.mocked(useApiCall).mockResolvedValue({
         status: MeStatus.NOT_LOGGED_IN,
       })

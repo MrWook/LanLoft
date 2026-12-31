@@ -42,6 +42,14 @@ export const forgetOfflineUser = async (): Promise<void> => {
   await clearOfflinePages()
 }
 
+// A session that ended without a logout (expired, ended elsewhere) leaves the pages of its user. The stored id tells that
+// someone logged in on this browser, so a guest who never did keeps the pages the worker cached.
+export const forgetOfflineUserIfKnown = async (): Promise<void> => {
+  if (readLastUser() !== null) {
+    await forgetOfflineUser()
+  }
+}
+
 // A login of the same user keeps the pages (a session that expired, a reload), another user must not open the first
 // one's pages offline. The id survives a reload in localStorage.
 export const switchOfflineUser = async (userId: number): Promise<void> => {

@@ -5,7 +5,11 @@ import {
   dropPushSubscription,
   forgetNotifications,
 } from '~/composables/utils/useNotificationOptIn'
-import { forgetOfflineUser, switchOfflineUser } from '~/utils/offlineCache'
+import {
+  forgetOfflineUser,
+  forgetOfflineUserIfKnown,
+  switchOfflineUser,
+} from '~/utils/offlineCache'
 import type {
   LoginBodySchema,
   LoginPayloadSchema,
@@ -153,13 +157,10 @@ export default () => {
     }
     // the session ended elsewhere, e.g. a logout in another tab, so this tab must not stay logged in
     if (response.status === MeStatus.NOT_LOGGED_IN) {
-      // Only a tab that was logged in leaves pages of that user behind. A guest's load must keep the pages the worker
-      // just cached.
-      const wasLoggedIn = user.value.isLoggedIn
       resetState()
-      if (wasLoggedIn) {
-        await nuxtApp.runWithContext(() => forgetOfflineUser())
-      }
+      // The session may have ended while the browser was closed, so the stored user id says whether pages of a user
+      // are left. A guest's load has none and must keep the pages the worker just cached.
+      await nuxtApp.runWithContext(() => forgetOfflineUserIfKnown())
       return false
     }
     if (response.status === MeStatus.INVALID || checkExpiration(response.exp)) {
