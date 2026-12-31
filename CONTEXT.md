@@ -86,7 +86,11 @@ The set of navigation entries controlling which sections are shown to visitors.
 A named, public download entry pointing to a stored file and an optional thumbnail image.
 
 **Feedback**:
-A free-text message submitted by an attendee, tied to the IP and username they submitted it under.
+A message, ratings or both that an attendee submits, tied to the IP and username they submitted it under.
+
+**Rating**:
+One attendee's value from 1 to 5 for one of the four scales of a Feedback (food, network, organisation, overall). The orga sees the average per scale.
+_Avoid_: score, vote
 
 **Sponsor**:
 A sponsor of the party with a logo and an optional link, shown in its set position.

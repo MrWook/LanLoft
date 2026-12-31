@@ -177,8 +177,8 @@ const ratedScales = (entry: ListFeedbackPayloadSchema['entries'][number]) =>
 // Every box names its entry, so a screen reader tells the rows apart; the start of the message is enough for that
 const LABEL_MESSAGE_LENGTH = 40
 const handleLabel = (entry: ListFeedbackPayloadSchema['entries'][number]) => {
-  // a feedback with ratings only has no text
-  const text = entry.feedback ?? ''
+  // a feedback with ratings only has no text, so the label says that instead
+  const text = entry.feedback ?? $i18n.t('pages.feedback.ratingsOnly')
   const message =
     text.length > LABEL_MESSAGE_LENGTH
       ? `${text.slice(0, LABEL_MESSAGE_LENGTH)}…`

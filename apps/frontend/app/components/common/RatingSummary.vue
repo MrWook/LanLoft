@@ -16,7 +16,9 @@
         <VRating
           :model-value="summary[scale].average"
           :aria-label="
-            $t('pages.feedback.average', { average: summary[scale].average })
+            $t('pages.feedback.average', {
+              average: formatAverage(summary[scale].average),
+            })
           "
           half-increments
           readonly
@@ -24,7 +26,7 @@
           size="small"
           color="amber"
         />
-        <strong>{{ summary[scale].average }}</strong>
+        <strong>{{ formatAverage(summary[scale].average) }}</strong>
       </template>
       <span class="text-medium-emphasis rating-summary__count">
         {{
@@ -50,6 +52,12 @@ const props = defineProps<{
     Record<FeedbackScale, { average: number | null; count: number }>
   >
 }>()
+
+const { n } = useI18n()
+
+// the decimal separator follows the locale
+const formatAverage = (average: number) =>
+  n(average, { minimumFractionDigits: 1, maximumFractionDigits: 1 })
 
 // a party with feedback but no ratings has nothing to average
 const hasRatings = computed(() =>

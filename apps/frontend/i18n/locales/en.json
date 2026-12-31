@@ -885,6 +885,7 @@
       "undo": "Undo",
       "summary": "Ratings",
       "count": "{count} rating | {count} ratings",
+      "ratingsOnly": "ratings only",
       "noRatings": "Nobody rated the party yet.",
       "average": "Average {average} of 5",
       "stars": "{rating} of 5 stars"
