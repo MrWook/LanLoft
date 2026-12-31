@@ -1,6 +1,6 @@
 import { Type, type Static } from '@fastify/type-provider-typebox'
 
-const gameServerPlayer = Type.Object({
+export const gameServerPlayerTypebox = Type.Object({
   name: Type.Optional(Type.String()),
   raw: Type.Optional(Type.Record(Type.String(), Type.Unknown())),
   ping: Type.Optional(Type.Number()),
@@ -17,8 +17,8 @@ const gameServerInfo = Type.Object({
   maxPlayers: Type.Union([Type.Number(), Type.Null()]),
   serverName: Type.Union([Type.String(), Type.Null()]),
   socketAddress: Type.String(),
-  players: Type.Array(gameServerPlayer),
-  bots: Type.Array(gameServerPlayer),
+  players: Type.Array(gameServerPlayerTypebox),
+  bots: Type.Array(gameServerPlayerTypebox),
 })
 
 const gameServerEntry = Type.Object({
