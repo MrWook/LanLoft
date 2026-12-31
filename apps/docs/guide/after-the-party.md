@@ -15,7 +15,7 @@ next one".
 
 ## Archive
 
-1. Open **System → Settings** and click **Archive party**.
+1. Open **System → Settings**, then the tab **Close party**, and click **Archive party**.
 2. Enter the **Name**, **Start** and **End** of the next party.
 3. If money is still open, confirm with **I know this money is deleted by archiving.**
 4. Type the name of the party to confirm, and click **Export and archive**.

@@ -23,7 +23,7 @@ once for its unpacked content, as the current uploads stay until the backup's ta
 
 ## In the settings
 
-Open **System → Settings**. The card **Maintenance** has the buttons:
+Open **System → Settings** and the tab **Maintenance**. It has the buttons:
 
 - **Download backup:** the browser downloads the backup and shows it in its downloads. A big one with many game
   downloads takes a while, as the server packs it first. If the download fails, the browser shows it there, not

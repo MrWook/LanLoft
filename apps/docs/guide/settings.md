@@ -7,6 +7,10 @@ shows and what the big screen in the hall shows.
 
 ![The settings page](../../e2e/visual/__screenshots__/darwin/pages/admin-settings.png)
 
+The page has the tabs **General**, **Menu**, **Database**, **Maintenance**, **Close party** and **Party simulation**.
+The sections below that are not about the menu, the database, the maintenance, closing the party or the simulation are
+on **General**.
+
 ## The party
 
 1. Enter the **Name** of the party.
@@ -19,8 +23,8 @@ shows and what the big screen in the hall shows.
 
 ## Menu selection
 
-Under **Menu selection**, tick the pages your party uses. Only these show up in the menu and on the home page. A party
-without a shop simply unticks **Order** and **Food runs**.
+On the **Menu** tab, under **Menu selection**, tick the pages your party uses. Only these show up in the menu and on
+the home page. A party without a shop simply unticks **Order** and **Food runs**.
 
 ## Accounts
 
@@ -45,13 +49,15 @@ push or a chime, unless they set their own hours in their profile. Set both time
 
 ## Maintenance, database and archive
 
-- **Maintenance** shows the running LanLoft version and whether a newer one exists, and downloads or restores a full
-  backup. See [Update](./update) and [Backup and restore](./backup).
-- **Export database** downloads only the database as a file.
-- **Archive party** closes the party after it ended. See [After the party](./after-the-party).
+Each has a tab of its own.
+
+- **Maintenance** (tab **Maintenance**) shows the running LanLoft version and whether a newer one exists, and
+  downloads or restores a full backup. See [Update](./update) and [Backup and restore](./backup).
+- **Export database** (tab **Database**) downloads only the database as a file.
+- **Archive party** (tab **Close party**) closes the party after it ended. See [After the party](./after-the-party).
 
 ::: details Party simulation
-A super user can start a simulation that checks in fake attendees who take seats, play, order and so on. It is meant
-for trying LanLoft out. It changes the party's data, so never run it during a real party. Archiving the party stops it
-and removes the simulated data.
+On the **Party simulation** tab, a super user can start a simulation that checks in fake attendees who take seats,
+play, order and so on. It is meant for trying LanLoft out. It changes the party's data, so never run it during a real
+party. Archiving the party stops it and removes the simulated data.
 :::
