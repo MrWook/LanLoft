@@ -1,0 +1,35 @@
+import { describe, expect, it, vi } from 'vitest'
+import FeedbackRepository from '../../../db/repository/Feedback'
+import setupFastify from '../../../../tests/setup/setupFastify'
+import listFeedbackRoute from './list.route'
+
+describe('GET /admin/feedback/list', () => {
+  it('should return feedback entries successfully', async () => {
+    const mockFeedback = [
+      {
+        id: 1,
+        ip: '127.0.0.1',
+        feedback: 'Good job!',
+        username: 'user1',
+        createdAt: new Date(),
+      },
+    ]
+
+    const findAllMock = vi
+      .spyOn(FeedbackRepository.prototype, 'findAll')
+      .mockResolvedValue(mockFeedback)
+
+    const app = await setupFastify()
+    app.register(listFeedbackRoute, { prefix: '/list' })
+    const response = await app.inject({
+      method: 'GET',
+      url: '/list',
+    })
+
+    expect(response.statusCode).toBe(200)
+    const payload = response.json()
+    expect(payload).toHaveLength(1)
+    expect(payload[0].id).toBe(1)
+    expect(findAllMock).toHaveBeenCalledTimes(1)
+  })
+})

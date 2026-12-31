@@ -4,7 +4,6 @@ import PermissionGroupsRepository from '../db/repository/PermissionGroups.js'
 import setupFastify from '../../tests/setup/setupFastify'
 import typeListRoute from './typeList.route'
 
-//TODO make repostiory tests with a test repository like in mcp to seed some data
 describe('GET /types', () => {
   it('should return permission groups successfully', async () => {
     const mockPermissionGroups: PermissionGroupsTable[] = [
