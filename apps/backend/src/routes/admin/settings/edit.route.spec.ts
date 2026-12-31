@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+import type { MySql2Database } from 'drizzle-orm/mysql2'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import { ErrorCodes } from '../../../fastify/errors/customErrors'
 import SettingsRepository from '../../../db/repository/Settings'
@@ -6,6 +7,29 @@ import MenuRepository from '../../../db/repository/Menu'
 import setupFastify from '../../../../tests/setup/setupFastify'
 import { routeConfigsOf } from '../../../../tests/tournament/routeHarness'
 import editSettingsRoute from './edit.route'
+
+// The writes run on the transaction the route opens, so the repositories mocked below are built on this one
+const tx = {} as MySql2Database
+const transaction = vi.fn(async (run: (tx: MySql2Database) => Promise<void>) =>
+  run(tx),
+)
+
+const setupApp = async () => {
+  const app = await setupFastify({
+    db: { transaction } as unknown as MySql2Database,
+  })
+  app.register(editSettingsRoute, { prefix: '/edit' })
+  return app
+}
+
+const edit = async (settings: Record<string, unknown>, menu: number[] = []) => {
+  const app = await setupApp()
+  return app.inject({
+    method: 'PUT',
+    url: '/edit',
+    payload: { settings, menu },
+  })
+}
 
 describe('PUT /admin/settings/edit', () => {
   it('should need a permission and publish the settings topic', async () => {
@@ -32,19 +56,18 @@ describe('PUT /admin/settings/edit', () => {
       .spyOn(MenuRepository.prototype, 'activateEntry')
       .mockResolvedValue(undefined)
 
-    const app = await setupFastify()
-    app.register(editSettingsRoute, { prefix: '/edit' })
+    const app = await setupApp()
     const response = await app.inject({
       method: 'PUT',
       url: '/edit',
       payload: {
-        settings: { site_name: 'New Name' },
+        settings: { name: 'New Name' },
         menu: [1],
       },
     })
 
     expect(response.statusCode).toBe(200)
-    expect(updateSettingMock).toHaveBeenCalledWith('site_name', 'New Name')
+    expect(updateSettingMock).toHaveBeenCalledWith('name', 'New Name')
     expect(activateMenuMock).toHaveBeenCalledWith(1)
   })
 
@@ -62,8 +85,7 @@ describe('PUT /admin/settings/edit', () => {
       .mockResolvedValue(undefined)
     const updateSettingMock = vi.spyOn(SettingsRepository.prototype, 'update')
 
-    const app = await setupFastify()
-    app.register(editSettingsRoute, { prefix: '/edit' })
+    const app = await setupApp()
     const response = await app.inject({
       method: 'PUT',
       url: '/edit',
@@ -86,8 +108,7 @@ describe('PUT /admin/settings/edit', () => {
         .mockResolvedValue(undefined)
       vi.spyOn(MenuRepository.prototype, 'findAll').mockResolvedValue([])
 
-      const app = await setupFastify()
-      app.register(editSettingsRoute, { prefix: '/edit' })
+      const app = await setupApp()
       const response = await app.inject({
         method: 'PUT',
         url: '/edit',
@@ -108,8 +129,7 @@ describe('PUT /admin/settings/edit', () => {
       const updateSettingMock = vi.spyOn(SettingsRepository.prototype, 'update')
       const findMenuMock = vi.spyOn(MenuRepository.prototype, 'findAll')
 
-      const app = await setupFastify()
-      app.register(editSettingsRoute, { prefix: '/edit' })
+      const app = await setupApp()
       const response = await app.inject({
         method: 'PUT',
         url: '/edit',
@@ -120,6 +140,125 @@ describe('PUT /admin/settings/edit', () => {
       expect(response.json().code).toBe(ErrorCodes.settingsTimeZoneInvalid)
       expect(updateSettingMock).not.toHaveBeenCalled()
       expect(findMenuMock).not.toHaveBeenCalled()
+    },
+  )
+
+  it('should run every write in one transaction', async () => {
+    const updateSettingMock = vi
+      .spyOn(SettingsRepository.prototype, 'update')
+      .mockResolvedValue(undefined)
+    const findMenuMock = vi
+      .spyOn(MenuRepository.prototype, 'findAll')
+      .mockResolvedValue([{ id: 1, titleKey: 'home', isActive: false }])
+    const activateMenuMock = vi
+      .spyOn(MenuRepository.prototype, 'activateEntry')
+      .mockResolvedValue(undefined)
+
+    const response = await edit({ name: 'LanLoft', language: 'en' }, [1])
+
+    expect(response.statusCode).toBe(200)
+    expect(transaction).toHaveBeenCalledTimes(1)
+    for (const mock of [updateSettingMock, findMenuMock, activateMenuMock]) {
+      for (const repository of mock.mock.contexts) {
+        expect((repository as { db: MySql2Database }).db).toBe(tx)
+      }
+    }
+  })
+
+  it('should answer 500 and leave the rest to the rollback when a write fails', async () => {
+    vi.spyOn(SettingsRepository.prototype, 'update').mockResolvedValue(
+      undefined,
+    )
+    vi.spyOn(MenuRepository.prototype, 'findAll').mockRejectedValue(
+      new Error('Database error'),
+    )
+
+    const response = await edit({ name: 'LanLoft' }, [1])
+
+    expect(response.statusCode).toBe(500)
+    await expect(transaction.mock.results[0].value).rejects.toThrow(
+      'Database error',
+    )
+  })
+
+  it('should save every known setting as text', async () => {
+    const updateSettingMock = vi
+      .spyOn(SettingsRepository.prototype, 'update')
+      .mockResolvedValue(undefined)
+    vi.spyOn(MenuRepository.prototype, 'findAll').mockResolvedValue([])
+
+    const response = await edit({
+      lanPartyStart: '2026-11-20T00:00:00.000Z',
+      lanPartyEnd: '2026-11-22',
+      language: 'de',
+      name: 'LanLoft',
+      livestreamUrl: 'http://stream.lan/live/lanloft.flv',
+      timeZone: 'Europe/Berlin',
+      selfRegistration: 'true',
+      selfRegistrationApproval: 'false',
+      screenPanels: 'nowNext,livestream,duty',
+      screenInterval: '20',
+    })
+
+    expect(response.statusCode).toBe(200)
+    expect(Object.fromEntries(updateSettingMock.mock.calls)).toEqual({
+      lanPartyStart: '2026-11-20T00:00:00.000Z',
+      lanPartyEnd: '2026-11-22',
+      language: 'de',
+      name: 'LanLoft',
+      livestreamUrl: 'http://stream.lan/live/lanloft.flv',
+      timeZone: 'Europe/Berlin',
+      selfRegistration: 'true',
+      selfRegistrationApproval: 'false',
+      screenPanels: 'nowNext,livestream,duty',
+      screenInterval: '20',
+    })
+  })
+
+  it.each(['', 'https://stream.lan/live.flv', 'wss://stream.lan/live.flv'])(
+    'should save the livestream address "%s"',
+    async (livestreamUrl) => {
+      const updateSettingMock = vi
+        .spyOn(SettingsRepository.prototype, 'update')
+        .mockResolvedValue(undefined)
+      vi.spyOn(MenuRepository.prototype, 'findAll').mockResolvedValue([])
+
+      const response = await edit({ livestreamUrl })
+
+      expect(response.statusCode).toBe(200)
+      expect(updateSettingMock).toHaveBeenCalledExactlyOnceWith(
+        'livestreamUrl',
+        livestreamUrl,
+      )
+    },
+  )
+
+  it.each([
+    { setting: 'site_name', value: 'LanLoft' },
+    { setting: 'livestreamUrl', value: 'javascript:alert(1)' },
+    { setting: 'livestreamUrl', value: 'data:text/html,<script></script>' },
+    { setting: 'livestreamUrl', value: 'stream.lan/live.flv' },
+    { setting: 'lanPartyStart', value: '21.11.2026' },
+    { setting: 'lanPartyEnd', value: '2026-13-01' },
+    { setting: 'language', value: 'fr' },
+    { setting: 'name', value: '' },
+    { setting: 'selfRegistration', value: 'yes' },
+    { setting: 'selfRegistrationApproval', value: '' },
+    { setting: 'screenPanels', value: 'nowNext,clock' },
+    { setting: 'screenPanels', value: '' },
+    { setting: 'screenInterval', value: '4' },
+    { setting: 'screenInterval', value: '301' },
+    { setting: 'screenInterval', value: 'often' },
+  ])(
+    'should save nothing with $setting "$value"',
+    async ({ setting, value }) => {
+      const updateSettingMock = vi.spyOn(SettingsRepository.prototype, 'update')
+
+      const response = await edit({ name: 'LanLoft', [setting]: value }, [1])
+
+      expect(response.statusCode).toBe(400)
+      expect(updateSettingMock).not.toHaveBeenCalled()
+      expect(transaction).not.toHaveBeenCalled()
     },
   )
 })

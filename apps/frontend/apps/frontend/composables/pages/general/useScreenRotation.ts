@@ -1,14 +1,12 @@
-export type ScreenPanel =
-  'nowNext' | 'announcement' | 'tournaments' | 'playing' | 'livestream' | 'duty'
+import {
+  SCREEN_INTERVAL_MAX,
+  SCREEN_INTERVAL_MIN,
+  SCREEN_PANELS,
+  type ScreenPanel,
+} from '@repo/shared/src/api/admin/settings/editSettings.schema'
 
-export const SCREEN_PANELS: ScreenPanel[] = [
-  'nowNext',
-  'announcement',
-  'tournaments',
-  'playing',
-  'livestream',
-  'duty',
-]
+// the server checks the saved setting against the same list
+export { SCREEN_PANELS, type ScreenPanel }
 
 // the same list the seed and the migration of the screenPanels setting start with
 const DEFAULT_SCREEN_PANELS: ScreenPanel[] = [
@@ -19,15 +17,15 @@ const DEFAULT_SCREEN_PANELS: ScreenPanel[] = [
 ]
 
 const DEFAULT_INTERVAL = 20
-const MIN_INTERVAL = 5
-const MAX_INTERVAL = 300
+const MIN_INTERVAL = SCREEN_INTERVAL_MIN
+const MAX_INTERVAL = SCREEN_INTERVAL_MAX
 
 export const parseScreenPanels = (value: string | undefined): ScreenPanel[] => {
   const panels = (value ?? '')
     .split(',')
     .map((id) => id.trim())
     .filter((id): id is ScreenPanel =>
-      SCREEN_PANELS.includes(id as ScreenPanel),
+      (SCREEN_PANELS as readonly string[]).includes(id),
     )
     .filter((id, index, ids) => ids.indexOf(id) === index)
 

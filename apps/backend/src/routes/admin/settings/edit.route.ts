@@ -4,8 +4,7 @@ import {
   editSettingsPayloadSchema,
 } from '@repo/shared/src/api/admin/settings/editSettings.schema'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
-import SettingsRepository from '../../../db/repository/Settings'
-import MenuRepository from '../../../db/repository/Menu'
+import saveSettings from '../../../services/settings/saveSettings'
 
 // the zones Intl knows, the frontend formats every date in this one
 const isTimeZone = (timeZone: string) => {
@@ -45,27 +44,14 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         })
       }
 
-      const settingsRepository = new SettingsRepository(fastify.db)
-      const menuRepository = new MenuRepository(fastify.db)
-
-      const promisesSettings = Object.keys(request.body.settings).map(
-        async (settingName) => {
-          await settingsRepository.update(
-            settingName,
-            request.body.settings[settingName],
-          )
-        },
+      // the schema coerced the interval to a number, the table stores every value as text
+      const settings = Object.fromEntries(
+        Object.entries(request.body.settings).map(([name, value]) => [
+          name,
+          String(value),
+        ]),
       )
-      const menu = await menuRepository.findAll()
-      const promisesMenu = menu.map(async (entry) => {
-        if (request.body.menu.includes(entry.id)) {
-          await menuRepository.activateEntry(entry.id)
-        } else {
-          await menuRepository.deactivateEntry(entry.id)
-        }
-      })
-
-      await Promise.all([...promisesSettings, ...promisesMenu])
+      await saveSettings(fastify.db, settings, request.body.menu)
     },
   )
 }

@@ -1,9 +1,70 @@
 import { Type, type Static } from '@fastify/type-provider-typebox'
 import { emptyResponseTypebox } from '../../emptyResponse.schema'
 
+// the panels the big screen at /screen can show, by id
+export const SCREEN_PANELS = [
+  'nowNext',
+  'announcement',
+  'tournaments',
+  'playing',
+  'livestream',
+  'duty',
+] as const
+
+export type ScreenPanel = (typeof SCREEN_PANELS)[number]
+
+// the seconds a panel of the big screen stays on show
+export const SCREEN_INTERVAL_MIN = 5
+export const SCREEN_INTERVAL_MAX = 300
+
+// The seed stores a day as yyyy-MM-dd, the settings page sends the ISO time of its midnight UTC
+const dayTypebox = Type.Union([
+  Type.String({ format: 'date' }),
+  Type.String({ format: 'date-time' }),
+])
+
+const flagTypebox = Type.Union([Type.Literal('true'), Type.Literal('false')])
+
+const screenPanelPattern = `(${SCREEN_PANELS.join('|')})`
+
+// Every setting is optional, so a client may save one of them. An unknown key fails instead of being stripped by
+// removeAdditional, so a typo doesn't pass for a saved setting.
+export const editableSettingsTypebox = Type.Object(
+  {
+    lanPartyStart: Type.Optional(dayTypebox),
+    lanPartyEnd: Type.Optional(dayTypebox),
+    language: Type.Optional(
+      Type.Union([Type.Literal('de'), Type.Literal('en')]),
+    ),
+    name: Type.Optional(Type.String({ minLength: 1 })),
+    // The livestream and screen pages hand the address to the player, so it is a web address and no javascript: or
+    // data: one. flv.js plays http(s) and websocket streams; empty means there is no stream.
+    livestreamUrl: Type.Optional(
+      Type.String({ pattern: '^$|^(https?|wss?)://\\S+$' }),
+    ),
+    // the route checks it against the zones Intl knows
+    timeZone: Type.Optional(Type.String()),
+    selfRegistration: Type.Optional(flagTypebox),
+    selfRegistrationApproval: Type.Optional(flagTypebox),
+    // the ids in the order they rotate, comma separated
+    screenPanels: Type.Optional(
+      Type.String({
+        pattern: `^${screenPanelPattern}(,${screenPanelPattern})*$`,
+      }),
+    ),
+    screenInterval: Type.Optional(
+      Type.Integer({
+        minimum: SCREEN_INTERVAL_MIN,
+        maximum: SCREEN_INTERVAL_MAX,
+      }),
+    ),
+  },
+  { additionalProperties: Type.Never() },
+)
+
 export const editSettingsBodySchema = Type.Object({
-  settings: Type.Record(Type.String(), Type.String()),
-  menu: Type.Array(Type.Number()),
+  settings: editableSettingsTypebox,
+  menu: Type.Array(Type.Integer()),
 })
 
 export const editSettingsPayloadSchema = emptyResponseTypebox

@@ -21,10 +21,11 @@ export const setupPartiesApp = async (route: FastifyPluginAsyncTypebox) => {
   return app
 }
 
-// The session of an active user, whose group holds ordersAdminReport when they are an admin
+// The session of an active user, whose group holds the permission (ordersAdminReport by default) when they are an admin
 export const sessionCookies = (
   app: FastifyInstance,
   role: 'admin' | 'attendee',
+  permission = 'ordersAdminReport',
 ) => {
   const permissionGroupId =
     role === 'admin' ? ADMIN_GROUP_ID : ATTENDEE_GROUP_ID
@@ -39,7 +40,7 @@ export const sessionCookies = (
     PermissionsRepository.prototype,
     'findRoutePermission',
   ).mockImplementation(async (groupId, routeName) =>
-    groupId === ADMIN_GROUP_ID && routeName === 'ordersAdminReport'
+    groupId === ADMIN_GROUP_ID && routeName === permission
       ? { id: 1, permissionGroupId: groupId, routeName }
       : null,
   )
