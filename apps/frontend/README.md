@@ -20,7 +20,6 @@
 - [x] admin settings
 - [x] user page
 - [x] different simple pages as markdown or lists => rules, faq
-- [ ] adding simple pages dynamically
 
 ## Markdown pages
 
@@ -35,9 +34,3 @@ WIP
 
 WIP
 
-## TODO bzw ausgelassen
-
-- Spiel informations seite kann nicht tiefer gehen, weegen berechtigungen
-- data polling mit dem default template und useAsyncData
-- upscale static images for eti images https://create.pixelcut.ai/upscaler
-- oben im header das nächste event bzw das momentane anzeigen
