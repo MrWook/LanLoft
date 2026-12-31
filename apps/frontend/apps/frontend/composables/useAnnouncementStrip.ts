@@ -10,40 +10,69 @@ export const ANNOUNCEMENT_TICK_MS = 100
 
 // The state of the announcement strip: every announcement the tab receives as new is shown for
 // ANNOUNCEMENT_DISPLAY_MS, one after another, as long as it is at most ANNOUNCEMENT_MAX_AGE_MS old
-// by the server's clock. Holds its own state: the layout calls it once, on the client.
+// by the server's clock. The layout calls it once, on the client. Its state lives in useState (keys
+// `announcementStrip:*`), since entering or leaving the error page mounts the layout and the strip anew within
+// the same document: the new mount goes on where the last one left off instead of showing every announcement
+// of the last 10 minutes again. Hover and focus belong to the element and start anew with it.
 export default function useAnnouncementStrip() {
   const { apiList } = useAnnouncements()
   const { $liveUpdates } = useNuxtApp()
   const visibility = useDocumentVisibility()
 
-  const current = ref<AnnouncementEntry | null>(null)
-  const queue = ref<AnnouncementEntry[]>([])
-  const remaining = ref(ANNOUNCEMENT_DISPLAY_MS)
+  const current = useState<AnnouncementEntry | null>(
+    'announcementStrip:current',
+    () => null,
+  )
+  const queue = useState<AnnouncementEntry[]>(
+    'announcementStrip:queue',
+    () => [],
+  )
+  const remaining = useState(
+    'announcementStrip:remaining',
+    () => ANNOUNCEMENT_DISPLAY_MS,
+  )
+  // the highest id this tab has queued or skipped, null until the first successful response
+  const lastSeenId = useState<number | null>(
+    'announcementStrip:lastSeenId',
+    () => null,
+  )
+  // server time minus browser time, attendee PCs often have a wrong clock
+  const clockOffset = useState('announcementStrip:clockOffset', () => 0)
+  // server time of the newest response applied, so a slower older one can't undo it
+  const newestServerTime = useState(
+    'announcementStrip:newestServerTime',
+    () => -Infinity,
+  )
+  // When the document loaded, by the browser's clock, taken once per document at the first mount. Not
+  // performance.timeOrigin: in Chromium it can lag behind by the length of a system sleep.
+  const pageLoadedAt = useState(
+    'announcementStrip:pageLoadedAt',
+    // eslint-disable-next-line compat/compat
+    () => Date.now() - performance.now(),
+  )
   const isHovered = ref(false)
   const isFocused = ref(false)
-  // the highest id this tab has queued or skipped, null until the first successful response
-  let lastSeenId: number | null = null
-  // server time minus browser time, attendee PCs often have a wrong clock
-  let clockOffset = 0
-  // server time of the newest response applied, so a slower older one can't undo it
-  let newestServerTime = -Infinity
 
   const isVisible = computed(() => visibility.value === 'visible')
   const waitingCount = computed(() => queue.value.length)
 
   const isFresh = (announcement: AnnouncementEntry) => {
-    const age = Date.now() + clockOffset - Date.parse(announcement.createdAt)
+    const age =
+      Date.now() + clockOffset.value - Date.parse(announcement.createdAt)
     return age <= ANNOUNCEMENT_MAX_AGE_MS
   }
 
   // New to this tab: in the first response the ones posted after the page loaded (on the server's
-  // clock), whichever request answers first; from then on the ones with a higher id
+  // clock), whichever request answers first; from then on the ones with a higher id.
+  // The database stores createdAt without the milliseconds, so one posted right after the page loaded can look
+  // up to a second older. Counting the second before the page load as well errs toward showing, which the
+  // freshness check keeps harmless.
   const isNew = (announcement: AnnouncementEntry) => {
-    if (lastSeenId === null) {
-      const pageLoadedAt = performance.timeOrigin + clockOffset
-      return Date.parse(announcement.createdAt) > pageLoadedAt
+    if (lastSeenId.value === null) {
+      const since = pageLoadedAt.value + clockOffset.value - 1_000
+      return Date.parse(announcement.createdAt) > since
     }
-    return announcement.id > lastSeenId
+    return announcement.id > lastSeenId.value
   }
 
   // Ends the current one and shows the next fresh one, which waits while the tab is hidden
@@ -62,6 +91,10 @@ export default function useAnnouncementStrip() {
     }
   }
 
+  // One missing from the response counts as deleted. That holds only while fewer than ANNOUNCEMENTS_LIMIT
+  // announcements (the list route's cap of 10, in apps/backend/src/routes/general/announcements/list.route.ts)
+  // are posted within one display window: with more, a shown or waiting one drops out of the list and is
+  // dropped here as if deleted.
   const dropDeleted = (ids: number[]) => {
     queue.value = queue.value.filter(({ id }) => ids.includes(id))
     if (current.value !== null && !ids.includes(current.value.id)) {
@@ -75,11 +108,11 @@ export default function useAnnouncementStrip() {
       return
     }
     const serverTime = Date.parse(response.serverTime)
-    if (serverTime < newestServerTime) {
+    if (serverTime < newestServerTime.value) {
       return
     }
-    newestServerTime = serverTime
-    clockOffset = serverTime - Date.now()
+    newestServerTime.value = serverTime
+    clockOffset.value = serverTime - Date.now()
 
     const ids = response.announcements.map(({ id }) => id)
     dropDeleted(ids)
@@ -87,7 +120,7 @@ export default function useAnnouncementStrip() {
       .filter(isNew)
       .sort((first, second) => first.id - second.id)
     queue.value.push(...newOnes)
-    lastSeenId = Math.max(lastSeenId ?? 0, ...ids)
+    lastSeenId.value = Math.max(lastSeenId.value ?? 0, ...ids)
     if (current.value === null) {
       showNext()
     }
@@ -118,7 +151,8 @@ export default function useAnnouncementStrip() {
     ANNOUNCEMENT_TICK_MS,
     { immediate: false },
   )
-  // sync, so hovering or hiding the tab stops the countdown before the next tick
+  // sync, so hovering or hiding the tab stops the countdown before the next tick; immediate, so a new mount goes
+  // on counting down the one it took over
   watch(
     isCountingDown,
     (isCounting) => {
@@ -130,7 +164,7 @@ export default function useAnnouncementStrip() {
         countdown.pause()
       }
     },
-    { flush: 'sync' },
+    { flush: 'sync', immediate: true },
   )
 
   // Back from another tab or from sleep: one that waited too long is not shown anymore

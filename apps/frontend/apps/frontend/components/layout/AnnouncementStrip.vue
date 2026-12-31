@@ -64,7 +64,9 @@ import useAnnouncementStrip, {
   ANNOUNCEMENT_DISPLAY_MS,
 } from '~/composables/useAnnouncementStrip'
 
-// The layout mounts this once: the state of the strip belongs to the call
+// The layout mounts this once at a time. The state of the strip lives in useState, since entering or leaving the
+// error page mounts the layout anew: the new strip goes on where the last one left off instead of showing the
+// announcements of the last 10 minutes again.
 const { current, waitingCount, remaining, isHovered, isFocused, dismiss } =
   useAnnouncementStrip()
 </script>

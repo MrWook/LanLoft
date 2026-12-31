@@ -21,6 +21,14 @@ let serverClockAhead: number
 
 const serverNow = () => Date.now() + serverClockAhead
 
+// The page loaded at this time of the browser's clock, performance.now() counts from there
+const loadPageAt = (time: number) => {
+  vi.spyOn(performance, 'now').mockImplementation(() => Date.now() - time)
+}
+
+// MariaDB stores createdAt without the milliseconds
+const toFullSecond = (time: number) => Math.floor(time / 1_000) * 1_000
+
 // Posted at the given time on the server's clock
 const entryAt = (id: number, createdAt: number): AnnouncementEntry => ({
   id,
@@ -83,6 +91,13 @@ const start = async () => {
   return strip
 }
 
+// The layout mounts the strip again within the same document, e.g. on entering or leaving the error page
+const mountAgain = async () => {
+  scope.stop()
+  scope = effectScope()
+  return await start()
+}
+
 // Mounts the strip, then the connection opens, like on a page load
 const setup = async () => {
   const strip = await start()
@@ -122,9 +137,7 @@ describe('useAnnouncementStrip', () => {
     })
     vi.setSystemTime(new Date('2019-11-22T13:00:00.000Z'))
     // The page loaded a second before the strip mounts, by the browser's clock
-    vi.spyOn(performance, 'timeOrigin', 'get').mockReturnValue(
-      Date.now() - 1_000,
-    )
+    loadPageAt(Date.now() - 1_000)
     serverClockAhead = 0
     await setVisible(true)
     scope = effectScope()
@@ -161,6 +174,38 @@ describe('useAnnouncementStrip', () => {
     // The browser's clock is an hour behind, so by its own clock 1 was posted after the page loaded
     serverClockAhead = 60 * 60_000
     respond(entry(1, 1))
+
+    const strip = await setup()
+
+    expect(strip.current.value).toBeNull()
+  })
+
+  // Chromium's timeOrigin can lag behind by the length of a system sleep
+  it('should not take the page load from performance.timeOrigin', async () => {
+    vi.spyOn(performance, 'timeOrigin', 'get').mockReturnValue(
+      Date.now() - 60 * 60_000,
+    )
+    respond(entry(1, 1))
+
+    const strip = await setup()
+
+    expect(strip.current.value).toBeNull()
+  })
+
+  it('should show an announcement posted right after the page loaded though its time lost the milliseconds', async () => {
+    const pageLoadedAt = Date.parse('2019-11-22T12:59:59.200Z')
+    loadPageAt(pageLoadedAt)
+    respond(entryAt(2, toFullSecond(pageLoadedAt + 500)), entry(1, 1))
+
+    const strip = await setup()
+
+    expect(strip.current.value?.id).toBe(2)
+  })
+
+  it('should not show an announcement posted 2 seconds before the page loaded', async () => {
+    const pageLoadedAt = Date.parse('2019-11-22T12:59:59.000Z')
+    loadPageAt(pageLoadedAt)
+    respond(entryAt(1, pageLoadedAt - 2_000))
 
     const strip = await setup()
 
@@ -429,6 +474,36 @@ describe('useAnnouncementStrip', () => {
     respond(entry(2, 0), entry(1, 1))
     await publish()
     expect(strip.current.value?.id).toBe(2)
+  })
+
+  it('should go on where it left off when the layout mounts it again', async () => {
+    await setupShowingWithWaiting()
+    await vi.advanceTimersByTimeAsync(3_000)
+
+    const strip = await mountAgain()
+
+    expect(strip.current.value?.id).toBe(2)
+    expect(strip.remaining.value).toBe(7_000)
+    expect(strip.waitingCount.value).toBe(1)
+
+    await vi.advanceTimersByTimeAsync(7_000)
+    expect(strip.current.value?.id).toBe(3)
+    expect(strip.waitingCount.value).toBe(0)
+
+    // nothing a second time
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(strip.current.value).toBeNull()
+  })
+
+  it('should not keep the pause of the strip it replaces', async () => {
+    const first = await setupShowing()
+    first.isHovered.value = true
+
+    const strip = await mountAgain()
+
+    expect(strip.isHovered.value).toBe(false)
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(strip.current.value).toBeNull()
   })
 
   it('should refetch once when the connection first opens', async () => {
