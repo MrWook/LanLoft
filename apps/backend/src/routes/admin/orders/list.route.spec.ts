@@ -52,29 +52,52 @@ describe('GET /admin/orders', () => {
   })
 
   it.each([OrderScope.OPEN, OrderScope.CLOSED])(
-    'should list the orders of the scope %s',
+    'should list the first page of the scope %s',
     async (scope) => {
-      const findByScopeMock = vi
-        .spyOn(OrdersRepository.prototype, 'findByScope')
-        .mockResolvedValue([order])
+      const findPageMock = vi
+        .spyOn(OrdersRepository.prototype, 'findPage')
+        .mockResolvedValue({ orders: [order], total: 1, lockable: 0 })
 
       const response = await list(`?scope=${scope}`)
 
       expect(response.statusCode).toBe(200)
-      expect(response.json()).toEqual([order])
-      expect(findByScopeMock).toHaveBeenCalledExactlyOnceWith(scope)
+      expect(response.json()).toEqual({
+        orders: [order],
+        total: 1,
+        lockable: 0,
+      })
+      expect(findPageMock).toHaveBeenCalledExactlyOnceWith(scope, undefined, 1)
     },
   )
+
+  it('should pass the status and the page on', async () => {
+    const findPageMock = vi
+      .spyOn(OrdersRepository.prototype, 'findPage')
+      .mockResolvedValue({ orders: [], total: 30, lockable: 2 })
+
+    const response = await list(
+      `?scope=${OrderScope.OPEN}&status=${OrderStatus.READY}&page=2`,
+    )
+
+    expect(response.statusCode).toBe(200)
+    expect(findPageMock).toHaveBeenCalledExactlyOnceWith(
+      OrderScope.OPEN,
+      OrderStatus.READY,
+      2,
+    )
+  })
 
   it.each([
     ['no scope', ''],
     ['the scope all', '?scope=all'],
+    ['page 0', `?scope=${OrderScope.OPEN}&page=0`],
+    ['an unknown status', `?scope=${OrderScope.OPEN}&status=lost`],
   ])('should reject %s', async (_name, query) => {
-    const findByScopeMock = vi.spyOn(OrdersRepository.prototype, 'findByScope')
+    const findPageMock = vi.spyOn(OrdersRepository.prototype, 'findPage')
 
     const response = await list(query)
 
     expect(response.statusCode).toBe(400)
-    expect(findByScopeMock).not.toHaveBeenCalled()
+    expect(findPageMock).not.toHaveBeenCalled()
   })
 })

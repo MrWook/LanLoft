@@ -2,13 +2,14 @@ import useApiCall from '~/composables/utils/useApiCall'
 import usePermissions from '~/composables/usePermissions'
 import { type emptyResponseTypebox } from '@repo/shared/src/api/emptyResponse.schema'
 import {
+  type AdminOrderListPayload,
+  type AdminOrdersQuery,
   type LockOpenOrdersPayload,
   type UpdateOrderLockedBody,
   type UpdateOrderPaidBody,
   type UpdateOrderStatusBody,
 } from '@repo/shared/src/api/admin/orders/adminOrders.schema'
 import { type OrderReportPayload } from '@repo/shared/src/api/admin/orders/orderReport.schema'
-import { type OrderListPayload } from '@repo/shared/src/api/general/orders/orderList.schema'
 import {
   type OrderScope,
   type OrderStatus,
@@ -21,11 +22,14 @@ export default function useOrdersAdmin() {
   // An error keeps the message of its code, e.g. that the status can't change that way
   const messagePath = 'pages.ordersAdmin.messages'
 
-  // The open orders are the queue, the closed ones the history
-  const apiList = async (scope: OrderScope) => {
-    return await useApiCall<OrderListPayload>(apiBasePath, {
-      query: { scope },
-    })
+  // The open orders are the queue, the closed ones the history, a page of them narrowed to a status when one is given
+  const apiList = async (
+    scope: OrderScope,
+    page: number,
+    status?: OrderStatus,
+  ) => {
+    const query: AdminOrdersQuery = { scope, status, page }
+    return await useApiCall<AdminOrderListPayload>(apiBasePath, { query })
   }
 
   const apiUpdateStatus = async (id: number, status: OrderStatus) => {

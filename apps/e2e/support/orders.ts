@@ -10,6 +10,10 @@ import type {
   BalanceAccountDetails,
   BookBalanceBody,
 } from '@repo/shared/src/api/admin/orders/adminBalance.schema'
+import {
+  ADMIN_ORDERS_PAGE_SIZE,
+  type AdminOrderListPayload,
+} from '@repo/shared/src/api/admin/orders/adminOrders.schema'
 import type {
   AdminOrderCatalogPayload,
   OrderBundleBody,
@@ -106,15 +110,29 @@ export const removeOrderLeftovers = async (
   if (!note) {
     throw new Error('removeOrderLeftovers needs the note of the orders')
   }
+  // the list comes in pages, so every page is read before anything is deleted, which would move the pages after it
+  const leftovers: OrderEntry[] = []
   for (const scope of [OrderScope.OPEN, OrderScope.CLOSED]) {
-    await removeLeftovers<OrderEntry>(
-      request,
-      `${ordersAdminPath}?scope=${scope}`,
-      (order) =>
-        order.note.startsWith(note) ||
-        paymentMethodNames.includes(order.paymentMethodName),
-      (order) => `${ordersAdminPath}/${order.id}`,
-    )
+    for (let page = 1; ; page++) {
+      const response = await request.get(
+        apiUrl(`${ordersAdminPath}?scope=${scope}&page=${page}`),
+      )
+      expect(response.status()).toBe(200)
+      const { orders, total } = (await response.json()) as AdminOrderListPayload
+      leftovers.push(
+        ...orders.filter(
+          (order) =>
+            order.note.startsWith(note) ||
+            paymentMethodNames.includes(order.paymentMethodName),
+        ),
+      )
+      if (page * ADMIN_ORDERS_PAGE_SIZE >= total) {
+        break
+      }
+    }
+  }
+  for (const order of leftovers) {
+    await request.delete(apiUrl(`${ordersAdminPath}/${order.id}`))
   }
 }
 

@@ -26,11 +26,12 @@
         </VBtn>
       </VBtnToggle>
 
-      <!-- narrows the open orders on the screen, the route sends all of them -->
+      <!-- narrows the open orders to a status, at least one of them stays on -->
       <VChipGroup
         v-if="scope === OrderScope.OPEN"
         v-model="shownStatuses"
         multiple
+        mandatory
         filter
         class="admin-queue__filter"
         data-testid="admin-orders-filter"
@@ -61,9 +62,9 @@
       </VBtn>
     </div>
 
-    <LayoutWidgetGrid v-if="shownOrders.length">
+    <LayoutWidgetGrid v-if="orders.length">
       <LayoutWidget
-        v-for="order in shownOrders"
+        v-for="order in orders"
         :key="order.id"
         :title="`#${order.id}`"
         :enable-content-actions="hasActions(order)"
@@ -150,12 +151,12 @@
               v-for="status in adminOrderActions(order)"
               :key="status"
               :color="status === OrderStatus.REJECTED ? 'error' : 'primary'"
-              :variant="status === OrderStatus.READY ? 'flat' : 'text'"
+              :variant="isForward(order, status) ? 'flat' : 'text'"
               :disabled="isBusy"
               :data-testid="`admin-order-status-${status}`"
               @click="onStatus(order, status)"
             >
-              {{ $t(`pages.ordersAdmin.queue.to.${status}`) }}
+              {{ $t(statusLabel(order, status)) }}
             </VBtn>
           </template>
           <VSpacer />
@@ -194,6 +195,18 @@
       </div>
     </div>
 
+    <!-- after the orders, so that the chain of the orders, the bar and the empty queue stays whole -->
+    <VPagination
+      v-if="pageCount > 1"
+      v-model="page"
+      :length="pageCount"
+      :total-visible="5"
+      :disabled="isBusy"
+      density="comfortable"
+      class="mt-4"
+      data-testid="admin-orders-pagination"
+    />
+
     <DialogConfirm
       v-model="isConfirmDialogOpen"
       :data="confirmDialogData"
@@ -218,10 +231,11 @@ import useConfirmationDialog from '~/composables/utils/useConfirmationDialog'
 import useLastLoaded from '~/composables/utils/useLastLoaded'
 import useLiveUpdates from '~/composables/utils/useLiveUpdates'
 import { adminOrderActions } from '~/utils/orderActions'
+import { type OrderEntry } from '@repo/shared/src/api/general/orders/orderList.schema'
 import {
-  type OrderEntry,
-  type OrderListPayload,
-} from '@repo/shared/src/api/general/orders/orderList.schema'
+  ADMIN_ORDERS_PAGE_SIZE,
+  type AdminOrderListPayload,
+} from '@repo/shared/src/api/admin/orders/adminOrders.schema'
 import {
   OPEN_ORDER_STATUSES,
   OrderScope,
@@ -243,30 +257,67 @@ interface Confirmation {
 const $i18n = useI18n()
 const $orders = useOrdersAdmin()
 
-// The orders come with the scope they were loaded for: the orders of the other scope must not stand in for them while
-// they are on their way, or when their load fails
-interface ScopedOrders {
+// What is asked for: the scope, the status the chips narrow it to and the page
+interface OrdersQuery {
   scope: OrderScope
-  orders: OrderListPayload
+  status?: OrderStatus
+  page: number
 }
+
+// The orders come with the query they were loaded for: the orders of another scope, status or page must not stand in
+// for them while they are on their way, or when their load fails
+interface QueriedOrders {
+  query: OrdersQuery
+  payload: AdminOrderListPayload
+}
+
+const isSameQuery = (a: OrdersQuery, b: OrdersQuery) =>
+  a.scope === b.scope && a.status === b.status && a.page === b.page
 
 // The open orders are the queue, the closed ones the history
 const scope = ref<OrderScope>(OrderScope.OPEN)
-const { data, refresh } = await useAsyncData<ScopedOrders | null>(
+
+// Both statuses of an open order are on, the counter turns off the one it does not work on right now. The route
+// filters, since the browser only holds one page.
+const shownStatuses = ref<OrderStatus[]>([...OPEN_ORDER_STATUSES])
+const filterStatus = computed(() =>
+  scope.value === OrderScope.OPEN && shownStatuses.value.length === 1
+    ? shownStatuses.value[0]
+    : undefined,
+)
+
+// Another scope or status starts on its first page. The watcher runs at once, so the query changes only once.
+const page = ref(1)
+watch([scope, filterStatus], () => (page.value = 1), { flush: 'sync' })
+
+const query = computed<OrdersQuery>(() => ({
+  scope: scope.value,
+  status: filterStatus.value,
+  page: page.value,
+}))
+
+const { data, refresh } = await useAsyncData<QueriedOrders | null>(
   'admin-orders-queue',
   async () => {
-    // the scope may be another one by the time the answer arrives
-    const requestedScope = scope.value
-    const orders = await $orders.apiList(requestedScope)
-    return orders && { scope: requestedScope, orders }
+    // the query may be another one by the time the answer arrives
+    const requested = query.value
+    const payload = await $orders.apiList(
+      requested.scope,
+      requested.page,
+      requested.status,
+    )
+    return payload && { query: requested, payload }
   },
 )
 useLiveUpdates(LiveUpdateTopic.ORDERS, refresh)
 
-// Until the orders of the chosen scope arrive nothing is shown, and a bar says so. When their load fails there is
+// Until the orders of the chosen query arrive nothing is shown, and a bar says so. When their load fails there is
 // nothing to show, like for a first load that fails.
 const isSwitching = ref(false)
-watch(scope, async () => {
+watch(query, async (next, previous) => {
+  if (isSameQuery(next, previous)) {
+    return
+  }
   isSwitching.value = true
   try {
     await refresh()
@@ -277,30 +328,48 @@ watch(scope, async () => {
 
 // a failed reload keeps the orders shown, so that it neither empties the queue nor claims it is empty. The route sends
 // the open orders oldest first and the closed ones newest first.
-const loaded = useLastLoaded<ScopedOrders | null>(data, null)
-const orders = computed(() =>
-  loaded.value?.scope === scope.value ? loaded.value.orders : [],
+const loaded = useLastLoaded<QueriedOrders | null>(data, null)
+const current = computed(() =>
+  loaded.value && isSameQuery(loaded.value.query, query.value)
+    ? loaded.value.payload
+    : null,
 )
+const orders = computed(() => current.value?.orders ?? [])
 
-// Both statuses of an open order are on, the counter turns off the one it does not work on right now
-const shownStatuses = ref<OrderStatus[]>([...OPEN_ORDER_STATUSES])
-const shownOrders = computed(() =>
-  scope.value === OrderScope.OPEN
-    ? orders.value.filter((order) => shownStatuses.value.includes(order.status))
-    : orders.value,
-)
+// The pages stay while another page of the same scope and status is on its way
+const pageCount = computed(() => {
+  const isSameList =
+    loaded.value?.query.scope === scope.value &&
+    loaded.value.query.status === filterStatus.value
+  const total = isSameList ? (loaded.value?.payload.total ?? 0) : 0
+  return Math.max(1, Math.ceil(total / ADMIN_ORDERS_PAGE_SIZE))
+})
 
-// What "lock open orders" catches: the orders that are ordered and not locked yet, shown or not
-const lockableCount = computed(
-  () =>
-    orders.value.filter(
-      (order) => order.status === OrderStatus.ORDERED && !order.isLocked,
-    ).length,
-)
+// The last page empties when its orders move on, here or at another counter, so the queue goes back to the page that
+// is the last one now
+watch(current, (payload) => {
+  if (payload && page.value > pageCount.value) {
+    page.value = pageCount.value
+  }
+})
+
+// What "lock open orders" catches: the orders that are ordered and not locked yet, on any page and of any status
+const lockableCount = computed(() => current.value?.lockable ?? 0)
 
 const hasActions = (order: OrderEntry) =>
   ($orders.isAllowedToUpdate.value && adminOrderActions(order).length > 0) ||
   $orders.isAllowedToRemove.value
+
+// Ready is the next step of an ordered order, but for one that was handed out it is the undo, so it reads "back" and is
+// not the prominent button
+const isUndoOfDone = (order: OrderEntry, status: OrderStatus) =>
+  order.status === OrderStatus.DONE && status === OrderStatus.READY
+const isForward = (order: OrderEntry, status: OrderStatus) =>
+  status === OrderStatus.READY && !isUndoOfDone(order, status)
+const statusLabel = (order: OrderEntry, status: OrderStatus) =>
+  isUndoOfDone(order, status)
+    ? 'pages.ordersAdmin.queue.backToReady'
+    : `pages.ordersAdmin.queue.to.${status}`
 
 const { isConfirmDialogOpen, confirmDialogData, onDelete } =
   useConfirmationDialog<Confirmation>()

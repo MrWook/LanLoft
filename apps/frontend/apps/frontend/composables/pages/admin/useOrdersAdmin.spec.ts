@@ -18,14 +18,22 @@ const messages = 'pages.ordersAdmin.messages'
 // Every call with the request it sends, the message path is the third argument
 const requests: [string, (admin: OrdersAdmin) => unknown, unknown[]][] = [
   [
-    'list the open orders',
-    (a) => a.apiList(OrderScope.OPEN),
-    ['/admin/orders', { query: { scope: 'open' } }],
+    'list a page of the open orders',
+    (a) => a.apiList(OrderScope.OPEN, 1),
+    ['/admin/orders', { query: { scope: 'open', status: undefined, page: 1 } }],
   ],
   [
-    'list the closed orders',
-    (a) => a.apiList(OrderScope.CLOSED),
-    ['/admin/orders', { query: { scope: 'closed' } }],
+    'list a page of the open orders of one status',
+    (a) => a.apiList(OrderScope.OPEN, 2, OrderStatus.READY),
+    ['/admin/orders', { query: { scope: 'open', status: 'ready', page: 2 } }],
+  ],
+  [
+    'list a page of the closed orders',
+    (a) => a.apiList(OrderScope.CLOSED, 3),
+    [
+      '/admin/orders',
+      { query: { scope: 'closed', status: undefined, page: 3 } },
+    ],
   ],
   [
     'change the status',

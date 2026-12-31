@@ -1,8 +1,23 @@
 import { type Static, Type } from '@fastify/type-provider-typebox'
+import { orderListPayloadSchema } from '../../general/orders/orderList.schema'
 import { OrderScope, OrderStatus } from '../../general/orders/orderTypes'
+
+// The queue and the history come in pages, so a party with many orders does not send all of them at once
+export const ADMIN_ORDERS_PAGE_SIZE = 24
 
 export const adminOrdersQuerySchema = Type.Object({
   scope: Type.Enum(OrderScope),
+  // narrows the scope to one of its statuses, without it the scope lists all of them
+  status: Type.Optional(Type.Enum(OrderStatus)),
+  page: Type.Integer({ minimum: 1, default: 1 }),
+})
+
+export const adminOrderListPayloadSchema = Type.Object({
+  orders: orderListPayloadSchema,
+  // the orders of the scope and the status on every page
+  total: Type.Integer(),
+  // the ordered and unlocked orders that "lock open orders" catches, on every page and whatever the status asked for
+  lockable: Type.Integer(),
 })
 
 export const updateOrderStatusBodySchema = Type.Object({
@@ -23,6 +38,7 @@ export const lockOpenOrdersPayloadSchema = Type.Object({
 })
 
 export type AdminOrdersQuery = Static<typeof adminOrdersQuerySchema>
+export type AdminOrderListPayload = Static<typeof adminOrderListPayloadSchema>
 export type UpdateOrderStatusBody = Static<typeof updateOrderStatusBodySchema>
 export type UpdateOrderPaidBody = Static<typeof updateOrderPaidBodySchema>
 export type UpdateOrderLockedBody = Static<typeof updateOrderLockedBodySchema>

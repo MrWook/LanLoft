@@ -2,7 +2,7 @@ import {
   OrderScope,
   OrderStatus,
 } from '@repo/shared/src/api/general/orders/orderTypes'
-import type { OrderEntry } from '@repo/shared/src/api/general/orders/orderList.schema'
+import type { AdminOrderListPayload } from '@repo/shared/src/api/admin/orders/adminOrders.schema'
 import { pick, read, send, simUserIds, staffUser } from './helpers'
 import type { SimulationAction } from './types'
 
@@ -22,11 +22,12 @@ const handleOrder: SimulationAction = {
       return orders.result
     }
 
-    // the orders of real attendees are the real counter's business
+    // the orders of real attendees are the real counter's business. The first page holds the oldest open orders, the
+    // ones the counter works on first.
     const ids = simUserIds(context)
     const entry = pick(
       context.random,
-      (orders.data as OrderEntry[]).filter(
+      (orders.data as AdminOrderListPayload).orders.filter(
         (candidate) => candidate.userId !== null && ids.has(candidate.userId),
       ),
     )

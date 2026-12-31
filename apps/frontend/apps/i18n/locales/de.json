@@ -937,15 +937,16 @@
       "actions": "Aktionen",
       "queue": {
         "open": "Offen",
-        "closed": "Abgeschlossen",
+        "closed": "Verlauf",
         "paid": "Bezahlt",
         "locked": "Gesperrt",
         "to": {
-          "ready": "Fertig",
+          "ready": "Abholbereit",
           "done": "Ausgegeben",
           "ordered": "Zurück",
           "rejected": "Ablehnen"
         },
+        "backToReady": "Zurück",
         "confirmReject": "Bestellung ablehnen?",
         "lockOpen": "Offene sperren",
         "confirmLockOpen": "{count} offene Bestellungen sperren? Sie können dann nicht mehr storniert werden.",

@@ -42,6 +42,8 @@ import {
   PaymentMethodKind,
 } from '@repo/shared/src/api/general/orders/orderTypes'
 import type { RequestedOrderLine } from '@repo/shared/src/api/general/orders/placeOrder.schema'
+import { ADMIN_ORDERS_PAGE_SIZE } from '@repo/shared/src/api/admin/orders/adminOrders.schema'
+import type { OrderEntry } from '@repo/shared/src/api/general/orders/orderList.schema'
 import { FoodRunPayment } from '@repo/shared/src/api/general/foodRuns/foodRunTypes'
 
 // The columns are datetimes without fractions, so a time to compare with has whole seconds
@@ -811,10 +813,26 @@ describe('OrdersRepository', () => {
     })
   })
 
-  describe('findByScope', () => {
-    // The given orders that the scope lists, in its order: the scope lists every order in the database
-    const listed = async (scope: OrderScope, ids: number[]) =>
-      (await repository.findByScope(scope))
+  describe('findPage', () => {
+    // Every page of the scope, one after the other: the scope lists every order in the database
+    const allPages = async (scope: OrderScope, status?: OrderStatus) => {
+      const orders: OrderEntry[] = []
+      for (let page = 1; ; page++) {
+        const result = await repository.findPage(scope, status, page)
+        orders.push(...result.orders)
+        if (page * ADMIN_ORDERS_PAGE_SIZE >= result.total) {
+          return orders
+        }
+      }
+    }
+
+    // The given orders that the scope lists, in its order
+    const listed = async (
+      scope: OrderScope,
+      ids: number[],
+      onlyStatus?: OrderStatus,
+    ) =>
+      (await allPages(scope, onlyStatus))
         .filter((order) => ids.includes(order.id))
         .map(({ id, status }) => ({ id, status }))
 
@@ -885,6 +903,71 @@ describe('OrdersRepository', () => {
         { id: canceled.id, status: OrderStatus.CANCELED },
         { id: rejected.id, status: OrderStatus.REJECTED },
       ])
+    })
+
+    it('should narrow the scope to the status asked for', async () => {
+      const now = nowInSeconds()
+      const ready = await placeAt(secondsBefore(now, 120))
+      const ordered = await placeAt(secondsBefore(now, 60))
+      await updateOrder(ready.id, { status: OrderStatus.READY })
+
+      expect(
+        await listed(
+          OrderScope.OPEN,
+          [ready.id, ordered.id],
+          OrderStatus.READY,
+        ),
+      ).toEqual([{ id: ready.id, status: OrderStatus.READY }])
+    })
+
+    it('should find nothing for a status outside of the scope', async () => {
+      const ordered = await placeAt(nowInSeconds())
+
+      expect(
+        await repository.findPage(OrderScope.CLOSED, OrderStatus.ORDERED, 1),
+      ).toMatchObject({ orders: [], total: 0 })
+      expect(await listed(OrderScope.OPEN, [ordered.id])).toHaveLength(1)
+    })
+
+    it('should split the scope into pages and count all of its orders', async () => {
+      const user = await seedUser()
+      const paymentMethodId = await seedPaymentMethod()
+      const colaId = await seedItem()
+      const ids: number[] = []
+      for (let index = 0; index <= ADMIN_ORDERS_PAGE_SIZE; index++) {
+        const order = await place(
+          user.id,
+          { paymentMethodId, note: '', lines: [item(colaId, 1)] },
+          nowInSeconds(),
+        )
+        ids.push(order.id)
+      }
+
+      const first = await repository.findPage(OrderScope.OPEN, undefined, 1)
+      const second = await repository.findPage(OrderScope.OPEN, undefined, 2)
+
+      expect(first.orders).toHaveLength(ADMIN_ORDERS_PAGE_SIZE)
+      expect(first.total).toBeGreaterThan(ADMIN_ORDERS_PAGE_SIZE)
+      expect(second.total).toBe(first.total)
+      const pagedIds = [...first.orders, ...second.orders].map(({ id }) => id)
+      expect(new Set(pagedIds).size).toBe(pagedIds.length)
+      expect(await listed(OrderScope.OPEN, ids)).toHaveLength(ids.length)
+    })
+
+    it('should count the lockable orders of every page and status', async () => {
+      const ordered = await placeAt(nowInSeconds())
+      const before = await repository.findPage(
+        OrderScope.CLOSED,
+        OrderStatus.DONE,
+        1,
+      )
+
+      await repository.setLocked(ordered.id, true)
+
+      expect(
+        (await repository.findPage(OrderScope.CLOSED, OrderStatus.DONE, 1))
+          .lockable,
+      ).toBe(before.lockable - 1)
     })
   })
 

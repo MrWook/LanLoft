@@ -3,6 +3,7 @@ import {
   type SQL,
   and,
   asc,
+  count,
   countDistinct,
   desc,
   eq,
@@ -49,11 +50,22 @@ import type {
 } from '@repo/shared/src/api/general/orders/orderList.schema'
 import type { RequestedOrderLine } from '@repo/shared/src/api/general/orders/placeOrder.schema'
 import type { OrderReportPayload } from '@repo/shared/src/api/admin/orders/orderReport.schema'
+import {
+  ADMIN_ORDERS_PAGE_SIZE,
+  type AdminOrderListPayload,
+} from '@repo/shared/src/api/admin/orders/adminOrders.schema'
 
 type Transaction = Parameters<Parameters<MySql2Database['transaction']>[0]>[0]
 
 // The orders the report counts: the ones still to prepare and the ones handed out
 const REPORTED_STATUSES = [...OPEN_ORDER_STATUSES, OrderStatus.DONE]
+
+// The orders that "lock open orders" catches: ordered and not locked yet
+const lockableOrder = () =>
+  and(
+    eq(ordersTable.status, OrderStatus.ORDERED),
+    eq(ordersTable.isLocked, false),
+  )
 
 // The orders' foreign key on their payment method
 const PAYMENT_METHOD_FOREIGN_KEY =
@@ -230,18 +242,38 @@ class OrdersRepository {
     )
   }
 
-  // The counter's queue: the open orders oldest first, as they are to be prepared; the closed ones newest status change
-  // first
-  async findByScope(scope: OrderScope): Promise<OrderEntry[]> {
-    return scope === OrderScope.OPEN
-      ? await this.findEntries(
-          inArray(ordersTable.status, OPEN_ORDER_STATUSES),
-          [asc(ordersTable.createdAt), asc(ordersTable.id)],
-        )
-      : await this.findEntries(
-          inArray(ordersTable.status, CLOSED_ORDER_STATUSES),
-          [desc(ordersTable.statusChangedAt), desc(ordersTable.id)],
-        )
+  // A page of the counter's queue: the open orders oldest first, as they are to be prepared; the closed ones newest
+  // status change first. A status narrows the scope, one outside of it finds nothing. The lockable orders are counted
+  // over every page and status, since the lock catches all of them.
+  async findPage(
+    scope: OrderScope,
+    status: OrderStatus | undefined,
+    page: number,
+  ): Promise<AdminOrderListPayload> {
+    const isOpen = scope === OrderScope.OPEN
+    const scopeStatuses = isOpen ? OPEN_ORDER_STATUSES : CLOSED_ORDER_STATUSES
+    const statuses =
+      status === undefined
+        ? scopeStatuses
+        : scopeStatuses.filter((candidate) => candidate === status)
+    const lockable = await this.countOrders(lockableOrder())
+    if (!statuses.length) {
+      return { orders: [], total: 0, lockable }
+    }
+
+    const where = inArray(ordersTable.status, statuses)
+    const total = await this.countOrders(where)
+    const orders = await this.findEntries(
+      where,
+      isOpen
+        ? [asc(ordersTable.createdAt), asc(ordersTable.id)]
+        : [desc(ordersTable.statusChangedAt), desc(ordersTable.id)],
+      {
+        limit: ADMIN_ORDERS_PAGE_SIZE,
+        offset: (page - 1) * ADMIN_ORDERS_PAGE_SIZE,
+      },
+    )
+    return { orders, total, lockable }
   }
 
   // The user who placed the order, null for an order without one or one that does not exist
@@ -348,10 +380,7 @@ class OrdersRepository {
   // does; an update through the status index would lock its records before the rows, the reverse of a status change,
   // and could deadlock with one. The update checks again under the lock, so an order changed in between stays as it is.
   async lockOpen(): Promise<number> {
-    const isLockable = and(
-      eq(ordersTable.status, OrderStatus.ORDERED),
-      eq(ordersTable.isLocked, false),
-    )
+    const isLockable = lockableOrder()
     const orders = await this.db
       .select({ id: ordersTable.id })
       .from(ordersTable)
@@ -788,12 +817,23 @@ class OrdersRepository {
       .execute()
   }
 
-  // The orders with their payment method, their user (null once deleted) and their lines in the order they were placed
+  private async countOrders(where: SQL | undefined): Promise<number> {
+    const rows = await this.db
+      .select({ total: count() })
+      .from(ordersTable)
+      .where(where)
+      .execute()
+    return rows[0]?.total ?? 0
+  }
+
+  // The orders with their payment method, their user (null once deleted) and their lines in the order they were
+  // placed, all of them or one page
   private async findEntries(
     where: SQL | undefined,
     orderBy: SQL[],
+    page?: { limit: number; offset: number },
   ): Promise<OrderEntry[]> {
-    const orders = await this.db
+    const query = this.db
       .select({
         id: ordersTable.id,
         userId: ordersTable.userId,
@@ -815,7 +855,10 @@ class OrdersRepository {
       .leftJoin(usersTable, eq(usersTable.id, ordersTable.userId))
       .where(where)
       .orderBy(...orderBy)
-      .execute()
+      .$dynamic()
+    const orders = await (
+      page ? query.limit(page.limit).offset(page.offset) : query
+    ).execute()
     if (!orders.length) {
       return []
     }

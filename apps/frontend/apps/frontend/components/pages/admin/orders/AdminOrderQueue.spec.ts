@@ -4,10 +4,11 @@ import { ref, type Ref } from 'vue'
 import { fireEvent, screen, within } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { flushPromises } from '@vue/test-utils'
+import { type OrderEntry } from '@repo/shared/src/api/general/orders/orderList.schema'
 import {
-  type OrderEntry,
-  type OrderListPayload,
-} from '@repo/shared/src/api/general/orders/orderList.schema'
+  ADMIN_ORDERS_PAGE_SIZE,
+  type AdminOrderListPayload,
+} from '@repo/shared/src/api/admin/orders/adminOrders.schema'
 import {
   OrderLineKind,
   OrderScope,
@@ -83,6 +84,28 @@ const closedOrders = [
   createOrder(1, { username: 'gero', status: CANCELED }),
 ]
 
+// A page as the route sends it: by default all the orders given, and the lockable ones among them
+const listOf = (
+  orders: OrderEntry[],
+  overrides: Partial<AdminOrderListPayload> = {},
+): AdminOrderListPayload => ({
+  orders,
+  total: orders.length,
+  lockable: orders.filter(
+    (order) => order.status === ORDERED && !order.isLocked,
+  ).length,
+  ...overrides,
+})
+
+// The route filters the scope by the status, the lockable orders are those of the whole queue
+const serve = (scope: OrderScope, _page: number, status?: OrderStatus) => {
+  const orders = scope === OrderScope.OPEN ? openOrders : closedOrders
+  return listOf(
+    orders.filter((order) => status === undefined || order.status === status),
+    { lockable: listOf(openOrders).lockable },
+  )
+}
+
 const permissions = [
   'ordersAdminList',
   'ordersAdminUpdate',
@@ -132,12 +155,8 @@ const confirm = async (name: string) => {
 describe('AdminOrderQueue', () => {
   beforeEach(() => {
     grantPermissions(...permissions)
-    // the route sends the orders of the scope asked for
-    api.apiList
-      .mockReset()
-      .mockImplementation((scope: OrderScope) =>
-        scope === OrderScope.OPEN ? openOrders : closedOrders,
-      )
+    // the route sends the orders of the scope and the status asked for
+    api.apiList.mockReset().mockImplementation(serve)
     api.apiUpdateStatus.mockReset().mockResolvedValue({})
     api.apiSetPaid.mockReset().mockResolvedValue({})
     api.apiSetLocked.mockReset().mockResolvedValue({})
@@ -149,12 +168,16 @@ describe('AdminOrderQueue', () => {
     it('should load the open orders first and show them in the order the route sent them', async () => {
       await renderQueue()
 
-      expect(api.apiList).toHaveBeenCalledExactlyOnceWith(OrderScope.OPEN)
+      expect(api.apiList).toHaveBeenCalledExactlyOnceWith(
+        OrderScope.OPEN,
+        1,
+        undefined,
+      )
       expect(orderIds()).toEqual(['#4', '#5', '#6', '#7'])
     })
 
     it('should say there are no orders without any', async () => {
-      api.apiList.mockResolvedValue([])
+      api.apiList.mockResolvedValue(listOf([]))
 
       await renderQueue()
 
@@ -184,7 +207,7 @@ describe('AdminOrderQueue', () => {
 
     it('should load the orders again on a live update of the orders', async () => {
       await renderQueue()
-      api.apiList.mockResolvedValue([createOrder(9)])
+      api.apiList.mockResolvedValue(listOf([createOrder(9)]))
 
       publishLiveUpdate(LiveUpdateTopic.ORDERS)
       await flushPromises()
@@ -222,22 +245,24 @@ describe('AdminOrderQueue', () => {
     })
 
     it('should show the contents of a bundle', async () => {
-      api.apiList.mockResolvedValue([
-        createOrder(4, {
-          lines: [
-            {
-              id: 1,
-              kind: OrderLineKind.BUNDLE,
-              itemId: null,
-              itemGroupId: 2,
-              name: 'Menü',
-              price: 500,
-              quantity: 2,
-              contents: [{ itemId: 3, name: 'Chips', quantity: 1 }],
-            },
-          ],
-        }),
-      ])
+      api.apiList.mockResolvedValue(
+        listOf([
+          createOrder(4, {
+            lines: [
+              {
+                id: 1,
+                kind: OrderLineKind.BUNDLE,
+                itemId: null,
+                itemGroupId: 2,
+                name: 'Menü',
+                price: 500,
+                quantity: 2,
+                contents: [{ itemId: 3, name: 'Chips', quantity: 1 }],
+              },
+            ],
+          }),
+        ]),
+      )
 
       await renderQueue()
 
@@ -250,10 +275,9 @@ describe('AdminOrderQueue', () => {
     })
 
     it('should show the note only when there is one', async () => {
-      api.apiList.mockResolvedValue([
-        createOrder(4, { note: 'ohne Zwiebeln' }),
-        createOrder(5),
-      ])
+      api.apiList.mockResolvedValue(
+        listOf([createOrder(4, { note: 'ohne Zwiebeln' }), createOrder(5)]),
+      )
 
       await renderQueue()
 
@@ -276,9 +300,9 @@ describe('AdminOrderQueue', () => {
     })
 
     it('should name an attendee whose account is gone as a deleted user', async () => {
-      api.apiList.mockResolvedValue([
-        createOrder(4, { userId: null, username: null }),
-      ])
+      api.apiList.mockResolvedValue(
+        listOf([createOrder(4, { userId: null, username: null })]),
+      )
 
       await renderQueue()
 
@@ -314,7 +338,11 @@ describe('AdminOrderQueue', () => {
       await userEvent.click(screen.getByTestId('admin-orders-scope-closed'))
       await flushPromises()
 
-      expect(api.apiList).toHaveBeenLastCalledWith(OrderScope.CLOSED)
+      expect(api.apiList).toHaveBeenLastCalledWith(
+        OrderScope.CLOSED,
+        1,
+        undefined,
+      )
       expect(orderIds()).toEqual(['#3', '#2', '#1'])
     })
 
@@ -326,7 +354,11 @@ describe('AdminOrderQueue', () => {
       await userEvent.click(screen.getByTestId('admin-orders-scope-open'))
       await flushPromises()
 
-      expect(api.apiList).toHaveBeenLastCalledWith(OrderScope.OPEN)
+      expect(api.apiList).toHaveBeenLastCalledWith(
+        OrderScope.OPEN,
+        1,
+        undefined,
+      )
       expect(orderIds()).toEqual(['#4', '#5', '#6', '#7'])
     })
 
@@ -338,7 +370,11 @@ describe('AdminOrderQueue', () => {
       publishLiveUpdate(LiveUpdateTopic.ORDERS)
       await flushPromises()
 
-      expect(api.apiList).toHaveBeenLastCalledWith(OrderScope.CLOSED)
+      expect(api.apiList).toHaveBeenLastCalledWith(
+        OrderScope.CLOSED,
+        1,
+        undefined,
+      )
     })
 
     it('should show the status chips only under open', async () => {
@@ -371,7 +407,7 @@ describe('AdminOrderQueue', () => {
 
     it('should show none of the open orders under the closed toggle until the closed ones arrive', async () => {
       await renderQueue()
-      const { request, finish } = holdRequest<OrderListPayload>()
+      const { request, finish } = holdRequest<AdminOrderListPayload>()
       api.apiList.mockReturnValueOnce(request)
 
       await toggle('closed')
@@ -381,7 +417,7 @@ describe('AdminOrderQueue', () => {
       // the queue is not empty, it is not known yet
       expect(screen.queryByTestId('admin-orders-empty')).not.toBeInTheDocument()
 
-      finish(closedOrders)
+      finish(listOf(closedOrders))
       await flushPromises()
 
       expect(orderIds()).toEqual(['#3', '#2', '#1'])
@@ -394,7 +430,7 @@ describe('AdminOrderQueue', () => {
       await renderQueue()
       await toggle('closed')
       await flushPromises()
-      const { request, finish } = holdRequest<OrderListPayload>()
+      const { request, finish } = holdRequest<AdminOrderListPayload>()
       api.apiList.mockReturnValueOnce(request)
 
       await toggle('open')
@@ -405,7 +441,7 @@ describe('AdminOrderQueue', () => {
       expect(screen.queryByTestId('admin-orders-empty')).not.toBeInTheDocument()
       expect(screen.getByTestId('admin-order-lock-open')).toBeDisabled()
 
-      finish(openOrders)
+      finish(listOf(openOrders))
       await flushPromises()
 
       expect(orderIds()).toEqual(['#4', '#5', '#6', '#7'])
@@ -499,7 +535,11 @@ describe('AdminOrderQueue', () => {
 
         await renderQueue()
 
-        expect(api.apiList).toHaveBeenLastCalledWith(OrderScope.OPEN)
+        expect(api.apiList).toHaveBeenLastCalledWith(
+          OrderScope.OPEN,
+          1,
+          undefined,
+        )
         expect(screen.getByTestId('admin-orders-scope-open')).toHaveAttribute(
           'aria-pressed',
           'true',
@@ -532,48 +572,160 @@ describe('AdminOrderQueue', () => {
       expect(chip('ready')).toHaveAttribute('aria-checked', 'true')
     })
 
-    it('should hide the ready orders with the ready chip off', async () => {
+    it('should load the ordered orders only with the ready chip off', async () => {
       await renderQueue()
 
       await userEvent.click(chip('ready'))
+      await flushPromises()
 
+      expect(api.apiList).toHaveBeenLastCalledWith(OrderScope.OPEN, 1, ORDERED)
       expect(orderIds()).toEqual(['#4', '#6', '#7'])
       expect(chip('ready')).toHaveAttribute('aria-checked', 'false')
     })
 
-    it('should hide the ordered orders with the ordered chip off', async () => {
+    it('should load the ready orders only with the ordered chip off', async () => {
       await renderQueue()
 
       await userEvent.click(chip('ordered'))
+      await flushPromises()
 
+      expect(api.apiList).toHaveBeenLastCalledWith(OrderScope.OPEN, 1, READY)
       expect(orderIds()).toEqual(['#5'])
     })
 
-    it('should show the orders again with the chip back on', async () => {
+    it('should load all the open orders again with the chip back on', async () => {
       await renderQueue()
       await userEvent.click(chip('ready'))
+      await flushPromises()
 
       await userEvent.click(chip('ready'))
+      await flushPromises()
 
+      expect(api.apiList).toHaveBeenLastCalledWith(
+        OrderScope.OPEN,
+        1,
+        undefined,
+      )
       expect(orderIds()).toEqual(['#4', '#5', '#6', '#7'])
     })
 
-    it('should say there are no orders with both chips off', async () => {
+    it('should keep the last chip on', async () => {
+      await renderQueue()
+      await userEvent.click(chip('ready'))
+      await flushPromises()
+
+      await userEvent.click(chip('ordered'))
+      await flushPromises()
+
+      expect(chip('ordered')).toHaveAttribute('aria-checked', 'true')
+      expect(orderIds()).toEqual(['#4', '#6', '#7'])
+    })
+  })
+
+  describe('the pages', () => {
+    // the route counts more orders than one page holds
+    const manyOrders = (total: number) =>
+      api.apiList.mockImplementation(
+        (scope: OrderScope, page: number, status?: OrderStatus) => ({
+          ...serve(scope, page, status),
+          total,
+        }),
+      )
+    const pagination = () => screen.getByTestId('admin-orders-pagination')
+    const goToPage = async (page: number) => {
+      await userEvent.click(
+        within(pagination()).getByRole('button', {
+          name: new RegExp(`${page}$`),
+        }),
+      )
+      await flushPromises()
+    }
+
+    it('should show no pages when the orders fit on one', async () => {
       await renderQueue()
 
-      await userEvent.click(chip('ready'))
-      await userEvent.click(chip('ordered'))
-
-      expect(orderIds()).toEqual([])
-      expect(screen.getByTestId('admin-orders-empty')).toBeInTheDocument()
+      expect(
+        screen.queryByTestId('admin-orders-pagination'),
+      ).not.toBeInTheDocument()
     })
 
-    it('should not load the orders again', async () => {
+    it('should load the page chosen', async () => {
+      manyOrders(ADMIN_ORDERS_PAGE_SIZE * 2 + 1)
       await renderQueue()
 
-      await userEvent.click(chip('ready'))
+      await goToPage(3)
 
-      expect(api.apiList).toHaveBeenCalledOnce()
+      expect(api.apiList).toHaveBeenLastCalledWith(
+        OrderScope.OPEN,
+        3,
+        undefined,
+      )
+    })
+
+    it('should keep the page on a live update', async () => {
+      manyOrders(ADMIN_ORDERS_PAGE_SIZE + 1)
+      await renderQueue()
+      await goToPage(2)
+
+      publishLiveUpdate(LiveUpdateTopic.ORDERS)
+      await flushPromises()
+
+      expect(api.apiList).toHaveBeenLastCalledWith(
+        OrderScope.OPEN,
+        2,
+        undefined,
+      )
+    })
+
+    it('should start the other scope on its first page', async () => {
+      manyOrders(ADMIN_ORDERS_PAGE_SIZE + 1)
+      await renderQueue()
+      await goToPage(2)
+
+      await userEvent.click(screen.getByTestId('admin-orders-scope-closed'))
+      await flushPromises()
+
+      expect(api.apiList).toHaveBeenLastCalledWith(
+        OrderScope.CLOSED,
+        1,
+        undefined,
+      )
+      expect(api.apiList).toHaveBeenCalledTimes(3)
+    })
+
+    it('should start another status on its first page', async () => {
+      manyOrders(ADMIN_ORDERS_PAGE_SIZE + 1)
+      await renderQueue()
+      await goToPage(2)
+
+      await userEvent.click(screen.getByTestId('admin-orders-filter-ready'))
+      await flushPromises()
+
+      expect(api.apiList).toHaveBeenLastCalledWith(OrderScope.OPEN, 1, ORDERED)
+      expect(api.apiList).toHaveBeenCalledTimes(3)
+    })
+
+    it('should go back to the last page when the page shown is gone', async () => {
+      manyOrders(ADMIN_ORDERS_PAGE_SIZE + 1)
+      await renderQueue()
+      await goToPage(2)
+      // the last order of page 2 moved on meanwhile
+      api.apiList.mockImplementation(
+        (scope: OrderScope, page: number, status?: OrderStatus) =>
+          page === 1
+            ? serve(scope, page, status)
+            : listOf([], { total: ADMIN_ORDERS_PAGE_SIZE }),
+      )
+
+      publishLiveUpdate(LiveUpdateTopic.ORDERS)
+      await flushPromises()
+
+      expect(api.apiList).toHaveBeenLastCalledWith(
+        OrderScope.OPEN,
+        1,
+        undefined,
+      )
+      expect(orderIds()).toEqual(['#4', '#5', '#6', '#7'])
     })
   })
 
@@ -623,6 +775,16 @@ describe('AdminOrderQueue', () => {
           .getAllByTestId(/^admin-order-status-/)
           .map((button) => button.getAttribute('data-testid')),
       ).toEqual(['admin-order-status-ready'])
+    })
+
+    it('should label the way back of a done order', async () => {
+      await renderQueue()
+      await userEvent.click(screen.getByTestId('admin-orders-scope-closed'))
+      await flushPromises()
+
+      expect(
+        order(3).getByTestId('admin-order-status-ready'),
+      ).toHaveTextContent('pages.ordersAdmin.queue.backToReady')
     })
 
     it('should offer a rejected and a canceled order no status', async () => {
@@ -842,7 +1004,7 @@ describe('AdminOrderQueue', () => {
     })
 
     it('should set a paid order unpaid', async () => {
-      api.apiList.mockResolvedValue([createOrder(4, { isPaid: true })])
+      api.apiList.mockResolvedValue(listOf([createOrder(4, { isPaid: true })]))
       await renderQueue()
 
       await userEvent.click(switchOf(4, 'paid'))
@@ -997,10 +1159,12 @@ describe('AdminOrderQueue', () => {
     })
 
     it('should be disabled when no order is left to lock', async () => {
-      api.apiList.mockResolvedValue([
-        createOrder(5, { status: READY }),
-        createOrder(6, { isLocked: true }),
-      ])
+      api.apiList.mockResolvedValue(
+        listOf([
+          createOrder(5, { status: READY }),
+          createOrder(6, { isLocked: true }),
+        ]),
+      )
 
       await renderQueue()
 
@@ -1039,10 +1203,9 @@ describe('AdminOrderQueue', () => {
     })
 
     it('should still show whether an order is paid', async () => {
-      api.apiList.mockResolvedValue([
-        createOrder(4, { isPaid: true }),
-        createOrder(5),
-      ])
+      api.apiList.mockResolvedValue(
+        listOf([createOrder(4, { isPaid: true }), createOrder(5)]),
+      )
 
       await renderQueue()
 

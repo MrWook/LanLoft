@@ -990,15 +990,16 @@
       "actions": "Actions",
       "queue": {
         "open": "Open",
-        "closed": "Closed",
+        "closed": "History",
         "paid": "Paid",
         "locked": "Locked",
         "to": {
-          "ready": "Ready",
+          "ready": "Ready for pickup",
           "done": "Handed out",
           "ordered": "Back",
           "rejected": "Reject"
         },
+        "backToReady": "Back",
         "confirmReject": "Reject the order?",
         "lockOpen": "Lock open orders",
         "confirmLockOpen": "Lock {count} open orders? They can't be canceled anymore.",
