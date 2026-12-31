@@ -1,11 +1,26 @@
 import { describe, expect, it, vi } from 'vitest'
+import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import { ErrorCodes } from '../../../fastify/errors/customErrors'
 import SettingsRepository from '../../../db/repository/Settings'
 import MenuRepository from '../../../db/repository/Menu'
 import setupFastify from '../../../../tests/setup/setupFastify'
+import { routeConfigsOf } from '../../../../tests/tournament/routeHarness'
 import editSettingsRoute from './edit.route'
 
 describe('PUT /admin/settings/edit', () => {
+  it('should need a permission and publish the settings topic', async () => {
+    expect(await routeConfigsOf(editSettingsRoute)).toEqual([
+      {
+        method: 'PUT',
+        config: {
+          name: 'settingsEdit',
+          isPermissionNeeded: true,
+          liveUpdateTopics: [LiveUpdateTopic.SETTINGS],
+        },
+      },
+    ])
+  })
+
   it('should update settings and menu successfully', async () => {
     const updateSettingMock = vi
       .spyOn(SettingsRepository.prototype, 'update')

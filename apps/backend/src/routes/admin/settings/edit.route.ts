@@ -3,6 +3,7 @@ import {
   editSettingsBodySchema,
   editSettingsPayloadSchema,
 } from '@repo/shared/src/api/admin/settings/editSettings.schema'
+import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import SettingsRepository from '../../../db/repository/Settings'
 import MenuRepository from '../../../db/repository/Menu'
 
@@ -28,7 +29,14 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   }
   fastify.put(
     '',
-    { schema, config: { isPermissionNeeded: true, name: 'settingsEdit' } },
+    {
+      schema,
+      config: {
+        isPermissionNeeded: true,
+        name: 'settingsEdit',
+        liveUpdateTopics: [LiveUpdateTopic.SETTINGS],
+      },
+    },
     async (request) => {
       const { timeZone } = request.body.settings
       if (timeZone !== undefined && !isTimeZone(timeZone)) {

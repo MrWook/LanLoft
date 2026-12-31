@@ -69,6 +69,7 @@ const emptyData = (): Data => ({
 })
 
 let data: Data
+let settingsResponse: unknown = null
 
 const mockApi = () => {
   vi.mocked(useApiCall).mockImplementation(async (url: string) => {
@@ -80,6 +81,7 @@ const mockApi = () => {
       },
       '/gaming/tournaments/current': data.tournaments,
       '/gaming/playing/games': data.playing,
+      '/admin/settings': settingsResponse,
     }
     return responses[url] ?? null
   })
@@ -109,6 +111,7 @@ describe('screen page', () => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] })
     vi.setSystemTime(now)
     data = emptyData()
+    settingsResponse = null
     mockApi()
   })
 
@@ -226,7 +229,7 @@ describe('screen page', () => {
     expect(screen.queryByTestId('screen-now')).not.toBeInTheDocument()
   })
 
-  it('should move on at the next tick when the panel on show empties', async () => {
+  it('should move on at once when the panel on show empties', async () => {
     configure(['nowNext', 'playing'])
     data.timetable = [running]
     data.playing = [
@@ -244,10 +247,48 @@ describe('screen page', () => {
     // the entry ends and nothing follows
     data.timetable = []
     publishLiveUpdate(LiveUpdateTopic.TIMETABLE)
-    await vi.advanceTimersByTimeAsync(5000)
 
     await waitFor(() => {
       expect(screen.getByTestId('screen-playing-game')).toBeInTheDocument()
+    })
+  })
+
+  it('should show data that arrives while the screen idles at once', async () => {
+    configure(['nowNext'])
+    await renderPage()
+    expect(screen.queryByTestId('screen-now')).not.toBeInTheDocument()
+
+    data.timetable = [running]
+    publishLiveUpdate(LiveUpdateTopic.TIMETABLE)
+
+    await waitFor(() => {
+      expect(screen.getByTestId('screen-now')).toBeInTheDocument()
+    })
+  })
+
+  it('should refetch the settings and follow them when they change', async () => {
+    configure(['nowNext'])
+    data.timetable = [running]
+    settingsResponse = {
+      settings: {
+        lanPartyStart: '2019-11-22T10:00:00.000Z',
+        lanPartyEnd: '2019-11-24T10:00:00.000Z',
+        language: 'de',
+        name: 'Frag Night',
+        livestreamUrl: 'http://stream.lan/live/lanloft.flv',
+        timeZone: 'Europe/Berlin',
+        screenPanels: 'livestream',
+        screenInterval: '5',
+      },
+      menu: [],
+    }
+    await renderPage()
+    expect(screen.getByTestId('screen-now')).toBeInTheDocument()
+
+    publishLiveUpdate(LiveUpdateTopic.SETTINGS)
+
+    await waitFor(() => {
+      expect(screen.getByTestId('screen-livestream')).toBeInTheDocument()
     })
   })
 

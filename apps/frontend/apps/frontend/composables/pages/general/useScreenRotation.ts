@@ -66,7 +66,40 @@ export const useScreenRotation = (
   }
 
   advance()
-  useIntervalFn(advance, () => intervalSeconds.value * 1000)
+  const { pause, resume } = useIntervalFn(
+    advance,
+    () => intervalSeconds.value * 1000,
+  )
+  // a step the data or the settings forced starts the interval over, so the new panel stays its whole time
+  const advanceNow = () => {
+    advance()
+    pause()
+    resume()
+  }
+
+  // the panels change while the screen runs: the panel on show stays while it is still in the list, else it starts over
+  watch(panels, (list) => {
+    const index = current.value === null ? -1 : list.indexOf(current.value)
+    if (index === -1) {
+      position = -1
+      advanceNow()
+    } else {
+      position = index
+    }
+  })
+
+  // the panel on show ran out of content (e.g. its announcement was deleted), or nothing was showable and now something is
+  watch(
+    () =>
+      current.value === null
+        ? panels.value.some((panel) => !isEmpty(panel))
+        : isEmpty(current.value),
+    (changed) => {
+      if (changed) {
+        advanceNow()
+      }
+    },
+  )
 
   return { current: readonly(current) }
 }

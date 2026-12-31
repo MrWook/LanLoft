@@ -1,5 +1,6 @@
 // vueuse starts its timers in the browser only
 // @vitest-environment jsdom
+import { nextTick } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   parseScreenInterval,
@@ -83,6 +84,60 @@ describe('useScreenRotation', () => {
     vi.advanceTimersByTime(10_000)
 
     expect(current.value).toBe('nowNext')
+  })
+
+  it('should show data that arrives while nothing was showable at once', async () => {
+    const isEmpty = ref(true)
+    const { current } = useScreenRotation(
+      ref<ScreenPanel[]>(['nowNext']),
+      ref(10),
+      () => isEmpty.value,
+    )
+
+    isEmpty.value = false
+    await nextTick()
+
+    expect(current.value).toBe('nowNext')
+  })
+
+  it('should move on at once when the panel on show empties', async () => {
+    const emptyPanels = ref<ScreenPanel[]>([])
+    const { current } = useScreenRotation(
+      ref<ScreenPanel[]>(['nowNext', 'playing']),
+      ref(10),
+      (panel) => emptyPanels.value.includes(panel),
+    )
+
+    emptyPanels.value = ['nowNext']
+    await nextTick()
+
+    expect(current.value).toBe('playing')
+  })
+
+  it('should keep showing the panel on show when the list changes around it', async () => {
+    const panels = ref<ScreenPanel[]>(['nowNext', 'announcement', 'playing'])
+    const { current } = useScreenRotation(panels, ref(10), () => false)
+    vi.advanceTimersByTime(10_000)
+    expect(current.value).toBe('announcement')
+
+    panels.value = ['announcement', 'playing', 'livestream']
+    await nextTick()
+    expect(current.value).toBe('announcement')
+    vi.advanceTimersByTime(10_000)
+
+    expect(current.value).toBe('playing')
+  })
+
+  it('should start over at the first panel when the one on show left the list', async () => {
+    const panels = ref<ScreenPanel[]>(['nowNext', 'announcement', 'playing'])
+    const { current } = useScreenRotation(panels, ref(10), () => false)
+    vi.advanceTimersByTime(20_000)
+    expect(current.value).toBe('playing')
+
+    panels.value = ['tournaments', 'nowNext']
+    await nextTick()
+
+    expect(current.value).toBe('tournaments')
   })
 })
 

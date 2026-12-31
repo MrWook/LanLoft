@@ -58,7 +58,7 @@ import pollInterval from '~/utils/pollInterval'
 definePageMeta({ layout: 'screen' })
 
 const { t } = useI18n()
-const { settings } = useSettings()
+const { settings, getSettings } = useSettings()
 
 useHead({
   title: computed(
@@ -93,6 +93,8 @@ useLiveUpdates(LiveUpdateTopic.TIMETABLE, timetable.refresh)
 useLiveUpdates(LiveUpdateTopic.ANNOUNCEMENTS, announcements.refresh)
 useLiveUpdates(LiveUpdateTopic.TOURNAMENTS, tournaments.refresh)
 useLiveUpdates(LiveUpdateTopic.PLAYING, playingGames.refresh)
+// the panels, their interval and the livestream url are settings an admin changes while the screen runs
+useLiveUpdates(LiveUpdateTopic.SETTINGS, getSettings)
 
 // a clock, not a refetch: what is running changes without any data changing
 const now = useNow({
