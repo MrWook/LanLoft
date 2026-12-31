@@ -1,5 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import GamesTestRepository from '~/tests/db/repositories/GamesTest'
+import GameSearchTestRepository from '~/tests/db/repositories/GameSearchTest'
+import UsersTestRepository from '~/tests/db/repositories/UsersTest'
+import PermissionGroupsTestRepository from '~/tests/db/repositories/PermissionGroupsTest'
 import getDrizzleClient, { DrizzleSetup } from '~/tests/setup/getDrizzleClient'
 import { randomUUID } from 'node:crypto'
 import { eq, inArray } from 'drizzle-orm'
@@ -163,5 +166,36 @@ describe('GamesRepository', () => {
       .delete(tournamentsTable)
       .where(inArray(tournamentsTable.id, [movedId, untouchedId]))
     await repository.deleteEntry(other.name)
+  })
+
+  it('should move the game searches of the source game to the target game', async () => {
+    const target = await repository.seedEntry({ etiId: null })
+    const source = await repository.seedEntry({ gamedigId: null })
+    const permissionGroupsRepository = new PermissionGroupsTestRepository(
+      drizzleSetup.db,
+    )
+    const usersRepository = new UsersTestRepository(drizzleSetup.db)
+    const gameSearchRepository = new GameSearchTestRepository(drizzleSetup.db)
+    const permissionGroup = await permissionGroupsRepository.seedEntry()
+    const user = await usersRepository.seedEntry({
+      permissionGroupId: permissionGroup.id,
+    })
+    const searchId = await gameSearchRepository.seedSearch(user.id, {
+      gameName: source.name,
+    })
+
+    await repository.merge(target.name, source.name, {
+      gamedigId: target.gamedigId,
+      etiId: source.etiId,
+    })
+
+    expect((await gameSearchRepository.findSearch(searchId))?.gameName).toBe(
+      target.name,
+    )
+
+    await gameSearchRepository.deleteSearch(searchId)
+    await usersRepository.deleteEntry(user.id)
+    await permissionGroupsRepository.deleteEntry(permissionGroup.id)
+    await repository.deleteEntry(target.name)
   })
 })

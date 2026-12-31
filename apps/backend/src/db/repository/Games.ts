@@ -5,6 +5,7 @@ import gamesTable, {
   GamesTableNew,
 } from '../schema/independent/games'
 import tournamentsTable from '../schema/tournament/tournaments'
+import gameSearchTable from '../schema/gameSearch'
 
 class GamesRepository {
   constructor(protected db: MySql2Database) {
@@ -55,9 +56,10 @@ class GamesRepository {
     await this.db.insert(gamesTable).values(data).execute()
   }
 
-  // Moves the merged ids and the tournaments onto the target and removes the
-  // source in one transaction, so a failure cannot leave both games with the
-  // same ids and the removal cannot take the game off its tournaments
+  // Moves the merged ids, the tournaments and the game searches onto the target
+  // and removes the source in one transaction, so a failure cannot leave both
+  // games with the same ids, the removal cannot take the game off its
+  // tournaments and cannot delete its searches
   async merge(
     targetName: string,
     sourceName: string,
@@ -73,6 +75,11 @@ class GamesRepository {
         .update(tournamentsTable)
         .set({ gameName: targetName })
         .where(eq(tournamentsTable.gameName, sourceName))
+        .execute()
+      await transaction
+        .update(gameSearchTable)
+        .set({ gameName: targetName })
+        .where(eq(gameSearchTable.gameName, sourceName))
         .execute()
       await transaction
         .delete(gamesTable)

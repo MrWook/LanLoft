@@ -32,7 +32,7 @@ const mergeGames = async (targetName: string, sourceName: string) => {
 }
 
 describe('POST /admin/games/merge', () => {
-  it('should need a permission and publish the topics of the moved players, servers and tournaments', async () => {
+  it('should need a permission and publish the topics of the moved players, servers, tournaments and game searches', async () => {
     const app = await setupFastify()
     const routes: Pick<RouteOptions, 'method' | 'config'>[] = []
     app.addHook('onRoute', ({ method, config }) => {
@@ -50,6 +50,7 @@ describe('POST /admin/games/merge', () => {
             LiveUpdateTopic.PLAYING,
             LiveUpdateTopic.GAME_SERVERS,
             LiveUpdateTopic.TOURNAMENTS,
+            LiveUpdateTopic.GAME_SEARCH,
           ],
         },
       },

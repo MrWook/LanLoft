@@ -1,26 +1,59 @@
-import { mysqlTable, varchar, int, mysqlEnum } from 'drizzle-orm/mysql-core'
+import {
+  mysqlTable,
+  varchar,
+  int,
+  mysqlEnum,
+  datetime,
+  index,
+} from 'drizzle-orm/mysql-core'
 import { createInsertSchema, createSelectSchema } from 'drizzle-orm/typebox'
 import { relations } from 'drizzle-orm/_relations'
+import { GameSearchStatus } from '@repo/shared/src/api/gaming/gameSearch/gameSearchTypes'
+import gamesTable from './independent/games'
+import usersTable from './users'
 import gameSearchUsersTable from './gameSearchUsers'
 
-export enum GameSearchStatus {
-  OPEN = 'open',
-  RUNNING = 'running',
-  DONE = 'done',
-}
-// this is needed so it has the correct type
-const statusArray = Object.values(GameSearchStatus) as [string, ...string[]]
-const gameSearchTable = mysqlTable('gameSearch', {
-  id: int('id').autoincrement().primaryKey(),
-  game: varchar('name', { length: 191 }).notNull(),
-  map: varchar('map', { length: 191 }).notNull(),
-  maxPlayers: int('maxPlayers').notNull(),
-  status: mysqlEnum('status', statusArray),
-})
+const gameSearchTable = mysqlTable(
+  'gameSearch',
+  {
+    id: int('id').autoincrement().primaryKey(),
+    // a game of the catalog, so that a game has one spelling; a merge moves the searches onto the merged game
+    gameName: varchar('gameName', { length: 191 })
+      .notNull()
+      .references(() => gamesTable.name, {
+        onDelete: 'cascade',
+        onUpdate: 'cascade',
+      }),
+    note: varchar('note', { length: 191 }).notNull().default(''),
+    // the players in total, the creator included
+    maxPlayers: int('maxPlayers').notNull(),
+    status: mysqlEnum('status', GameSearchStatus)
+      .notNull()
+      .default(GameSearchStatus.OPEN),
+    // the creator is among the players as well; deleting the creator deletes their searches
+    creatorUserId: int('creatorUserId')
+      .notNull()
+      .references(() => usersTable.id, {
+        onDelete: 'cascade',
+        onUpdate: 'restrict',
+      }),
+    createdAt: datetime('createdAt', { mode: 'date' }).notNull(),
+    // a stale search closes counted from its last status change
+    statusChangedAt: datetime('statusChangedAt', { mode: 'date' }).notNull(),
+  },
+  (table) => [index('gameSearch_status_idx').on(table.status)],
+)
 
-export const gameSearchRelations = relations(gameSearchTable, ({ many }) => ({
-  gameSearchUsers: many(gameSearchUsersTable),
-}))
+export const gameSearchRelations = relations(
+  gameSearchTable,
+  ({ one, many }) => ({
+    creator: one(usersTable, {
+      fields: [gameSearchTable.creatorUserId],
+      references: [usersTable.id],
+    }),
+    players: many(gameSearchUsersTable),
+  }),
+)
 
 export default gameSearchTable
 

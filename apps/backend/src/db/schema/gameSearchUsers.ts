@@ -1,24 +1,30 @@
-import { mysqlTable, int, boolean } from 'drizzle-orm/mysql-core'
+import { mysqlTable, int, datetime, primaryKey } from 'drizzle-orm/mysql-core'
 import { createInsertSchema, createSelectSchema } from 'drizzle-orm/typebox'
 import { relations } from 'drizzle-orm/_relations'
 import usersTable from './users'
 import gameSearchTable from './gameSearch'
 
-const gameSearchUsersTable = mysqlTable('gameSearchUsers', {
-  userId: int('userId')
-    .notNull()
-    .references(() => usersTable.id, {
-      onDelete: 'restrict',
-      onUpdate: 'restrict',
-    }),
-  gameSearchId: int('gameSearchId')
-    .notNull()
-    .references(() => gameSearchTable.id, {
-      onDelete: 'restrict',
-      onUpdate: 'restrict',
-    }),
-  creator: boolean('creator').notNull(),
-})
+// The players of a search, its creator among them. The key holds a user to one place in a search.
+const gameSearchUsersTable = mysqlTable(
+  'gameSearchUsers',
+  {
+    gameSearchId: int('gameSearchId')
+      .notNull()
+      .references(() => gameSearchTable.id, {
+        onDelete: 'cascade',
+        onUpdate: 'restrict',
+      }),
+    userId: int('userId')
+      .notNull()
+      .references(() => usersTable.id, {
+        onDelete: 'cascade',
+        onUpdate: 'restrict',
+      }),
+    // the order of the players, the creator joins first
+    joinedAt: datetime('joinedAt', { mode: 'date' }).notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.gameSearchId, table.userId] })],
+)
 
 export const gameSearchUsersRelations = relations(
   gameSearchUsersTable,
