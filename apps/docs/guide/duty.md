@@ -28,7 +28,7 @@ open ones.
 
 ## Reminders
 
-A set time before a shift starts, its holder gets a notification with the title and the start time. The lead time is
+A set time before a shift starts, its holder gets a notification with the title, the start time and the note of the shift. The lead time is
 the setting **Duty shift reminder before the start (minutes)** (default 15, 0 switches it off, see
 [Settings](./settings#notifications)).
 

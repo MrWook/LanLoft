@@ -45,7 +45,8 @@ export default class DutyShiftReminder {
       { title: shift.title, time, note: shift.note ?? '' },
     )
     // Marked only after a stored notification, so a failed one is tried again at the next tick; notify has logged the
-    // failure already. The conditional update fails for a shift that another tick or a take changed meanwhile.
+    // failure already. The conditional update fails for a shift that another tick changed meanwhile; a take in between
+    // leaves at worst one stale reminder to the old holder.
     if (!isStored) {
       return
     }
