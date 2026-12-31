@@ -760,6 +760,29 @@
       },
       "status": "Status",
       "actions": "Aktionen",
+      "queue": {
+        "open": "Offen",
+        "closed": "Abgeschlossen",
+        "paid": "Bezahlt",
+        "locked": "Gesperrt",
+        "to": {
+          "ready": "Fertig",
+          "done": "Ausgegeben",
+          "ordered": "Zurück",
+          "rejected": "Ablehnen"
+        },
+        "confirmReject": "Bestellung ablehnen?",
+        "lockOpen": "Offene sperren",
+        "confirmLockOpen": "{count} offene Bestellungen sperren? Sie können dann nicht mehr storniert werden.",
+        "empty": "Keine Bestellungen."
+      },
+      "report": {
+        "quantities": "Mengen",
+        "revenue": "Umsatz",
+        "orders": "Bestellungen",
+        "total": "Summe",
+        "unpaid": "Davon offen"
+      },
       "validation": {
         "required": "Das ist ein Pflichtfeld.",
         "priceInvalid": "Gib einen Preis von {min} bis {max} € an, mit höchstens zwei Nachkommastellen.",

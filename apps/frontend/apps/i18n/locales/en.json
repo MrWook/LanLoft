@@ -810,6 +810,29 @@
       },
       "status": "Status",
       "actions": "Actions",
+      "queue": {
+        "open": "Open",
+        "closed": "Closed",
+        "paid": "Paid",
+        "locked": "Locked",
+        "to": {
+          "ready": "Ready",
+          "done": "Handed out",
+          "ordered": "Back",
+          "rejected": "Reject"
+        },
+        "confirmReject": "Reject the order?",
+        "lockOpen": "Lock open orders",
+        "confirmLockOpen": "Lock {count} open orders? They can't be canceled anymore.",
+        "empty": "No orders."
+      },
+      "report": {
+        "quantities": "Quantities",
+        "revenue": "Revenue",
+        "orders": "Orders",
+        "total": "Total",
+        "unpaid": "Of which unpaid"
+      },
       "validation": {
         "required": "This field is required.",
         "priceInvalid": "Enter a price from {min} to {max} € with at most two decimals.",
