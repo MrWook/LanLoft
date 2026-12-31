@@ -10,7 +10,7 @@
       />
     </VCol>
     <VCol cols="12">
-      <LayoutWidgetGrid>
+      <LayoutWidgetGrid class="tournaments-grid">
         <LayoutWidget
           v-for="group in groups"
           :key="group.name"
@@ -189,6 +189,11 @@ const groups = computed(() =>
 </script>
 
 <style lang="scss" scoped>
+// a card is as tall as its matches, not as the card next to it
+.tournaments-grid {
+  align-items: start;
+}
+
 .tournament-matches {
   padding: 0;
   margin: 0;
