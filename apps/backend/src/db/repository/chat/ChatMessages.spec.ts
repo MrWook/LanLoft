@@ -252,6 +252,59 @@ describe('ChatMessagesRepository', () => {
     })
   })
 
+  describe('create at the same time', () => {
+    // transactions on their own connections, the shared client has a single one
+    let pool: Pool
+    let poolRepository: ChatMessagesRepository
+
+    beforeAll(() => {
+      pool = mysql.createPool({
+        host: process.env.TEST_DB_HOST!,
+        port: Number(process.env.TEST_DB_PORT),
+        user: process.env.TEST_DB_USER!,
+        password: process.env.TEST_DB_PASSWORD!,
+        database: process.env.TEST_DB_NAME!,
+        connectionLimit: 4,
+      })
+      poolRepository = new ChatMessagesRepository(drizzle({ client: pool }))
+    })
+
+    afterAll(async () => {
+      await pool.end()
+    })
+
+    it('should keep both messages when two are sent to one conversation at once', async () => {
+      const [first, second] = [await seedUser(), await seedUser()]
+      const conversationId = await seedConversation()
+      await conversationsRepository.seedMember(conversationId, first)
+      await conversationsRepository.seedMember(conversationId, second)
+
+      // A single pair rarely meets the deadlock, so several rounds make it certain.
+      for (let round = 0; round < 10; round++) {
+        const ids = await Promise.all(
+          [first, second].map((authorId) =>
+            poolRepository.create({
+              conversationId,
+              authorId,
+              body: `round ${round}`,
+              replyToMessageId: null,
+              mentionedUserIds: [],
+            }),
+          ),
+        )
+
+        expect(
+          (await conversationsRepository.findEntry(conversationId))
+            ?.lastMessageId,
+        ).toBe(Math.max(...ids))
+      }
+
+      expect(
+        await repository.findPage(conversationId, { limit: 50 }, first),
+      ).toHaveLength(20)
+    })
+  })
+
   describe('edit', () => {
     it('should set the body and editedAt and keep the mentions', async () => {
       const [author, mentioned] = [await seedUser(), await seedUser()]

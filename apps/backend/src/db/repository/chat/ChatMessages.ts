@@ -181,6 +181,14 @@ class ChatMessagesRepository {
 
   async create(message: NewChatMessage): Promise<number> {
     return await this.db.transaction(async (transaction) => {
+      // The insert's foreign key check takes a shared lock on the conversation, which two senders would then both
+      // hold while each waits to update it. Taking the exclusive lock first makes the sends run one after the other.
+      await transaction
+        .select({ id: chatConversationsTable.id })
+        .from(chatConversationsTable)
+        .where(eq(chatConversationsTable.id, message.conversationId))
+        .for('update')
+        .execute()
       const [{ insertId }] = await transaction
         .insert(chatMessagesTable)
         .values({
@@ -202,7 +210,9 @@ class ChatMessagesRepository {
       }
       await transaction
         .update(chatConversationsTable)
-        .set({ lastMessageId: insertId })
+        .set({
+          lastMessageId: sql`greatest(coalesce(${chatConversationsTable.lastMessageId}, 0), ${insertId})`,
+        })
         .where(eq(chatConversationsTable.id, message.conversationId))
         .execute()
       // One's own message is never unread.
