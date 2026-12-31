@@ -51,6 +51,24 @@ describe('predefined permission groups', () => {
     ].map((match) => `${match[1]}:${match[2]}`)
     // every row of the grants table starts with SELECT and a quoted group name; the outer select names columns
     const rows = sql.match(/SELECT '[A-Za-z]+'(?: AS `\w+`)?, '/g) ?? []
+    // a later migration deletes the permissions whose routes are gone, which takes their grants along
+    const removed = new Set(
+      fs
+        .readdirSync(migrations)
+        .filter((name) => name > folder!)
+        .flatMap((name) => {
+          const later = fs.readFileSync(
+            path.join(migrations, name, 'migration.sql'),
+            'utf8',
+          )
+          return [
+            ...later.matchAll(
+              /DELETE FROM `permissions` WHERE `name` IN \(([^)]*)\)/g,
+            ),
+          ].flatMap((match) => [...match[1].matchAll(/'([A-Za-z]+)'/g)])
+        })
+        .map((match) => match[1]),
+    )
     const known = new Set(
       predefinedGrants().map(
         (grant) => `${grant.groupName}:${grant.routeName}`,
@@ -59,6 +77,10 @@ describe('predefined permission groups', () => {
 
     expect(pairs.length).toBeGreaterThan(0)
     expect(pairs).toHaveLength(rows.length)
-    expect(pairs.filter((pair) => !known.has(pair))).toEqual([])
+    expect(
+      pairs.filter(
+        (pair) => !known.has(pair) && !removed.has(pair.split(':')[1]),
+      ),
+    ).toEqual([])
   })
 })

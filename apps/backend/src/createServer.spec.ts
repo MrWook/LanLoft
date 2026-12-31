@@ -523,6 +523,8 @@ describe('routes', () => {
         }),
       )
 
+      // creating the group sends its own topic, so wait for that batch before the board post is watched
+      const groupUpdate = nextLiveUpdate()
       const group = await app.inject({
         method: 'POST',
         url: '/api/admin/permission-groups',
@@ -533,6 +535,7 @@ describe('routes', () => {
         },
       })
       expect(group.statusCode).toBe(200)
+      expect(await groupUpdate).toEqual({ topics: ['permissionGroups'] })
 
       const liveUpdate = nextLiveUpdate()
       const post = await app.inject({
