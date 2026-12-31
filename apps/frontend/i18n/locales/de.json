@@ -146,9 +146,9 @@
         "sendToEveryoneNow": "Jetzt an alle senden",
         "sendNow": "Jetzt senden",
         "scheduleFor": "Für {time} planen",
-        "takeover": "Den großen Bildschirm übernehmen",
-        "takeoverHint": "Der große Bildschirm zeigt für die gewählte Zeit nur diese Ankündigung.",
-        "takeoverTargeted": "Nur eine Ankündigung an alle kann den großen Bildschirm übernehmen.",
+        "takeover": "Den Großbildschirm übernehmen",
+        "takeoverHint": "Der Großbildschirm zeigt für die gewählte Zeit nur diese Ansage.",
+        "takeoverTargeted": "Nur eine Ansage an alle kann den Großbildschirm übernehmen.",
         "takeoverDuration": "Wie lange",
         "takeoverSeconds": "{n} Sekunden",
         "takeoverMinutes": "{n} Minute | {n} Minuten"
@@ -188,7 +188,7 @@
       "sendNowText": "„{message}“ jetzt statt zur geplanten Zeit senden?",
       "moreRecipients": "und {count} weitere",
       "endTakeover": "Übernahme beenden",
-      "takeoverRunning": "Der große Bildschirm zeigt diese Ankündigung bis {time}."
+      "takeoverRunning": "Der Großbildschirm zeigt diese Ansage bis {time}."
     },
     "chatRooms": {
       "header": "Chaträume",
@@ -2663,7 +2663,7 @@
       "permissionGroupProtected": "Eine vordefinierte Berechtigungsgruppe behält ihren Namen, die Gruppen der Teilnehmer und der Admins können nicht gelöscht werden.",
       "permissionGroupChanged": "Die Berechtigungsgruppe wurde inzwischen geändert. Die Liste zeigt den aktuellen Stand.",
       "announcementRecipientNotFound": "Einer der Empfänger existiert nicht mehr.",
-      "announcementTakeoverTargeted": "Nur eine öffentliche Ankündigung kann den großen Bildschirm übernehmen.",
+      "announcementTakeoverTargeted": "Nur eine Ansage an alle kann den Großbildschirm übernehmen.",
       "seatingSeatTaken": "Der Platz ist schon besetzt.",
       "seatingOccupantChanged": "Auf dem Platz sitzt inzwischen jemand anderes. Sieh dir den Plan noch einmal an.",
       "seatingSeatNotActive": "Der Platz gehört nicht zum aktuellen Sitzplan.",
