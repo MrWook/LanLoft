@@ -18,3 +18,15 @@ declare module 'fastify' {
     name: string
   }
 }
+declare global {
+  namespace NodeJS {
+    interface ProcessEnv {
+      APP_MYSQL_ROOT_PASSWORD: string
+      APP_MYSQL_DATABASE: string
+      APP_MYSQL_USER: string
+      APP_MYSQL_PASSWORD: string
+      APP_MYSQL_PORT: string
+      APP_MYSQL_HOST: string
+    }
+  }
+}

@@ -4,7 +4,7 @@ import {
   boolean,
   text,
   datetime,
-  serial,
+  int,
 } from 'drizzle-orm/mysql-core'
 import { createInsertSchema, createSelectSchema } from 'drizzle-typebox'
 import { Type } from '@fastify/type-provider-typebox'
@@ -13,7 +13,7 @@ import pollVotesTable from './pollVotes'
 import pollItemsTable from './pollItems'
 
 export const pollTable = mysqlTable('poll', {
-  id: serial('id').autoincrement(),
+  id: int('id').autoincrement().primaryKey(),
   title: varchar('title', { length: 191 }).notNull(),
   description: text('description').notNull(),
   expires: datetime('expires', { mode: 'date' }).notNull(),

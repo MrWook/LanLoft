@@ -3,7 +3,7 @@ import {
   varchar,
   index,
   mysqlEnum,
-  serial,
+  int,
 } from 'drizzle-orm/mysql-core'
 import { createInsertSchema, createSelectSchema } from 'drizzle-typebox'
 import { Type } from '@fastify/type-provider-typebox'
@@ -17,7 +17,7 @@ const typeArray = Object.values(ListTypes) as [string, ...string[]]
 export const listsTable = mysqlTable(
   'lists',
   {
-    id: serial('id').autoincrement(),
+    id: int('id').autoincrement().primaryKey(),
     type: mysqlEnum('status', typeArray),
     name: varchar('name', { length: 191 }).notNull(),
     language: varchar('language', { length: 4 }).default('').notNull(),

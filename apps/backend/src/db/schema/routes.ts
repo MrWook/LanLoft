@@ -1,11 +1,11 @@
-import { mysqlTable, varchar, serial, boolean } from 'drizzle-orm/mysql-core'
+import { mysqlTable, varchar, boolean, int } from 'drizzle-orm/mysql-core'
 import { createInsertSchema, createSelectSchema } from 'drizzle-typebox'
 import { Type } from '@fastify/type-provider-typebox'
 import { relations } from 'drizzle-orm/relations'
 import permissionsTable from './permissions'
 
 const routesTable = mysqlTable('routes', {
-  id: serial('id').autoincrement(),
+  id: int('id').autoincrement().primaryKey(),
   path: varchar('path', { length: 191 }).notNull(),
   method: varchar('method', { length: 8 }).notNull(),
   needPermission: boolean('needPermission').notNull().default(false),

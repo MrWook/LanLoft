@@ -1,9 +1,9 @@
-import { mysqlTable, varchar, serial, int } from 'drizzle-orm/mysql-core'
+import { mysqlTable, varchar, int } from 'drizzle-orm/mysql-core'
 import { createInsertSchema, createSelectSchema } from 'drizzle-typebox'
 import { Type } from '@fastify/type-provider-typebox'
 
 export const seatingTable = mysqlTable('seating', {
-  id: serial('id').notNull(),
+  id: int('id').autoincrement().primaryKey(),
   h: int('h').notNull(),
   w: int('w').notNull(),
   maxH: int('maxH').notNull(),

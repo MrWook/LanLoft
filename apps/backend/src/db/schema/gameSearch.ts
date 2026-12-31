@@ -1,10 +1,4 @@
-import {
-  mysqlTable,
-  varchar,
-  int,
-  serial,
-  mysqlEnum,
-} from 'drizzle-orm/mysql-core'
+import { mysqlTable, varchar, int, mysqlEnum } from 'drizzle-orm/mysql-core'
 import { createInsertSchema, createSelectSchema } from 'drizzle-typebox'
 import { Type } from '@fastify/type-provider-typebox'
 import { relations } from 'drizzle-orm/relations'
@@ -18,7 +12,7 @@ export enum GameSearchStatus {
 // this is needed so it has the correct type
 const statusArray = Object.values(GameSearchStatus) as [string, ...string[]]
 const gameSearchTable = mysqlTable('gameSearch', {
-  id: serial('id').autoincrement(),
+  id: int('id').autoincrement().primaryKey(),
   game: varchar('name', { length: 191 }).notNull(),
   map: varchar('map', { length: 191 }).notNull(),
   maxPlayers: int('maxPlayers').notNull(),

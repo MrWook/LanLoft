@@ -1,13 +1,13 @@
-import { mysqlTable, varchar, serial, tinyint } from 'drizzle-orm/mysql-core'
+import { mysqlTable, varchar, int, boolean } from 'drizzle-orm/mysql-core'
 import { createInsertSchema, createSelectSchema } from 'drizzle-typebox'
 import { Type } from '@fastify/type-provider-typebox'
 import { relations } from 'drizzle-orm/relations'
 import ordersTable from './orders'
 
 export const paymentMethodsTable = mysqlTable('paymentMethods', {
-  id: serial('id').autoincrement(),
+  id: int('id').autoincrement().primaryKey(),
   name: varchar('name', { length: 191 }).notNull(),
-  active: tinyint('active').default(0).notNull(),
+  active: boolean('active').notNull(),
 })
 
 export const paymentMethodsRelations = relations(

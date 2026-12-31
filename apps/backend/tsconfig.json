@@ -5,5 +5,5 @@
     "rootDir": "./src"
   },
   "exclude": ["node_modules"],
-  "include": ["src", "@types"]
+  "include": ["src", "@types", "drizzle.config.ts"]
 }

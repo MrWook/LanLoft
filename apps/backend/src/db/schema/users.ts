@@ -1,14 +1,13 @@
 import {
   mysqlTable,
   varchar,
-  serial,
   mediumtext,
   boolean,
-  tinyint,
   mysqlEnum,
   datetime,
   index,
   unique,
+  int,
 } from 'drizzle-orm/mysql-core'
 import { createInsertSchema, createSelectSchema } from 'drizzle-typebox'
 import { Type } from '@fastify/type-provider-typebox'
@@ -27,12 +26,12 @@ const statusArray = Object.values(UserStatus) as [string, ...string[]]
 const usersTable = mysqlTable(
   'users',
   {
-    id: serial('id').autoincrement(),
+    id: int('id').autoincrement().primaryKey(),
     username: varchar('username', { length: 191 }).notNull(),
     password: mediumtext('password').notNull(),
     status: mysqlEnum('status', statusArray),
     isSuper: boolean('isSuper').notNull(),
-    permissionGroupId: tinyint('permissionGroupId')
+    permissionGroupId: int('permissionGroupId')
       .notNull()
       .references(() => permissionGroupsTable.id, {
         onDelete: 'restrict',

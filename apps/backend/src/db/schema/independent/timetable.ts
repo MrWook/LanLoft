@@ -1,15 +1,15 @@
 import {
   mysqlTable,
   varchar,
-  serial,
   longtext,
   datetime,
+  int,
 } from 'drizzle-orm/mysql-core'
 import { createInsertSchema, createSelectSchema } from 'drizzle-typebox'
 import { Type } from '@fastify/type-provider-typebox'
 
 export const timetableTable = mysqlTable('timetable', {
-  id: serial('id').autoincrement(),
+  id: int('id').autoincrement().primaryKey(),
   title: varchar('title', { length: 191 }).notNull(),
   details: longtext('details').default('NULL'),
   start: datetime('start', { mode: 'string' }).notNull(),

@@ -1,4 +1,4 @@
-import { mysqlTable, int, index, serial } from 'drizzle-orm/mysql-core'
+import { mysqlTable, int, index } from 'drizzle-orm/mysql-core'
 import { createInsertSchema, createSelectSchema } from 'drizzle-typebox'
 import { Type } from '@fastify/type-provider-typebox'
 import { relations } from 'drizzle-orm/relations'
@@ -9,7 +9,7 @@ import itemGroupsTable from './itemGroups'
 export const orderItemsTable = mysqlTable(
   'orderItems',
   {
-    id: serial('id').autoincrement(),
+    id: int('id').autoincrement().primaryKey(),
     orderId: int('orderId')
       .notNull()
       .references(() => orderTable.id, {

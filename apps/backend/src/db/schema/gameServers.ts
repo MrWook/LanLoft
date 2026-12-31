@@ -1,11 +1,17 @@
-import { mysqlTable, varchar, serial, boolean } from 'drizzle-orm/mysql-core'
+import {
+  mysqlTable,
+  varchar,
+  serial,
+  boolean,
+  int,
+} from 'drizzle-orm/mysql-core'
 import { createInsertSchema, createSelectSchema } from 'drizzle-typebox'
 import { Type } from '@fastify/type-provider-typebox'
 import { relations } from 'drizzle-orm/relations'
 import gameServersInfoTable from './gameServersInfo'
 
 const gameServersTable = mysqlTable('gameServer', {
-  id: serial('id').autoincrement(),
+  id: int('id').autoincrement().primaryKey(),
   name: varchar('name', { length: 191 }).notNull(),
   ip: varchar('ip', { length: 191 }).notNull(),
   port: varchar('port', { length: 5 }).notNull(),

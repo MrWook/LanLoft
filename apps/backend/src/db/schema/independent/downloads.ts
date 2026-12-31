@@ -1,9 +1,9 @@
-import { mysqlTable, varchar, serial } from 'drizzle-orm/mysql-core'
+import { mysqlTable, varchar, int } from 'drizzle-orm/mysql-core'
 import { createInsertSchema, createSelectSchema } from 'drizzle-typebox'
 import { Type } from '@fastify/type-provider-typebox'
 
 export const downloadsTable = mysqlTable('downloads', {
-  id: serial('id').autoincrement(),
+  id: int('id').autoincrement().primaryKey(),
   name: varchar('name', { length: 191 }).notNull(),
   file: varchar('file', { length: 191 }).notNull(),
   image: varchar('image', { length: 191 }).notNull(),

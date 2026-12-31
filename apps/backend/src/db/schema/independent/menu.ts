@@ -2,8 +2,8 @@ import {
   mysqlTable,
   varchar,
   int,
-  tinyint,
   foreignKey,
+  boolean,
 } from 'drizzle-orm/mysql-core'
 import { createInsertSchema, createSelectSchema } from 'drizzle-typebox'
 import { Type } from '@fastify/type-provider-typebox'
@@ -12,15 +12,13 @@ import { relations } from 'drizzle-orm/relations'
 export const menuTable = mysqlTable(
   'menu',
   {
-    id: int('id').autoincrement().notNull(),
-
+    id: int('id').autoincrement().primaryKey(),
     parentId: int('parentId'),
     title: varchar('title', { length: 191 }).notNull(),
     path: varchar('path', { length: 191 }).notNull(),
     icon: varchar('icon', { length: 191 }).notNull(),
-    needPermission: tinyint('needPermission').default(0).notNull(),
-    status: tinyint('status').default(0).notNull(),
-    shouldBeHiddenInMenu: tinyint('shouldBeHiddenInMenu').default(0).notNull(),
+    needPermission: boolean('needPermission').notNull(),
+    status: boolean('status').notNull(),
   },
   (table) => {
     return {

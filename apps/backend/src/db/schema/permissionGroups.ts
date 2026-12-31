@@ -1,4 +1,4 @@
-import { mysqlTable, varchar, serial, unique } from 'drizzle-orm/mysql-core'
+import { mysqlTable, varchar, unique, int } from 'drizzle-orm/mysql-core'
 import { createInsertSchema, createSelectSchema } from 'drizzle-typebox'
 import { Type } from '@fastify/type-provider-typebox'
 import { relations } from 'drizzle-orm/relations'
@@ -8,7 +8,7 @@ import usersTable from './users'
 const permissionGroupsTable = mysqlTable(
   'permissionGroups',
   {
-    id: serial('id').autoincrement(),
+    id: int('id').autoincrement().primaryKey(),
     name: varchar('name', { length: 191 }).notNull(),
   },
   (table) => {

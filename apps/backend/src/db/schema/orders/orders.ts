@@ -1,12 +1,11 @@
 import {
   mysqlTable,
   int,
-  tinyint,
   text,
   datetime,
   index,
   mysqlEnum,
-  serial,
+  boolean,
 } from 'drizzle-orm/mysql-core'
 import { createInsertSchema, createSelectSchema } from 'drizzle-typebox'
 import { Type } from '@fastify/type-provider-typebox'
@@ -26,8 +25,7 @@ const statusArray = Object.values(OrderStatus) as [string, ...string[]]
 export const ordersTable = mysqlTable(
   'orders',
   {
-    id: serial('id').autoincrement(),
-
+    id: int('id').autoincrement().primaryKey(),
     userId: int('userId'),
     paymentMethodId: int('paymentMethodId').references(
       () => paymentMethodsTable.id,
@@ -37,8 +35,8 @@ export const ordersTable = mysqlTable(
       },
     ),
     status: mysqlEnum('status', statusArray),
-    isLocked: tinyint('isLocked').default(0).notNull(),
-    isPaid: tinyint('isPaid').default(0).notNull(),
+    isLocked: boolean('isLocked').notNull(),
+    isPaid: boolean('isPaid').notNull(),
     description: text('description').notNull(),
     createdAt: datetime('createdAt', { mode: 'string' }).notNull(),
   },

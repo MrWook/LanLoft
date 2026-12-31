@@ -1,15 +1,15 @@
 import {
   mysqlTable,
   varchar,
-  serial,
   datetime,
   mediumtext,
+  int,
 } from 'drizzle-orm/mysql-core'
 import { createInsertSchema, createSelectSchema } from 'drizzle-typebox'
 import { Type } from '@fastify/type-provider-typebox'
 
 const feedbackTable = mysqlTable('feedback', {
-  id: serial('id').autoincrement(),
+  id: int('id').autoincrement().primaryKey(),
   ip: varchar('ip', { length: 45 }).notNull(),
   username: varchar('username', { length: 191 }).notNull(),
   feedback: mediumtext('feedback').notNull(),

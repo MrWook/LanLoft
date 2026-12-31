@@ -1,33 +1,27 @@
-import {
-  mysqlTable,
-  serial,
-  tinyint,
-  varchar,
-  unique,
-} from "drizzle-orm/mysql-core";
-import { createInsertSchema, createSelectSchema } from "drizzle-typebox";
-import { Type } from "@fastify/type-provider-typebox";
-import { relations } from "drizzle-orm";
-import permissionGroupsTable from "./permissionGroups";
+import { mysqlTable, varchar, unique, int } from 'drizzle-orm/mysql-core'
+import { createInsertSchema, createSelectSchema } from 'drizzle-typebox'
+import { Type } from '@fastify/type-provider-typebox'
+import { relations } from 'drizzle-orm'
+import permissionGroupsTable from './permissionGroups'
 
 const permissionsTable = mysqlTable(
-  "permissions",
+  'permissions',
   {
-    id: serial("id").autoincrement(),
-    routeName: varchar("name", { length: 191 }).notNull(),
-    permissionGroupId: tinyint("permissionGroupId")
+    id: int('id').autoincrement().primaryKey(),
+    routeName: varchar('name', { length: 191 }).notNull(),
+    permissionGroupId: int('permissionGroupId')
       .notNull()
       .references(() => permissionGroupsTable.id, {
-        onDelete: "cascade",
-        onUpdate: "restrict",
+        onDelete: 'cascade',
+        onUpdate: 'restrict',
       }),
   },
   (table) => {
     return {
-      routeName: unique("routeName").on(table.routeName),
-    };
+      routeName: unique('routeName').on(table.routeName),
+    }
   },
-);
+)
 
 export const permissionGroupsRelations = relations(
   permissionsTable,
@@ -37,15 +31,15 @@ export const permissionGroupsRelations = relations(
       references: [permissionGroupsTable.id],
     }),
   }),
-);
-export default permissionsTable;
+)
+export default permissionsTable
 
-export type PermissionsTable = typeof permissionsTable.$inferSelect; // return type when queried
-export type PermissionsTableNew = typeof permissionsTable.$inferInsert; // insert type
+export type PermissionsTable = typeof permissionsTable.$inferSelect // return type when queried
+export type PermissionsTableNew = typeof permissionsTable.$inferInsert // insert type
 
 // Schema for inserting a user - can be used to validate API requests
-export const insertPermissionsSchema = createInsertSchema(permissionsTable);
+export const insertPermissionsSchema = createInsertSchema(permissionsTable)
 // Schema for selecting a user - can be used to validate API responses
 export const SelectPermissionsSchema = Type.Array(
   createSelectSchema(permissionsTable),
-);
+)

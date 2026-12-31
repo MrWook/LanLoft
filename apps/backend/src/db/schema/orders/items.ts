@@ -1,4 +1,4 @@
-import { mysqlTable, varchar, int, text, serial } from 'drizzle-orm/mysql-core'
+import { mysqlTable, varchar, int, text } from 'drizzle-orm/mysql-core'
 import { createInsertSchema, createSelectSchema } from 'drizzle-typebox'
 import { Type } from '@fastify/type-provider-typebox'
 import { relations } from 'drizzle-orm/relations'
@@ -6,7 +6,7 @@ import orderItemsTable from './orderItems'
 import itemGroupAssociationsTable from './itemGroupAssociations'
 
 export const itemsTable = mysqlTable('items', {
-  id: serial('id').autoincrement(),
+  id: int('id').autoincrement().primaryKey(),
   name: varchar('name', { length: 191 }).notNull(),
   filePath: varchar('filePath', { length: 191 }),
   price: int('price').notNull(),

@@ -1,0 +1,19 @@
+version: '3.8'
+name: 'lan-loft'
+volumes:
+  mariadbdata: {}
+services:
+  mysql:
+    image: mariadb:11.4.2
+    volumes:
+      # Preload files for MySQL data
+      - ./src/db/setup:/docker-entrypoint-initdb.d:z
+      # We have to save MySQL volume that will be used in upgrade
+      - mariadbdata:/var/lib/mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: ${APP_MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: ${APP_MYSQL_DATABASE}
+      MYSQL_USER: ${APP_MYSQL_USER}
+      MYSQL_PASSWORD: ${APP_MYSQL_PASSWORD}
+    ports:
+      - ${APP_MYSQL_PORT}:3306

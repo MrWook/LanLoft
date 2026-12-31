@@ -1,4 +1,4 @@
-import { int, mysqlTable, serial, varchar } from 'drizzle-orm/mysql-core'
+import { int, mysqlTable, varchar } from 'drizzle-orm/mysql-core'
 import { createInsertSchema, createSelectSchema } from 'drizzle-typebox'
 import { Type } from '@fastify/type-provider-typebox'
 import { relations } from 'drizzle-orm/relations'
@@ -6,7 +6,7 @@ import pollTable from './poll'
 import pollVotesTable from './pollVotes'
 
 export const pollItemsTable = mysqlTable('pollItems', {
-  id: serial('id').autoincrement(),
+  id: int('id').autoincrement().primaryKey(),
   pollId: int('pollId')
     .notNull()
     .references(() => pollTable.id, {

@@ -1,10 +1,10 @@
-import type { MySql2Database } from "drizzle-orm/mysql2";
-import { and, eq } from "drizzle-orm";
-import permissionsTable from "../schema/permissions";
+import type { MySql2Database } from 'drizzle-orm/mysql2'
+import { and, eq } from 'drizzle-orm'
+import permissionsTable from '../schema/permissions'
 
 class PermissionsRepository {
   constructor(private db: MySql2Database) {
-    this.db = db;
+    this.db = db
   }
 
   async findByGroupId(groupId: number) {
@@ -12,8 +12,8 @@ class PermissionsRepository {
       .select()
       .from(permissionsTable)
       .where(eq(permissionsTable.permissionGroupId, groupId))
-      .execute();
-    return result.length ? result[0] : null;
+      .execute()
+    return result.length ? result[0] : null
   }
 
   async findRoutePermission(groupId: number, routeName: string) {
@@ -26,9 +26,9 @@ class PermissionsRepository {
           eq(permissionsTable.routeName, routeName),
         ),
       )
-      .execute();
-    return result.length ? result[0] : null;
+      .execute()
+    return result.length ? result[0] : null
   }
 }
 
-export default PermissionsRepository;
+export default PermissionsRepository

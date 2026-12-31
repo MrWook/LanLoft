@@ -1,0 +1,30 @@
+import mysql from 'mysql2/promise'
+// eslint-disable-next-line import/no-extraneous-dependencies
+import 'dotenv/config'
+import { drizzle } from 'drizzle-orm/mysql2'
+import seedConfig from './seeds/seedConfig'
+import seedMarkupContent from './seeds/seedMarkupContent'
+import seedMenu from './seeds/seedMenu'
+import seedPermissionGroups from './seeds/seedPermissionGroups'
+import seedPermissions from './seeds/seedPermissions'
+import seedUsers from './seeds/seedUsers'
+
+const run = async () => {
+  const poolConnection = mysql.createPool({
+    database: process.env.APP_MYSQL_DATABASE,
+    host: process.env.APP_MYSQL_HOST,
+    user: process.env.APP_MYSQL_USER,
+    password: process.env.APP_MYSQL_PASSWORD,
+    port: parseInt(process.env.APP_MYSQL_PORT, 10),
+  })
+  const db = drizzle(poolConnection)
+
+  await seedConfig(db)
+  await seedMarkupContent(db)
+  await seedMenu(db)
+  await seedPermissionGroups(db)
+  await seedPermissions(db)
+  await seedUsers(db)
+}
+
+run()

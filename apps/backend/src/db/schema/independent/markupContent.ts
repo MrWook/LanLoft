@@ -1,10 +1,10 @@
-import { mysqlTable, varchar, serial, longtext } from 'drizzle-orm/mysql-core'
+import { mysqlTable, varchar, longtext, int } from 'drizzle-orm/mysql-core'
 import { createInsertSchema, createSelectSchema } from 'drizzle-typebox'
 import { Type } from '@fastify/type-provider-typebox'
 
 // TODO add key for name/language combination
 export const markupContentTable = mysqlTable('markupContent', {
-  id: serial('id').autoincrement(),
+  id: int('id').autoincrement().primaryKey(),
   name: varchar('name', { length: 191 }).default('').notNull(),
   language: varchar('language', { length: 4 }).default('').notNull(),
   content: longtext('content').default('').notNull(),

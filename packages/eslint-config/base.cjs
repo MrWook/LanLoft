@@ -8,10 +8,11 @@ module.exports = {
   extends: [
     "airbnb-base",
     "prettier",
+    "plugin:drizzle/all",
     'plugin:@typescript-eslint/strict-type-checked',
     'plugin:@typescript-eslint/stylistic-type-checked',
   ],
-  plugins: ["import", "sort-class-members", "@typescript-eslint", "prettier"],
+  plugins: ["import", "sort-class-members", "@typescript-eslint", "prettier", "drizzle"],
   settings: {
     "import/resolver": {
       node: {

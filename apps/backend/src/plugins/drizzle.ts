@@ -5,7 +5,7 @@ import fastifyPlugin from 'fastify-plugin'
 
 const drizzlePlugin: FastifyPluginAsync = async (fastify) => {
   const poolConnection = mysql.createPool({
-    database: fastify.config.APP_MYSQL_DB,
+    database: fastify.config.APP_MYSQL_DATABASE,
     host: fastify.config.APP_MYSQL_HOST,
     user: fastify.config.APP_MYSQL_USER,
     password: fastify.config.APP_MYSQL_PASSWORD,

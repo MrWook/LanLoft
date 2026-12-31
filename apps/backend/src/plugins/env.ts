@@ -7,7 +7,7 @@ import path from 'node:path'
 enum EnvironmentKey {
   APP_PORT = 'APP_PORT',
   APP_FRONTEND = 'APP_FRONTEND',
-  APP_MYSQL_DB = 'APP_MYSQL_DB',
+  APP_MYSQL_DATABASE = 'APP_MYSQL_DATABASE',
   APP_MYSQL_HOST = 'APP_MYSQL_HOST',
   APP_MYSQL_USER = 'APP_MYSQL_USER',
   APP_MYSQL_PASSWORD = 'APP_MYSQL_PASSWORD',
@@ -46,7 +46,7 @@ export interface APP_STATIC {
 export interface Config {
   [EnvironmentKey.APP_PORT]: number
   [EnvironmentKey.APP_FRONTEND]: string
-  [EnvironmentKey.APP_MYSQL_DB]: string
+  [EnvironmentKey.APP_MYSQL_DATABASE]: string
   [EnvironmentKey.APP_MYSQL_HOST]: string
   [EnvironmentKey.APP_MYSQL_USER]: string
   [EnvironmentKey.APP_MYSQL_PASSWORD]: string
@@ -108,7 +108,7 @@ const schema = {
       type: 'string',
       default: 'http://localhost:2999',
     },
-    APP_MYSQL_DB: {
+    APP_MYSQL_DATABASE: {
       type: 'string',
       default: 'orga',
     },
