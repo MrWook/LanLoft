@@ -1770,7 +1770,7 @@
       "tournamentLimitBelowSignUps": "Es nehmen schon mehr Teams teil oder ein Team hat mehr Mitglieder, als die neuen Grenzen zulassen.",
       "permissionGroupAlreadyExists": "Eine Berechtigungsgruppe mit diesem Namen gibt es schon.",
       "permissionGroupInUse": "Die Berechtigungsgruppe hat noch Benutzer. Verschiebe sie zuerst in eine andere Gruppe.",
-      "permissionGroupProtected": "Die Berechtigungsgruppe der Teilnehmer lässt sich nicht umbenennen oder löschen.",
+      "permissionGroupProtected": "Eine vordefinierte Berechtigungsgruppe behält ihren Namen, die Gruppen der Teilnehmer und der Admins können nicht gelöscht werden.",
       "announcementRecipientNotFound": "Einer der Empfänger existiert nicht mehr.",
       "seatingSeatTaken": "Der Platz ist schon besetzt.",
       "seatingSeatNotActive": "Der Platz gehört nicht zum aktuellen Sitzplan.",

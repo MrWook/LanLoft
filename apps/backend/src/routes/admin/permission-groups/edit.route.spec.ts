@@ -227,6 +227,56 @@ describe('PUT /admin/permission-groups/:id', () => {
     },
   )
 
+  it('should not rename a predefined group, not even in its case', async () => {
+    const tournaments = { id: 6, name: 'tournaments' }
+    vi.spyOn(
+      PermissionGroupsRepository.prototype,
+      'findById',
+    ).mockResolvedValue(tournaments)
+    vi.spyOn(
+      PermissionGroupsRepository.prototype,
+      'findByName',
+    ).mockResolvedValue(tournaments)
+    const updateMock = vi.spyOn(PermissionGroupsRepository.prototype, 'update')
+
+    const response = await inject(
+      { name: 'Tournaments', routeNames: [] },
+      '/permission-groups/6',
+    )
+
+    expect(response.statusCode).toBe(400)
+    expect(response.json().code).toBe('permissionGroupProtected')
+    expect(updateMock).not.toHaveBeenCalled()
+  })
+
+  it('should keep the name of a predefined group while changing its permissions', async () => {
+    const tournaments = { id: 6, name: 'tournaments' }
+    vi.spyOn(
+      PermissionGroupsRepository.prototype,
+      'findById',
+    ).mockResolvedValue(tournaments)
+    vi.spyOn(
+      PermissionGroupsRepository.prototype,
+      'findByName',
+    ).mockResolvedValue(tournaments)
+    const updateMock = vi
+      .spyOn(PermissionGroupsRepository.prototype, 'update')
+      .mockResolvedValue()
+
+    const response = await inject(
+      { name: 'tournaments', routeNames: ['timetableCreate'] },
+      '/permission-groups/6',
+    )
+
+    expect(response.statusCode).toBe(200)
+    expect(updateMock).toHaveBeenCalledWith(
+      6,
+      { name: 'tournaments' },
+      ['timetableCreate'],
+      ['permissionGroupsEdit', 'timetableCreate'],
+    )
+  })
+
   it('should reject a non-numeric id', async () => {
     const findByIdMock = vi.spyOn(
       PermissionGroupsRepository.prototype,

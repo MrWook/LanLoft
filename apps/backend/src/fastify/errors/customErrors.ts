@@ -259,7 +259,7 @@ export const errors: Record<ErrorCodes, ErrorDefinition> = {
   },
   [ErrorCodes.permissionGroupProtected]: {
     message:
-      'The permission group of the attendees cannot be renamed or removed',
+      'A predefined permission group keeps its name, and the groups of the attendees and the admins cannot be deleted.',
   },
   [ErrorCodes.announcementRecipientNotFound]: {
     message: 'One of the recipients of the announcement does not exist',

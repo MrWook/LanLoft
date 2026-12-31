@@ -160,6 +160,14 @@ class UsersRepository {
 
   // The active users of a group, found by its name as only the name of a seeded group is known
   async findActiveIdsByGroupName(groupName: string): Promise<number[]> {
+    return await this.findActiveIdsByGroupNames([groupName])
+  }
+
+  // The distinct ids of the active users of several groups, as a user is in one group only
+  async findActiveIdsByGroupNames(groupNames: string[]): Promise<number[]> {
+    if (groupNames.length === 0) {
+      return []
+    }
     const rows = await this.db
       .select({ id: usersTable.id })
       .from(usersTable)
@@ -169,7 +177,7 @@ class UsersRepository {
       )
       .where(
         and(
-          eq(permissionGroupsTable.name, groupName),
+          inArray(permissionGroupsTable.name, groupNames),
           eq(usersTable.status, UserStatus.ACTIVE),
         ),
       )

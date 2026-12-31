@@ -4,7 +4,7 @@ import {
   editPermissionGroupParamsSchema,
   editPermissionGroupPayloadSchema,
 } from '@repo/shared/src/api/admin/permissionGroups/editPermissionGroup.schema'
-import { ATTENDEE_PERMISSION_GROUP_NAME } from '@repo/shared/src/api/admin/permissionGroups/permissionGroupFields.schema'
+import { isPredefinedPermissionGroup } from '@repo/shared/src/api/admin/permissionGroups/permissionGroupFields.schema'
 import PermissionGroupsRepository from '../../../db/repository/PermissionGroups'
 import PermissionsRepository from '../../../db/repository/Permissions'
 import getGrantablePermissions from './helper/getGrantablePermissions'
@@ -39,10 +39,8 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       }
 
       const name = request.body.name.trim()
-      if (
-        group.name === ATTENDEE_PERMISSION_GROUP_NAME &&
-        name !== group.name
-      ) {
+      // migrations grant to a predefined group by its name, so even a change of case is refused
+      if (isPredefinedPermissionGroup(group.name) && name !== group.name) {
         throw fastify.customErrors.permissionGroupProtected({
           origin: 'permissionGroupsEdit',
         })

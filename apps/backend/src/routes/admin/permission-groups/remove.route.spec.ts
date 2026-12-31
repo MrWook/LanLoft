@@ -95,6 +95,43 @@ describe('DELETE /admin/permission-groups/:id', () => {
     expect(removeMock).not.toHaveBeenCalled()
   })
 
+  it('should not remove the admin group, even without users', async () => {
+    vi.spyOn(
+      PermissionGroupsRepository.prototype,
+      'findById',
+    ).mockResolvedValue({ id: 1, name: 'admin' })
+    vi.spyOn(
+      PermissionGroupsRepository.prototype,
+      'countUsers',
+    ).mockResolvedValue(0)
+    const removeMock = vi.spyOn(PermissionGroupsRepository.prototype, 'remove')
+
+    const response = await inject('/permission-groups/1')
+
+    expect(response.statusCode).toBe(400)
+    expect(response.json().code).toBe('permissionGroupProtected')
+    expect(removeMock).not.toHaveBeenCalled()
+  })
+
+  it('should remove an empty predefined staff group', async () => {
+    vi.spyOn(
+      PermissionGroupsRepository.prototype,
+      'findById',
+    ).mockResolvedValue({ id: 7, name: 'servers' })
+    vi.spyOn(
+      PermissionGroupsRepository.prototype,
+      'countUsers',
+    ).mockResolvedValue(0)
+    const removeMock = vi
+      .spyOn(PermissionGroupsRepository.prototype, 'remove')
+      .mockResolvedValue(true)
+
+    const response = await inject('/permission-groups/7')
+
+    expect(response.statusCode).toBe(200)
+    expect(removeMock).toHaveBeenCalledWith(7)
+  })
+
   it('should reject a non-numeric id', async () => {
     const findByIdMock = vi.spyOn(
       PermissionGroupsRepository.prototype,

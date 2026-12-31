@@ -1770,7 +1770,7 @@
       "tournamentLimitBelowSignUps": "More teams have signed up, or a team has more members, than the new limits allow.",
       "permissionGroupAlreadyExists": "A permission group with this name already exists.",
       "permissionGroupInUse": "The permission group still has users. Move them to another group first.",
-      "permissionGroupProtected": "The permission group of the attendees cannot be renamed or deleted.",
+      "permissionGroupProtected": "A predefined permission group keeps its name, and the groups of the attendees and the admins cannot be deleted.",
       "announcementRecipientNotFound": "One of the recipients no longer exists.",
       "seatingSeatTaken": "The seat is already taken.",
       "seatingSeatNotActive": "The seat is not on the current seating plan.",

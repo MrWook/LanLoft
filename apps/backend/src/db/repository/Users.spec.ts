@@ -63,6 +63,26 @@ describe('UsersRepository', () => {
     ])
   })
 
+  it('should find the active users of several groups', async () => {
+    const first = await permissionGroupsRepository.seedEntry()
+    const second = await permissionGroupsRepository.seedEntry()
+    const other = await permissionGroupsRepository.seedEntry()
+    const a = await usersRepository.seedEntry({ permissionGroupId: first.id })
+    const b = await usersRepository.seedEntry({ permissionGroupId: second.id })
+    await usersRepository.seedEntry({ permissionGroupId: other.id })
+    await usersRepository.seedEntry({
+      permissionGroupId: second.id,
+      status: UserStatus.BLOCKED,
+    })
+
+    const ids = await usersRepository.findActiveIdsByGroupNames([
+      first.name,
+      second.name,
+    ])
+
+    expect([...ids].sort((x, y) => x - y)).toEqual([a.id, b.id])
+  })
+
   it('should find by username', async () => {
     const seeded = await usersRepository.seedEntry({
       permissionGroupId: permissionGroup.id,
