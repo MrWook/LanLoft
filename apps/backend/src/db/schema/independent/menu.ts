@@ -1,46 +1,13 @@
-import {
-  mysqlTable,
-  varchar,
-  int,
-  foreignKey,
-  boolean,
-} from 'drizzle-orm/mysql-core'
+import { mysqlTable, varchar, int, boolean } from 'drizzle-orm/mysql-core'
 import { createInsertSchema, createSelectSchema } from 'drizzle-typebox'
 import { Type } from '@fastify/type-provider-typebox'
-import { relations } from 'drizzle-orm/relations'
 
-export const menuTable = mysqlTable(
-  'menu',
-  {
-    id: int('id').autoincrement().primaryKey(),
-    parentId: int('parentId'),
-    titleKey: varchar('titleKey', { length: 191 }).notNull(),
-    needPermission: boolean('needPermission').notNull(),
-    status: boolean('status').notNull(),
-  },
-  (table) => {
-    return {
-      FKParentIdOnId: foreignKey({
-        columns: [table.parentId],
-        foreignColumns: [table.id],
-        name: 'FKParentIdOnId',
-      })
-        .onUpdate('restrict')
-        .onDelete('restrict'),
-    }
-  },
-)
+export const menuTable = mysqlTable('menu', {
+  id: int('id').autoincrement().primaryKey(),
+  titleKey: varchar('titleKey', { length: 191 }).notNull().unique(),
+  isActive: boolean('isActive').notNull(),
+})
 
-export const menuRelations = relations(menuTable, ({ one, many }) => ({
-  menu: one(menuTable, {
-    fields: [menuTable.parentId],
-    references: [menuTable.id],
-    relationName: 'menuParentIdMenuId',
-  }),
-  menus: many(menuTable, {
-    relationName: 'menuParentIdMenuId',
-  }),
-}))
 export default menuTable
 
 export type MenuTable = typeof menuTable.$inferSelect // return type when queried

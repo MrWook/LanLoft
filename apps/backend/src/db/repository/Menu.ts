@@ -12,17 +12,26 @@ class MenuRepository {
     return result
   }
 
+  async findActiveEntries(): Promise<MenuTable[]> {
+    const result = await this.db
+      .select()
+      .from(menuTable)
+      .where(eq(menuTable.isActive, true))
+      .execute()
+    return result
+  }
+
   async activateEntry(id: number) {
     await this.db
       .update(menuTable)
-      .set({ status: true })
+      .set({ isActive: true })
       .where(eq(menuTable.id, id))
   }
 
   async deactivateEntry(id: number) {
     await this.db
       .update(menuTable)
-      .set({ status: false })
+      .set({ isActive: false })
       .where(eq(menuTable.id, id))
   }
 }
