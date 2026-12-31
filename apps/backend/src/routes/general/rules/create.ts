@@ -1,12 +1,15 @@
 import { FastifyPluginAsyncTypebox, Type } from '@fastify/type-provider-typebox'
 import ListsRepository from '../../../db/repository/List'
-import { insertListsSchema } from '../../../db/schema/independent/list'
+import { ListTypes } from '../../../db/schema/independent/list'
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   const schema = {
     description: 'Create rules entry',
     tags: ['rules'],
-    body: insertListsSchema,
+    body: Type.Object({
+      language: Type.String(),
+      text: Type.String(),
+    }),
     response: {
       200: Type.Object({
         id: Type.Number(),
@@ -21,7 +24,10 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     async (request) => {
       const listRepository = new ListsRepository(fastify.db)
 
-      return await listRepository.create(request.body)
+      return await listRepository.create({
+        ...request.body,
+        type: ListTypes.RULE,
+      })
     },
   )
 }

@@ -36,7 +36,12 @@ class GameServersRepository {
   }
 
   async create(gameServer: GameServersTableNew) {
-    await this.db.insert(gameServersTable).values(gameServer).$returningId()
+    const result = await this.db
+      .insert(gameServersTable)
+      .values(gameServer)
+      .$returningId()
+
+    return result[0]
   }
 
   async update(id: number, gameServer: GameServersTableNew) {

@@ -24,9 +24,9 @@
 //   }
 //
 //   async create(data: TableNew): Promise<Table> {
-//     const result = await this.db.insert(this.table).values(data).execute()
+//     const result = await this.db.insert(this.table).values(data).$returningId()
 //     return {
-//       id: result[0].insertId,
+//       ...result[0],
 //       ...data,
 //     }
 //   }

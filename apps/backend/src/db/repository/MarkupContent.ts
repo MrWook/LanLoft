@@ -44,10 +44,12 @@ class MarkupContentRepository {
   }
 
   async create(listEntry: MarkupContentTableNew) {
-    return await this.db
+    const result = await this.db
       .insert(markupContentTable)
       .values(listEntry)
       .$returningId()
+
+    return result[0]
   }
 
   async update(id: number, listEntry: MarkupContentTableNew) {

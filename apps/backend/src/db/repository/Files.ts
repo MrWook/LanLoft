@@ -31,9 +31,9 @@ class FilesRepository {
   }
 
   async create(data: FilesTableNew): Promise<FilesTable> {
-    const result = await this.db.insert(filesTable).values(data).execute()
+    const result = await this.db.insert(filesTable).values(data).$returningId()
     return {
-      id: result[0].insertId,
+      ...result[0],
       ...data,
     }
   }

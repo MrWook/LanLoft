@@ -37,7 +37,11 @@ class ListsRepository {
   }
 
   async create(listEntry: ListsTableNew) {
-    return await this.db.insert(listsTable).values(listEntry).$returningId()
+    const result = await this.db
+      .insert(listsTable)
+      .values(listEntry)
+      .$returningId()
+    return result[0]
   }
 
   async update(id: number, listEntry: ListsTableNew) {

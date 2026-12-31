@@ -1,4 +1,4 @@
-import type { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox'
+import { FastifyPluginAsyncTypebox, Type } from '@fastify/type-provider-typebox'
 import { insertFeedbackSchema } from '../../../db/schema/independent/feedback'
 import FeedbackRepository from '../../../db/repository/Feedback'
 
@@ -6,7 +6,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   const schema = {
     description: 'Creates a feedback',
     tags: ['feedback'],
-    body: insertFeedbackSchema,
+    body: Type.Omit(insertFeedbackSchema, ['id']),
     response: {
       200: insertFeedbackSchema,
       404: { $ref: 'HttpError' },

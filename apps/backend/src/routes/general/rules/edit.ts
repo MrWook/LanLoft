@@ -9,7 +9,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     params: Type.Object({
       id: Type.Number(),
     }),
-    body: insertListsSchema,
+    body: Type.Omit(insertListsSchema, ['id']),
     response: {
       200: Type.Object({
         id: Type.Number(),

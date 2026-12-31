@@ -1,15 +1,15 @@
 import { FastifyPluginAsyncTypebox, Type } from '@fastify/type-provider-typebox'
-import { selectListsSchema } from '../../../db/schema/independent/list'
-import ListsRepository from '../../../db/repository/List'
+import GameInformationRepository from '../../../db/repository/GameInformation'
+import { selectGameInformationSchema } from '../../../db/schema/independent/gameInformation'
 
 const schema = {
   description: 'Details of a game',
   tags: ['games'],
   params: Type.Object({
-    id: Type.Number(),
+    slug: Type.String(),
   }),
   response: {
-    200: selectListsSchema,
+    200: selectGameInformationSchema,
     404: { $ref: 'HttpError' },
   },
 }
@@ -17,12 +17,19 @@ const schema = {
 // TODO we probably need to get this by a slugifyed url so we need a separated table?
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   fastify.get(
-    '/games/:id',
-    { schema, config: { isPermissionNeeded: false, name: 'gameDetails' } },
+    '/game-information/:slug',
+    {
+      schema,
+      config: { isPermissionNeeded: false, name: 'gameInformationDetails' },
+    },
     async (request) => {
-      const listRepository = new ListsRepository(fastify.db)
+      const gameInformationRepository = new GameInformationRepository(
+        fastify.db,
+      )
 
-      const game = await listRepository.findById(request.params.id)
+      const game = await gameInformationRepository.findBySlugAndLanguage(
+        request.params.slug,
+      )
       if (game) {
         throw fastify.customErrors.notFound({
           origin: 'getGameDetails',

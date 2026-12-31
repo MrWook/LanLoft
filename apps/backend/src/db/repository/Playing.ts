@@ -15,9 +15,12 @@ class PlayingRepository {
   }
 
   async add(data: PlayingTableNew) {
-    const result = await this.db.insert(playingTable).values(data).execute()
+    const result = await this.db
+      .insert(playingTable)
+      .values(data)
+      .$returningId()
     return {
-      id: result[0].insertId,
+      ...result[0],
       ...data,
     }
   }

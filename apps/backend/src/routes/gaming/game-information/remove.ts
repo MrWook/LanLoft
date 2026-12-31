@@ -1,12 +1,12 @@
 import { FastifyPluginAsyncTypebox, Type } from '@fastify/type-provider-typebox'
-import ListsRepository from '../../../db/repository/List'
 import emptyResponseTypebox from '../../../helper/emptyResponseTypebox'
+import GameInformationRepository from '../../../db/repository/GameInformation'
 
 const schema = {
   description: 'Remove games entry',
   tags: ['games'],
   params: Type.Object({
-    id: Type.Number(),
+    slug: Type.String(),
   }),
   response: {
     200: emptyResponseTypebox,
@@ -15,12 +15,17 @@ const schema = {
 }
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   fastify.delete(
-    '/games/:id',
-    { schema, config: { isPermissionNeeded: true, name: 'gamesDelete' } },
+    '/game-information/:slug',
+    {
+      schema,
+      config: { isPermissionNeeded: true, name: 'gameInformationDelete' },
+    },
     async (request) => {
-      const listRepository = new ListsRepository(fastify.db)
+      const gameInformationRepository = new GameInformationRepository(
+        fastify.db,
+      )
 
-      await listRepository.remove(request.params.id)
+      await gameInformationRepository.remove(request.params.slug, '')
     },
   )
 }

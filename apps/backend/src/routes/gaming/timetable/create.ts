@@ -6,7 +6,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   const schema = {
     description: 'Create timetable entry',
     tags: ['timetable'],
-    body: insertTimetableTableSchema,
+    body: Type.Omit(insertTimetableTableSchema, ['id']),
     response: {
       200: Type.Object({
         id: Type.Number(),

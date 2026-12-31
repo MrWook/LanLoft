@@ -19,7 +19,7 @@ export const listsTable = mysqlTable(
   {
     id: int('id').autoincrement().primaryKey(),
     type: mysqlEnum('status', typeArray),
-    name: varchar('name', { length: 191 }).notNull(),
+    text: varchar('text', { length: 191 }).notNull(),
     language: varchar('language', { length: 4 }).default('').notNull(),
   },
   (table) => {

@@ -26,7 +26,11 @@ class TimetableRepository {
   }
 
   async create(listEntry: TimetableTableTableNew) {
-    return await this.db.insert(timetableTable).values(listEntry).$returningId()
+    const result = await this.db
+      .insert(timetableTable)
+      .values(listEntry)
+      .$returningId()
+    return result[0]
   }
 
   async update(id: number, listEntry: TimetableTableTableNew) {

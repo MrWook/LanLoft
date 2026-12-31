@@ -6,7 +6,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   const schema = {
     description: 'Create markup entry',
     tags: ['markup'],
-    body: insertMarkupContentSchema,
+    body: Type.Omit(insertMarkupContentSchema, ['id']),
     response: {
       200: Type.Object({
         id: Type.Number(),

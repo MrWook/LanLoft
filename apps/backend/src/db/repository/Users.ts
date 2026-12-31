@@ -31,11 +31,11 @@ class UsersRepository {
   }
 
   async create(data: UsersTableNew): Promise<UsersTable> {
-    const result = await this.db.insert(usersTable).values(data).execute()
+    const result = await this.db.insert(usersTable).values(data).$returningId()
 
     // @ts-expect-error
     return {
-      id: result[0].insertId,
+      ...result[0],
       ...data,
     }
   }

@@ -8,6 +8,8 @@ import seedMenu from './seeds/seedMenu'
 import seedPermissionGroups from './seeds/seedPermissionGroups'
 import seedPermissions from './seeds/seedPermissions'
 import seedUsers from './seeds/seedUsers'
+import seedGameInformation from './seeds/seedGameInformation'
+import seedRules from './seeds/seedRules'
 
 const run = async () => {
   const poolConnection = mysql.createPool({
@@ -25,6 +27,8 @@ const run = async () => {
   await seedPermissionGroups(db)
   await seedPermissions(db)
   await seedUsers(db)
+  await seedGameInformation(db)
+  await seedRules(db)
 
   await poolConnection.end()
 }

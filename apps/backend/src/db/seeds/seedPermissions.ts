@@ -46,7 +46,7 @@ export default async function seedPermissions(db: MySql2Database) {
         permissionGroupId: 2,
       },
       {
-        routeName: 'urdersDelete',
+        routeName: 'ordersDelete',
         permissionGroupId: 2,
       },
     ])

@@ -12,7 +12,7 @@ const schema = {
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   fastify.post(
     '/logout',
-    { schema, config: { isPermissionNeeded: true, name: 'logout' } },
+    { schema, config: { isPermissionNeeded: false, name: 'logout' } },
     async (request, reply) => {
       await reply
         .setCookie(fastify.config.APP_STATIC.jwt.cookieName, '', {

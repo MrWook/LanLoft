@@ -25,9 +25,12 @@ class FeedbackRepository {
   }
 
   async create(data: FeedbackTableNew): Promise<FeedbackTable> {
-    const result = await this.db.insert(feedbackTable).values(data).execute()
+    const result = await this.db
+      .insert(feedbackTable)
+      .values(data)
+      .$returningId()
     return {
-      id: result[0].insertId,
+      ...result[0],
       ...data,
     }
   }
