@@ -49,6 +49,7 @@
           :key="ticket.id"
           :ticket="ticket"
           :can-claim="$helpDesk.isAllowedToClaim.value"
+          :can-add-to-faq="$helpDesk.isAllowedToAddFaq.value"
           :can-release="$helpDesk.isAllowedToClaim.value"
           :can-close="
             $helpDesk.isAllowedToClose.value &&
@@ -58,6 +59,7 @@
           @claim="$helpDesk.claim(ticket.id)"
           @release="$helpDesk.release(ticket.id)"
           @close="$helpDesk.close(ticket.id)"
+          @close-to-faq="faqTicket = ticket"
         />
       </LayoutWidgetGrid>
       <p
@@ -68,16 +70,26 @@
         {{ $t('pages.helpDesk.noneQueue') }}
       </p>
     </VCol>
+
+    <DialogFaqQuestion
+      v-if="faqTicket"
+      v-model="isFaqDialogOpen"
+      :ticket-text="faqTicket.text"
+      :is-loading="isAddingToFaq"
+      @save="onCloseToFaq"
+    />
   </VRow>
 </template>
 
 <script lang="ts" setup>
 import LayoutWidgetGrid from '~/components/layout/Widget/LayoutWidgetGrid.vue'
+import DialogFaqQuestion from '~/components/pages/general/helpDesk/DialogFaqQuestion.vue'
 import HelpDeskRequestForm from '~/components/pages/general/helpDesk/HelpDeskRequestForm.vue'
 import HelpDeskTicketCard from '~/components/pages/general/helpDesk/HelpDeskTicketCard.vue'
 import useHelpDesk from '~/composables/pages/general/useHelpDesk'
 import useUser from '~/composables/useUser'
 import useLiveUpdates from '~/composables/utils/useLiveUpdates'
+import type { HelpDeskTicketEntry } from '@repo/shared/src/api/general/helpDesk/helpDeskFields.schema'
 import type { CreateHelpDeskTicketBodySchema } from '@repo/shared/src/api/general/helpDesk/createHelpDeskTicket.schema'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 
@@ -99,6 +111,39 @@ const onCreate = async (body: CreateHelpDeskTicketBodySchema) => {
   const isCreated = await $helpDesk.create(body)
   if (isCreated) {
     requestForm.value?.reset()
+  }
+}
+
+// The ticket the dialog is about. The dialog is built when a ticket is picked, so its form starts from that ticket.
+const faqTicket = ref<HelpDeskTicketEntry>()
+const isFaqDialogOpen = ref(false)
+watch(faqTicket, (ticket) => {
+  isFaqDialogOpen.value = ticket !== undefined
+})
+watch(isFaqDialogOpen, (isOpen) => {
+  if (!isOpen) {
+    faqTicket.value = undefined
+  }
+})
+
+// A second click while the request runs would append the question twice.
+const isAddingToFaq = ref(false)
+const onCloseToFaq = async (body: { question: string; answer: string }) => {
+  if (!faqTicket.value || isAddingToFaq.value) {
+    return
+  }
+  isAddingToFaq.value = true
+  try {
+    const isAdded = await $helpDesk.closeToFaq(
+      faqTicket.value.id,
+      body.question,
+      body.answer,
+    )
+    if (isAdded) {
+      isFaqDialogOpen.value = false
+    }
+  } finally {
+    isAddingToFaq.value = false
   }
 }
 </script>

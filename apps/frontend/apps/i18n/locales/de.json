@@ -898,6 +898,7 @@
         "markupEdit": "Texte bearbeiten",
         "markupCreateFile": "Bilder in Texte einfügen",
         "markupDelete": "Texte löschen",
+        "faqQuestionAdd": "Fragen zu den FAQ hinzufügen",
         "seatingCheckIn": "Sich selbst auf einen Platz setzen",
         "seatingAssign": "Plätze vergeben (Check-in)",
         "seatingPlansList": "Sitzpläne ansehen",
@@ -1601,6 +1602,7 @@
     },
     "helpDesk": {
       "header": "Helpdesk",
+      "faqMatches": "Vielleicht beantwortet das FAQ das schon:",
       "mine": "Meine Anfragen",
       "queue": "Offene Anfragen",
       "noneMine": "Du hast keine Anfragen an den Helpdesk.",
@@ -1612,6 +1614,14 @@
       "claim": "Übernehmen",
       "release": "Zurückgeben",
       "close": "Schließen",
+      "closeToFaq": "Schließen und ins FAQ aufnehmen",
+      "faqDialog": {
+        "header": "Ins FAQ aufnehmen",
+        "question": "Frage",
+        "answer": "Antwort",
+        "questionHeading": "Die Frage darf nicht mit # beginnen.",
+        "answerSplits": "Die Antwort darf keine Überschrift der Ebene 1 oder 2 (# oder ##) und keinen offenen Codeblock enthalten."
+      },
       "form": {
         "header": "Die Orga um Hilfe bitten",
         "category": "Worum geht es?",
@@ -1892,6 +1902,7 @@
       "fileInUse": "Ein Download, ein Artikel oder ein Paket verwendet diese Datei. Entferne sie dort zuerst.",
       "gamesNotMergeable": "Spiele können nur zusammengeführt werden, wenn eines nur eine GameDig-ID und das andere nur eine ETI-ID hat.",
       "markupAlreadyExists": "Inhalt mit diesem Namen und dieser Sprache existiert bereits.",
+      "faqAnswerInvalid": "Eine Antwort darf keine Überschrift der Ebene 1 oder 2 und keinen offenen Codeblock enthalten.",
       "gameInformationAlreadyExists": "Ein Spiel mit diesem Namen existiert in dieser Sprache bereits.",
       "gameInformationNameInvalid": "Der Name braucht mindestens einen Buchstaben von A bis Z oder eine Ziffer.",
       "tournamentNotOpen": "Das Turnier ist dafür gerade nicht offen.",

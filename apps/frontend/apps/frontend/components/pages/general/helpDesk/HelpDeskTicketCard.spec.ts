@@ -30,6 +30,7 @@ const render = (
     canClaim?: boolean
     canRelease?: boolean
     canClose?: boolean
+    canAddToFaq?: boolean
   } = {},
 ) =>
   renderComponent(HelpDeskTicketCard, {
@@ -98,6 +99,33 @@ describe('HelpDeskTicketCard', () => {
 
     render({ ...openTicket, status: HelpDeskStatus.CLOSED }, { canClose: true })
     expect(screen.queryByTestId('help-desk-close')).not.toBeInTheDocument()
+  })
+
+  it('offers closing into the FAQ only with canAddToFaq and canClose on a ticket that is not closed', async () => {
+    const view = render(openTicket, { canClose: true, canAddToFaq: true })
+    await userEvent.click(screen.getByTestId('help-desk-close-to-faq'))
+    expect(view.emitted().closeToFaq).toHaveLength(1)
+    view.unmount()
+
+    render(openTicket, { canClose: true })
+    expect(
+      screen.queryByTestId('help-desk-close-to-faq'),
+    ).not.toBeInTheDocument()
+    document.body.innerHTML = ''
+
+    render(openTicket, { canAddToFaq: true })
+    expect(
+      screen.queryByTestId('help-desk-close-to-faq'),
+    ).not.toBeInTheDocument()
+    document.body.innerHTML = ''
+
+    render(
+      { ...openTicket, status: HelpDeskStatus.CLOSED },
+      { canClose: true, canAddToFaq: true },
+    )
+    expect(
+      screen.queryByTestId('help-desk-close-to-faq'),
+    ).not.toBeInTheDocument()
   })
 
   it('offers release only on a claimed ticket with canRelease', async () => {

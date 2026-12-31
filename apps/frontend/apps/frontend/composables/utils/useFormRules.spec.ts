@@ -12,6 +12,16 @@ describe('useFormRules', () => {
     })
   })
 
+  describe('ruleFilled', () => {
+    it('should accept a text', () => {
+      expect(useFormRules().ruleFilled(' text ')).toBe(true)
+    })
+
+    it.each(['', '  ', '\n'])('should reject %j', (value) => {
+      expect(useFormRules().ruleFilled(value)).toBe('form.validation.required')
+    })
+  })
+
   describe('ruleMinLength', () => {
     it.each(['12345678', '123456789'])('should accept %s', (value) => {
       expect(useFormRules().ruleMinLength(8)(value)).toBe(true)

@@ -12,6 +12,14 @@ export default function useFormRules() {
     return $i18n.t('form.validation.required')
   }
 
+  // For a text field, where spaces and line breaks alone are no entry.
+  const ruleFilled = (value: string) => {
+    if (value.trim().length > 0) {
+      return true
+    }
+    return $i18n.t('form.validation.required')
+  }
+
   // an empty value is left to ruleRequire, so the rule fits an optional field as well
   const ruleMinLength = (minLength: number) => {
     return (value: string) => {
@@ -35,5 +43,5 @@ export default function useFormRules() {
     }
   }
 
-  return { ruleRequire, ruleMinLength, ruleMinDate }
+  return { ruleRequire, ruleFilled, ruleMinLength, ruleMinDate }
 }

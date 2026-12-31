@@ -87,4 +87,33 @@ describe('MarkupContentRepository', () => {
     const entry = await repository.findById(seeded.id)
     expect(entry).toBeNull()
   })
+
+  it('should create a missing page with the initial content and the text', async () => {
+    const name = randomUUID()
+    await repository.append(name, 'de', '\n\n## Q\n\nA\n', '# FAQ')
+    const entry = await repository.findByNameAndLanguage(name, 'de')
+    expect(entry?.content).toBe('# FAQ\n\n## Q\n\nA\n')
+  })
+
+  it('should append to an existing page', async () => {
+    const seeded = await repository.seedEntry({
+      language: 'de',
+      content: '# FAQ',
+    })
+    await repository.append(seeded.name, 'de', '\n\n## Q\n\nA\n', '# FAQ')
+    const entry = await repository.findById(seeded.id)
+    expect(entry?.content).toBe('# FAQ\n\n## Q\n\nA\n')
+  })
+
+  it('should keep both sections of appends at the same time', async () => {
+    const name = randomUUID()
+    await Promise.all([
+      repository.append(name, 'de', '\n\n## One\n\nA\n', '# FAQ'),
+      repository.append(name, 'de', '\n\n## Two\n\nB\n', '# FAQ'),
+    ])
+    const entry = await repository.findByNameAndLanguage(name, 'de')
+    expect(entry?.content).toContain('## One')
+    expect(entry?.content).toContain('## Two')
+    expect(entry?.content.startsWith('# FAQ')).toBe(true)
+  })
 })

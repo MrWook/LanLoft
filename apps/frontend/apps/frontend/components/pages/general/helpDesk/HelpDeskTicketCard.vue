@@ -75,6 +75,15 @@
         {{ $t('pages.helpDesk.release') }}
       </VBtn>
       <VBtn
+        v-if="canCloseNow && canAddToFaq"
+        :prepend-icon="mdiBookPlus"
+        variant="text"
+        data-testid="help-desk-close-to-faq"
+        @click="$emit('closeToFaq')"
+      >
+        {{ $t('pages.helpDesk.closeToFaq') }}
+      </VBtn>
+      <VBtn
         v-if="canCloseNow"
         :prepend-icon="mdiCheck"
         variant="text"
@@ -88,7 +97,7 @@
 </template>
 
 <script lang="ts" setup>
-import { mdiCheck, mdiHandBackRight, mdiUndo } from '@mdi/js'
+import { mdiBookPlus, mdiCheck, mdiHandBackRight, mdiUndo } from '@mdi/js'
 import {
   HelpDeskStatus,
   type HelpDeskTicketEntry,
@@ -100,13 +109,18 @@ interface Props {
   canClaim: boolean
   canRelease?: boolean
   canClose: boolean
+  canAddToFaq?: boolean
 }
 
-const props = withDefaults(defineProps<Props>(), { canRelease: false })
+const props = withDefaults(defineProps<Props>(), {
+  canRelease: false,
+  canAddToFaq: false,
+})
 defineEmits<{
   claim: []
   release: []
   close: []
+  closeToFaq: []
 }>()
 
 const STATUS_COLORS: Record<HelpDeskStatus, string> = {
