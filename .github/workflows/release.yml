@@ -99,7 +99,9 @@ jobs:
           if [[ "$GITHUB_REF_NAME" == *-* ]]; then
             flags+=(--prerelease)
           fi
-          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes "${flags[@]}"
+          # the install text goes above the generated changelog, for organizers who arrive at the releases page
+          notes="To run LanLoft at your LAN party, follow [Getting started](https://mrwook.github.io/LanLoft/guide/getting-started); to update an installation, see [Update](https://mrwook.github.io/LanLoft/guide/update)."
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes --notes "$notes" "${flags[@]}"
           # the LAN agent for an online LanLoft, see the docs
           # a copy under the old name for this release, so a link in an old guide still works
           cp apps/poll-agent/dist/lanloft-agent.mjs apps/poll-agent/dist/lanloft-poll-agent.mjs
