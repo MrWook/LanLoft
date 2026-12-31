@@ -5,6 +5,10 @@ import createMarkupRoute from './create.route'
 
 describe('POST /markup', () => {
   it('should create markup content and return its id', async () => {
+    vi.spyOn(
+      MarkupContentRepository.prototype,
+      'findByNameAndLanguage',
+    ).mockResolvedValue(null)
     const createMock = vi
       .spyOn(MarkupContentRepository.prototype, 'create')
       .mockResolvedValue({ id: 9 })
@@ -24,6 +28,28 @@ describe('POST /markup', () => {
       language: 'en',
       content: '<p>Welcome</p>',
     })
+  })
+
+  it('should not create a second entry with the same name and language', async () => {
+    vi.spyOn(
+      MarkupContentRepository.prototype,
+      'findByNameAndLanguage',
+    ).mockResolvedValue({ id: 2, name: 'home', language: 'en', content: '' })
+    const createMock = vi.spyOn(MarkupContentRepository.prototype, 'create')
+
+    const app = await setupFastify()
+    app.register(createMarkupRoute, { prefix: '/markup' })
+    const response = await app.inject({
+      method: 'POST',
+      url: '/markup',
+      payload: { name: 'home', language: 'en', content: '<p>Welcome</p>' },
+    })
+
+    expect(response.statusCode).toBe(400)
+    expect(response.json().message).toBe(
+      'Markup content with this name and language already exists',
+    )
+    expect(createMock).not.toHaveBeenCalled()
   })
 
   it('should reject a body without content', async () => {

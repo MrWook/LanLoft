@@ -92,4 +92,29 @@ describe('POST /gaming/game-server', () => {
     expect(createMock).not.toHaveBeenCalled()
     expect(handlePollingMock).not.toHaveBeenCalled()
   })
+
+  it('should still answer when the background poll fails', async () => {
+    vi.spyOn(GameServersRepository.prototype, 'create').mockResolvedValue({
+      id: 2,
+    })
+    const handlePollingMock = vi
+      .spyOn(GamedigGameServerPoll.prototype, 'handlePolling')
+      .mockRejectedValue(new Error('Database error'))
+
+    const app = await setupFastify()
+    app.register(createGameServerRoute, { prefix: '/game-server' })
+    const response = await app.inject({
+      method: 'POST',
+      url: '/game-server',
+      payload: {
+        gamedigId: 'counterstrike2',
+        ip: '192.168.1.10',
+        port: '27015',
+        customServer: false,
+      },
+    })
+
+    expect(response.statusCode).toBe(200)
+    expect(handlePollingMock).toHaveBeenCalledOnce()
+  })
 })

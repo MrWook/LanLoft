@@ -1,6 +1,4 @@
 import { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox'
-import fs from 'fs'
-import path from 'node:path'
 import {
   removeDownloadsParamsSchema,
   removeDownloadsPayloadSchema,
@@ -30,22 +28,10 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         return
       }
       if (downloadData.filePath) {
-        const filePath = path.join(
-          fastify.config.APP_STATIC.publicPaths.publicPath,
-          downloadData.filePath,
-        )
-        if (fs.existsSync(filePath)) {
-          fs.rmSync(filePath)
-        }
+        fastify.removeFile(downloadData.filePath)
       }
       if (downloadData.imagePath) {
-        const filePath = path.join(
-          fastify.config.APP_STATIC.publicPaths.publicPath,
-          downloadData.imagePath,
-        )
-        if (fs.existsSync(filePath)) {
-          fs.rmSync(filePath)
-        }
+        fastify.removeFile(downloadData.imagePath)
       }
       await downloadsRepository.remove(request.params.id)
       await filesRepository.remove(downloadData.fileId)

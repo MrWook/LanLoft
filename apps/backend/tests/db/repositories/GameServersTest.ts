@@ -2,6 +2,7 @@ import GameServersRepository from '../../../src/db/repository/GameServers'
 import gameServersTable, {
   GameServersTable,
 } from '../../../src/db/schema/gameServers'
+import gameServersInfoTable from '../../../src/db/schema/gameServersInfo'
 import { eq } from 'drizzle-orm'
 import { randomUUID } from 'node:crypto'
 
@@ -20,6 +21,14 @@ class GameServersTestRepository extends GameServersRepository {
       .execute()
 
     return { ...values, id: result[0].insertId }
+  }
+
+  async findInfo(serverId: number) {
+    return await this.db
+      .select()
+      .from(gameServersInfoTable)
+      .where(eq(gameServersInfoTable.serverId, serverId))
+      .execute()
   }
 
   async deleteEntry(id: number) {

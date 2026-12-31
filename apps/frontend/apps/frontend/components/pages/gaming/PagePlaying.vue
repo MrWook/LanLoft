@@ -13,7 +13,7 @@
       <template v-if="playing && playing.length > 0">
         <VCol
           v-for="game in playingFiltered"
-          :key="game.gamedigId"
+          :key="game.etiGameId"
           cols="12"
           sm="6"
           md="4"
@@ -137,17 +137,17 @@ const playingFiltered = computed(() => {
 
 // Reactive data
 const $config = useRuntimeConfig()
-const getGameImage = (gamedigId: string): string => {
-  return `${$config.public.imageUrl}/eti/${gamedigId}.webp`
+const getGameImage = (etiGameId: string): string => {
+  return `${$config.public.imageUrl}/eti/${etiGameId}.webp`
 }
 
 const { isConfirmDialogOpen, confirmDialogData, onDelete } =
   useConfirmationDialog<GamesListPayloadEntry>()
 const onConfirmRemove = async (entry: GamesListPayloadEntry) => {
-  const success = await $playing.apiDelete(entry.gamedigId)
+  const success = await $playing.apiDelete(entry.etiGameId)
   if (success) {
     playing.value = playing.value!.filter((filteredEntry) => {
-      return filteredEntry.gamedigId !== entry.gamedigId
+      return filteredEntry.etiGameId !== entry.etiGameId
     })
   }
 }

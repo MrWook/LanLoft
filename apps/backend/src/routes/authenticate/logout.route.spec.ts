@@ -29,4 +29,21 @@ describe('POST /authenticate/logout', () => {
       sameSite: 'Lax',
     })
   })
+
+  it('expires a secure auth cookie when the frontend uses https', async () => {
+    const app = await setupFastify()
+    app.decorate('config', {
+      ...createTestConfig(),
+      APP_FRONTEND: 'https://lan.example',
+    })
+    await registerJwt(app)
+    app.register(logoutRoute)
+
+    const response = await app.inject({ method: 'POST', url: '/logout' })
+
+    const cookie = response.cookies.find(
+      (entry) => entry.name === 'authorization',
+    )
+    expect(cookie).toMatchObject({ value: '', secure: true })
+  })
 })

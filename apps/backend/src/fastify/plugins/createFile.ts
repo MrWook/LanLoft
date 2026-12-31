@@ -11,7 +11,22 @@ export type CreateFile = (
   isFile?: boolean,
 ) => Promise<{ id: number; filename: string }>
 
-const customErrorsPlugin: FastifyPluginAsync = async (fastify) => {
+// Stored file paths are relative to the public folder, e.g. "/files/foo.png",
+// so they double as the URL path below the public static route
+export type ResolvePublicFile = (storedPath: string) => string
+
+export type RemoveFile = (storedPath: string) => void
+
+const createFilePlugin: FastifyPluginAsync = async (fastify) => {
+  const resolvePublicFile: ResolvePublicFile = (storedPath) => {
+    const { publicPath } = fastify.config.APP_STATIC.publicPaths
+    return path.join(publicPath, storedPath)
+  }
+
+  const removeFile: RemoveFile = (storedPath) => {
+    fs.rmSync(resolvePublicFile(storedPath), { force: true })
+  }
+
   const createFile: CreateFile = async (part: MultipartFile, isFile = true) => {
     const filesRepository = new FilesRepository(fastify.db)
     const { publicPaths } = fastify.config.APP_STATIC
@@ -24,20 +39,31 @@ const customErrorsPlugin: FastifyPluginAsync = async (fastify) => {
         origin: 'files: filesCreate',
       })
     }
-    const result = await filesRepository.create({
-      name: filename,
-      filePath: filePath.split('/public')[1],
-    })
+    const storedPath = `/${path
+      .relative(publicPaths.publicPath, filePath)
+      .split(path.sep)
+      .join('/')}`
+
     const buffer = await part.toBuffer()
     fs.writeFileSync(filePath, buffer)
-
-    return {
-      id: result.id,
-      filename,
+    try {
+      const result = await filesRepository.create({
+        name: filename,
+        filePath: storedPath,
+      })
+      return {
+        id: result.id,
+        filename,
+      }
+    } catch (error) {
+      removeFile(storedPath)
+      throw error
     }
   }
 
   fastify.decorate('createFile', createFile)
+  fastify.decorate('resolvePublicFile', resolvePublicFile)
+  fastify.decorate('removeFile', removeFile)
 }
 
-export default fastifyPlugin(customErrorsPlugin)
+export default fastifyPlugin(createFilePlugin)

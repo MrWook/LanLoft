@@ -4,7 +4,11 @@ import type { CustomErrors } from '../src/fastify/plugins/customErrors'
 import type { Config } from '../src/fastify/plugins/env'
 import type { JsonSchema } from '../src/types'
 import PlayingService from '../src/services/Playing'
-import { CreateFile } from '../src/fastify/plugins/createFile'
+import {
+  CreateFile,
+  RemoveFile,
+  ResolvePublicFile,
+} from '../src/fastify/plugins/createFile'
 
 declare module 'fastify' {
   export interface FastifyInstance {
@@ -13,6 +17,8 @@ declare module 'fastify' {
     customErrors: CustomErrors
     playingService: PlayingService
     createFile: CreateFile
+    resolvePublicFile: ResolvePublicFile
+    removeFile: RemoveFile
   }
   export interface FastifyRequestContext {
     schema: JsonSchema

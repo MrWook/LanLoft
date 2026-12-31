@@ -22,7 +22,8 @@
     "format": "prettier --write \"**/*.{ts,tsx,md}\"",
     "lint": "turbo run --parallel lint --continue",
     "typecheck": "turbo run --parallel typecheck --continue",
-    "test": "turbo run test"
+    "test": "turbo run test",
+    "test:e2e": "turbo run test:e2e"
   },
   "prettier": "@repo/eslint-config/prettier",
   "devDependencies": {

@@ -33,9 +33,10 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
           gameServersRepository,
         )
 
-        // ignore promise as we just want to update it in the background
-        // eslint-disable-next-line @typescript-eslint/no-floating-promises
-        gamedigGameServerPoll.handlePolling()
+        // not awaited, the server info is updated in the background
+        gamedigGameServerPoll.handlePolling().catch((error: unknown) => {
+          fastify.log.error({ err: error }, 'Polling the game servers failed')
+        })
       }
 
       return result

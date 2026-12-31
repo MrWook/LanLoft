@@ -3,11 +3,13 @@ import markupContentTable, {
   MarkupContentTable,
 } from '../../../src/db/schema/independent/markupContent'
 import { eq } from 'drizzle-orm'
+import { randomUUID } from 'node:crypto'
 
 class MarkupContentTestRepository extends MarkupContentRepository {
   async seedEntry(overwriteEntry?: Partial<MarkupContentTable>) {
     const values = {
-      name: 'someMarkupContent',
+      // name and language are unique together
+      name: randomUUID(),
       language: 'de',
       content: 'someContent',
       ...overwriteEntry,

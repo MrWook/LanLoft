@@ -48,8 +48,9 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
 
   const getUserData = async (request: FastifyRequest) => {
     try {
-      const userData = await request.jwtDecode<JwtContent>()
-      if (userData.exp * 1000 < Date.now()) {
+      // verifies signature and expiry, a forged or expired token counts as invalid
+      const userData = await request.jwtVerify<JwtContent>()
+      if (typeof userData.exp !== 'number') {
         return null
       }
       return userData

@@ -59,4 +59,59 @@ describe('GameServersRepository', () => {
     const result = await gameServerRepository.findById(gameServer.id)
     expect(result).toBeNull()
   })
+
+  it('should create the info of a server on the first update', async () => {
+    const gameServer = await gameServerRepository.seedEntry()
+    const info = {
+      serverId: gameServer.id,
+      name: 'LAN Server',
+      map: 'de_dust2',
+      maxPlayers: 10,
+      players: '[]',
+      bots: '[]',
+    }
+
+    await gameServerRepository.updateGameServerInfos(gameServer.id, info)
+
+    expect(await gameServerRepository.findInfo(gameServer.id)).toEqual([info])
+  })
+
+  it('should overwrite the existing info of a server', async () => {
+    const gameServer = await gameServerRepository.seedEntry()
+    const info = {
+      serverId: gameServer.id,
+      name: 'LAN Server',
+      map: 'de_dust2',
+      maxPlayers: 10,
+      players: '[]',
+      bots: '[]',
+    }
+    await gameServerRepository.updateGameServerInfos(gameServer.id, info)
+
+    await gameServerRepository.updateGameServerInfos(gameServer.id, {
+      ...info,
+      map: 'de_inferno',
+    })
+
+    expect(await gameServerRepository.findInfo(gameServer.id)).toEqual([
+      { ...info, map: 'de_inferno' },
+    ])
+  })
+
+  it('should remove a game server together with its info', async () => {
+    const gameServer = await gameServerRepository.seedEntry()
+    await gameServerRepository.updateGameServerInfos(gameServer.id, {
+      serverId: gameServer.id,
+      name: 'LAN Server',
+      map: 'de_dust2',
+      maxPlayers: 10,
+      players: '[]',
+      bots: '[]',
+    })
+
+    await gameServerRepository.remove(gameServer.id)
+
+    expect(await gameServerRepository.findById(gameServer.id)).toBeNull()
+    expect(await gameServerRepository.findInfo(gameServer.id)).toEqual([])
+  })
 })

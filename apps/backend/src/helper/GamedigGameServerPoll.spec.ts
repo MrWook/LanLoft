@@ -136,8 +136,24 @@ describe('GamedigGameServerPoll', () => {
     expect(findAllWithInfoMock).toHaveBeenCalledTimes(2)
   })
 
-  // stopPoll() and the double-start guard are not covered: startPoll() never
-  // stores the interval id (see REVIEW.md, "Lower severity")
+  it('should poll again after a failed poll', async () => {
+    const findAllWithInfoMock = vi
+      .spyOn(GameServersRepository.prototype, 'findAllWithInfo')
+      .mockResolvedValue([createServerRow(1)])
+    const updateMock = vi
+      .spyOn(GameServersRepository.prototype, 'updateGameServerInfos')
+      .mockRejectedValueOnce(new Error('Database error'))
+      .mockResolvedValue(undefined)
+    queryMock.mockResolvedValue(queryResult)
+    const poll = createPoll()
+
+    await expect(poll.handlePolling()).rejects.toThrow('Database error')
+    await poll.handlePolling()
+
+    expect(findAllWithInfoMock).toHaveBeenCalledTimes(2)
+    expect(updateMock).toHaveBeenCalledTimes(2)
+  })
+
   describe('startPoll', () => {
     beforeEach(() => {
       vi.useFakeTimers()
@@ -160,6 +176,46 @@ describe('GamedigGameServerPoll', () => {
       expect(handlePollingMock).toHaveBeenCalledTimes(1)
 
       await vi.advanceTimersByTimeAsync(5 * 60 * 1000)
+      expect(handlePollingMock).toHaveBeenCalledTimes(2)
+    })
+
+    it('should not start a second interval', async () => {
+      const handlePollingMock = vi
+        .spyOn(GamedigGameServerPoll.prototype, 'handlePolling')
+        .mockResolvedValue(undefined)
+      const poll = createPoll()
+
+      await poll.startPoll()
+      await poll.startPoll()
+      await vi.advanceTimersByTimeAsync(5 * 60 * 1000)
+
+      expect(handlePollingMock).toHaveBeenCalledTimes(1)
+    })
+
+    it('should stop polling', async () => {
+      const handlePollingMock = vi
+        .spyOn(GamedigGameServerPoll.prototype, 'handlePolling')
+        .mockResolvedValue(undefined)
+      const poll = createPoll()
+
+      await poll.startPoll()
+      await vi.advanceTimersByTimeAsync(5 * 60 * 1000)
+      await poll.stopPoll()
+      await vi.advanceTimersByTimeAsync(10 * 60 * 1000)
+
+      expect(handlePollingMock).toHaveBeenCalledTimes(1)
+    })
+
+    it('should keep polling after a failed poll', async () => {
+      vi.spyOn(console, 'error').mockReturnValue(undefined)
+      const handlePollingMock = vi
+        .spyOn(GamedigGameServerPoll.prototype, 'handlePolling')
+        .mockRejectedValueOnce(new Error('Database error'))
+        .mockResolvedValue(undefined)
+
+      await createPoll().startPoll()
+      await vi.advanceTimersByTimeAsync(10 * 60 * 1000)
+
       expect(handlePollingMock).toHaveBeenCalledTimes(2)
     })
   })

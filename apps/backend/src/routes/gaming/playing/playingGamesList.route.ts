@@ -13,29 +13,27 @@ import PlayingRepository, {
 type ResponseDataType = Static<typeof gamesListResponseDataType>
 
 const formatGames = (gamesWithPlayers: PlayingWithGameInfo[]) => {
-  const currentlyPlayedGames: ResponseDataType[] = []
+  const currentlyPlayedGames = new Map<string, ResponseDataType>()
 
   gamesWithPlayers.forEach((entry) => {
     const { gameName } = entry
-    let gameIndex = currentlyPlayedGames.findIndex(
-      (game) => game.gameName === gameName,
-    )
+    let game = currentlyPlayedGames.get(gameName)
 
-    if (gameIndex === -1) {
-      currentlyPlayedGames.push({
+    if (!game) {
+      game = {
         gameName,
-        gamedigId: entry.gamedigId!,
+        gamedigId: entry.gamedigId,
         etiGameId: entry.etiGameId,
         playerAmount: 0,
         players: [],
-      })
-      gameIndex = currentlyPlayedGames.length - 1
+      }
+      currentlyPlayedGames.set(gameName, game)
     }
-    currentlyPlayedGames[gameIndex].playerAmount += 1
-    currentlyPlayedGames[gameIndex].players.push(entry.player)
+    game.playerAmount += 1
+    game.players.push(entry.player)
   })
 
-  return currentlyPlayedGames.sort((gameA, gameB) => {
+  return [...currentlyPlayedGames.values()].sort((gameA, gameB) => {
     return gameA.playerAmount > gameB.playerAmount ? -1 : 1
   })
 }

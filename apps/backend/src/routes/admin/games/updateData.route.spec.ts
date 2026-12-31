@@ -91,12 +91,14 @@ const mockExistingGames = ({
   gamedigIds = [] as string[],
   etiIds = [] as string[],
 }) => {
-  vi.spyOn(GamesRepository.prototype, 'existsByGamedigId').mockImplementation(
-    async (gamedigId) => gamedigIds.includes(gamedigId),
-  )
-  vi.spyOn(GamesRepository.prototype, 'existsByEtiId').mockImplementation(
-    async (etiId) => etiIds.includes(etiId),
-  )
+  vi.spyOn(GamesRepository.prototype, 'findAll').mockResolvedValue([
+    ...gamedigIds.map((gamedigId) => ({
+      name: gamedigId,
+      gamedigId,
+      etiId: null,
+    })),
+    ...etiIds.map((etiId) => ({ name: etiId, gamedigId: null, etiId })),
+  ])
   return vi
     .spyOn(GamesRepository.prototype, 'addMany')
     .mockResolvedValue(undefined)
@@ -157,6 +159,22 @@ describe('POST /admin/games/update-data', () => {
     expect(insertedGames(addManyMock)).toEqual([
       { name: 'Counter-Strike 2', gamedigId: 'counterstrike2', etiId: 'cs2' },
       { name: 'Unreal Tournament 2004', gamedigId: 'ut2004', etiId: 'UT2004' },
+    ])
+  })
+
+  it('should compare known ids case-insensitively like the database', async () => {
+    await stubSources()
+    const addManyMock = mockExistingGames({
+      gamedigIds: ['MINECRAFT'],
+      etiIds: ['ut2004'],
+    })
+
+    const response = await updateData()
+
+    expect(response.json()).toMatchObject({ imported: 2, errors: [] })
+    expect(insertedGames(addManyMock)).toEqual([
+      { name: 'Counter-Strike 2', gamedigId: 'counterstrike2', etiId: 'cs2' },
+      { name: 'Warcraft III', gamedigId: null, etiId: 'warcraft3' },
     ])
   })
 

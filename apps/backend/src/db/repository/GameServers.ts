@@ -42,14 +42,16 @@ class GameServersRepository {
       .execute()
   }
 
+  // Upsert, a freshly created server has no info row yet
   async updateGameServerInfos(
     id: number,
     gameServerInfos: GameServersInfoTable,
   ) {
+    const values = { ...gameServerInfos, serverId: id }
     await this.db
-      .update(gameServersInfoTable)
-      .set(gameServerInfos)
-      .where(eq(gameServersTable.id, id))
+      .insert(gameServersInfoTable)
+      .values(values)
+      .onDuplicateKeyUpdate({ set: values })
       .execute()
   }
 

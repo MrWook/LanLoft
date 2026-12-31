@@ -14,7 +14,6 @@ const createPart = (filename: string, content: string) =>
     toBuffer: async () => Buffer.from(content),
   }) as MultipartFile
 
-// The stored filePath is not asserted, its format is broken (REVIEW.md #2)
 describe('createFile plugin', () => {
   let publicPath: string
 
@@ -45,24 +44,27 @@ describe('createFile plugin', () => {
     const result = await app.createFile(createPart('Map Pack.zip', 'zip'))
 
     expect(result).toEqual({ id: 4, filename: 'Map-Pack.zip' })
-    expect(createMock).toHaveBeenCalledWith(
-      expect.objectContaining({ name: 'Map-Pack.zip' }),
-    )
+    expect(createMock).toHaveBeenCalledWith({
+      name: 'Map-Pack.zip',
+      filePath: '/files/Map-Pack.zip',
+    })
     expect(
       fs.readFileSync(path.join(publicPath, 'files', 'Map-Pack.zip'), 'utf8'),
     ).toBe('zip')
   })
 
   it('should write images into the images folder', async () => {
-    vi.spyOn(FilesRepository.prototype, 'create').mockResolvedValue({
-      id: 5,
-      name: 'cover.png',
-      filePath: '',
-    })
+    const createMock = vi
+      .spyOn(FilesRepository.prototype, 'create')
+      .mockResolvedValue({ id: 5, name: 'cover.png', filePath: '' })
     const app = await setupApp()
 
     await app.createFile(createPart('cover.png', 'png'), false)
 
+    expect(createMock).toHaveBeenCalledWith({
+      name: 'cover.png',
+      filePath: '/images/cover.png',
+    })
     expect(fs.existsSync(path.join(publicPath, 'images', 'cover.png'))).toBe(
       true,
     )
@@ -85,5 +87,33 @@ describe('createFile plugin', () => {
     })
     expect(createMock).not.toHaveBeenCalled()
     expect(fs.readFileSync(existingFile, 'utf8')).toBe('original')
+  })
+
+  it('should not leave the file on disk when the database insert fails', async () => {
+    vi.spyOn(FilesRepository.prototype, 'create').mockRejectedValue(
+      new Error('Database error'),
+    )
+    const app = await setupApp()
+
+    await expect(
+      app.createFile(createPart('Map Pack.zip', 'zip')),
+    ).rejects.toThrow('Database error')
+    expect(fs.existsSync(path.join(publicPath, 'files', 'Map-Pack.zip'))).toBe(
+      false,
+    )
+  })
+
+  it('should resolve and remove a stored file path inside the public folder', async () => {
+    const storedFile = path.join(publicPath, 'files', 'old.zip')
+    fs.writeFileSync(storedFile, 'zip')
+    const app = await setupApp()
+
+    expect(app.resolvePublicFile('/files/old.zip')).toBe(storedFile)
+    app.removeFile('/files/old.zip')
+    expect(fs.existsSync(storedFile)).toBe(false)
+    // removing an already missing file is not an error
+    expect(() => {
+      app.removeFile('/files/old.zip')
+    }).not.toThrow()
   })
 })

@@ -53,4 +53,49 @@ describe('customErrors plugin', () => {
     expect(response.statusCode).toBe(400)
     expect(response.json().message).toBe('Cannot delete superuser')
   })
+
+  it('should hide the message of unexpected errors', async () => {
+    const app = await setupFastify()
+    app.get('/throws', { config: { name: 'throws' } }, async () => {
+      throw new Error("Unknown column 'gameServers.id' in 'where clause'")
+    })
+
+    const response = await app.inject({ method: 'GET', url: '/throws' })
+
+    expect(response.statusCode).toBe(500)
+    expect(response.json().message).toBe('The server encountered an error')
+    expect(response.body).not.toContain('gameServers')
+  })
+
+  it('should keep the message of validation errors', async () => {
+    const app = await setupFastify()
+    app.get(
+      '/validated',
+      {
+        config: { name: 'validated' },
+        schema: {
+          querystring: {
+            type: 'object',
+            required: ['id'],
+            properties: { id: { type: 'number' } },
+          },
+        },
+      },
+      async () => 'ok',
+    )
+
+    const response = await app.inject({ method: 'GET', url: '/validated' })
+
+    expect(response.statusCode).toBe(400)
+    expect(response.json().message).toContain('id')
+  })
+
+  it('should answer unknown routes with the not found error', async () => {
+    const app = await setupFastify()
+
+    const response = await app.inject({ method: 'GET', url: '/missing' })
+
+    expect(response.statusCode).toBe(404)
+    expect(response.json().message).toBe('Page not found')
+  })
 })

@@ -24,7 +24,11 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     async (request) => {
       const listRepository = new ListsRepository(fastify.db)
 
-      await listRepository.update(request.params.id, request.body)
+      // the type is left out on purpose, a rule must not become a game entry
+      await listRepository.update(request.params.id, {
+        text: request.body.text,
+        language: request.body.language,
+      })
     },
   )
 }

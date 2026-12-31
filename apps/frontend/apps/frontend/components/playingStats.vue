@@ -12,7 +12,7 @@
       <template v-if="playing && playing.length > 0">
         <VCol
           v-for="game in playing"
-          :key="game.gamedigId"
+          :key="game.etiGameId"
           cols="12"
           sm="6"
           md="4"
@@ -92,8 +92,8 @@ poll.resume()
 
 // Reactive data
 const $config = useRuntimeConfig()
-const getGameImage = (gamedigId: string): string => {
-  return `${$config.public.imageUrl}/eti/${gamedigId}.webp`
+const getGameImage = (etiGameId: string): string => {
+  return `${$config.public.imageUrl}/eti/${etiGameId}.webp`
 }
 
 const totalPlayers = computed(() => {

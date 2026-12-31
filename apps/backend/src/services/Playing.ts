@@ -17,8 +17,8 @@ class PlayingService {
     this.event.emit(PlayingServiceEvent.UPDATED)
   }
 
-  public async remove(gameDigId: string) {
-    await this.playingRepository.remove(gameDigId)
+  public async remove(etiGameId: string) {
+    await this.playingRepository.remove(etiGameId)
 
     this.event.emit(PlayingServiceEvent.UPDATED)
   }

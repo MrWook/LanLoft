@@ -29,12 +29,15 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       if (!file) {
         throw notFoundError
       }
-      const fileExists = fs.existsSync(file.filePath)
+      const fileExists = fs.existsSync(fastify.resolvePublicFile(file.filePath))
       if (!fileExists) {
         throw notFoundError
       }
 
-      return reply.sendFile(`files/${file.name}`)
+      return reply.sendFile(
+        file.filePath,
+        fastify.config.APP_STATIC.publicPaths.publicPath,
+      )
     },
   )
 }

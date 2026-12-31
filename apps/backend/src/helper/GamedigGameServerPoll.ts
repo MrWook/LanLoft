@@ -56,16 +56,20 @@ export default class GamedigGameServerPoll {
   public async handlePolling() {
     if (!this.isPolling) {
       this.isPolling = true
-      const gameServers = await this.fetchServersToPoll()
-      const promises = gameServers.map(async (gameServer) => {
-        const info = await this.fetchGameServerData(gameServer.gameServers)
-        await this.gameServersRepository.updateGameServerInfos(
-          gameServer.gameServers.id,
-          info,
-        )
-      })
-      await Promise.all(promises)
-      this.isPolling = false
+      try {
+        const gameServers = await this.fetchServersToPoll()
+        const promises = gameServers.map(async (gameServer) => {
+          const info = await this.fetchGameServerData(gameServer.gameServers)
+          await this.gameServersRepository.updateGameServerInfos(
+            gameServer.gameServers.id,
+            info,
+          )
+        })
+        await Promise.all(promises)
+      } finally {
+        // a failed poll must not block all following ones
+        this.isPolling = false
+      }
     }
   }
 
@@ -73,8 +77,12 @@ export default class GamedigGameServerPoll {
     if (this.intervalId !== null) {
       return
     }
-    setInterval(() => {
-      this.intervalPromise = this.handlePolling()
+    this.intervalId = setInterval(() => {
+      this.intervalPromise = this.handlePolling().catch(
+        (unknownError: unknown) => {
+          console.error(ensureError(unknownError))
+        },
+      )
     }, 300000)
   }
 

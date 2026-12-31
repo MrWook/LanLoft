@@ -6,6 +6,7 @@ import DownloadsRepository from '../../../db/repository/Downloads'
 import FilesRepository from '../../../db/repository/Files'
 import setupFastify from '../../../../tests/setup/setupFastify'
 import createTestConfig from '../../../../tests/setup/createTestConfig'
+import createFilePlugin from '../../../fastify/plugins/createFile'
 import removeDownloadsRoute from './remove.route'
 
 const download = {
@@ -44,6 +45,7 @@ describe('DELETE /general/downloads/:id', () => {
   async function createApp() {
     const app = await setupFastify()
     app.decorate('config', createTestConfig({ publicPath }))
+    await app.register(createFilePlugin)
     app.register(removeDownloadsRoute, { prefix: '/general/downloads' })
     return app
   }

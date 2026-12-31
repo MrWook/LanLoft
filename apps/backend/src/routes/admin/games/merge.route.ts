@@ -4,7 +4,18 @@ import {
   mergeGamesResponseSchema,
 } from '@repo/shared/src/api/admin/games/mergeGames.schema'
 import GamesRepository from '../../../db/repository/Games'
-import ensureError from '../../../helper/ensureError'
+import type { GamesTable } from '../../../db/schema/independent/games'
+
+const hasOnlyGamedigId = (game: GamesTable) =>
+  Boolean(game.gamedigId) && !game.etiId
+
+const hasOnlyEtiId = (game: GamesTable) =>
+  !game.gamedigId && Boolean(game.etiId)
+
+// Two games can be merged when one only has a gamedig id and the other only an eti id
+const canMerge = (target: GamesTable, source: GamesTable) =>
+  (hasOnlyGamedigId(target) && hasOnlyEtiId(source)) ||
+  (hasOnlyEtiId(target) && hasOnlyGamedigId(source))
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   const schema = {
@@ -25,64 +36,29 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       const { targetName, sourceName } = request.body
       const gamesRepository = new GamesRepository(fastify.db)
 
-      try {
-        // Find both games
-        const targetGame = await gamesRepository.findByName(targetName)
-        const sourceGame = await gamesRepository.findByName(sourceName)
+      const targetGame = await gamesRepository.findByName(targetName)
+      const sourceGame = await gamesRepository.findByName(sourceName)
 
-        if (!targetGame || !sourceGame) {
-          return {
-            success: false,
-            message: 'One or both games not found',
-          }
-        }
+      if (!targetGame || !sourceGame) {
+        throw fastify.customErrors.gameDoesNotExists({ origin: 'gamesMerge' })
+      }
+      if (!canMerge(targetGame, sourceGame)) {
+        throw fastify.customErrors.gamesNotMergeable({ origin: 'gamesMerge' })
+      }
 
-        // Validate merge conditions
-        const targetHasOnlyGamedig = targetGame.gamedigId && !targetGame.etiId
-        const targetHasOnlyEti = !targetGame.gamedigId && targetGame.etiId
-        const sourceHasOnlyGamedig = sourceGame.gamedigId && !sourceGame.etiId
-        const sourceHasOnlyEti = !sourceGame.gamedigId && sourceGame.etiId
+      const mergeData = {
+        gamedigId: targetGame.gamedigId ?? sourceGame.gamedigId,
+        etiId: targetGame.etiId ?? sourceGame.etiId,
+      }
+      await gamesRepository.merge(targetName, sourceName, mergeData)
 
-        if (!(
-          (targetHasOnlyGamedig && sourceHasOnlyEti) ||
-          (targetHasOnlyEti && sourceHasOnlyGamedig)
-        )) {
-          return {
-            success: false,
-            message:
-              'Games can only be merged if one has only gamedigId and the other has only etiId',
-          }
-        }
-
-        // Merge the data
-        const mergeData = {
-          gamedigId: targetGame.gamedigId ?? sourceGame.gamedigId,
-          etiId: targetGame.etiId ?? sourceGame.etiId,
-        }
-
-        await gamesRepository.merge(targetName, mergeData)
-        await gamesRepository.remove(sourceName)
-
-        // Get the merged game
-        const mergedGame = await gamesRepository.findByName(targetName)
-
-        return {
-          success: true,
-          message: 'Games merged successfully',
-          mergedGame: mergedGame
-            ? {
-                name: mergedGame.name,
-                gamedigId: mergedGame.gamedigId,
-                etiId: mergedGame.etiId,
-              }
-            : undefined,
-        }
-      } catch (unknownError) {
-        const error = ensureError(unknownError)
-        return {
-          success: false,
-          message: `Failed to merge games: ${error.message}`,
-        }
+      return {
+        success: true,
+        message: 'Games merged successfully',
+        mergedGame: {
+          name: targetName,
+          ...mergeData,
+        },
       }
     },
   )

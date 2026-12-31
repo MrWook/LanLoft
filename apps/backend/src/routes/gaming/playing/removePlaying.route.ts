@@ -17,11 +17,11 @@ const schema = {
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   fastify.route({
     method: 'DELETE',
-    url: '/:gamedigId',
+    url: '/:etiGameId',
     schema,
     config: { isPermissionNeeded: true, name: 'deletePlaying' },
     handler: async (request) => {
-      await fastify.playingService.remove(request.params.gamedigId)
+      await fastify.playingService.remove(request.params.etiGameId)
     },
   })
 }

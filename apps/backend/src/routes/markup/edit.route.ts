@@ -24,6 +24,16 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     async (request) => {
       const markupContentRepository = new MarkupContentRepository(fastify.db)
 
+      const existingEntry = await markupContentRepository.findByNameAndLanguage(
+        request.body.name,
+        request.body.language,
+      )
+      if (existingEntry && existingEntry.id !== request.params.id) {
+        throw fastify.customErrors.markupAlreadyExists({
+          origin: 'markupEdit',
+        })
+      }
+
       await markupContentRepository.update(request.params.id, request.body)
     },
   )

@@ -95,6 +95,37 @@ describe('GET /gaming/playing/games', () => {
     ])
   })
 
+  it('should list a game that is only known to eti', async () => {
+    vi.spyOn(
+      PlayingRepository.prototype,
+      'findAllWithGameInfo',
+    ).mockResolvedValue([
+      {
+        hash: 'h1',
+        ip: '10.0.0.1',
+        player: 'PlayerOne',
+        etiGameId: 'stardew',
+        gameName: 'Stardew Valley',
+        gamedigId: null,
+      },
+    ])
+
+    const app = await setupFastify()
+    app.register(playingGamesListRoute)
+    const response = await app.inject({ method: 'GET', url: '/games' })
+
+    expect(response.statusCode).toBe(200)
+    expect(response.json()).toEqual([
+      {
+        gameName: 'Stardew Valley',
+        gamedigId: null,
+        etiGameId: 'stardew',
+        playerAmount: 1,
+        players: ['PlayerOne'],
+      },
+    ])
+  })
+
   it('should return an empty list when nobody is playing', async () => {
     vi.spyOn(
       PlayingRepository.prototype,

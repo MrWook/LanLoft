@@ -1,21 +1,83 @@
-import { describe, expect, it, vi } from 'vitest'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import FilesRepository from '../../db/repository/Files'
 import setupFastify from '../../../tests/setup/setupFastify'
+import createTestConfig from '../../../tests/setup/createTestConfig'
+import createFilePlugin from '../../fastify/plugins/createFile'
 import removeFileRoute from './remove.route'
 
-// Only the not-found and validation paths are covered on purpose: the stored
-// `filePath` is "/files/<name>" and this route passes it straight to fs.rmSync,
-// so the happy path throws ENOENT in production and never removes the DB row
-// (apps/backend/REVIEW.md #2). A happy-path test would have to enshrine that bug.
 describe('DELETE /files/:id', () => {
+  let publicPath: string
+
+  beforeEach(() => {
+    publicPath = fs.mkdtempSync(path.join(os.tmpdir(), 'lanloft-'))
+    fs.mkdirSync(path.join(publicPath, 'files'))
+  })
+
+  afterEach(() => {
+    fs.rmSync(publicPath, { recursive: true, force: true })
+  })
+
+  const setupApp = async () => {
+    const app = await setupFastify()
+    app.decorate('config', createTestConfig({ publicPath }))
+    await app.register(createFilePlugin)
+    app.register(removeFileRoute, { prefix: '/files' })
+    return app
+  }
+
+  it('should delete the file from disk and remove the database row', async () => {
+    const storedFile = path.join(publicPath, 'files', 'banner.png')
+    fs.writeFileSync(storedFile, 'png-bytes')
+    vi.spyOn(FilesRepository.prototype, 'findById').mockResolvedValue({
+      id: 5,
+      name: 'banner.png',
+      filePath: '/files/banner.png',
+    })
+    const removeMock = vi
+      .spyOn(FilesRepository.prototype, 'remove')
+      .mockResolvedValue(true)
+
+    const app = await setupApp()
+    const response = await app.inject({
+      method: 'DELETE',
+      url: '/files/5',
+    })
+
+    expect(response.statusCode).toBe(200)
+    expect(fs.existsSync(storedFile)).toBe(false)
+    expect(removeMock).toHaveBeenCalledWith(5)
+  })
+
+  it('should still remove the database row when the file is already gone from disk', async () => {
+    vi.spyOn(FilesRepository.prototype, 'findById').mockResolvedValue({
+      id: 5,
+      name: 'banner.png',
+      filePath: '/files/banner.png',
+    })
+    const removeMock = vi
+      .spyOn(FilesRepository.prototype, 'remove')
+      .mockResolvedValue(true)
+
+    const app = await setupApp()
+    const response = await app.inject({
+      method: 'DELETE',
+      url: '/files/5',
+    })
+
+    expect(response.statusCode).toBe(200)
+    expect(removeMock).toHaveBeenCalledWith(5)
+  })
+
   it('should do nothing when the file does not exist', async () => {
     const findByIdMock = vi
       .spyOn(FilesRepository.prototype, 'findById')
       .mockResolvedValue(null)
     const removeMock = vi.spyOn(FilesRepository.prototype, 'remove')
 
-    const app = await setupFastify()
-    app.register(removeFileRoute, { prefix: '/files' })
+    const app = await setupApp()
     const response = await app.inject({
       method: 'DELETE',
       url: '/files/5',
@@ -30,8 +92,7 @@ describe('DELETE /files/:id', () => {
     const findByIdMock = vi.spyOn(FilesRepository.prototype, 'findById')
     const removeMock = vi.spyOn(FilesRepository.prototype, 'remove')
 
-    const app = await setupFastify()
-    app.register(removeFileRoute, { prefix: '/files' })
+    const app = await setupApp()
     const response = await app.inject({
       method: 'DELETE',
       url: '/files/abc',

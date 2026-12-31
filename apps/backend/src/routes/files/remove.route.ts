@@ -1,4 +1,3 @@
-import fs from 'fs'
 import { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox'
 import {
   removeFileParamsSchema,
@@ -23,7 +22,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       const filesRepository = new FilesRepository(fastify.db)
       const file = await filesRepository.findById(request.params.id)
       if (file) {
-        fs.rmSync(file.filePath)
+        fastify.removeFile(file.filePath)
         await filesRepository.remove(request.params.id)
       }
     },

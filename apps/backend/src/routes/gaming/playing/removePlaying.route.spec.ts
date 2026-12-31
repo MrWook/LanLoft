@@ -11,17 +11,17 @@ const setupApp = async () => {
   return { app, remove }
 }
 
-describe('DELETE /gaming/playing/:gamedigId', () => {
+describe('DELETE /gaming/playing/:etiGameId', () => {
   it('should remove the playing entries of the game', async () => {
     const { app, remove } = await setupApp()
 
     const response = await app.inject({
       method: 'DELETE',
-      url: '/counterstrike2',
+      url: '/cs2',
     })
 
     expect(response.statusCode).toBe(200)
     expect(response.body).toBe('')
-    expect(remove).toHaveBeenCalledExactlyOnceWith('counterstrike2')
+    expect(remove).toHaveBeenCalledExactlyOnceWith('cs2')
   })
 })

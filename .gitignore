@@ -11,6 +11,7 @@ node_modules
 coverage
 .eslintcache
 specs/reports
+**/tests/reports
 
 # next.js
 .next/
@@ -46,3 +47,8 @@ apps/backend/src/public/files
 apps/backend/src/public/images
 
 .cursor/specs
+
+# playwright
+apps/e2e/.env
+apps/e2e/.auth
+apps/e2e/reports

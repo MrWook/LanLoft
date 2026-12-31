@@ -15,7 +15,6 @@ describe('PUT /gaming/game-information/:id', () => {
       method: 'PUT',
       url: '/game-information/5',
       payload: {
-        id: '5',
         name: 'Age of Empires IV',
       },
     })
@@ -38,7 +37,6 @@ describe('PUT /gaming/game-information/:id', () => {
       method: 'PUT',
       url: '/game-information/abc',
       payload: {
-        id: 'abc',
         name: 'Age of Empires IV',
       },
     })
@@ -58,9 +56,7 @@ describe('PUT /gaming/game-information/:id', () => {
     const response = await app.inject({
       method: 'PUT',
       url: '/game-information/5',
-      payload: {
-        id: '5',
-      },
+      payload: {},
     })
 
     expect(response.statusCode).toBe(400)

@@ -98,16 +98,24 @@ class GamesRepository {
     await this.db.insert(gamesTable).values(data).execute()
   }
 
+  // Moves the merged ids onto the target and removes the source in one
+  // transaction, so a failure cannot leave both games with the same ids
   async merge(
     targetName: string,
-    sourceData: Partial<GamesTableNew>,
+    sourceName: string,
+    mergeData: Partial<GamesTableNew>,
   ): Promise<void> {
-    // Update the target entry with data from source
-    await this.db
-      .update(gamesTable)
-      .set(sourceData)
-      .where(eq(gamesTable.name, targetName))
-      .execute()
+    await this.db.transaction(async (transaction) => {
+      await transaction
+        .update(gamesTable)
+        .set(mergeData)
+        .where(eq(gamesTable.name, targetName))
+        .execute()
+      await transaction
+        .delete(gamesTable)
+        .where(eq(gamesTable.name, sourceName))
+        .execute()
+    })
   }
 
   async findWithOnlyGamedigId(): Promise<GamesTable[]> {

@@ -112,51 +112,56 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
           throw new Error('Could not fetch ETI games data')
         }
 
+        // One query for all known ids instead of one per external game. Lower
+        // cased, as the database compares them case-insensitively.
+        const existingGames = await gamesRepository.findAll()
+        const toIdSet = (ids: (string | null)[]) =>
+          new Set(ids.flatMap((id) => (id === null ? [] : [id.toLowerCase()])))
+        const existingGamedigIds = toIdSet(
+          existingGames.map((game) => game.gamedigId),
+        )
+        const existingEtiIds = toIdSet(existingGames.map((game) => game.etiId))
+
         // Process Gamedig entries
         const gamesToInsert: GamesTableNew[] = []
+        const plannedEtiIds = new Set<string>()
 
-        const gamedigPromises = Object.entries(gamedigGames).map(
-          async ([gamedigId, gameData]) => {
-            gamedigEntries += 1
+        Object.entries(gamedigGames).forEach(([gamedigId, gameData]) => {
+          gamedigEntries += 1
 
-            if (await gamesRepository.existsByGamedigId(gamedigId)) {
+          if (existingGamedigIds.has(gamedigId.toLowerCase())) {
+            skipped += 1
+            return
+          }
+
+          const matchingEtiGame = etiGames.find(
+            (etiGame) =>
+              etiGame.gameName.toLowerCase() === gameData.name.toLowerCase() ||
+              etiGame.gameId.toLowerCase() === gamedigId.toLowerCase(),
+          )
+
+          if (matchingEtiGame) {
+            if (existingEtiIds.has(matchingEtiGame.gameId.toLowerCase())) {
               skipped += 1
               return
             }
+            mergedEntries += 1
+            plannedEtiIds.add(matchingEtiGame.gameId)
+          }
 
-            const matchingEtiGame = etiGames.find(
-              (etiGame) =>
-                etiGame.gameName.toLowerCase() ===
-                  gameData.name.toLowerCase() ||
-                etiGame.gameId.toLowerCase() === gamedigId.toLowerCase(),
-            )
+          gamesToInsert.push({
+            name: gameData.name,
+            gamedigId,
+            etiId: matchingEtiGame?.gameId ?? null,
+          })
+        })
 
-            if (matchingEtiGame) {
-              if (await gamesRepository.existsByEtiId(matchingEtiGame.gameId)) {
-                skipped += 1
-                return
-              }
-              mergedEntries += 1
-            }
-
-            gamesToInsert.push({
-              name: gameData.name,
-              gamedigId,
-              etiId: matchingEtiGame?.gameId ?? null,
-            })
-          },
-        )
-        await Promise.all(gamedigPromises)
-
-        const etiPromises = etiGames.map(async (etiGame) => {
+        etiGames.forEach((etiGame) => {
           etiEntries += 1
 
-          const alreadyPlanned = gamesToInsert.some(
-            (game) => game.etiId === etiGame.gameId,
-          )
-          if (alreadyPlanned) return
+          if (plannedEtiIds.has(etiGame.gameId)) return
 
-          if (await gamesRepository.existsByEtiId(etiGame.gameId)) {
+          if (existingEtiIds.has(etiGame.gameId.toLowerCase())) {
             skipped += 1
             return
           }
@@ -167,7 +172,6 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
             etiId: etiGame.gameId,
           })
         })
-        await Promise.all(etiPromises)
 
         if (gamesToInsert.length > 0) {
           await gamesRepository.addMany(gamesToInsert)

@@ -2,7 +2,7 @@ import { Type, type Static } from '@fastify/type-provider-typebox'
 import { emptyResponseTypebox } from '../../emptyResponse.schema'
 
 export const removePlayingParamsSchema = Type.Object({
-  gamedigId: Type.String(),
+  etiGameId: Type.String(),
 })
 
 export const removePlayingPayloadSchema = emptyResponseTypebox

@@ -19,7 +19,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   }
   fastify.post(
     '',
-    { schema, config: { isPermissionNeeded: false, name: 'filesCreate' } },
+    { schema, config: { isPermissionNeeded: true, name: 'filesCreate' } },
     async (request) => {
       await fastify.createFile(request.body.file as MultipartFile)
     },

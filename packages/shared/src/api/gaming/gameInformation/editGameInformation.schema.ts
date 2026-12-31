@@ -5,7 +5,6 @@ export const editGameInformationParamsSchema = Type.Object({
 })
 
 export const editGameInformationBodySchema = Type.Object({
-  id: Type.String(),
   name: Type.String(),
 })
 

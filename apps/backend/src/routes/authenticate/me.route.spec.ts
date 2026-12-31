@@ -1,3 +1,4 @@
+import Fastify from 'fastify'
 import { describe, expect, it, vi } from 'vitest'
 import pluginRoutes from '@fastify/routes'
 import PermissionsRepository from '../../db/repository/Permissions'
@@ -28,8 +29,6 @@ const userPayload = {
   isSuper: false,
 }
 
-// /me only decodes the JWT without verifying the signature (REVIEW.md #12),
-// so a token signed with another secret is not covered here.
 describe('POST /authenticate/me', () => {
   it('should report a missing cookie as not logged in', async () => {
     const findByGroupIdMock = vi.spyOn(
@@ -109,6 +108,48 @@ describe('POST /authenticate/me', () => {
       method: 'POST',
       url: '/me',
       cookies: { authorization: 'not-a-jwt' },
+    })
+
+    expect(response.statusCode).toBe(200)
+    expect(response.json()).toEqual({ status: 'invalid', permissions: [] })
+  })
+
+  it('should report a token signed with another secret as invalid', async () => {
+    const findByGroupIdMock = vi.spyOn(
+      PermissionsRepository.prototype,
+      'findByGroupId',
+    )
+    const app = await setupApp()
+    const attackerApp = Fastify()
+    attackerApp.decorate('config', {
+      ...createTestConfig(),
+      APP_JWT_SECRET: 'attacker-secret',
+    })
+    await registerJwt(attackerApp)
+    await attackerApp.ready()
+    const forgedToken = attackerApp.jwt.sign(
+      { ...userPayload, isSuper: true },
+      { expiresIn: '1h' },
+    )
+
+    const response = await app.inject({
+      method: 'POST',
+      url: '/me',
+      cookies: { authorization: forgedToken },
+    })
+
+    expect(response.statusCode).toBe(200)
+    expect(response.json()).toEqual({ status: 'invalid', permissions: [] })
+    expect(findByGroupIdMock).not.toHaveBeenCalled()
+  })
+
+  it('should report a token without expiry as invalid', async () => {
+    const app = await setupApp()
+
+    const response = await app.inject({
+      method: 'POST',
+      url: '/me',
+      cookies: { authorization: app.jwt.sign(userPayload) },
     })
 
     expect(response.statusCode).toBe(200)

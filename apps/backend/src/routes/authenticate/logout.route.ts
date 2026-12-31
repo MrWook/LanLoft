@@ -20,7 +20,8 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
           expires: new Date(),
           // domain: 'your.domain',
           path: '/',
-          // secure: true, // send cookie over HTTPS only
+          // has to match the attributes of the login cookie
+          secure: fastify.config.APP_FRONTEND.startsWith('https://'),
           httpOnly: true,
           sameSite: 'lax',
         })

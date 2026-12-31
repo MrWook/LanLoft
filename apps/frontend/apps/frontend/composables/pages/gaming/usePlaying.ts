@@ -10,9 +10,9 @@ export default function usePlaying() {
     return await useApiCall<GamesListPayloadSchema>(`${apiBasePath}/games`, {})
   }
 
-  const apiDelete = async (gamedigId: string) => {
+  const apiDelete = async (etiGameId: string) => {
     return await useApiCall<RemovePlayingParamsSchema>(
-      `${apiBasePath}/${gamedigId}`,
+      `${apiBasePath}/${etiGameId}`,
       {
         method: 'delete',
       },

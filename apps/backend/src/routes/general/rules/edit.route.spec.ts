@@ -16,7 +16,6 @@ describe('PUT /general/rules/:id', () => {
       method: 'PUT',
       url: '/general/rules/5',
       payload: {
-        type: ListTypes.RULE,
         text: 'Be nice',
         language: 'en',
       },
@@ -24,7 +23,30 @@ describe('PUT /general/rules/:id', () => {
 
     expect(response.statusCode).toBe(200)
     expect(updateMock).toHaveBeenCalledWith(5, {
-      type: ListTypes.RULE,
+      text: 'Be nice',
+      language: 'en',
+    })
+  })
+
+  it('should not change the type of the entry', async () => {
+    const updateMock = vi
+      .spyOn(ListsRepository.prototype, 'update')
+      .mockResolvedValue(undefined)
+
+    const app = await setupFastify()
+    app.register(editRuleRoute, { prefix: '/general/rules' })
+    const response = await app.inject({
+      method: 'PUT',
+      url: '/general/rules/5',
+      payload: {
+        type: ListTypes.GAME,
+        text: 'Be nice',
+        language: 'en',
+      },
+    })
+
+    expect(response.statusCode).toBe(200)
+    expect(updateMock).toHaveBeenCalledWith(5, {
       text: 'Be nice',
       language: 'en',
     })
@@ -39,7 +61,6 @@ describe('PUT /general/rules/:id', () => {
       method: 'PUT',
       url: '/general/rules/abc',
       payload: {
-        type: ListTypes.RULE,
         text: 'Be nice',
         language: 'en',
       },
@@ -57,7 +78,7 @@ describe('PUT /general/rules/:id', () => {
     const response = await app.inject({
       method: 'PUT',
       url: '/general/rules/5',
-      payload: { type: ListTypes.RULE, language: 'en' },
+      payload: { language: 'en' },
     })
 
     expect(response.statusCode).toBe(400)

@@ -35,6 +35,12 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       }
 
       if (userData.isSuper) {
+        // request.user is set by the jwtVerify of the authentication hook
+        if (!request.user?.isSuper) {
+          throw fastify.customErrors.superUserChange({
+            origin: 'usersEdit',
+          })
+        }
         const hasChangedPermissionGroup =
           userData.permissionGroupId !== request.body.permissionGroupId
         const hasChangedStatus = userData.status !== request.body.status

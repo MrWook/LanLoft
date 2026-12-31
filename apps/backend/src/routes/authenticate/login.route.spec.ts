@@ -9,9 +9,9 @@ import createTestConfig from '../../../tests/setup/createTestConfig'
 import registerJwt from '../../../tests/setup/registerJwt'
 import loginRoute from './login.route'
 
-const setupApp = async () => {
+const setupApp = async ({ frontend = 'http://localhost:2999' } = {}) => {
   const app = await setupFastify()
-  app.decorate('config', createTestConfig())
+  app.decorate('config', { ...createTestConfig(), APP_FRONTEND: frontend })
   await registerJwt(app)
   await app.register(pluginRoutes)
   app.register(loginRoute)
@@ -96,6 +96,8 @@ describe('POST /authenticate/login', () => {
       (entry) => entry.name === 'authorization',
     )
     expect(cookie).toMatchObject({ path: '/', httpOnly: true, sameSite: 'Lax' })
+    // the frontend is served via plain http
+    expect(cookie?.secure).toBeUndefined()
     expect(app.jwt.verify(cookie!.value)).toMatchObject({
       userId: 5,
       username: 'user1',
@@ -104,6 +106,29 @@ describe('POST /authenticate/login', () => {
       sub: 'user1',
       aud: 'http://localhost:2999',
     })
+  })
+
+  it('should only send the auth cookie via https when the frontend uses https', async () => {
+    vi.spyOn(UsersRepository.prototype, 'findByUsername').mockResolvedValue(
+      createUser(),
+    )
+    vi.spyOn(
+      PermissionsRepository.prototype,
+      'findByGroupId',
+    ).mockResolvedValue([])
+    const app = await setupApp({ frontend: 'https://lan.example' })
+
+    const response = await app.inject({
+      method: 'POST',
+      url: '/login',
+      payload: { username: 'user1', password: 'secret' },
+    })
+
+    expect(response.statusCode).toBe(200)
+    const cookie = response.cookies.find(
+      (entry) => entry.name === 'authorization',
+    )
+    expect(cookie?.secure).toBe(true)
   })
 
   it('should reject an unknown username', async () => {

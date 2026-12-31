@@ -19,82 +19,80 @@ export enum ErrorCodes {
   routeConfigNotFound = 'routeConfigNotFound',
   userNotFound = 'userNotFound',
   fileAlreadyExists = 'fileAlreadyExists',
+  gamesNotMergeable = 'gamesNotMergeable',
+  markupAlreadyExists = 'markupAlreadyExists',
 }
 
-export const errors = [
-  {
-    code: ErrorCodes.authenticationNeeded,
+interface ErrorDefinition {
+  message: string
+  httpCode?: number
+}
+
+// Typed by ErrorCodes, so a new code without a definition does not compile
+export const errors: Record<ErrorCodes, ErrorDefinition> = {
+  [ErrorCodes.authenticationNeeded]: {
     message: 'To access this route you need to be authenticated',
     httpCode: 401,
   },
-  {
-    code: ErrorCodes.accessDenied,
+  [ErrorCodes.accessDenied]: {
     message: 'Your are not allowed to use this route',
     httpCode: 403,
   },
-  {
-    code: ErrorCodes.notFound,
+  [ErrorCodes.notFound]: {
     message: 'Page not found',
     httpCode: 404,
   },
-  {
-    code: ErrorCodes.serverError,
+  [ErrorCodes.serverError]: {
     message: 'The server encountered an error',
     httpCode: 500,
   },
-  {
-    code: ErrorCodes.paramsInvalid,
+  [ErrorCodes.paramsInvalid]: {
     message: 'Your parameters are invalid',
   },
-  {
-    code: ErrorCodes.userBlocked,
+  [ErrorCodes.userBlocked]: {
     message: 'The user is blocked',
   },
-  {
-    code: ErrorCodes.userDisabled,
+  [ErrorCodes.userDisabled]: {
     message: 'The user is disabled',
   },
-  {
-    code: ErrorCodes.pollAlreadyVoted,
+  [ErrorCodes.pollAlreadyVoted]: {
     message: 'The has user already voted',
   },
-  {
-    code: ErrorCodes.gameDoesNotExists,
+  [ErrorCodes.gameDoesNotExists]: {
     message: 'The game does not exists',
   },
-  {
-    code: ErrorCodes.loginInvalid,
+  [ErrorCodes.loginInvalid]: {
     message: 'Username or password wrong',
   },
-  {
-    code: ErrorCodes.passwordChangeInvalid,
+  [ErrorCodes.passwordChangeInvalid]: {
     message: 'Wrong password',
   },
-  {
-    code: ErrorCodes.passwordToWeak,
+  [ErrorCodes.passwordToWeak]: {
     message: 'Password is to weak',
   },
-  {
-    code: ErrorCodes.superUserDelete,
+  [ErrorCodes.superUserDelete]: {
     message: 'Cannot delete superuser',
   },
-  {
-    code: ErrorCodes.superUserChange,
+  [ErrorCodes.superUserChange]: {
     message: 'Cannot change specific superuser data',
   },
-  {
-    code: ErrorCodes.routeConfigNotFound,
+  [ErrorCodes.routeConfigNotFound]: {
     message: 'The route config was not found.',
   },
-  {
-    code: ErrorCodes.userNotFound,
+  [ErrorCodes.userNotFound]: {
     message: 'The user could not be found',
   },
-  {
-    code: ErrorCodes.fileAlreadyExists,
+  [ErrorCodes.fileAlreadyExists]: {
     message: 'The file already exists',
   },
-]
+  [ErrorCodes.gamesNotMergeable]: {
+    message:
+      'Games can only be merged if one has only a gamedig id and the other has only an eti id',
+  },
+  [ErrorCodes.markupAlreadyExists]: {
+    message: 'Markup content with this name and language already exists',
+  },
+}
 
 export interface CustomErrorExtraData extends LooseObject {
   data?: LooseObject
@@ -104,9 +102,3 @@ export interface CustomErrorExtraData extends LooseObject {
 export type CustomError = (extraData?: CustomErrorExtraData) => HttpError
 
 export type CustomErrors = Record<ErrorCodes, CustomError>
-
-export function findCustomErrorByCode(errorCode: ErrorCodes) {
-  return errors.find((entry) => {
-    return entry.code === errorCode
-  })
-}

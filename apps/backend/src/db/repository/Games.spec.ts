@@ -138,13 +138,21 @@ describe('GamesRepository', () => {
     await expect(repository.addMany([])).resolves.toBeUndefined()
   })
 
-  it('should merge game data', async () => {
-    const seeded = await repository.seedEntry({ name: 'target', etiId: 'old' })
+  it('should merge the source game into the target game', async () => {
+    const target = await repository.seedEntry({ etiId: null })
+    const source = await repository.seedEntry({ gamedigId: null })
 
-    await repository.merge(seeded.name, { etiId: 'merged' })
+    await repository.merge(target.name, source.name, {
+      gamedigId: target.gamedigId,
+      etiId: source.etiId,
+    })
 
-    const game = await repository.findByName(seeded.name)
-    expect(game?.etiId).toBe('merged')
+    expect(await repository.findByName(target.name)).toEqual({
+      name: target.name,
+      gamedigId: target.gamedigId,
+      etiId: source.etiId,
+    })
+    expect(await repository.findByName(source.name)).toBeUndefined()
   })
 
   it('should find with only gamedigId', async () => {

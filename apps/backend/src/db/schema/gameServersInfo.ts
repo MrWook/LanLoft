@@ -6,8 +6,9 @@ import gameServersTable from './gameServers'
 const gameServersInfoTable = mysqlTable('gameServerInfo', {
   serverId: int('serverId')
     .notNull()
+    .primaryKey()
     .references(() => gameServersTable.id, {
-      onDelete: 'restrict',
+      onDelete: 'cascade',
       onUpdate: 'restrict',
     }),
   name: varchar('name', { length: 191 }).notNull(),

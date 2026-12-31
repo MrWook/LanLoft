@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { describe, expect, it, vi } from 'vitest'
 import type PlayingService from '../../../services/Playing'
 import setupFastify from '../../../../tests/setup/setupFastify'
@@ -88,6 +89,42 @@ describe('GET /eti', () => {
     )
     expect(renamed).toBe(first)
     expect(otherMachine).not.toBe(first)
+
+    await app.close()
+  })
+
+  it('identifies a machine independent of the query parameter order', async () => {
+    const { app, add } = await setupApp()
+    const report = (query: Record<string, string>) =>
+      app.inject({ method: 'GET', url: '/eti', query })
+    const reversedHardware = Object.fromEntries(
+      Object.entries(hardware).reverse(),
+    )
+
+    await report({ ...hardware, player_name: 'PlayerOne' })
+    await report({ player_name: 'PlayerOne', ...reversedHardware })
+
+    const [first, reversed] = add.mock.calls.map(([entry]) => entry.hash)
+    expect(reversed).toBe(first)
+
+    await app.close()
+  })
+
+  it('keeps the hash of the hardware fields in their documented order', async () => {
+    const { app, add } = await setupApp()
+
+    await app.inject({
+      method: 'GET',
+      url: '/eti',
+      query: { player_name: 'PlayerOne', ...hardware },
+    })
+
+    // hashes stored before the order was fixed must stay valid
+    expect(add.mock.calls[0][0].hash).toBe(
+      createHash('sha1')
+        .update('mac-manufacturer-baseboard-product-bios-cpu-windows')
+        .digest('hex'),
+    )
 
     await app.close()
   })

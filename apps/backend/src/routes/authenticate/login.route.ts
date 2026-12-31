@@ -79,7 +79,8 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         .setCookie(fastify.config.APP_STATIC.jwt.cookieName, token, {
           // domain: 'your.domain',
           path: '/',
-          // secure: true, // send cookie over HTTPS only
+          // https only when the frontend is served via https, LAN setups often use plain http
+          secure: fastify.config.APP_FRONTEND.startsWith('https://'),
           httpOnly: true,
           sameSite: 'lax',
         })

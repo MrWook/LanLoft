@@ -1,30 +1,25 @@
 import crypto from 'node:crypto'
-import {
-  FastifyPluginAsyncTypebox,
-  Static,
-} from '@fastify/type-provider-typebox'
+import { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox'
 import {
   etiQuerystringSchema,
   etiPayloadSchema,
+  type EtiQuerystringSchema,
 } from '@repo/shared/src/api/gaming/playing/eti.schema'
 
-const generateHash = (parameter: Static<typeof etiQuerystringSchema>) => {
-  const hashKeys = [
-    'macaddr1',
-    'board_manufacturer',
-    'baseboard',
-    'system_product_name',
-    'bios_release',
-    'cpu',
-    'windows_edition',
+// Identifies a machine by its hardware. The fixed order keeps the hash stable no
+// matter in which order the client sends the query parameters.
+const generateHash = (parameter: EtiQuerystringSchema) => {
+  const hashValues = [
+    parameter.macaddr1,
+    parameter.board_manufacturer,
+    parameter.baseboard,
+    parameter.system_product_name,
+    parameter.bios_release,
+    parameter.cpu,
+    parameter.windows_edition,
   ]
-  const hashValues = Object.keys(parameter)
-    .filter((key) => hashKeys.includes(key))
-    // @ts-expect-error
-    .map((key) => parameter[key])
-  const hashValuesString = hashValues.join('-')
 
-  return crypto.createHash('sha1').update(hashValuesString).digest('hex')
+  return crypto.createHash('sha1').update(hashValues.join('-')).digest('hex')
 }
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {

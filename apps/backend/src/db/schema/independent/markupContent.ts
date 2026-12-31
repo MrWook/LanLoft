@@ -1,13 +1,22 @@
-import { mysqlTable, varchar, longtext, int } from 'drizzle-orm/mysql-core'
+import {
+  mysqlTable,
+  varchar,
+  longtext,
+  int,
+  uniqueIndex,
+} from 'drizzle-orm/mysql-core'
 import { createInsertSchema, createSelectSchema } from 'drizzle-orm/typebox'
 
-// TODO add key for name/language combination
-export const markupContentTable = mysqlTable('markupContent', {
-  id: int('id').autoincrement().primaryKey(),
-  name: varchar('name', { length: 191 }).default('').notNull(),
-  language: varchar('language', { length: 4 }).default('').notNull(),
-  content: longtext('content').default('').notNull(),
-})
+export const markupContentTable = mysqlTable(
+  'markupContent',
+  {
+    id: int('id').autoincrement().primaryKey(),
+    name: varchar('name', { length: 191 }).default('').notNull(),
+    language: varchar('language', { length: 4 }).default('').notNull(),
+    content: longtext('content').default('').notNull(),
+  },
+  (table) => [uniqueIndex('uniqueNameLanguage').on(table.name, table.language)],
+)
 
 export default markupContentTable
 

@@ -20,8 +20,9 @@ const startServer = async () => {
         .then(() => {
           process.exit(0)
         })
-        .catch(() => {
-          process.exit(0)
+        .catch((error: unknown) => {
+          server.log.error({ err: error }, 'Shutting down the server failed')
+          process.exit(1)
         })
     })
   })

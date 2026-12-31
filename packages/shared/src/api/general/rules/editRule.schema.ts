@@ -5,7 +5,6 @@ export const editRuleParamsSchema = Type.Object({
 })
 
 export const editRuleBodySchema = Type.Object({
-  type: Type.String(),
   text: Type.String(),
   language: Type.String(),
 })

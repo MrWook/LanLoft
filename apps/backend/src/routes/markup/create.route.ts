@@ -22,6 +22,16 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     async (request) => {
       const markupContentRepository = new MarkupContentRepository(fastify.db)
 
+      const existingEntry = await markupContentRepository.findByNameAndLanguage(
+        request.body.name,
+        request.body.language,
+      )
+      if (existingEntry) {
+        throw fastify.customErrors.markupAlreadyExists({
+          origin: 'markupCreate',
+        })
+      }
+
       return await markupContentRepository.create(request.body)
     },
   )

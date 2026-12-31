@@ -10,6 +10,10 @@
       "outputs": ["coverage/**"],
       "dependsOn": []
     },
+    "test:e2e": {
+      "cache": false,
+      "passThroughEnv": ["E2E_*", "CI", "PLAYWRIGHT_*"]
+    },
     "lint": {
       "outputs": []
     },

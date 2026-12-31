@@ -12,15 +12,11 @@ const mockGamesTable = (games: GamesTable[]) => {
   )
   const mergeMock = vi
     .spyOn(GamesRepository.prototype, 'merge')
-    .mockImplementation(async (name, data) => {
-      table.set(name, { ...table.get(name)!, ...data })
+    .mockImplementation(async (targetName, sourceName, data) => {
+      table.set(targetName, { ...table.get(targetName)!, ...data })
+      table.delete(sourceName)
     })
-  const removeMock = vi
-    .spyOn(GamesRepository.prototype, 'remove')
-    .mockImplementation(async (name) => {
-      table.delete(name)
-    })
-  return { table, mergeMock, removeMock }
+  return { table, mergeMock }
 }
 
 const mergeGames = async (targetName: string, sourceName: string) => {
@@ -35,7 +31,7 @@ const mergeGames = async (targetName: string, sourceName: string) => {
 
 describe('POST /admin/games/merge', () => {
   it('should merge an eti-only game into a gamedig-only game', async () => {
-    const { table, mergeMock, removeMock } = mockGamesTable([
+    const { table, mergeMock } = mockGamesTable([
       { name: 'Counter-Strike 2', gamedigId: 'counterstrike2', etiId: null },
       { name: 'CS2', gamedigId: null, etiId: 'cs2' },
     ])
@@ -52,16 +48,15 @@ describe('POST /admin/games/merge', () => {
         etiId: 'cs2',
       },
     })
-    expect(mergeMock).toHaveBeenCalledWith('Counter-Strike 2', {
+    expect(mergeMock).toHaveBeenCalledWith('Counter-Strike 2', 'CS2', {
       gamedigId: 'counterstrike2',
       etiId: 'cs2',
     })
-    expect(removeMock).toHaveBeenCalledWith('CS2')
     expect([...table.keys()]).toEqual(['Counter-Strike 2'])
   })
 
   it('should merge a gamedig-only game into an eti-only game', async () => {
-    const { mergeMock, removeMock } = mockGamesTable([
+    const { mergeMock } = mockGamesTable([
       { name: 'CS2', gamedigId: null, etiId: 'cs2' },
       { name: 'Counter-Strike 2', gamedigId: 'counterstrike2', etiId: null },
     ])
@@ -72,26 +67,22 @@ describe('POST /admin/games/merge', () => {
       success: true,
       mergedGame: { name: 'CS2', gamedigId: 'counterstrike2', etiId: 'cs2' },
     })
-    expect(mergeMock).toHaveBeenCalledWith('CS2', {
+    expect(mergeMock).toHaveBeenCalledWith('CS2', 'Counter-Strike 2', {
       gamedigId: 'counterstrike2',
       etiId: 'cs2',
     })
-    expect(removeMock).toHaveBeenCalledWith('Counter-Strike 2')
   })
 
   it('should not merge when a game does not exist', async () => {
-    const { mergeMock, removeMock } = mockGamesTable([
+    const { mergeMock } = mockGamesTable([
       { name: 'Counter-Strike 2', gamedigId: 'counterstrike2', etiId: null },
     ])
 
     const response = await mergeGames('Counter-Strike 2', 'Missing')
 
-    expect(response.json()).toEqual({
-      success: false,
-      message: 'One or both games not found',
-    })
+    expect(response.statusCode).toBe(400)
+    expect(response.json().message).toBe('The game does not exists')
     expect(mergeMock).not.toHaveBeenCalled()
-    expect(removeMock).not.toHaveBeenCalled()
   })
 
   it.each([
@@ -111,21 +102,19 @@ describe('POST /admin/games/merge', () => {
       { name: 'Source', gamedigId: null, etiId: 'source' },
     ],
   ])('should not merge when %s', async (_, target, source) => {
-    const { mergeMock, removeMock } = mockGamesTable([target, source])
+    const { mergeMock } = mockGamesTable([target, source])
 
     const response = await mergeGames('Target', 'Source')
 
-    expect(response.json()).toEqual({
-      success: false,
-      message:
-        'Games can only be merged if one has only gamedigId and the other has only etiId',
-    })
+    expect(response.statusCode).toBe(400)
+    expect(response.json().message).toBe(
+      'Games can only be merged if one has only a gamedig id and the other has only an eti id',
+    )
     expect(mergeMock).not.toHaveBeenCalled()
-    expect(removeMock).not.toHaveBeenCalled()
   })
 
-  it('should report a failing database write', async () => {
-    const { mergeMock, removeMock } = mockGamesTable([
+  it('should answer a failing database write with a server error', async () => {
+    const { mergeMock } = mockGamesTable([
       { name: 'Counter-Strike 2', gamedigId: 'counterstrike2', etiId: null },
       { name: 'CS2', gamedigId: null, etiId: 'cs2' },
     ])
@@ -133,11 +122,8 @@ describe('POST /admin/games/merge', () => {
 
     const response = await mergeGames('Counter-Strike 2', 'CS2')
 
-    expect(response.json()).toEqual({
-      success: false,
-      message: 'Failed to merge games: Database error',
-    })
-    expect(removeMock).not.toHaveBeenCalled()
+    expect(response.statusCode).toBe(500)
+    expect(response.json().message).toBe('The server encountered an error')
   })
 
   it('should reject a request without source', async () => {

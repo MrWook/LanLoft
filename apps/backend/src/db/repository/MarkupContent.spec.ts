@@ -17,13 +17,13 @@ describe('MarkupContentRepository', () => {
   })
 
   it('should find by id', async () => {
-    const seeded = await repository.seedEntry({ name: 'n1' })
+    const seeded = await repository.seedEntry()
     const entry = await repository.findById(seeded.id)
     expect(entry?.name).toBe(seeded.name)
   })
 
   it('should find by name and language', async () => {
-    const seeded = await repository.seedEntry({ name: 'n1', language: 'de' })
+    const seeded = await repository.seedEntry({ language: 'de' })
     const entry = await repository.findByNameAndLanguage(
       seeded.name,
       seeded.language,
@@ -42,15 +42,26 @@ describe('MarkupContentRepository', () => {
   })
 
   it('should create a markup content entry', async () => {
-    await repository.create({ name: 'new', language: 'en', content: 'txt' })
-    const entry = await repository.findByNameAndLanguage('new', 'en')
+    const name = randomUUID()
+    await repository.create({ name, language: 'en', content: 'txt' })
+    const entry = await repository.findByNameAndLanguage(name, 'en')
     expect(entry?.content).toBe('txt')
+  })
+
+  it('should not create a second entry with the same name and language', async () => {
+    const seeded = await repository.seedEntry({ language: 'en' })
+
+    await expect(
+      repository.create({ name: seeded.name, language: 'en', content: 'txt' }),
+    ).rejects.toThrow()
+    // the same name in another language is fine
+    await repository.create({ name: seeded.name, language: 'de', content: '' })
   })
 
   it('should update a markup content entry', async () => {
     const seeded = await repository.seedEntry({ content: 'old' })
     await repository.update(seeded.id, {
-      name: 'n1',
+      name: seeded.name,
       language: 'de',
       content: 'new',
     })
