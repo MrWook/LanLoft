@@ -107,4 +107,37 @@ describe('buildSeriesShifts', () => {
     )
     expect(shifts).toHaveLength(DUTY_SERIES_MAX_SHIFTS + 1)
   })
+
+  it.each([
+    ['October night', '2026-10-24T22:00:00Z', '2026-10-25T12:00:00Z'],
+    ['March night', '2026-03-28T22:00:00Z', '2026-03-29T10:00:00Z'],
+  ])(
+    'keeps back to back shifts abutting across the %s',
+    (_name, first, last) => {
+      const shifts = buildSeriesShifts(
+        series({ firstStart: at(first), lastStart: at(last) }),
+        zone,
+      )
+      expect(shifts.length).toBeGreaterThan(2)
+      shifts.slice(0, -1).forEach((shift, index) => {
+        expect(shift.end.getTime()).toBe(shifts.at(index + 1)?.start.getTime())
+      })
+    },
+  )
+
+  it('ends the shifts on the wall clock across the October night', () => {
+    const shifts = buildSeriesShifts(
+      series({
+        firstStart: at('2026-10-24T22:00:00Z'),
+        lastStart: at('2026-10-25T06:00:00Z'),
+      }),
+      zone,
+    )
+    expect(
+      shifts.map((s) => [s.start.toISOString(), s.end.toISOString()]),
+    ).toEqual([
+      ['2026-10-24T22:00:00.000Z', '2026-10-25T03:00:00.000Z'],
+      ['2026-10-25T03:00:00.000Z', '2026-10-25T07:00:00.000Z'],
+    ])
+  })
 })
