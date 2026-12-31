@@ -4,7 +4,10 @@ import { computed, defineComponent, h } from 'vue'
 import { screen, within } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { flushPromises } from '@vue/test-utils'
-import { type ListAdminAnnouncementsPayloadSchema } from '@repo/shared/src/api/admin/announcements/listAdminAnnouncements.schema'
+import {
+  ADMIN_ANNOUNCEMENTS_LIMIT,
+  type ListAdminAnnouncementsPayloadSchema,
+} from '@repo/shared/src/api/admin/announcements/listAdminAnnouncements.schema'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import { renderAsyncComponent } from '~~/tests/utils/renderComponent'
 import { publishLiveUpdate } from '~~/tests/utils/liveUpdates'
@@ -197,5 +200,29 @@ describe('announcements admin page', () => {
 
     expect(screen.queryByText('Pizza ist da')).not.toBeInTheDocument()
     expect(table().getByText('Deine Pizza ist fertig')).toBeInTheDocument()
+  })
+
+  it('should not say the list is cut while it is shorter than the limit', async () => {
+    mockAnnouncements()
+
+    await renderPage()
+
+    expect(screen.queryByTestId('announcements-limited')).toBeNull()
+  })
+
+  it('should say that only the newest are shown once the server sent as many as the limit', async () => {
+    const $announcements = mockAnnouncements()
+    $announcements.apiAdminList.mockResolvedValue(
+      Array.from({ length: ADMIN_ANNOUNCEMENTS_LIMIT }, (_, index) => ({
+        ...announcements[2],
+        id: index + 1,
+      })),
+    )
+
+    await renderPage()
+
+    expect(screen.getByTestId('announcements-limited')).toHaveTextContent(
+      'pages.announcementsAdmin.limited',
+    )
   })
 })

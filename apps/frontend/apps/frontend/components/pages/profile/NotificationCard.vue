@@ -5,7 +5,8 @@
     :enable-content="true"
     data-testid="profile-notifications"
   >
-    <template #widget-content>
+    <!-- empty until mounted, like the server's render, which can't know what the browser offers -->
+    <template v-if="$optIn.checked.value" #widget-content>
       <template v-if="$optIn.supported.value">
         <VSwitch
           :model-value="$optIn.enabled.value"

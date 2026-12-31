@@ -103,7 +103,8 @@
         "actions": "Aktionen"
       },
       "everyone": "Alle",
-      "noRecipientsLeft": "Keine Empfänger mehr"
+      "noRecipientsLeft": "Keine Empfänger mehr",
+      "limited": "Es werden nur die neuesten {count} Ankündigungen angezeigt."
     },
     "games": {
       "header": "Spielinformationen",

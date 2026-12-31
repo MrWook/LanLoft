@@ -103,7 +103,8 @@
         "actions": "Actions"
       },
       "everyone": "Everyone",
-      "noRecipientsLeft": "No recipients left"
+      "noRecipientsLeft": "No recipients left",
+      "limited": "Only the newest {count} announcements are shown."
     },
     "games": {
       "header": "Game information",

@@ -1,7 +1,13 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { effectScope, type EffectScope } from 'vue'
-import { flushPromises } from '@vue/test-utils'
+import {
+  createSSRApp,
+  defineComponent,
+  effectScope,
+  type EffectScope,
+} from 'vue'
+import { renderToString } from 'vue/server-renderer'
+import { flushPromises, mount } from '@vue/test-utils'
 import useApiCall from '~/composables/utils/useApiCall'
 import useSettings from '~/composables/useSettings'
 import useNotificationOptIn, {
@@ -378,6 +384,55 @@ describe('useNotificationOptIn', () => {
       await optIn.enable()
 
       expect(optIn.blocked.value).toBe(true)
+    })
+  })
+
+  describe('rendering on the server', () => {
+    type OptIn = ReturnType<typeof useNotificationOptIn>
+    const host = (onSetup: (optIn: OptIn) => void) =>
+      defineComponent({
+        setup() {
+          onSetup(useNotificationOptIn())
+          return () => null
+        },
+      })
+
+    it('should not read the browser while rendering, so the first render matches the server', async () => {
+      stubServiceWorker()
+      let optIn: OptIn | undefined
+
+      await renderToString(
+        createSSRApp(
+          host((value) => {
+            optIn = value
+          }),
+        ),
+      )
+      await flushPromises()
+
+      expect(optIn!.checked.value).toBe(false)
+      expect(optIn!.supported.value).toBe(false)
+      expect(optIn!.insecure.value).toBe(false)
+      expect(getSubscription).not.toHaveBeenCalled()
+    })
+
+    it('should read the browser once mounted', async () => {
+      stubServiceWorker()
+      stubNotification('denied')
+      let optIn: OptIn | undefined
+
+      mount(
+        host((value) => {
+          optIn = value
+          // still the server's values during setup
+          expect(value.supported.value).toBe(false)
+        }),
+      )
+      await flushPromises()
+
+      expect(optIn!.checked.value).toBe(true)
+      expect(optIn!.supported.value).toBe(true)
+      expect(optIn!.blocked.value).toBe(true)
     })
   })
 

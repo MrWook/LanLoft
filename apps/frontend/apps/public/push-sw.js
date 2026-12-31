@@ -17,11 +17,27 @@ self.addEventListener('push', (event) => {
     }
   }
   event.waitUntil(
-    self.registration.showNotification(payload.title || 'LanLoft', {
-      body: payload.body || text,
-      icon: '/android-chrome-192x192.png?v=3',
-      data: { url: payload.url || '/' },
-    }),
+    self.clients
+      .matchAll({ type: 'window', includeUncontrolled: true })
+      .then((clients) => {
+        // A tab of the app the attendee is looking at shows the notification in its announcement strip, so a system
+        // notification on top would say it twice. Chrome lets a push without one pass while such a tab is focused.
+        const isWatched = clients.some(
+          (client) =>
+            client.focused &&
+            client.visibilityState === 'visible' &&
+            // eslint-disable-next-line compat/compat
+            new URL(client.url).origin === self.location.origin,
+        )
+        if (isWatched) {
+          return undefined
+        }
+        return self.registration.showNotification(payload.title || 'LanLoft', {
+          body: payload.body || text,
+          icon: '/android-chrome-192x192.png?v=3',
+          data: { url: payload.url || '/' },
+        })
+      }),
   )
 })
 

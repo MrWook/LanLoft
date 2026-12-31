@@ -10,6 +10,7 @@ import NotificationCard from './NotificationCard.vue'
 const supported = ref(true)
 const insecure = ref(false)
 const optIn = {
+  checked: ref(true),
   supported: computed(() => supported.value),
   insecure: computed(() => insecure.value),
   enabled: ref(false),
@@ -25,6 +26,7 @@ vi.mock('~/composables/utils/useNotificationOptIn', () => ({
 
 describe('NotificationCard', () => {
   beforeEach(() => {
+    optIn.checked.value = true
     supported.value = true
     insecure.value = false
     optIn.enabled.value = false
@@ -32,6 +34,17 @@ describe('NotificationCard', () => {
     optIn.blocked.value = false
     optIn.enable.mockReset()
     optIn.disable.mockReset()
+  })
+
+  // The server can't know what the browser offers, so the browser's first render shows nothing either
+  it('should show neither the switch nor a hint until the browser was checked', () => {
+    optIn.checked.value = false
+    renderComponent(NotificationCard)
+
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
+    expect(
+      screen.queryByText('pages.profile.notifications.unsupported'),
+    ).not.toBeInTheDocument()
   })
 
   it('should show a switch that is off', () => {

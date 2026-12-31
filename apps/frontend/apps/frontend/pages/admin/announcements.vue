@@ -44,6 +44,18 @@
           />
         </template>
       </DataTableCards>
+      <!-- the server sends only the newest, every notification is an announcement -->
+      <p
+        v-if="data.length >= ADMIN_ANNOUNCEMENTS_LIMIT"
+        class="text-body-2 text-medium-emphasis mt-2"
+        data-testid="announcements-limited"
+      >
+        {{
+          $t('pages.announcementsAdmin.limited', {
+            count: ADMIN_ANNOUNCEMENTS_LIMIT,
+          })
+        }}
+      </p>
     </VCol>
     <DialogAnnouncement
       v-if="$announcements.isAllowedToAdd.value"
@@ -62,7 +74,10 @@
 <script lang="ts" setup>
 import DataTableCards from '~/components/common/DataTableCards.vue'
 import type { DataTableHeader } from '~/types'
-import { type AdminAnnouncementEntry } from '@repo/shared/src/api/admin/announcements/listAdminAnnouncements.schema'
+import {
+  ADMIN_ANNOUNCEMENTS_LIMIT,
+  type AdminAnnouncementEntry,
+} from '@repo/shared/src/api/admin/announcements/listAdminAnnouncements.schema'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import ButtonDelete from '~/components/common/buttons/ButtonDelete.vue'
 import DialogAnnouncement from '~/components/dialogs/pages/DialogAnnouncement.vue'

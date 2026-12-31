@@ -1,5 +1,5 @@
 // explicit, the auto-imported useStorage is Nitro's
-import { promiseTimeout, useStorage } from '@vueuse/core'
+import { promiseTimeout, tryOnMounted, useStorage } from '@vueuse/core'
 import {
   type PushKeyPayloadSchema,
   type PushSubscribeBodySchema,
@@ -112,10 +112,14 @@ export default function useNotificationOptIn() {
   // true while the browser holds a push subscription, known after enable() asked the server for the key: the key
   // route needs a login the announcement strip may not have
   const pushAvailable = ref(false)
-  const supported = computed(isSupported)
-  const insecure = computed(isInsecure)
+  // What the browser offers is read once mounted: the server knows none of it, and reading it during setup renders
+  // the switch in the browser where the server rendered "unsupported", a hydration mismatch. `checked` tells when the
+  // values are known.
+  const checked = ref(false)
+  const supported = ref(false)
+  const insecure = ref(false)
   // the user refused the permission, which only the browser's site settings can undo
-  const blocked = ref(isSupported() && Notification.permission === 'denied')
+  const blocked = ref(false)
 
   const subscribeToPush = async () => {
     try {
@@ -162,9 +166,16 @@ export default function useNotificationOptIn() {
       console.warn('Reading the web push subscription failed', error)
     }
   }
-  if (isSupported()) {
-    void readSubscription()
-  }
+  // Outside a component (a spec, a composable of a plugin) it runs right away
+  tryOnMounted(() => {
+    supported.value = isSupported()
+    insecure.value = isInsecure()
+    blocked.value = supported.value && Notification.permission === 'denied'
+    checked.value = true
+    if (supported.value) {
+      void readSubscription()
+    }
+  })
 
   const enable = async () => {
     if (!isSupported()) {
@@ -234,6 +245,7 @@ export default function useNotificationOptIn() {
   }
 
   return {
+    checked,
     supported,
     insecure,
     enabled,

@@ -20,6 +20,8 @@ interface TestEvent {
 
 interface TestClient {
   url: string
+  focused?: boolean
+  visibilityState?: 'visible' | 'hidden'
   focus: () => Promise<TestClient>
   navigate: (url: string) => Promise<TestClient | null>
 }
@@ -145,6 +147,69 @@ describe('push-sw', () => {
       'LanLoft',
       expect.objectContaining({ body: undefined, data: { url: '/' } }),
     )
+  })
+
+  it('shows no system notification while a tab of the app is focused and visible', async () => {
+    matchAll.mockResolvedValue([
+      {
+        url: 'https://lan.example/timetable',
+        focused: true,
+        visibilityState: 'visible',
+        focus: vi.fn(),
+        navigate: vi.fn(),
+      },
+    ])
+
+    await dispatch('push', {
+      data: { json: () => ({ title: 'LAN' }), text: () => '' },
+    })
+
+    expect(matchAll).toHaveBeenCalledWith({
+      type: 'window',
+      includeUncontrolled: true,
+    })
+    expect(showNotification).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['hidden', { focused: false, visibilityState: 'hidden' as const }],
+    ['not focused', { focused: false, visibilityState: 'visible' as const }],
+  ])(
+    'shows the system notification while the tab of the app is %s',
+    async (_, state) => {
+      matchAll.mockResolvedValue([
+        {
+          url: 'https://lan.example/timetable',
+          ...state,
+          focus: vi.fn(),
+          navigate: vi.fn(),
+        },
+      ])
+
+      await dispatch('push', {
+        data: { json: () => ({ title: 'LAN' }), text: () => '' },
+      })
+
+      expect(showNotification).toHaveBeenCalledWith('LAN', expect.any(Object))
+    },
+  )
+
+  it('shows the system notification while only a tab of a lookalike origin is focused', async () => {
+    matchAll.mockResolvedValue([
+      {
+        url: 'https://lan.example.evil/timetable',
+        focused: true,
+        visibilityState: 'visible',
+        focus: vi.fn(),
+        navigate: vi.fn(),
+      },
+    ])
+
+    await dispatch('push', {
+      data: { json: () => ({ title: 'LAN' }), text: () => '' },
+    })
+
+    expect(showNotification).toHaveBeenCalledWith('LAN', expect.any(Object))
   })
 
   it('opens a window when focusing the client rejects', async () => {
