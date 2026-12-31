@@ -73,4 +73,5 @@ INSERT IGNORE INTO `permissions` (`name`, `permissionGroupId`) SELECT 'chatBlock
 INSERT IGNORE INTO `permissions` (`name`, `permissionGroupId`) SELECT 'chatRoomsManage', `id` FROM `permissionGroups` WHERE `name` IN ('orga', 'admin');--> statement-breakpoint
 INSERT IGNORE INTO `permissions` (`name`, `permissionGroupId`) SELECT 'chatModerate', `id` FROM `permissionGroups` WHERE `name` IN ('orga', 'admin');--> statement-breakpoint
 INSERT IGNORE INTO `menu` (`id`, `titleKey`, `isActive`) SELECT 45, 'chat', true FROM DUAL WHERE EXISTS (SELECT 1 FROM `settings`);--> statement-breakpoint
+INSERT IGNORE INTO `menu` (`id`, `titleKey`, `isActive`) SELECT 46, 'chatRooms', true FROM DUAL WHERE EXISTS (SELECT 1 FROM `settings`);--> statement-breakpoint
 INSERT INTO `chatConversations` (`kind`, `name`, `position`, `createdAt`) SELECT 'room', 'general', 0, UTC_TIMESTAMP() FROM DUAL WHERE EXISTS (SELECT 1 FROM `settings`) AND NOT EXISTS (SELECT 1 FROM `chatConversations`);

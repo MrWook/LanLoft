@@ -1,0 +1,52 @@
+# Chat
+
+**Party → Chat** is the place where attendees talk to each other during the party: in chat rooms that everybody reads,
+in chat groups they make themselves, and in direct messages between two attendees.
+
+**Who can do it:** every attendee reads and writes. The `orga` group creates the chat rooms and may delete any chat
+message of a chat room.
+
+The chat works without internet: the emoji picker and everything else ship with the app, so a party on a LAN without a
+connection to the outside still chats.
+
+## Chat rooms
+
+A fresh installation has one chat room, **general** (**Allgemein** in German). Everybody who may open the chat reads
+and writes in every chat room.
+
+**Admin → Chat rooms** creates, renames, reorders and deletes them. Deleting a chat room deletes its chat messages.
+The chat rooms stay for the next party, empty.
+
+## Chat groups and direct messages
+
+- An attendee starts a **direct message** with another attendee, or makes a **chat group** and picks its members. The
+  one who made a chat group renames it and changes its members, and every member can leave it.
+- Only the members see a chat group or a direct message. Nobody else, the organizers included, can read them.
+
+## Blocking
+
+An attendee blocks another one from the menu of one of their chat messages. They no longer see the chat messages of the
+blocked attendee, who in turn can neither write them a direct message nor add them to a chat group. The blocked
+attendee isn't told about it. **Profile → Blocked in the chat** lists the blocks and lifts them again.
+
+## Moderation
+
+A member of the `orga` group deletes any chat message of a chat room, and everybody deletes their own. Direct messages
+and chat groups can't be moderated, as nobody but the members reads them. If somebody misbehaves, set their account to
+blocked under **Admin → Users**.
+
+## Notifications
+
+A new chat message in a conversation plays a short sound while the tab is open, and the **Chat** entry of the menu
+counts the unread ones (**99+** above 99). An attendee who is mentioned with `@nickname` gets a separate notification.
+While no tab of the app is open the notification arrives as a push, see [Settings](./settings). Every attendee turns
+the sound and the **Chat** area off in their profile, and the quiet hours apply.
+
+## Switching it off
+
+**Admin → Settings → Menu** switches the **Chat** entry off. Meanwhile nobody can write, and no notification goes out.
+
+::: warning After the party
+The [archive](./after-the-party) deletes every chat message, chat group and direct message. The chat rooms stay, empty.
+Chat messages are no record of the party and aren't in the audit log either.
+:::

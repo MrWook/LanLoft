@@ -88,6 +88,9 @@
         <NotificationCard />
       </VCol>
       <VCol cols="12">
+        <ChatBlocksCard />
+      </VCol>
+      <VCol cols="12">
         <AccountCard />
       </VCol>
     </template>
@@ -100,6 +103,7 @@ import LayoutWidgetForm from '~/components/layout/Widget/LayoutWidgetForm.vue'
 import LayoutWidgetPageHeader from '~/components/layout/Widget/LayoutWidgetPageHeader.vue'
 import useFormRules from '~/composables/utils/useFormRules'
 import ProfileCard from '~/components/pages/profile/ProfileCard.vue'
+import ChatBlocksCard from '~/components/pages/profile/ChatBlocksCard.vue'
 import AccountCard from '~/components/pages/profile/AccountCard.vue'
 import NotificationCard from '~/components/pages/profile/NotificationCard.vue'
 import useUser from '~/composables/useUser'

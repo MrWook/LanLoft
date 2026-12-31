@@ -1,0 +1,115 @@
+// @vitest-environment jsdom
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { screen, within } from '@testing-library/vue'
+import userEvent from '@testing-library/user-event'
+import { flushPromises } from '@vue/test-utils'
+import type { ChatRoom } from '@repo/shared/src/api/admin/chatRooms/chatRooms.schema'
+import { renderAsyncComponent } from '~~/tests/utils/renderComponent'
+import useApiCall from '~/composables/utils/useApiCall'
+import grantPermissions from '~~/tests/utils/grantPermissions'
+import ChatRoomsAdmin from './chat-rooms.vue'
+
+vi.mock('~/composables/utils/useApiCall')
+
+const room = (id: number, name: string | null, owner?: string): ChatRoom => ({
+  id,
+  name,
+  position: id,
+  ownerFeature: owner ?? null,
+  ownerFeatureId: owner ? 1 : null,
+  lastMessageId: null,
+  createdAt: '2026-12-22T10:00:00.000Z',
+})
+
+let rooms: ChatRoom[]
+
+// The cards for a phone repeat every row, so a query of a row looks into the table.
+const table = () => within(screen.getByTestId('data-table'))
+const rowOf = (name: string) => {
+  const row = table().getByText(name).closest('tr')
+  if (!row) {
+    throw new Error(`no row for ${name}`)
+  }
+  return within(row)
+}
+
+describe('chat rooms admin page', () => {
+  beforeEach(() => {
+    rooms = [room(1, 'Hall'), room(2, 'Kitchen'), room(3, 'Team A', 'team')]
+    vi.mocked(useApiCall)
+      .mockReset()
+      .mockImplementation(async (url: string) => {
+        if (url === '/admin/chat-rooms') {
+          return { rooms }
+        }
+        return true
+      })
+    grantPermissions('chatRoomsManage')
+  })
+
+  it('should list only the rooms that no feature owns', async () => {
+    await renderAsyncComponent(ChatRoomsAdmin)
+
+    expect(rowOf('Hall')).toBeDefined()
+    expect(rowOf('Kitchen')).toBeDefined()
+    expect(table().queryByText('Team A')).toBeNull()
+  })
+
+  it('should create, rename, reorder and remove a room', async () => {
+    await renderAsyncComponent(ChatRoomsAdmin)
+
+    await userEvent.click(screen.getByTestId('dialog-open-add'))
+    await userEvent.type(
+      await screen.findByLabelText('pages.chatRooms.dialog.name'),
+      '  Lounge ',
+    )
+    await userEvent.click(screen.getByRole('button', { name: 'form.submit' }))
+    await flushPromises()
+    expect(useApiCall).toHaveBeenCalledWith('/admin/chat-rooms', {
+      method: 'post',
+      body: { name: 'Lounge' },
+    })
+
+    await userEvent.click(
+      rowOf('Kitchen').getByRole('button', { name: 'editNamed' }),
+    )
+    const nameField = await screen.findByLabelText(
+      'pages.chatRooms.dialog.name',
+    )
+    expect(nameField).toHaveValue('Kitchen')
+    await userEvent.clear(nameField)
+    await userEvent.type(nameField, 'Bar')
+    await userEvent.click(screen.getByRole('button', { name: 'form.edit' }))
+    await flushPromises()
+    expect(useApiCall).toHaveBeenCalledWith('/admin/chat-rooms/2', {
+      method: 'put',
+      body: { name: 'Bar' },
+    })
+
+    // the room of a feature is left out of the order, the backend refuses a list that names it
+    await userEvent.click(rowOf('Kitchen').getByTestId('chat-room-move-up'))
+    await flushPromises()
+    expect(useApiCall).toHaveBeenCalledWith('/admin/chat-rooms/order', {
+      method: 'put',
+      body: { ids: [2, 1] },
+    })
+
+    await userEvent.click(
+      rowOf('Hall').getByRole('button', { name: 'removeNamed' }),
+    )
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'form.delete' }),
+    )
+    await flushPromises()
+    expect(useApiCall).toHaveBeenCalledWith('/admin/chat-rooms/1', {
+      method: 'delete',
+    })
+  })
+
+  it('should not move the first room up or the last one down', async () => {
+    await renderAsyncComponent(ChatRoomsAdmin)
+
+    expect(rowOf('Hall').getByTestId('chat-room-move-up')).toBeDisabled()
+    expect(rowOf('Kitchen').getByTestId('chat-room-move-down')).toBeDisabled()
+  })
+})

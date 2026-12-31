@@ -101,6 +101,7 @@ describe('getMenu', () => {
           'checkIn',
           'announcementsAdmin',
           'sponsorsAdmin',
+          'chatRooms',
           'ordersAdmin',
           'restaurants',
           'seatingAdmin',
@@ -187,6 +188,16 @@ describe('getMenu', () => {
       props: { to: '/admin/sponsors' },
       needPermission: true,
       permissionRouteName: 'sponsorsAdminList',
+    })
+  })
+
+  it('should allow the chat rooms admin page with the permission to manage them', () => {
+    // the id of the menu row of the backend
+    expect(entries.find((entry) => entry.key === 'chatRooms')).toMatchObject({
+      id: 46,
+      props: { to: '/admin/chat-rooms' },
+      needPermission: true,
+      permissionRouteName: 'chatRoomsManage',
     })
   })
 

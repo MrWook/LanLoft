@@ -181,6 +181,20 @@
       "sendNowText": "Send \"{message}\" now instead of at its scheduled time?",
       "moreRecipients": "and {count} more"
     },
+    "chatRooms": {
+      "header": "Chat rooms",
+      "table": {
+        "name": "Name",
+        "actions": "Actions"
+      },
+      "moveUp": "Move up",
+      "moveDown": "Move down",
+      "dialog": {
+        "header": "Add chat room",
+        "editHeader": "Edit chat room",
+        "name": "Name"
+      }
+    },
     "sponsorsAdmin": {
       "header": "Sponsors",
       "table": {
@@ -1871,6 +1885,12 @@
         "epic": "Epic Games",
         "success": "Profile saved"
       },
+      "chatBlocks": {
+        "title": "Blocked in the chat",
+        "hint": "You no longer see the chat messages of these people, and they cannot write you direct messages or add you to chat groups.",
+        "none": "You have blocked nobody.",
+        "unblock": "Unblock"
+      },
       "account": {
         "title": "Your data and account",
         "export": {
@@ -2466,6 +2486,7 @@
       "checkIn": "Check-in",
       "announcementsAdmin": "Announcements",
       "sponsorsAdmin": "Sponsors",
+      "chatRooms": "Chat rooms",
       "ordersAdmin": "Orders",
       "restaurants": "Restaurants",
       "seatingAdmin": "Seating plans",

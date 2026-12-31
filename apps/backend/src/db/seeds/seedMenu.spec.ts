@@ -29,4 +29,14 @@ describe('seedMenu', () => {
 
     expect(rows).toContainEqual({ id: 45, titleKey: 'chat', isActive: true })
   })
+
+  it('should seed the chat rooms admin entry', async () => {
+    const rows = await seededMenu()
+
+    expect(rows).toContainEqual({
+      id: 46,
+      titleKey: 'chatRooms',
+      isActive: true,
+    })
+  })
 })

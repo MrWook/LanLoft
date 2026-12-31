@@ -70,6 +70,7 @@ The guides for each area live in `.claude/rules/` and load on their own once Cla
 - `content.md`: markup and FAQ versions, game texts, editing downloads, handled feedback
 - `parties.md`: archiving and wiping a party, backup and restore, the party simulation
 - `notifications.md`: `Notifier`, notification areas, quiet hours, announcements and their scheduler
+- `chat.md`: the chat rooms, groups and direct messages, blocks, presence, the wipe
 - `duty.md`: the duty roster's shift swaps
 - `deployment.md`: compose setup, images and release
 

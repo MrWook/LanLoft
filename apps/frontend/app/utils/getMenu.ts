@@ -18,6 +18,7 @@ import {
   mdiComment,
   mdiDownload,
   mdiFloorPlan,
+  mdiForum,
   mdiFrequentlyAskedQuestions,
   mdiGamepad,
   mdiGavel,
@@ -210,6 +211,13 @@ export default () => {
           props: { to: '/admin/sponsors', prependIcon: mdiHandshake },
           needPermission: true,
           permissionRouteName: 'sponsorsAdminList',
+        },
+        {
+          id: 46,
+          key: 'chatRooms',
+          props: { to: '/admin/chat-rooms', prependIcon: mdiForum },
+          needPermission: true,
+          permissionRouteName: 'chatRoomsManage',
         },
         {
           id: 23,

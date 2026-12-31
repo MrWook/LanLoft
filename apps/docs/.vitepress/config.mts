@@ -48,6 +48,7 @@ export default defineConfig({
           { text: 'Tournaments', link: '/guide/tournaments' },
           { text: 'Polls', link: '/guide/polls' },
           { text: 'Notice board', link: '/guide/board' },
+          { text: 'Chat', link: '/guide/chat' },
           { text: 'Help desk and feedback', link: '/guide/help-desk' },
           { text: 'Duty rota', link: '/guide/duty' },
           { text: 'Livestream', link: '/guide/livestream' },
