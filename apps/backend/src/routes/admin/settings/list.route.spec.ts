@@ -51,6 +51,22 @@ describe('GET /admin/settings/list', () => {
     expect(findActiveMenuMock).toHaveBeenCalledTimes(1)
   })
 
+  it('should return the default order of the home sections to a guest', async () => {
+    vi.spyOn(SettingsRepository.prototype, 'findAll').mockResolvedValue([
+      { name: 'homeSections', value: '["faq","rules"]' },
+    ])
+    vi.spyOn(MenuRepository.prototype, 'findActiveEntries').mockResolvedValue(
+      [],
+    )
+
+    const app = await setupApp()
+    const response = await app.inject({ method: 'GET', url: '/list' })
+
+    expect(response.json<ListSettingsPayloadSchema>().settings).toEqual({
+      homeSections: '["faq","rules"]',
+    })
+  })
+
   it('should keep a setting that is not public from a user without the settings permission', async () => {
     mockSettings()
     vi.spyOn(MenuRepository.prototype, 'findActiveEntries').mockResolvedValue(

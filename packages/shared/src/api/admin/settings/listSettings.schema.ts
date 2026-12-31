@@ -13,6 +13,7 @@ export const PUBLIC_SETTINGS = [
   'selfRegistrationApproval',
   'screenPanels',
   'screenInterval',
+  'homeSections',
 ]
 
 export const listSettingsPayloadSchema = Type.Object({
