@@ -1,0 +1,643 @@
+// @vitest-environment jsdom
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { screen, within } from '@testing-library/vue'
+import userEvent from '@testing-library/user-event'
+import { flushPromises } from '@vue/test-utils'
+import { type OrderCatalogPayload } from '@repo/shared/src/api/general/orders/orderCatalog.schema'
+import {
+  type OrderEntry,
+  type OrderListPayload,
+} from '@repo/shared/src/api/general/orders/orderList.schema'
+import {
+  OrderLineKind,
+  OrderStatus,
+} from '@repo/shared/src/api/general/orders/orderTypes'
+import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
+import grantPermissions from '~~/tests/utils/grantPermissions'
+import { publishLiveUpdate } from '~~/tests/utils/liveUpdates'
+import { renderAsyncComponent } from '~~/tests/utils/renderComponent'
+import Orders from './orders.vue'
+
+const { apiCatalog, apiOwnOrders, apiPlace, apiCancel } = vi.hoisted(() => ({
+  apiCatalog: vi.fn(),
+  apiOwnOrders: vi.fn(),
+  apiPlace: vi.fn(),
+  apiCancel: vi.fn(),
+}))
+// The requests are mocked, the permissions follow the logged in user like in the app
+vi.mock('~/composables/pages/general/useOrders', async (importOriginal) => {
+  const { default: useOrders } =
+    await importOriginal<
+      typeof import('~/composables/pages/general/useOrders')
+    >()
+  return {
+    default: () => ({
+      ...useOrders(),
+      apiCatalog,
+      apiOwnOrders,
+      apiPlace,
+      apiCancel,
+    }),
+  }
+})
+
+const catalog: OrderCatalogPayload = {
+  items: [
+    {
+      id: 1,
+      name: 'Cola',
+      description: '0,5 l',
+      price: 250,
+      stock: null,
+      imagePath: null,
+    },
+    {
+      id: 2,
+      name: 'Chips',
+      description: 'Paprika',
+      price: 300,
+      stock: 3,
+      imagePath: null,
+    },
+    {
+      id: 3,
+      name: 'Wasser',
+      description: '',
+      price: 100,
+      stock: 0,
+      imagePath: null,
+    },
+  ],
+  bundles: [
+    {
+      id: 1,
+      name: 'Menü',
+      description: 'Cola und Chips',
+      price: 500,
+      available: 3,
+      imagePath: null,
+      contents: [
+        { itemId: 1, name: 'Cola', quantity: 1 },
+        { itemId: 2, name: 'Chips', quantity: 1 },
+      ],
+    },
+  ],
+  paymentMethods: [
+    { id: 1, name: 'Bar' },
+    { id: 2, name: 'PayPal' },
+  ],
+}
+const withoutCola: OrderCatalogPayload = {
+  ...catalog,
+  items: catalog.items.filter((item) => item.name !== 'Cola'),
+}
+
+const createOrder = (
+  id: number,
+  overrides: Partial<OrderEntry> = {},
+): OrderEntry => ({
+  id,
+  userId: 3,
+  username: 'anna',
+  status: OrderStatus.ORDERED,
+  isLocked: false,
+  isPaid: false,
+  note: '',
+  paymentMethodId: 1,
+  paymentMethodName: 'Bar',
+  total: 250,
+  createdAt: '2019-11-22T12:40:00.000Z',
+  statusChangedAt: '2019-11-22T12:40:00.000Z',
+  lines: [
+    {
+      id: id * 10,
+      kind: OrderLineKind.ITEM,
+      itemId: 1,
+      itemGroupId: null,
+      name: 'Cola',
+      price: 250,
+      quantity: 1,
+      contents: null,
+    },
+  ],
+  ...overrides,
+})
+
+// the newest first, as the route sends them
+const ownOrders: OrderListPayload = [
+  createOrder(9, { status: OrderStatus.READY }),
+  createOrder(7),
+]
+
+const renderPage = () => renderAsyncComponent(Orders)
+
+const cardNames = () =>
+  screen
+    .queryAllByTestId('order-offer-card')
+    .map((card) =>
+      within(card).getByTestId('widget-header-text').textContent?.trim(),
+    )
+const offerCard = (name: string) => {
+  const card = screen
+    .getAllByTestId('order-offer-card')
+    .find(
+      (candidate) =>
+        within(candidate)
+          .getByTestId('widget-header-text')
+          .textContent?.trim() === name,
+    )
+  if (!card) {
+    throw new Error(`no offer card for ${name}`)
+  }
+  return within(card)
+}
+const addToCart = async (name: string) => {
+  await userEvent.click(offerCard(name).getByTestId('order-offer-add'))
+}
+const orderNumbers = () =>
+  screen
+    .queryAllByTestId('order-card')
+    .map((card) =>
+      within(card).getByTestId('widget-header-text').textContent?.trim(),
+    )
+
+describe('orders page', () => {
+  beforeEach(() => {
+    apiCatalog.mockReset().mockResolvedValue(catalog)
+    apiOwnOrders.mockReset().mockResolvedValue(ownOrders)
+    apiPlace.mockReset().mockResolvedValue({ id: 20 })
+    apiCancel.mockReset().mockResolvedValue({})
+  })
+
+  it('should set the page title', async () => {
+    await renderPage()
+
+    expect(useHead).toHaveBeenCalledWith({ title: 'menu.general.orders' })
+  })
+
+  it('should show the header of the page', async () => {
+    await renderPage()
+
+    expect(screen.getByTestId('page-header-title')).toHaveTextContent(
+      'menu.general.orders',
+    )
+  })
+
+  describe('the offer', () => {
+    it('should show the bundles, then the items, in the order the route sent them', async () => {
+      await renderPage()
+
+      expect(cardNames()).toEqual(['Menü', 'Cola', 'Chips', 'Wasser'])
+      expect(screen.queryByTestId('orders-empty')).not.toBeInTheDocument()
+    })
+
+    it('should show the stock of the entries', async () => {
+      await renderPage()
+
+      expect(
+        offerCard('Wasser').getByTestId('order-offer-stock'),
+      ).toHaveTextContent('pages.orders.soldOut')
+      expect(
+        offerCard('Cola').queryByTestId('order-offer-stock'),
+      ).not.toBeInTheDocument()
+    })
+
+    it('should say there is nothing to order without an offer', async () => {
+      apiCatalog.mockResolvedValue({
+        items: [],
+        bundles: [],
+        paymentMethods: [],
+      })
+
+      await renderPage()
+
+      expect(screen.getByTestId('orders-empty')).toHaveTextContent(
+        'pages.orders.empty',
+      )
+      expect(screen.queryAllByTestId('order-offer-card')).toEqual([])
+    })
+
+    it('should say so when the offer could not be loaded', async () => {
+      apiCatalog.mockResolvedValue(null)
+
+      await renderPage()
+
+      expect(screen.getByTestId('orders-empty')).toBeInTheDocument()
+    })
+  })
+
+  describe('without permissions', () => {
+    it('should show the offer without a way to order and without orders', async () => {
+      await renderPage()
+
+      expect(cardNames()).toHaveLength(4)
+      expect(screen.queryByTestId('order-offer-add')).not.toBeInTheDocument()
+      expect(screen.queryByTestId('order-cart')).not.toBeInTheDocument()
+      expect(screen.queryByTestId('orders-own')).not.toBeInTheDocument()
+      expect(screen.queryByTestId('order-card')).not.toBeInTheDocument()
+    })
+
+    it('should not ask for the own orders', async () => {
+      await renderPage()
+
+      expect(apiOwnOrders).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('the cart', () => {
+    beforeEach(() => {
+      grantPermissions('ordersCreate')
+    })
+
+    it('should offer to add every entry that is not sold out', async () => {
+      await renderPage()
+
+      expect(screen.getAllByTestId('order-offer-add')).toHaveLength(4)
+      expect(offerCard('Wasser').getByTestId('order-offer-add')).toBeDisabled()
+      expect(offerCard('Cola').getByTestId('order-offer-add')).toBeEnabled()
+    })
+
+    it('should not show it while it is empty', async () => {
+      await renderPage()
+
+      expect(screen.queryByTestId('order-cart')).not.toBeInTheDocument()
+    })
+
+    it('should hold what was added, a second time as the quantity', async () => {
+      await renderPage()
+
+      await addToCart('Cola')
+      await addToCart('Cola')
+      await addToCart('Menü')
+
+      const rows = screen.getAllByTestId('order-cart-row')
+      expect(rows).toHaveLength(2)
+      expect(
+        within(rows[0]).getByTestId('order-cart-quantity'),
+      ).toHaveTextContent('2')
+      expect(rows[0]).toHaveTextContent('Cola')
+      expect(rows[1]).toHaveTextContent('Menü')
+      expect(screen.getByTestId('order-cart-total')).toHaveTextContent(
+        'currency 10',
+      )
+    })
+
+    it('should not take more of an entry than there are', async () => {
+      await renderPage()
+
+      for (let times = 0; times < 5; times++) {
+        await addToCart('Chips')
+      }
+
+      expect(screen.getByTestId('order-cart-quantity')).toHaveTextContent('3')
+    })
+
+    it('should change the quantity and take a line out', async () => {
+      await renderPage()
+      await addToCart('Cola')
+      await addToCart('Cola')
+
+      await userEvent.click(screen.getByTestId('order-cart-less'))
+      expect(screen.getByTestId('order-cart-quantity')).toHaveTextContent('1')
+
+      await userEvent.click(screen.getByTestId('order-cart-less'))
+      expect(screen.queryByTestId('order-cart')).not.toBeInTheDocument()
+    })
+
+    it('should hide the cart once the permission to order is gone', async () => {
+      await renderPage()
+      await addToCart('Cola')
+
+      grantPermissions('ordersList')
+      await flushPromises()
+
+      expect(screen.queryByTestId('order-cart')).not.toBeInTheDocument()
+      expect(screen.queryByTestId('order-offer-add')).not.toBeInTheDocument()
+    })
+
+    it('should mark a line when an entry in it has fewer left than the cart holds', async () => {
+      await renderPage()
+      for (let times = 0; times < 3; times++) {
+        await addToCart('Chips')
+      }
+      apiCatalog.mockResolvedValue({
+        ...catalog,
+        items: catalog.items.map((item) =>
+          item.name === 'Chips' ? { ...item, stock: 1 } : item,
+        ),
+      })
+
+      publishLiveUpdate(LiveUpdateTopic.ORDERS)
+      await flushPromises()
+
+      expect(screen.getByTestId('order-cart-problem')).toHaveTextContent(
+        'pages.orders.cart.stock',
+      )
+      expect(screen.getByTestId('order-cart-checkout')).toBeDisabled()
+    })
+  })
+
+  describe('checking out', () => {
+    beforeEach(() => {
+      grantPermissions('ordersCreate')
+    })
+
+    const openCheckout = async () => {
+      await userEvent.click(
+        screen.getByRole('button', { name: 'pages.orders.cart.checkout' }),
+      )
+      return within(await screen.findByRole('dialog'))
+    }
+
+    it('should open the dialog with the payment methods of the offer', async () => {
+      await renderPage()
+      await addToCart('Cola')
+
+      const dialog = await openCheckout()
+
+      expect(
+        dialog.getByText('pages.orders.checkout.title'),
+      ).toBeInTheDocument()
+      expect(dialog.getByRole('radio', { name: 'Bar' })).toBeChecked()
+      expect(dialog.getByRole('radio', { name: 'PayPal' })).toBeInTheDocument()
+    })
+
+    it('should send the cart', async () => {
+      await renderPage()
+      await addToCart('Cola')
+      await addToCart('Cola')
+      await addToCart('Menü')
+      const dialog = await openCheckout()
+
+      await userEvent.click(
+        dialog.getByRole('button', { name: 'pages.orders.checkout.place' }),
+      )
+      await flushPromises()
+
+      expect(apiPlace).toHaveBeenCalledExactlyOnceWith({
+        paymentMethodId: 1,
+        note: '',
+        lines: [
+          { kind: OrderLineKind.ITEM, id: 1, quantity: 2 },
+          { kind: OrderLineKind.BUNDLE, id: 1, quantity: 1 },
+        ],
+      })
+    })
+
+    it('should empty the cart and load the shop again after an order', async () => {
+      await renderPage()
+      await addToCart('Cola')
+      const dialog = await openCheckout()
+      apiCatalog.mockResolvedValue(withoutCola)
+
+      await userEvent.click(
+        dialog.getByRole('button', { name: 'pages.orders.checkout.place' }),
+      )
+      await flushPromises()
+
+      expect(screen.queryByTestId('order-cart')).not.toBeInTheDocument()
+      expect(apiCatalog).toHaveBeenCalledTimes(2)
+      expect(cardNames()).toEqual(['Menü', 'Chips', 'Wasser'])
+    })
+
+    it('should show the new order after placing it', async () => {
+      grantPermissions('ordersCreate', 'ordersList')
+      await renderPage()
+      await addToCart('Cola')
+      const dialog = await openCheckout()
+      apiOwnOrders.mockResolvedValue([createOrder(20), ...ownOrders])
+
+      await userEvent.click(
+        dialog.getByRole('button', { name: 'pages.orders.checkout.place' }),
+      )
+      await flushPromises()
+
+      expect(apiOwnOrders).toHaveBeenCalledTimes(2)
+      expect(orderNumbers()).toEqual(['#20', '#9', '#7'])
+    })
+
+    // The attendee is told by the toast of the refused order, the cart shows what changed
+    it('should keep the cart and load the offer again when the order is refused', async () => {
+      apiPlace.mockResolvedValue(null)
+      await renderPage()
+      await addToCart('Cola')
+      await addToCart('Chips')
+      const dialog = await openCheckout()
+      apiCatalog.mockResolvedValue(withoutCola)
+
+      await userEvent.click(
+        dialog.getByRole('button', { name: 'pages.orders.checkout.place' }),
+      )
+      await flushPromises()
+
+      expect(apiPlace).toHaveBeenCalledOnce()
+      expect(apiCatalog).toHaveBeenCalledTimes(2)
+      const rows = screen.getAllByTestId('order-cart-row')
+      expect(rows).toHaveLength(2)
+      expect(rows[0]).toHaveTextContent('Cola')
+      expect(
+        within(rows[0]).getByTestId('order-cart-problem'),
+      ).toHaveTextContent('pages.orders.cart.unavailable')
+      expect(
+        within(rows[1]).queryByTestId('order-cart-problem'),
+      ).not.toBeInTheDocument()
+      expect(screen.getByTestId('order-cart-checkout')).toBeDisabled()
+      // the dialog stays open
+      expect(screen.getByRole('dialog')).toBeVisible()
+    })
+
+    it('should let the cart be fixed and ordered after a refused order', async () => {
+      apiPlace.mockResolvedValueOnce(null)
+      await renderPage()
+      await addToCart('Cola')
+      await addToCart('Chips')
+      const dialog = await openCheckout()
+      apiCatalog.mockResolvedValue(withoutCola)
+      await userEvent.click(
+        dialog.getByRole('button', { name: 'pages.orders.checkout.place' }),
+      )
+      await flushPromises()
+      await userEvent.click(dialog.getByRole('button', { name: 'form.cancel' }))
+
+      // takes the line that is gone out
+      await userEvent.click(
+        within(screen.getAllByTestId('order-cart-row')[0]).getByTestId(
+          'button-delete',
+        ),
+      )
+      const reopened = await openCheckout()
+      await userEvent.click(
+        reopened.getByRole('button', { name: 'pages.orders.checkout.place' }),
+      )
+      await flushPromises()
+
+      expect(apiPlace).toHaveBeenCalledTimes(2)
+      expect(apiPlace).toHaveBeenLastCalledWith({
+        paymentMethodId: 1,
+        note: '',
+        lines: [{ kind: OrderLineKind.ITEM, id: 2, quantity: 1 }],
+      })
+      expect(screen.queryByTestId('order-cart')).not.toBeInTheDocument()
+    })
+  })
+
+  describe('own orders', () => {
+    it('should show them in the order the route sent them', async () => {
+      grantPermissions('ordersList')
+
+      await renderPage()
+
+      expect(screen.getByTestId('orders-own')).toHaveTextContent(
+        'pages.orders.own.title',
+      )
+      expect(orderNumbers()).toEqual(['#9', '#7'])
+    })
+
+    it('should not show the section before there is an order', async () => {
+      grantPermissions('ordersList')
+      apiOwnOrders.mockResolvedValue([])
+
+      await renderPage()
+
+      expect(screen.queryByTestId('orders-own')).not.toBeInTheDocument()
+    })
+
+    it('should show the orders and the cart next to each other', async () => {
+      grantPermissions('ordersCreate', 'ordersList')
+
+      await renderPage()
+      await addToCart('Cola')
+
+      expect(screen.getByTestId('order-cart')).toBeInTheDocument()
+      expect(orderNumbers()).toEqual(['#9', '#7'])
+    })
+
+    it('should keep the orders when loading them fails', async () => {
+      grantPermissions('ordersList')
+      await renderPage()
+      apiOwnOrders.mockResolvedValue(null)
+
+      publishLiveUpdate(LiveUpdateTopic.ORDERS)
+      await flushPromises()
+
+      expect(orderNumbers()).toEqual(['#9', '#7'])
+    })
+  })
+
+  describe('canceling an order', () => {
+    const cancelOrder = async (number: string) => {
+      const card = screen
+        .getAllByTestId('order-card')
+        .find((candidate) => candidate.textContent?.includes(number))
+      await userEvent.click(within(card!).getByTestId('order-cancel'))
+      return within(await screen.findByRole('dialog'))
+    }
+
+    it('should offer it only with the permission', async () => {
+      grantPermissions('ordersList')
+
+      await renderPage()
+
+      expect(screen.queryByTestId('order-cancel')).not.toBeInTheDocument()
+    })
+
+    it('should offer it for an order that can be canceled', async () => {
+      grantPermissions('ordersList', 'ordersUpdate')
+
+      await renderPage()
+
+      // #9 is ready already
+      expect(screen.getAllByTestId('order-cancel')).toHaveLength(1)
+    })
+
+    it('should cancel an order only after it was confirmed', async () => {
+      grantPermissions('ordersList', 'ordersUpdate')
+      await renderPage()
+
+      const dialog = await cancelOrder('#7')
+
+      expect(dialog.getByTestId('dialog-confirm-text')).toHaveTextContent(
+        'pages.orders.own.confirmCancel',
+      )
+      expect(apiCancel).not.toHaveBeenCalled()
+    })
+
+    it('should cancel the order and load the shop again', async () => {
+      grantPermissions('ordersList', 'ordersUpdate')
+      await renderPage()
+      const dialog = await cancelOrder('#7')
+      apiOwnOrders.mockResolvedValue([
+        ownOrders[0],
+        createOrder(7, { status: OrderStatus.CANCELED }),
+      ])
+
+      await userEvent.click(
+        dialog.getByRole('button', { name: 'pages.orders.own.cancel' }),
+      )
+      await flushPromises()
+
+      expect(apiCancel).toHaveBeenCalledExactlyOnceWith(7)
+      expect(apiOwnOrders).toHaveBeenCalledTimes(2)
+      // the stock of the order is back
+      expect(apiCatalog).toHaveBeenCalledTimes(2)
+      expect(screen.queryByTestId('order-cancel')).not.toBeInTheDocument()
+    })
+
+    it('should not cancel when the confirmation is dismissed', async () => {
+      grantPermissions('ordersList', 'ordersUpdate')
+      await renderPage()
+      const dialog = await cancelOrder('#7')
+
+      await userEvent.click(dialog.getByRole('button', { name: 'form.cancel' }))
+
+      expect(apiCancel).not.toHaveBeenCalled()
+    })
+
+    it('should load the orders again when the cancel is refused', async () => {
+      grantPermissions('ordersList', 'ordersUpdate')
+      apiCancel.mockResolvedValue(null)
+      await renderPage()
+      const dialog = await cancelOrder('#7')
+      apiOwnOrders.mockResolvedValue([
+        ownOrders[0],
+        createOrder(7, { isLocked: true }),
+      ])
+
+      await userEvent.click(
+        dialog.getByRole('button', { name: 'pages.orders.own.cancel' }),
+      )
+      await flushPromises()
+
+      expect(screen.queryByTestId('order-cancel')).not.toBeInTheDocument()
+      expect(screen.getByTestId('order-locked')).toBeInTheDocument()
+    })
+  })
+
+  describe('keeping up to date', () => {
+    it('should load the offer and the orders again on a live update', async () => {
+      grantPermissions('ordersList')
+      await renderPage()
+      apiCatalog.mockResolvedValue(withoutCola)
+      apiOwnOrders.mockResolvedValue([ownOrders[0]])
+
+      publishLiveUpdate(LiveUpdateTopic.ORDERS)
+      await flushPromises()
+
+      expect(apiCatalog).toHaveBeenCalledTimes(2)
+      expect(apiOwnOrders).toHaveBeenCalledTimes(2)
+      expect(cardNames()).toEqual(['Menü', 'Chips', 'Wasser'])
+      expect(orderNumbers()).toEqual(['#9'])
+    })
+
+    it('should keep the offer when loading it fails', async () => {
+      await renderPage()
+      apiCatalog.mockResolvedValue(null)
+
+      publishLiveUpdate(LiveUpdateTopic.ORDERS)
+      await flushPromises()
+
+      expect(cardNames()).toEqual(['Menü', 'Cola', 'Chips', 'Wasser'])
+      expect(screen.queryByTestId('orders-empty')).not.toBeInTheDocument()
+    })
+  })
+})

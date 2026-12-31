@@ -829,6 +829,43 @@
       }
     },
     "orders": {
+      "empty": "Gerade gibt es nichts zu bestellen.",
+      "stockLeft": "Noch {count}",
+      "soldOut": "Ausverkauft",
+      "add": "In den Warenkorb",
+      "cart": {
+        "title": "Warenkorb",
+        "total": "Summe",
+        "checkout": "Bestellen",
+        "unavailable": "Gibt es nicht mehr",
+        "stock": "Nicht mehr so viel da",
+        "less": "{name}: eine weniger",
+        "more": "{name}: eine mehr"
+      },
+      "checkout": {
+        "title": "Bestellung abschicken",
+        "paymentMethod": "Zahlungsart",
+        "note": "Notiz",
+        "noteHint": "z. B. ohne Zwiebeln",
+        "noPaymentMethod": "Gerade ist keine Zahlungsart verfügbar.",
+        "place": "Kostenpflichtig bestellen"
+      },
+      "own": {
+        "title": "Meine Bestellungen",
+        "paid": "Bezahlt",
+        "unpaid": "Offen",
+        "locked": "In Bearbeitung, nicht mehr stornierbar",
+        "cancel": "Stornieren",
+        "confirmCancel": "Bestellung stornieren?"
+      },
+      "status": {
+        "ordered": "Bestellt",
+        "ready": "Abholbereit",
+        "done": "Abgeholt",
+        "rejected": "Abgelehnt",
+        "canceled": "Storniert"
+      },
+      "deletedUser": "Gelöschter Nutzer",
       "messages": {
         "place": {
           "success": "Bestellung aufgegeben."

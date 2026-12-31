@@ -879,6 +879,43 @@
       }
     },
     "orders": {
+      "empty": "There is nothing to order right now.",
+      "stockLeft": "{count} left",
+      "soldOut": "Sold out",
+      "add": "Add to cart",
+      "cart": {
+        "title": "Cart",
+        "total": "Total",
+        "checkout": "Order",
+        "unavailable": "No longer available",
+        "stock": "Not that many left",
+        "less": "{name}: one fewer",
+        "more": "{name}: one more"
+      },
+      "checkout": {
+        "title": "Send order",
+        "paymentMethod": "Payment method",
+        "note": "Note",
+        "noteHint": "e.g. no onions",
+        "noPaymentMethod": "No payment method is available right now.",
+        "place": "Place order"
+      },
+      "own": {
+        "title": "My orders",
+        "paid": "Paid",
+        "unpaid": "Unpaid",
+        "locked": "Being prepared, can't be canceled anymore",
+        "cancel": "Cancel",
+        "confirmCancel": "Cancel the order?"
+      },
+      "status": {
+        "ordered": "Ordered",
+        "ready": "Ready for pickup",
+        "done": "Picked up",
+        "rejected": "Rejected",
+        "canceled": "Canceled"
+      },
+      "deletedUser": "Deleted user",
       "messages": {
         "place": {
           "success": "Order placed."

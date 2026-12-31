@@ -1,0 +1,144 @@
+<template>
+  <LayoutWidget
+    :title="entry.name"
+    :enable-content-actions="canOrder"
+    wrap-title
+    class="order-offer-card"
+    data-testid="order-offer-card"
+  >
+    <template #widget-content>
+      <!-- the name in the header describes the image -->
+      <ImageWithFallback
+        :src="imageSrc"
+        alt=""
+        cover
+        height="140"
+        class="mb-3"
+        data-testid="order-offer-image"
+      />
+      <p
+        v-if="entry.description"
+        class="order-offer-card__description"
+        data-testid="order-offer-description"
+      >
+        {{ entry.description }}
+      </p>
+      <ul v-if="contents.length" class="order-offer-card__contents">
+        <li
+          v-for="content in contents"
+          :key="content.itemId"
+          data-testid="order-offer-content"
+        >
+          {{ content.quantity }}× {{ content.name }}
+        </li>
+      </ul>
+      <div class="order-offer-card__facts">
+        <strong class="text-h6" data-testid="order-offer-price">
+          {{ $n(entry.price / 100, 'currency') }}
+        </strong>
+        <VChip
+          v-if="available !== null"
+          :color="isSoldOut ? 'error' : undefined"
+          size="small"
+          variant="tonal"
+          data-testid="order-offer-stock"
+        >
+          {{
+            isSoldOut
+              ? $t('pages.orders.soldOut')
+              : $t('pages.orders.stockLeft', { count: available })
+          }}
+        </VChip>
+      </div>
+    </template>
+    <template #widget-content-action>
+      <VSpacer />
+      <VBtn
+        color="primary"
+        variant="flat"
+        :prepend-icon="mdiCartPlus"
+        :disabled="isSoldOut"
+        data-testid="order-offer-add"
+        @click="$emit('add')"
+      >
+        {{ $t('pages.orders.add') }}
+      </VBtn>
+    </template>
+  </LayoutWidget>
+</template>
+
+<script lang="ts" setup>
+import { mdiCartPlus } from '@mdi/js'
+import ImageWithFallback from '~/components/common/ImageWithFallback.vue'
+import {
+  type OfferBundle,
+  type OfferItem,
+} from '@repo/shared/src/api/general/orders/orderCatalog.schema'
+import { OrderLineKind } from '@repo/shared/src/api/general/orders/orderTypes'
+
+interface Props {
+  entry: OfferItem | OfferBundle
+  kind: OrderLineKind
+  // the viewer may put it in the cart
+  canOrder: boolean
+}
+
+const props = defineProps<Props>()
+defineEmits<{
+  add: []
+}>()
+
+const $config = useRuntimeConfig()
+
+const imageSrc = computed(() =>
+  props.entry.imagePath
+    ? $config.public.publicUrl + props.entry.imagePath
+    : $config.public.imageNotFound,
+)
+
+// An item has a stock, a bundle has as many as the stock of its items allows, null: unlimited
+const available = computed(() =>
+  'stock' in props.entry ? props.entry.stock : props.entry.available,
+)
+const isSoldOut = computed(() => available.value === 0)
+
+const contents = computed(() =>
+  props.kind === OrderLineKind.BUNDLE && 'contents' in props.entry
+    ? props.entry.contents
+    : [],
+)
+</script>
+
+<style lang="scss" scoped>
+.order-offer-card {
+  // the actions stay at the bottom, so the buttons of a row line up
+  display: flex;
+  flex-direction: column;
+
+  :deep(.v-card-text) {
+    flex-grow: 1;
+  }
+}
+
+.order-offer-card__description {
+  // keeps the line breaks of the description
+  white-space: pre-line;
+}
+
+.order-offer-card__contents {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.875rem;
+  color: rgba(var(--v-theme-on-surface), var(--v-medium-emphasis-opacity));
+}
+
+.order-offer-card__facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 12px;
+}
+</style>
