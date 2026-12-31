@@ -10,8 +10,8 @@ export interface MatchNotice {
 
 // Tells the users in the teams of the matches that something concerns them, one notice after the other. A notice
 // without matches is skipped. The guests have no account, so only the members with a user are told. A failing lookup
-// is logged and not thrown, as the change the route made is stored already and must not answer with an error. The
-// tournament is read once for all notices.
+// is logged and not thrown, as the change the route made is stored already and must not answer with an error, and it
+// only drops its own notice, so the next match is still announced. The tournament is read once for all notices.
 const notifyMatchPlayers = async (
   fastify: FastifyInstance,
   tournamentId: number,
@@ -22,23 +22,29 @@ const notifyMatchPlayers = async (
     return
   }
 
+  const tournamentRepository = new TournamentRepository(fastify.db)
+  let tournament
   try {
-    const tournamentRepository = new TournamentRepository(fastify.db)
-    const tournament = await tournamentRepository.findById(tournamentId)
-    if (!tournament) {
-      return
-    }
+    tournament = await tournamentRepository.findById(tournamentId)
+  } catch (error) {
+    fastify.log.error({ err: error }, 'Notifying the match players failed')
+    return
+  }
+  if (!tournament) {
+    return
+  }
 
-    for (const { matchIds, key, exceptUserId } of pending) {
+  for (const { matchIds, key, exceptUserId } of pending) {
+    try {
       await fastify.notifier.notify(
         await tournamentRepository.findMatchUserIds(matchIds),
         key,
         { tournament: tournament.name },
         exceptUserId,
       )
+    } catch (error) {
+      fastify.log.error({ err: error }, 'Notifying the match players failed')
     }
-  } catch (error) {
-    fastify.log.error({ err: error }, 'Notifying the match players failed')
   }
 }
 
