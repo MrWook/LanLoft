@@ -50,7 +50,8 @@ http://localhost:6101/documentation/.
 | `bun run test:visual` | screenshot comparison, macOS only      |
 | `bun run build`       | production build                       |
 
-Commit messages follow Conventional Commits. Local-only files go into the ignored `.local/`.
+Commit messages follow Conventional Commits. Local-only files go into the ignored `.local/`. See
+[CONTRIBUTING.md](CONTRIBUTING.md) for the workflow, the code style and the checks a pull request needs.
 
 The organizer docs in `apps/docs` are a VitePress site (`bun run dev` there), deployed to GitHub Pages on every push to
 `main` that changes them.
