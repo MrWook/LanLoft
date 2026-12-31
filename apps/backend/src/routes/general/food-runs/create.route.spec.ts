@@ -54,6 +54,26 @@ describe('POST /general/food-runs', () => {
     expect(notifyMock).not.toHaveBeenCalled()
   })
 
+  it('should store the title, the description and the dish names trimmed', async () => {
+    const createMock = vi
+      .spyOn(FoodRunRepository.prototype, 'create')
+      .mockResolvedValue({ id: 4 })
+
+    const response = await post({
+      ...body,
+      title: '  Pizza ',
+      description: ' From the corner  ',
+      menu: [{ name: '  Margherita ', price: 800 }],
+    })
+
+    expect(response.statusCode).toBe(200)
+    expect(createMock).toHaveBeenCalledExactlyOnceWith(
+      ATTENDEE.userId,
+      body,
+      expect.any(Date),
+    )
+  })
+
   it('should answer with the code of a deadline in the past', async () => {
     vi.spyOn(FoodRunRepository.prototype, 'create').mockRejectedValue(
       new FoodRunError(ErrorCodes.foodRunDeadlinePast),
@@ -69,6 +89,15 @@ describe('POST /general/food-runs', () => {
     const createMock = vi.spyOn(FoodRunRepository.prototype, 'create')
 
     const response = await post({ ...body, title: '' })
+
+    expect(response.statusCode).toBe(400)
+    expect(createMock).not.toHaveBeenCalled()
+  })
+
+  it('should reject a title of only spaces', async () => {
+    const createMock = vi.spyOn(FoodRunRepository.prototype, 'create')
+
+    const response = await post({ ...body, title: '   ' })
 
     expect(response.statusCode).toBe(400)
     expect(createMock).not.toHaveBeenCalled()

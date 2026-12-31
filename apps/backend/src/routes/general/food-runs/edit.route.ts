@@ -40,13 +40,25 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       const user = requireRequestUser(fastify, request, 'foodRunsHost')
       const { id } = request.params
       await loadManagedRun(fastify, request, user, id, 'foodRunsHost')
+      const { addedMenuItems, changedMenuItems } = request.body
+      const title = request.body.title.trim()
 
       let repricedUserIds: number[]
       try {
-        repricedUserIds = await new FoodRunRepository(fastify.db).edit(
-          id,
-          request.body,
-        )
+        repricedUserIds = await new FoodRunRepository(fastify.db).edit(id, {
+          ...request.body,
+          title,
+          description: request.body.description.trim(),
+          addedMenuItems: addedMenuItems.map(({ name, price }) => ({
+            name: name.trim(),
+            price,
+          })),
+          changedMenuItems: changedMenuItems.map((item) =>
+            item.name === undefined
+              ? item
+              : { ...item, name: item.name.trim() },
+          ),
+        })
       } catch (error) {
         return rethrowFoodRunError(fastify, error, 'foodRunsHost')
       }
@@ -56,7 +68,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       await fastify.notifier.notify(
         repricedUserIds,
         NotificationKey.FOOD_RUN_REPRICED,
-        { title: request.body.title },
+        { title },
         user.userId,
       )
     },

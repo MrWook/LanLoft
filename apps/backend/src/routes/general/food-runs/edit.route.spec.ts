@@ -26,7 +26,7 @@ const body = {
 
 const put = (
   user = ATTENDEE as typeof ATTENDEE | null,
-  payload = body,
+  payload: object = body,
   prepare?: Parameters<typeof injectAs>[4],
 ) =>
   injectAs(
@@ -72,6 +72,33 @@ describe('PUT /general/food-runs/:id', () => {
 
     expect(response.statusCode).toBe(200)
     expect(editMock).toHaveBeenCalledExactlyOnceWith(4, body)
+  })
+
+  it('should store the title, the description and the dish names trimmed', async () => {
+    vi.spyOn(FoodRunRepository.prototype, 'get').mockResolvedValue(foodRun())
+    const editMock = vi
+      .spyOn(FoodRunRepository.prototype, 'edit')
+      .mockResolvedValue([])
+
+    const response = await put(ATTENDEE, {
+      ...body,
+      title: ' Pizza  ',
+      description: '  ',
+      addedMenuItems: [{ name: ' Salami ', price: 950 }],
+      changedMenuItems: [
+        { id: 1, price: 850 },
+        { id: 2, name: '  Tonno' },
+      ],
+    })
+
+    expect(response.statusCode).toBe(200)
+    expect(editMock).toHaveBeenCalledExactlyOnceWith(4, {
+      ...body,
+      changedMenuItems: [
+        { id: 1, price: 850 },
+        { id: 2, name: 'Tonno' },
+      ],
+    })
   })
 
   it('should tell whoever ordered a repriced dish, but not the actor', async () => {

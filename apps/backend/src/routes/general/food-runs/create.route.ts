@@ -32,11 +32,17 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     },
     async (request) => {
       const user = requireRequestUser(fastify, request, 'foodRunsHost')
+      const { title, description, deadline, menu } = request.body
 
       try {
         return await new FoodRunRepository(fastify.db).create(
           user.userId,
-          request.body,
+          {
+            title: title.trim(),
+            description: description.trim(),
+            deadline,
+            menu: menu.map(({ name, price }) => ({ name: name.trim(), price })),
+          },
           new Date(),
         )
       } catch (error) {
