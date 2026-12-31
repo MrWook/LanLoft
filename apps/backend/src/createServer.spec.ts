@@ -902,6 +902,39 @@ describe('game server polling', () => {
     expect(poll.handlePolling).not.toHaveBeenCalled()
     expect(poll.startPoll).not.toHaveBeenCalled()
   })
+
+  it('should wait for a poll that pollNow started before closing the database, even when it does not poll regularly', async () => {
+    let finishPoll: (() => void) | undefined
+    const findAllWithInfo = vi
+      .spyOn(GameServersRepository.prototype, 'findAllWithInfo')
+      .mockReturnValue(
+        new Promise((resolve) => {
+          finishPoll = () => {
+            resolve([])
+          }
+        }),
+      )
+    const app = await createServer()
+    await app.listen({ port: 0 })
+    // the agent token is not set in the test database, so the poll queries the servers itself
+    void app.gameServerPoll.pollNow()
+    await vi.waitFor(() => {
+      expect(findAllWithInfo).toHaveBeenCalledOnce()
+    })
+
+    let isClosed = false
+    const closing = app.close().then(() => {
+      isClosed = true
+    })
+    await new Promise((resolve) => {
+      setTimeout(resolve, 50)
+    })
+    expect(isClosed).toBe(false)
+
+    finishPoll?.()
+    await closing
+    expect(isClosed).toBe(true)
+  })
 })
 
 describe('pruning the audit log', () => {

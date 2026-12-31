@@ -97,8 +97,8 @@ const createServer = async ({
   })
 
   // The one poll of the servers, which the routes ask to run now after a change, so a click never queries every
-  // server on its own. It always exists, as the agent's report goes through it too; only the running app starts it, so
-  // in the tests a change leaves the stored info as it is.
+  // server on its own. It always exists, as the agent's report and pollNow go through it too; only the running app
+  // starts its interval.
   const gamedigGameServerPoll = new GamedigGameServerPoll(
     new GameServersRepository(fastify.db),
     {
@@ -155,13 +155,14 @@ const createServer = async ({
       })
       await gamedigGameServerPoll.startPoll()
     })
-    // runs before the onClose hook of the drizzle plugin, which closes the database connection a
-    // running poll still needs, as the onClose hooks run in reverse order of registration; stopPoll waits for the
-    // first poll too
-    fastify.addHook('onClose', async () => {
-      await gamedigGameServerPoll.stopPoll()
-    })
   }
+  // Registered whatever pollGameServers says, as a create or edit of a server runs a poll through pollNow even when
+  // the interval never started. It runs before the onClose hook of the drizzle plugin, which closes the database
+  // connection a running poll still needs, as the onClose hooks run in reverse order of registration; stopPoll waits
+  // for the first poll and one of pollNow too, and returns at once when none runs.
+  fastify.addHook('onClose', async () => {
+    await gamedigGameServerPoll.stopPoll()
+  })
 
   if (lanServerSync) {
     fastify.addHook('onListen', async () => {
