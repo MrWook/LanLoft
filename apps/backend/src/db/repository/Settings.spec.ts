@@ -1,17 +1,20 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import SettingsRepository from './Settings'
-import settingsTable from '../schema/independent/settings'
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import SettingsTestRepository from '../../../tests/db/repositories/SettingsTest'
 import getDrizzleClient, {
   DrizzleSetup,
 } from '../../../tests/setup/getDrizzleClient'
 
 describe('SettingsRepository', () => {
   let drizzleSetup: DrizzleSetup
-  let repository: SettingsRepository
+  let repository: SettingsTestRepository
 
   beforeAll(async () => {
     drizzleSetup = await getDrizzleClient()
-    repository = new SettingsRepository(drizzleSetup.db)
+    repository = new SettingsTestRepository(drizzleSetup.db)
+  })
+
+  beforeEach(async () => {
+    await repository.deleteAll()
   })
 
   afterAll(async () => {
@@ -20,13 +23,8 @@ describe('SettingsRepository', () => {
 
   it('should find all settings', async () => {
     // Seed
-    await drizzleSetup.db
-      .insert(settingsTable)
-      .values([
-        { name: 'setting1', value: 'value1' },
-        { name: 'setting2', value: 'value2' },
-      ])
-      .execute()
+    await repository.seedEntry({ name: 'setting1', value: 'value1' })
+    await repository.seedEntry({ name: 'setting2', value: 'value2' })
 
     const settings = await repository.findAll()
 
@@ -37,13 +35,10 @@ describe('SettingsRepository', () => {
 
   it('should update a setting', async () => {
     // Seed
-    await drizzleSetup.db
-      .insert(settingsTable)
-      .values({
-        name: 'updatableSetting',
-        value: 'oldValue',
-      })
-      .execute()
+    await repository.seedEntry({
+      name: 'updatableSetting',
+      value: 'oldValue',
+    })
 
     await repository.update('updatableSetting', 'newValue')
 
@@ -51,5 +46,13 @@ describe('SettingsRepository', () => {
     const updated = settings.find((s) => s.name === 'updatableSetting')
 
     expect(updated?.value).toBe('newValue')
+  })
+
+  it('should delete a setting', async () => {
+    await repository.seedEntry({ name: 'toDelete', value: 'value' })
+    await repository.deleteEntry('toDelete')
+
+    const settings = await repository.findAll()
+    expect(settings).toHaveLength(0)
   })
 })

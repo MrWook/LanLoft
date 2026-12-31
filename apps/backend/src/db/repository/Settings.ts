@@ -3,7 +3,7 @@ import { eq } from 'drizzle-orm'
 import settingsTable, { SettingsTable } from '../schema/independent/settings'
 
 class SettingsRepository {
-  constructor(private db: MySql2Database) {
+  constructor(protected db: MySql2Database) {
     this.db = db
   }
 
