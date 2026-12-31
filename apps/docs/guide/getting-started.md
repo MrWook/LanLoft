@@ -41,6 +41,9 @@ It downloads `docker-compose.yml` and `.env.example`, and writes a `.env` with f
 `LANLOFT_VERSION`. It warns when Docker Compose is missing or too old. Running it again keeps everything that is
 already set. The first line of the Windows block lets an older PowerShell reach GitHub.
 
+The same script also does the later work: `update [version]` updates LanLoft, `backup` saves the data and
+`restore <file>` brings a backup back. See [Update](./update) and [Backup and restore](./backup).
+
 `docker compose up -d --wait` downloads the images and starts four containers: a proxy, the database (MariaDB), the
 backend and the frontend. The backend fills the empty database with the defaults: the menu, the permission groups, the
 settings and the user `admin`. `docker compose logs -f backend` shows what it does.

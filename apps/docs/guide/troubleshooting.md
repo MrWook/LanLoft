@@ -29,7 +29,7 @@ at the next login**. See [Accounts](./accounts).
 
 ## Notifications don't work
 
-Push notifications need HTTPS and the VAPID keys. See
+Push notifications need HTTPS. LanLoft makes the keys itself. See
 [Push notifications](./announcements-screen#push-notifications).
 
 ## The big screen goes to sleep

@@ -4,6 +4,34 @@ A new LanLoft version brings fixes and features. Update at home, a few days befo
 
 **Who can do it:** whoever has access to the machine that runs LanLoft.
 
+## With the script
+
+1. Open **System → Settings**. The card **Maintenance** shows the running version. When a newer one exists, it says
+   "1.5.0 is available", links the release notes and shows the command to run. Without internet, the card shows
+   only the running version.
+2. In the LanLoft folder on the machine, run the command from the card, or the one for your system:
+
+   ```sh
+   # Linux, macOS
+   sh setup.sh update
+
+   # Windows (PowerShell)
+   powershell -ExecutionPolicy Bypass -File setup.ps1 update
+   ```
+
+   Add a version to update to that one, e.g. `sh setup.sh update 1.4.0`. Without one, the script takes the newest
+   release.
+
+3. Open LanLoft and check that it works.
+
+The script takes a [backup](./backup) first and tells you its file name. Then it sets `LANLOFT_VERSION` in the `.env`,
+downloads the new images and restarts LanLoft. The database and the files stay. LanLoft updates the database itself when
+it starts.
+
+When the backend isn't running, there is nothing to back up. The script then asks before it goes on.
+
+## By hand
+
 1. Take a [backup](./backup).
 2. Look up the newest version on the [releases page](https://github.com/MrWook/LanLoft/releases).
 3. In the `.env` of the LanLoft folder, set `LANLOFT_VERSION` to it, e.g. `LANLOFT_VERSION=1.4.0`.
@@ -16,13 +44,33 @@ A new LanLoft version brings fixes and features. Update at home, a few days befo
 
 5. Open LanLoft and check that it works.
 
-The database and the files stay. LanLoft updates the database itself when it starts.
-
 ## Go back
 
-1. Set `LANLOFT_VERSION` back to the version before.
-2. Run the two commands again.
-3. [Restore](./backup#restore) the backup from step 1. An older version can't read a database the newer one updated.
+An older version can't read a database the newer one updated, so going back needs the backup from before the update.
+Restore it first, while the newer version still runs, then switch the version.
+
+1. [Restore](./backup#restore) the backup the update took.
+
+   ```sh
+   # Linux, macOS
+   sh setup.sh restore lanloft-backup-2026-12-08-1430.tar.gz
+
+   # Windows (PowerShell)
+   powershell -ExecutionPolicy Bypass -File setup.ps1 restore lanloft-backup-2026-12-08-1430.tar.gz
+   ```
+
+2. Update to the version before:
+
+   ```sh
+   # Linux, macOS
+   sh setup.sh update 1.3.0
+
+   # Windows (PowerShell)
+   powershell -ExecutionPolicy Bypass -File setup.ps1 update 1.3.0
+   ```
+
+By hand, restore the backup as described [here](./backup#by-hand), set `LANLOFT_VERSION` back to the version before and
+run the two commands of the update again.
 
 ::: details `latest`
 `LANLOFT_VERSION=latest` takes the newest version on every `docker compose pull`. That's handy, but an update may then

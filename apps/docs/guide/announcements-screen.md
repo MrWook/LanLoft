@@ -30,26 +30,22 @@ Announcements show in LanLoft's bell at the top. Attendees can also get them as 
 even with LanLoft closed. Each attendee picks what to get under **Profile → Notifications**, and can set quiet hours for
 the night.
 
-Push notifications need two things:
+Push notifications need LanLoft to run over **HTTPS**. Browsers don't allow them over plain `http://` (except on
+`localhost`). The keys need no setup: LanLoft makes them on its first start and keeps them in the database. A [backup](./backup) brings
+them along, so attendees who turned notifications on keep getting them after a restore.
 
-- LanLoft must run over **HTTPS**. Browsers don't allow them over plain `http://` (except on `localhost`).
-- Three keys in the `.env`. Generate them once:
+::: details Your own keys
+To use keys of your own, add all three to the `.env` and run `docker compose up -d --wait` again. They then win over the
+generated ones. Generate a pair with `npx web-push generate-vapid-keys`.
 
-  ```sh
-  npx web-push generate-vapid-keys
-  ```
+```sh
+VAPID_PUBLIC_KEY=<public key>
+VAPID_PRIVATE_KEY=<private key>
+VAPID_SUBJECT=mailto:orga@example.com
+```
+:::
 
-  and add them to the `.env`, with your email address as the subject:
-
-  ```sh
-  VAPID_PUBLIC_KEY=<public key>
-  VAPID_PRIVATE_KEY=<private key>
-  VAPID_SUBJECT=mailto:orga@example.com
-  ```
-
-  Then run `docker compose up -d --wait` again.
-
-A LAN party without internet or HTTPS works fine without them: the bell still shows every announcement.
+A LAN party without internet or HTTPS works fine without it: the bell still shows every announcement.
 
 ## The big screen
 

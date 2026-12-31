@@ -42,9 +42,11 @@ push or a chime, unless they set their own hours in their profile. Set both time
 - **Token of the poll agent:** only for a LanLoft hosted online. See
   [Game servers](./game-servers#a-lanloft-hosted-online).
 
-## Database and archive
+## Maintenance, database and archive
 
-- **Export database** downloads the whole database as a file. See [Backup and restore](./backup).
+- **Maintenance** shows the running LanLoft version and whether a newer one exists, and downloads or restores a full
+  backup. See [Update](./update) and [Backup and restore](./backup).
+- **Export database** downloads only the database as a file.
 - **Archive party** closes the party after it ended. See [After the party](./after-the-party).
 
 ::: details Party simulation
