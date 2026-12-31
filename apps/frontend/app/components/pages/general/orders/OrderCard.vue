@@ -31,6 +31,13 @@
       >
         {{ $t('pages.orders.own.locked') }}
       </p>
+      <p v-if="isCashOwed" class="mt-2 text-info" data-testid="order-cash-owed">
+        {{
+          $t('pages.orders.own.cashOwed', {
+            amount: $n(order.total / 100, 'currency'),
+          })
+        }}
+      </p>
       <div class="order-card__summary">
         <span data-testid="order-payment-method">
           {{ order.paymentMethodName }}
@@ -80,6 +87,7 @@ import {
   isOrderCancelable,
   isOrderFinal,
   OPEN_ORDER_STATUSES,
+  OrderStatus,
 } from '@repo/shared/src/api/general/orders/orderTypes'
 
 interface Props {
@@ -100,6 +108,12 @@ const isCancelOffered = computed(
 // A canceled or rejected order owes nothing, and one paid from the balance got its money back, so it says nothing about
 // being paid: "unpaid" would read as money still owed
 const isFinal = computed(() => isOrderFinal(props.order.status))
+
+// A cancel refunds a charge on the balance, which clears paid, so a canceled order that is still paid was paid at the
+// counter by a manual method: the counter owes its cash until it hands it back and clears paid
+const isCashOwed = computed(
+  () => props.order.status === OrderStatus.CANCELED && props.order.isPaid,
+)
 
 // The counter has started on an open order, so the attendee can't cancel it anymore
 const isBeingPrepared = computed(

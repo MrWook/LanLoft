@@ -4,7 +4,7 @@ import {
   OrderScope,
   OrderStatus,
 } from '@repo/shared/src/api/general/orders/orderTypes'
-import type { OrderEntry } from '@repo/shared/src/api/general/orders/orderList.schema'
+import type { AdminOrderEntry } from '@repo/shared/src/api/admin/orders/adminOrders.schema'
 import OrdersRepository from '../../../db/repository/Orders'
 import {
   injectAs,
@@ -12,7 +12,7 @@ import {
 } from '../../../../tests/tournament/routeHarness'
 import listRoute from './list.route'
 
-const order: OrderEntry = {
+const order: AdminOrderEntry = {
   id: 4,
   userId: null,
   username: null,
@@ -25,6 +25,8 @@ const order: OrderEntry = {
   total: 800,
   createdAt: '2019-11-22T13:00:00.000Z',
   statusChangedAt: '2019-11-22T13:30:00.000Z',
+  handedOutAt: '2019-11-22T13:30:00.000Z',
+  charged: 800,
   lines: [
     {
       id: 8,

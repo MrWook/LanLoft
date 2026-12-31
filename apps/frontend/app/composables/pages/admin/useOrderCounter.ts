@@ -3,6 +3,7 @@ import usePermissions from '~/composables/usePermissions'
 import type {
   CounterOpenBody,
   CounterOpenPayload,
+  RemoveOrderPayload,
   RemoveOrderQuery,
 } from '@repo/shared/src/api/admin/orders/adminOrders.schema'
 import type { emptyResponseTypebox } from '@repo/shared/src/api/emptyResponse.schema'
@@ -89,7 +90,9 @@ export default function useOrderCounter() {
   // undo that can never succeed; the toast still says why.
   const apiUndoSale = async (id: number, onGone?: () => void) => {
     const query: RemoveOrderQuery = { restock: true }
-    return await useApiCall<EmptyPayload>(
+    // The cash of a manual payment goes back at once, the staff is still facing whoever paid it, so the answer's
+    // cashToHandBack needs no message of its own
+    return await useApiCall<RemoveOrderPayload>(
       `/admin/orders/${id}`,
       { method: 'delete', query },
       `${messagePath}.undoSale`,

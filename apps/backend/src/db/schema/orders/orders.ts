@@ -39,6 +39,9 @@ export const ordersTable = mysqlTable(
     note: varchar('note', { length: 191 }).notNull().default(''),
     createdAt: datetime('createdAt', { mode: 'date' }).notNull(),
     statusChangedAt: datetime('statusChangedAt', { mode: 'date' }).notNull(),
+    // When the order was last handed out (done), null while it never was. Going back to ready keeps it, so the counter
+    // that rejects such an order afterwards is told its items left the counter already.
+    handedOutAt: datetime('handedOutAt', { mode: 'date' }),
   },
   (table) => [
     index('paymentMethodId').on(table.paymentMethodId),

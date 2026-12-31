@@ -1651,6 +1651,9 @@ const seedOrders = async (
       orders.map(({ lines: _lines, username, ...order }) => ({
         ...order,
         userId: userId(username),
+        // a done order of the example was handed out when it became done
+        handedOutAt:
+          order.status === OrderStatus.DONE ? order.statusChangedAt : null,
       })),
     )
     .execute()

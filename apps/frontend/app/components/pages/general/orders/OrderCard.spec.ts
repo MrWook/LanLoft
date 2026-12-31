@@ -125,6 +125,28 @@ describe('OrderCard', () => {
     },
   )
 
+  // The cancel refunds a charge on the balance, which clears paid: a canceled order still paid was paid at the counter
+  it('should tell the attendee to collect the cash of a canceled paid order at the counter', () => {
+    renderCard({ status: OrderStatus.CANCELED, isPaid: true })
+
+    expect(screen.getByTestId('order-cash-owed')).toHaveTextContent(
+      'pages.orders.own.cashOwed',
+    )
+  })
+
+  it.each([
+    [OrderStatus.CANCELED, false],
+    [OrderStatus.REJECTED, true],
+    [OrderStatus.ORDERED, true],
+  ])(
+    'should not tell of cash owed for a %s order (paid: %s)',
+    (status, isPaid) => {
+      renderCard({ status, isPaid })
+
+      expect(screen.queryByTestId('order-cash-owed')).not.toBeInTheDocument()
+    },
+  )
+
   it('should still say whether a done order is paid', () => {
     renderCard({ status: OrderStatus.DONE })
 

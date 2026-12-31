@@ -70,10 +70,38 @@ import type {
 } from '@repo/shared/src/api/admin/orders/orderReport.schema'
 import {
   ADMIN_ORDERS_PAGE_SIZE,
+  type AdminOrderEntry,
   type AdminOrderListPayload,
 } from '@repo/shared/src/api/admin/orders/adminOrders.schema'
 
 type Transaction = Parameters<Parameters<MySql2Database['transaction']>[0]>[0]
+
+// What became of the order's charge on the balance when the order was canceled, rejected or deleted
+export type OrderRefund =
+  // the order had no charge on the balance, or it was refunded before
+  | { status: 'none' }
+  | {
+      status: 'refunded'
+      amount: number
+      balance: { from: number; to: number }
+    }
+  // the order's user was deleted, so there is no balance to give the charge back to
+  | { status: 'skipped'; amount: number }
+  // a done order deleted without its items back on the shelf keeps its payment: the items were handed out
+  | { status: 'kept'; amount: number }
+
+// The money of an order that a cancel, a rejection or a delete touched, which the audit log records: the routes have
+// no other way to learn the total and the refund of an order that may be gone by now
+export interface OrderMoney {
+  orderId: number
+  userId: number | null
+  total: number
+  paymentMethod: { id: number; name: string }
+  refund: OrderRefund
+  // the cents the counter owes the user in cash: the total of an order paid at the counter by a manual method (paid
+  // without a charge on the balance) that a rejection, a cancel or a delete undid, see moneyOf
+  cashToHandBack: number
+}
 
 // The orders the report counts: the ones still to prepare and the ones handed out
 const REPORTED_STATUSES = [...OPEN_ORDER_STATUSES, OrderStatus.DONE]
@@ -255,8 +283,8 @@ class OrdersRepository {
   // balance is refunded. Locks the user's row and then the order's, as every change that may refund does
   // (lockOrderAndUser), so a cancel and the counter's change of the same order happen one after the other. Another
   // user's order is not found, so nobody learns which orders exist.
-  async cancel(id: number, userId: number, now: Date): Promise<void> {
-    await this.db.transaction(
+  async cancel(id: number, userId: number, now: Date): Promise<OrderMoney> {
+    return await this.db.transaction(
       async (transaction) => {
         await new BalanceRepository(this.db).lockUser(transaction, userId)
         const order = await this.lockOrder(transaction, id)
@@ -276,7 +304,20 @@ class OrdersRepository {
           transaction,
           await this.findStoredLines(transaction, id),
         )
-        await this.refundCharge(transaction, { id, userId }, userId, now)
+        const refund = await this.refundCharge(
+          transaction,
+          { id, userId },
+          userId,
+          now,
+        )
+        // The attendee cancels without the counter, which is not there to hand the cash of a manual payment back: the
+        // order keeps its paid flag, which the queue shows as cash owed until the counter hands it back and clears it.
+        return await this.moneyOf(
+          transaction,
+          { id, userId, isPaid: order.isPaid },
+          refund,
+          true,
+        )
       },
       { isolationLevel: 'read committed' },
     )
@@ -333,7 +374,7 @@ class OrdersRepository {
       searchedOrder(search),
     )
     const total = await this.countOrders(where)
-    const orders = await this.findEntries(
+    const entries = await this.findEntries(
       where,
       isOpen
         ? [asc(ordersTable.createdAt), asc(ordersTable.id)]
@@ -343,7 +384,42 @@ class OrdersRepository {
         offset: (page - 1) * ADMIN_ORDERS_PAGE_SIZE,
       },
     )
+    const orders = await this.withMoneyFacts(entries)
     return { orders, total, lockable }
+  }
+
+  // Adds to the entries what the counter's warnings need: when each order was last handed out, and what it has charged
+  // on the balance and not been refunded yet
+  private async withMoneyFacts(
+    entries: readonly OrderEntry[],
+  ): Promise<AdminOrderEntry[]> {
+    if (!entries.length) {
+      return []
+    }
+    const ids = entries.map((entry) => entry.id)
+    const handouts = await this.db
+      .select({ id: ordersTable.id, handedOutAt: ordersTable.handedOutAt })
+      .from(ordersTable)
+      .where(inArray(ordersTable.id, ids))
+      .execute()
+    const charges = await this.db
+      .select({
+        orderId: balanceTransactionsTable.orderId,
+        net: centsOf(balanceTransactionsTable.amount),
+      })
+      .from(balanceTransactionsTable)
+      .where(inArray(balanceTransactionsTable.orderId, ids))
+      .groupBy(balanceTransactionsTable.orderId)
+      .execute()
+    const handedOutAtById = new Map(
+      handouts.map((row) => [row.id, row.handedOutAt]),
+    )
+    const netById = new Map(charges.map((row) => [row.orderId, row.net]))
+    return entries.map((entry) => ({
+      ...entry,
+      handedOutAt: handedOutAtById.get(entry.id)?.toISOString() ?? null,
+      charged: Math.max(0, -(netById.get(entry.id) ?? 0)),
+    }))
   }
 
   // The user who placed the order, null for an order without one or one that does not exist
@@ -357,15 +433,18 @@ class OrdersRepository {
   }
 
   // The counter moves the order to a status isOrderStatusChangeAllowed permits and learns the one it had before; a rejected order gives its stock back
-  // and its charge on the balance, booked by the staff user. Locks the order's row before the items, as the cancel
+  // and its charge on the balance, booked by the staff user. A rejected order that was paid at the counter by a manual
+  // method instead (no charge on the balance) owes its user the cash: the change resolves the total as the cash to hand
+  // back and clears paid, since the counter hands it back right then, as a refund clears it. Becoming done stamps when
+  // the order was handed out, which going back to ready keeps. Locks the order's row before the items, as the cancel
   // does, so the attendee's cancel and the counter's change of the same order happen one after the other; a rejection
-  // may refund, so it locks the user's row before (lockOrderAndUser).
+  // may refund, so it locks the user's row before (lockOrderAndUser). Resolves the money only for a final status.
   async updateStatus(
     id: number,
     status: OrderStatus,
     now: Date,
     staffUserId: number,
-  ): Promise<OrderStatus> {
+  ): Promise<{ from: OrderStatus; money: OrderMoney | null }> {
     return await this.db.transaction(
       async (transaction) => {
         const isFinal = isOrderFinal(status)
@@ -379,24 +458,44 @@ class OrdersRepository {
           throw new OrderError(ErrorCodes.orderStatusInvalid)
         }
 
+        const isHandedOut = status === OrderStatus.DONE
         await transaction
           .update(ordersTable)
-          .set({ status, statusChangedAt: now })
+          .set({
+            status,
+            statusChangedAt: now,
+            ...(isHandedOut ? { handedOutAt: now } : {}),
+          })
           .where(eq(ordersTable.id, id))
           .execute()
-        if (isFinal) {
-          await this.returnStock(
-            transaction,
-            await this.findStoredLines(transaction, id),
-          )
-          await this.refundCharge(
-            transaction,
-            { id, userId: order.userId },
-            staffUserId,
-            now,
-          )
+        if (!isFinal) {
+          return { from: order.status, money: null }
         }
-        return order.status
+
+        await this.returnStock(
+          transaction,
+          await this.findStoredLines(transaction, id),
+        )
+        const refund = await this.refundCharge(
+          transaction,
+          { id, userId: order.userId },
+          staffUserId,
+          now,
+        )
+        const money = await this.moneyOf(
+          transaction,
+          { id, userId: order.userId, isPaid: order.isPaid },
+          refund,
+          status === OrderStatus.REJECTED,
+        )
+        if (money.cashToHandBack > 0) {
+          await transaction
+            .update(ordersTable)
+            .set({ isPaid: false })
+            .where(eq(ordersTable.id, id))
+            .execute()
+        }
+        return { from: order.status, money }
       },
       { isolationLevel: 'read committed' },
     )
@@ -484,45 +583,58 @@ class OrdersRepository {
     )
   }
 
-  // Deletes the order with its lines. An order that is still ordered or ready gives its stock back; a done one was
-  // handed out, a rejected or canceled one gave its stock back when it got that status. A charge on the balance goes
-  // back whatever the status, booked by the staff user, as the order it paid for is gone; a rejected or canceled order
-  // was refunded already. A counter sale the staff undoes at once restocks even as a done order (isRestocked): its items
-  // went back on the shelf. Locks the user's row, the order's and then the items, as a rejection does. False when there
-  // is no such order.
+  // Deletes the order with its lines. An order that is still ordered or ready gives its stock back and its charge on
+  // the balance, booked by the staff user, as the order it paid for is gone; a rejected or canceled one did both when
+  // it got that status. A done one was handed out, so it keeps its payment: deleting it tidies the queue, it does not
+  // undo the sale. A counter sale the staff undoes at once (isRestocked) is undone in full even as a done order: its
+  // items went back on the shelf and its charge goes back. Every delete but the one of a kept done order owes the cash
+  // of a manual payment back, as a rejection does: an open order paid at the counter, or a canceled one whose paid flag
+  // still says the counter owes its cash. Locks the user's row, the order's and then the items, as a rejection does.
+  // Resolves the order's money, null when there is no such order.
   async remove(
     id: number,
     now: Date,
     staffUserId: number,
     isRestocked = false,
-  ): Promise<boolean> {
+  ): Promise<OrderMoney | null> {
     return await this.db.transaction(
       async (transaction) => {
         const order = await this.lockOrderAndUser(transaction, id)
         if (!order) {
-          return false
+          return null
         }
 
-        const hasStock =
+        const isKept = order.status === OrderStatus.DONE && !isRestocked
+        const isUndone =
           OPEN_ORDER_STATUSES.includes(order.status) ||
           (isRestocked && order.status === OrderStatus.DONE)
-        if (hasStock) {
+        if (isUndone) {
           await this.returnStock(
             transaction,
             await this.findStoredLines(transaction, id),
           )
         }
-        await this.refundCharge(
+        // A rejected or canceled order was refunded when it got that status, so the refund here only books what is
+        // still charged, which is the charge of an order whose user was deleted: the result tells it as skipped.
+        const refund = await (isKept
+          ? this.keptCharge(transaction, id)
+          : this.refundCharge(
+              transaction,
+              { id, userId: order.userId },
+              staffUserId,
+              now,
+            ))
+        const money = await this.moneyOf(
           transaction,
-          { id, userId: order.userId },
-          staffUserId,
-          now,
+          { id, userId: order.userId, isPaid: order.isPaid },
+          refund,
+          !isKept,
         )
         await transaction
           .delete(ordersTable)
           .where(eq(ordersTable.id, id))
           .execute()
-        return true
+        return money
       },
       { isolationLevel: 'read committed' },
     )
@@ -681,6 +793,7 @@ class OrdersRepository {
         userId: ordersTable.userId,
         status: ordersTable.status,
         isLocked: ordersTable.isLocked,
+        isPaid: ordersTable.isPaid,
       })
       .from(ordersTable)
       .where(eq(ordersTable.id, id))
@@ -899,6 +1012,8 @@ class OrdersRepository {
           note: order.note,
           createdAt: now,
           statusChangedAt: now,
+          // a counter sale is handed out as it is stored
+          handedOutAt: order.status === OrderStatus.DONE ? now : null,
         })
         .$returningId()
       return id
@@ -952,18 +1067,26 @@ class OrdersRepository {
   // Gives the user what the order's transactions took from their balance, booked by the booker, and clears paid. Goes
   // by the transactions, never by the kind the payment method has today, so an order is refunded what it was charged,
   // and once: after the refund its transactions come to 0. An order without a user, whose user was deleted, gets
-  // nothing. The caller locked the user's row and then the order's (lockOrderAndUser).
+  // nothing, which the result tells as skipped. The caller locked the user's row and then the order's
+  // (lockOrderAndUser), so the balance read here is the one the refund adds to.
   private async refundCharge(
     transaction: Transaction,
     order: { id: number; userId: number | null },
     bookerId: number,
     now: Date,
-  ): Promise<void> {
+  ): Promise<OrderRefund> {
     const net = await this.netOfTransactions(transaction, order.id)
-    if (net >= 0 || order.userId === null) {
-      return
+    if (net >= 0) {
+      return { status: 'none' }
+    }
+    if (order.userId === null) {
+      return { status: 'skipped', amount: -net }
     }
 
+    const from = await new BalanceRepository(this.db).balanceOf(
+      order.userId,
+      transaction,
+    )
     await transaction
       .insert(balanceTransactionsTable)
       .values({
@@ -980,6 +1103,69 @@ class OrdersRepository {
       .set({ isPaid: false })
       .where(eq(ordersTable.id, order.id))
       .execute()
+    return {
+      status: 'refunded',
+      amount: -net,
+      balance: { from, to: from - net },
+    }
+  }
+
+  // What a delete that leaves the order's charge on the balance keeps of it
+  private async keptCharge(
+    transaction: Transaction,
+    orderId: number,
+  ): Promise<OrderRefund> {
+    const net = await this.netOfTransactions(transaction, orderId)
+    return net < 0 ? { status: 'kept', amount: -net } : { status: 'none' }
+  }
+
+  // The order's total from its stored lines
+  private async totalOf(
+    transaction: Transaction,
+    orderId: number,
+  ): Promise<number> {
+    const lines = await transaction
+      .select({
+        price: orderItemsTable.price,
+        quantity: orderItemsTable.quantity,
+      })
+      .from(orderItemsTable)
+      .where(eq(orderItemsTable.orderId, orderId))
+      .execute()
+    return orderTotal(lines)
+  }
+
+  // The money of the order for the audit log, read before a delete removes the order. An order that the change undoes
+  // (isUndone) and that is paid without a charge on the balance, which a refund would have cleared, was paid at the
+  // counter by a manual method: its total is the cash the counter owes the user.
+  private async moneyOf(
+    transaction: Transaction,
+    order: { id: number; userId: number | null; isPaid: boolean },
+    refund: OrderRefund,
+    isUndone: boolean,
+  ): Promise<OrderMoney> {
+    const paymentMethods = await transaction
+      .select({ id: paymentMethodsTable.id, name: paymentMethodsTable.name })
+      .from(ordersTable)
+      .innerJoin(
+        paymentMethodsTable,
+        eq(paymentMethodsTable.id, ordersTable.paymentMethodId),
+      )
+      .where(eq(ordersTable.id, order.id))
+      .execute()
+    // The caller holds the order's row locked, and its payment method can't be deleted while an order uses it, so
+    // the fallback never shows; it only keeps the type honest.
+    const paymentMethod = paymentMethods.at(0) ?? { id: 0, name: '' }
+    const total = await this.totalOf(transaction, order.id)
+    return {
+      orderId: order.id,
+      userId: order.userId,
+      total,
+      paymentMethod,
+      refund,
+      cashToHandBack:
+        isUndone && order.isPaid && refund.status === 'none' ? total : 0,
+    }
   }
 
   // The sum of the order's payments and refunds: below 0 while it is charged on the balance, 0 otherwise

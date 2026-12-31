@@ -20,7 +20,10 @@ import { EtiPlayerSource } from '~/src/db/schema/independent/etiPlayers'
 import { FoodRunStatus } from '@repo/shared/src/api/general/foodRuns/foodRunTypes'
 import ordersTable from '~/src/db/schema/orders/orders'
 import orderItemsTable from '~/src/db/schema/orders/orderItems'
-import { BalanceTransactionKind } from '@repo/shared/src/api/general/orders/orderTypes'
+import {
+  BalanceTransactionKind,
+  OrderStatus,
+} from '@repo/shared/src/api/general/orders/orderTypes'
 import TournamentTestRepository from '~/tests/db/repositories/TournamentTest'
 import TournamentRemindersRepository from '~/src/db/repository/TournamentReminders'
 import FeedbackTestRepository from '~/tests/db/repositories/FeedbackTest'
@@ -79,9 +82,11 @@ describe('exportUserData', () => {
       .values({
         userId,
         paymentMethodId,
+        status: OrderStatus.DONE,
         note: label,
         createdAt: now,
         statusChangedAt: now,
+        handedOutAt: now,
       })
       .$returningId()
     await db.insert(orderItemsTable).values({
@@ -158,6 +163,7 @@ describe('exportUserData', () => {
     expect(result!.orders[0]).toMatchObject({
       note: 'first',
       paymentMethod: 'export-spec cash',
+      handedOutAt: '2026-11-20T10:00:00.000Z',
     })
     expect(result!.orders[0].items).toEqual([
       expect.objectContaining({ name: 'first fries', quantity: 2, price: 350 }),

@@ -5,9 +5,11 @@ import type {
   AdminOrderListPayload,
   AdminOrdersQuery,
   LockOpenOrdersPayload,
+  RemoveOrderPayload,
   UpdateOrderLockedBody,
   UpdateOrderPaidBody,
   UpdateOrderStatusBody,
+  UpdateOrderStatusPayload,
 } from '@repo/shared/src/api/admin/orders/adminOrders.schema'
 import type { OrderReportPayload } from '@repo/shared/src/api/admin/orders/orderReport.schema'
 import type {
@@ -37,9 +39,10 @@ export default function useOrdersAdmin() {
     return await useApiCall<AdminOrderListPayload>(apiBasePath, { query })
   }
 
+  // The answer names the cash to hand back, which a rejection of an order paid at the counter leaves
   const apiUpdateStatus = async (id: number, status: OrderStatus) => {
     const body: UpdateOrderStatusBody = { status }
-    return await useApiCall<EmptyPayload>(
+    return await useApiCall<UpdateOrderStatusPayload>(
       `${apiBasePath}/${id}/status`,
       { method: 'put', body },
       `${messagePath}.status`,
@@ -74,8 +77,9 @@ export default function useOrdersAdmin() {
     )
   }
 
+  // The answer says how much cash the counter hands back, see removeOrderPayloadSchema
   const apiRemove = async (id: number) => {
-    return await useApiCall<EmptyPayload>(
+    return await useApiCall<RemoveOrderPayload>(
       `${apiBasePath}/${id}`,
       { method: 'delete' },
       `${messagePath}.remove`,

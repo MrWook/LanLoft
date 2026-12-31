@@ -36,6 +36,7 @@ const exportOrderSchema = Type.Object({
   paymentMethod: Type.String(),
   createdAt: dateString,
   statusChangedAt: dateString,
+  handedOutAt: nullableDateString,
   items: Type.Array(
     Type.Object({
       name: Type.String(),

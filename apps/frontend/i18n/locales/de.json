@@ -1615,6 +1615,12 @@
         },
         "backToReady": "Zurück",
         "confirmReject": "Bestellung ablehnen?",
+        "rejectHandedOut": "Sie wurde schon am {time} ausgegeben.",
+        "rejectRefunds": "Das Ablehnen erstattet die {amount}, die sie vom Guthaben abgebucht hat.",
+        "removeKeepsPayment": "Sie wurde ausgegeben: Ihre Zahlung von {amount} bleibt auf dem Guthaben gebucht und ihre Artikel bleiben verkauft.",
+        "handBack": "{amount} in bar an {name} zurückgeben, für Bestellung #{id}.",
+        "handsBackCash": "Sie wurde an der Theke ohne Guthaben bezahlt: {amount} in bar zurückgeben.",
+        "cashOwed": "Nach dem Bezahlen an der Theke storniert: {amount} in bar zurückgeben, dann Bezahlt ausschalten.",
         "lockOpen": "Offene sperren",
         "confirmLockOpen": "{count} offene Bestellungen sperren? Sie können dann nicht mehr storniert werden.",
         "empty": "Keine Bestellungen.",
@@ -1872,7 +1878,8 @@
         "cancel": "Stornieren",
         "confirmCancel": "Bestellung #{id} stornieren?",
         "past": "Frühere Bestellungen",
-        "keep": "Behalten"
+        "keep": "Behalten",
+        "cashOwed": "Du hast an der Theke bezahlt: Hol dir deine {amount} dort ab."
       },
       "status": {
         "ordered": "Bestellt",

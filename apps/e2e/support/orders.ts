@@ -122,9 +122,10 @@ export const placeOrder = async (
 }
 
 // Deletes the orders whose note starts with `note`, open and closed ones, even when their user is deleted already, and
-// the ones paid with a payment method of `paymentMethodNames`: the counter's sales have no note. Deleting an order
-// paid from the balance gives the money back. Comes before removeCatalogLeftovers: a payment method that orders use
-// can't be deleted. Needs the admin session.
+// the ones paid with a payment method of `paymentMethodNames`: the counter's sales have no note. Deleting an open
+// order paid from the balance gives the money back, while a handed-out one keeps its payment, so what is left on a
+// balance is paid out afterwards. Comes before removeCatalogLeftovers: a payment method that orders use can't be
+// deleted. Needs the admin session.
 export const removeOrderLeftovers = async (
   request: APIRequestContext,
   note: string,

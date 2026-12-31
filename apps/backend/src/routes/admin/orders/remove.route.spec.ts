@@ -8,6 +8,7 @@ import {
   routeConfigsOf,
 } from '../../../../tests/tournament/routeHarness'
 import removeRoute from './remove.route'
+import { orderMoney } from '~/tests/orders/fixtures'
 
 const remove = async (url = '/tournaments/4') =>
   await injectAs(removeRoute, { method: 'DELETE', url })
@@ -29,11 +30,12 @@ describe('DELETE /admin/orders/:id', () => {
   it('should remove the order as the staff user who asks', async () => {
     const removeMock = vi
       .spyOn(OrdersRepository.prototype, 'remove')
-      .mockResolvedValue(true)
+      .mockResolvedValue(orderMoney())
 
     const response = await remove()
 
     expect(response.statusCode).toBe(200)
+    expect(response.json()).toEqual({ cashToHandBack: 0 })
     expect(removeMock).toHaveBeenCalledExactlyOnceWith(
       4,
       expect.any(Date),
@@ -42,10 +44,29 @@ describe('DELETE /admin/orders/:id', () => {
     )
   })
 
+  it('should answer and audit the cash to hand back of an order paid in cash', async () => {
+    vi.spyOn(OrdersRepository.prototype, 'remove').mockResolvedValue(
+      orderMoney({ cashToHandBack: 600 }),
+    )
+    const { audits, prepare } = captureAudits()
+
+    const response = await injectAs(
+      removeRoute,
+      { method: 'DELETE', url: '/tournaments/4' },
+      ATTENDEE,
+      '/tournaments',
+      prepare,
+    )
+
+    expect(response.json()).toEqual({ cashToHandBack: 600 })
+    expect(audits[0]?.targetId).toBe(4)
+    expect(audits[0]?.change).toMatchObject({ cashToHandBack: 600 })
+  })
+
   it('should give the stock back for an undone counter sale', async () => {
     const removeMock = vi
       .spyOn(OrdersRepository.prototype, 'remove')
-      .mockResolvedValue(true)
+      .mockResolvedValue(orderMoney())
 
     const response = await remove('/tournaments/4?restock=true')
 
@@ -59,7 +80,9 @@ describe('DELETE /admin/orders/:id', () => {
   })
 
   it('should audit the restock, since a delete has no body', async () => {
-    vi.spyOn(OrdersRepository.prototype, 'remove').mockResolvedValue(true)
+    vi.spyOn(OrdersRepository.prototype, 'remove').mockResolvedValue(
+      orderMoney(),
+    )
     const { audits, prepare } = captureAudits()
 
     await injectAs(
@@ -70,11 +93,13 @@ describe('DELETE /admin/orders/:id', () => {
       prepare,
     )
 
-    expect(audits[0]?.change).toEqual({ restock: true })
+    expect(audits[0]?.change).toMatchObject({ restock: true })
   })
 
-  it('should add nothing to the audit for a plain remove', async () => {
-    vi.spyOn(OrdersRepository.prototype, 'remove').mockResolvedValue(true)
+  it('should leave the restock out of the audit for a plain remove', async () => {
+    vi.spyOn(OrdersRepository.prototype, 'remove').mockResolvedValue(
+      orderMoney(),
+    )
     const { audits, prepare } = captureAudits()
 
     await injectAs(
@@ -85,7 +110,7 @@ describe('DELETE /admin/orders/:id', () => {
       prepare,
     )
 
-    expect(audits[0]?.change).toBeUndefined()
+    expect(audits[0]?.change).not.toHaveProperty('restock')
   })
 
   it('should reject a restock that is no boolean', async () => {
@@ -98,7 +123,7 @@ describe('DELETE /admin/orders/:id', () => {
   })
 
   it('should answer 404 for an unknown order', async () => {
-    vi.spyOn(OrdersRepository.prototype, 'remove').mockResolvedValue(false)
+    vi.spyOn(OrdersRepository.prototype, 'remove').mockResolvedValue(null)
 
     const response = await remove()
 

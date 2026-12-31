@@ -1,11 +1,15 @@
 import { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
-import { emptyResponseTypebox } from '@repo/shared/src/api/emptyResponse.schema'
-import { updateOrderStatusBodySchema } from '@repo/shared/src/api/admin/orders/adminOrders.schema'
+import {
+  type UpdateOrderStatusPayload,
+  updateOrderStatusBodySchema,
+  updateOrderStatusPayloadSchema,
+} from '@repo/shared/src/api/admin/orders/adminOrders.schema'
 import { orderParamsSchema } from '@repo/shared/src/api/general/orders/placeOrder.schema'
 import { OrderStatus } from '@repo/shared/src/api/general/orders/orderTypes'
 import { NotificationKey } from '../../../services/notifications/messages'
 import { auditRequest } from '../../../services/auditLog/auditContext'
+import { auditOrderMoney } from '../../../services/orders/auditOrderMoney'
 import OrdersRepository from '../../../db/repository/Orders'
 import rethrowOrderError from '../../../services/orders/rethrowOrderError'
 import requireRequestUser from '../../gaming/tournaments/helper/requireRequestUser'
@@ -25,7 +29,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     params: orderParamsSchema,
     body: updateOrderStatusBodySchema,
     response: {
-      200: emptyResponseTypebox,
+      200: updateOrderStatusPayloadSchema,
       400: { $ref: 'HttpError' },
       404: { $ref: 'HttpError' },
     },
@@ -40,29 +44,35 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         liveUpdateTopics: [LiveUpdateTopic.ORDERS],
       },
     },
-    async (request) => {
+    async (request): Promise<UpdateOrderStatusPayload> => {
       // a rejection's refund is booked by the staff user
       const user = requireRequestUser(fastify, request, 'ordersAdminUpdate')
 
       const ordersRepository = new OrdersRepository(fastify.db)
 
+      // a rejection may owe cash, which the counter hands back while the answer tells it how much
+      const answer = { cashToHandBack: 0 }
       try {
-        const from = await ordersRepository.updateStatus(
+        const { from, money } = await ordersRepository.updateStatus(
           request.params.id,
           request.body.status,
           new Date(),
           user.userId,
         )
-        auditRequest(request, {
-          change: { status: { from, to: request.body.status } },
-        })
+        const status = { from, to: request.body.status }
+        if (money) {
+          auditOrderMoney(request, fastify.log, money, { status })
+          answer.cashToHandBack = money.cashToHandBack
+        } else {
+          auditRequest(request, { change: { status } })
+        }
       } catch (error) {
         rethrowOrderError(fastify, error, 'ordersAdminUpdate')
       }
 
       const key = ORDER_STATUS_NOTIFICATIONS[request.body.status]
       if (key === undefined) {
-        return
+        return answer
       }
       // the status is stored already, so a failing lookup must not turn the answer into an error
       try {
@@ -76,6 +86,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       } catch (error) {
         fastify.log.error({ err: error }, 'Notifying the order owner failed')
       }
+      return answer
     },
   )
 }

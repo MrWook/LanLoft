@@ -1,5 +1,5 @@
 import { type Static, Type } from '@fastify/type-provider-typebox'
-import { orderListPayloadSchema } from '../../general/orders/orderList.schema'
+import { orderEntryTypebox } from '../../general/orders/orderList.schema'
 import { OrderScope, OrderStatus } from '../../general/orders/orderTypes'
 
 // The queue and the history come in pages, so a party with many orders does not send all of them at once
@@ -14,8 +14,18 @@ export const adminOrdersQuerySchema = Type.Object({
   search: Type.Optional(Type.String({ maxLength: 100 })),
 })
 
+// The counter sees what an order did with the money and the items, which its warnings before a rejection or a delete
+// need: when the order was last handed out, and what it has charged on the balance right now
+export const adminOrderEntryTypebox = Type.Object({
+  ...orderEntryTypebox.properties,
+  // kept when the order goes back to ready, null while it never was done
+  handedOutAt: Type.Union([Type.String({ format: 'date-time' }), Type.Null()]),
+  // the cents its payment took from the balance and no refund gave back yet, 0 for an order paid otherwise
+  charged: Type.Integer(),
+})
+
 export const adminOrderListPayloadSchema = Type.Object({
-  orders: orderListPayloadSchema,
+  orders: Type.Array(adminOrderEntryTypebox),
   // the orders of the scope and the status on every page
   total: Type.Integer(),
   // the ordered and unlocked orders that "lock open orders" catches, on every page and whatever the status asked for
@@ -31,6 +41,16 @@ export const removeOrderQuerySchema = Type.Object({
 export const updateOrderStatusBodySchema = Type.Object({
   status: Type.Enum(OrderStatus),
 })
+
+// A paid order of a manual method that the counter rejects owes its user the cash they paid: the counter hands back this
+// many cents, 0 when there is nothing to hand back
+export const updateOrderStatusPayloadSchema = Type.Object({
+  cashToHandBack: Type.Integer(),
+})
+
+// A delete that takes such an order back owes the same: an open one, a canceled one the counter still owes the cash of,
+// or a counter sale undone at once; a done order deleted without its items back keeps its payment
+export const removeOrderPayloadSchema = updateOrderStatusPayloadSchema
 
 export const updateOrderPaidBodySchema = Type.Object({
   isPaid: Type.Boolean(),
@@ -62,8 +82,13 @@ export type CounterOpenBody = Static<typeof counterOpenBodySchema>
 export type CounterOpenPayload = Static<typeof counterOpenPayloadSchema>
 export type AdminOrdersQuery = Static<typeof adminOrdersQuerySchema>
 export type AdminOrderListPayload = Static<typeof adminOrderListPayloadSchema>
+export type AdminOrderEntry = Static<typeof adminOrderEntryTypebox>
 export type UpdateOrderStatusBody = Static<typeof updateOrderStatusBodySchema>
+export type UpdateOrderStatusPayload = Static<
+  typeof updateOrderStatusPayloadSchema
+>
 export type UpdateOrderPaidBody = Static<typeof updateOrderPaidBodySchema>
 export type UpdateOrderLockedBody = Static<typeof updateOrderLockedBodySchema>
 export type LockOpenOrdersPayload = Static<typeof lockOpenOrdersPayloadSchema>
 export type RemoveOrderQuery = Static<typeof removeOrderQuerySchema>
+export type RemoveOrderPayload = Static<typeof removeOrderPayloadSchema>

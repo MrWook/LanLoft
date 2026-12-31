@@ -5,11 +5,13 @@ import { ErrorCodes } from '../../../fastify/errors/customErrors'
 import OrderError from '../../../services/orders/OrderError'
 import {
   ATTENDEE,
+  captureAudits,
   injectAs,
   routeConfigsOf,
 } from '../../../../tests/tournament/routeHarness'
 import cancelRoute from './cancel.route'
 import type { ErrorBody } from '~/tests/utils/errorBody'
+import { orderMoney } from '~/tests/orders/fixtures'
 
 const cancel = async (url = '/tournaments/4/cancel') =>
   await injectAs(cancelRoute, { method: 'PUT', url })
@@ -31,7 +33,7 @@ describe('PUT /general/orders/:id/cancel', () => {
   it('should cancel the order for the user who asks', async () => {
     const cancelMock = vi
       .spyOn(OrdersRepository.prototype, 'cancel')
-      .mockResolvedValue()
+      .mockResolvedValue(orderMoney())
 
     const response = await cancel()
 
@@ -41,6 +43,58 @@ describe('PUT /general/orders/:id/cancel', () => {
       ATTENDEE.userId,
       expect.any(Date),
     )
+  })
+
+  it('should audit the money of the order and its refund', async () => {
+    vi.spyOn(OrdersRepository.prototype, 'cancel').mockResolvedValue(
+      orderMoney({
+        paymentMethod: { id: 3, name: 'Balance' },
+        refund: {
+          status: 'refunded',
+          amount: 600,
+          balance: { from: 400, to: 1000 },
+        },
+      }),
+    )
+    const { audits, prepare } = captureAudits()
+
+    await injectAs(
+      cancelRoute,
+      { method: 'PUT', url: '/tournaments/4/cancel' },
+      ATTENDEE,
+      '/tournaments',
+      prepare,
+    )
+
+    expect(audits[0]?.targetId).toBe(4)
+    expect(audits[0]?.change).toEqual({
+      userId: 9,
+      total: 600,
+      paymentMethod: { id: 3, name: 'Balance' },
+      refund: {
+        status: 'refunded',
+        amount: 600,
+        balance: { from: 400, to: 1000 },
+      },
+    })
+  })
+
+  // the counter isn't there to hand it back: the audit row records the cash owed
+  it('should audit the cash owed for an order paid in cash', async () => {
+    vi.spyOn(OrdersRepository.prototype, 'cancel').mockResolvedValue(
+      orderMoney({ cashToHandBack: 600 }),
+    )
+    const { audits, prepare } = captureAudits()
+
+    await injectAs(
+      cancelRoute,
+      { method: 'PUT', url: '/tournaments/4/cancel' },
+      ATTENDEE,
+      '/tournaments',
+      prepare,
+    )
+
+    expect(audits[0]?.change).toMatchObject({ cashToHandBack: 600 })
   })
 
   it('should answer 404 for an order that is not found or not the own one', async () => {

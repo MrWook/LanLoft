@@ -65,9 +65,9 @@ test.beforeEach(() => {
 test.afterEach(async ({ request }) => {
   // closing a context that is gone already is no failure
   await Promise.allSettled(contexts.map((context) => context.close()))
-  // the orders first, they hold the payment method, and deleting one paid from the balance gives the money back; then
-  // the catalog; then what is left on the attendees' balances, without which they can't be deleted; and the users
-  // also when a step before failed
+  // the orders first, they hold the payment method, and deleting an open one paid from the balance gives the money back
+  // (a handed-out one keeps its payment); then the catalog; then what is left on the attendees' balances, without which
+  // they can't be deleted; and the users also when a step before failed
   try {
     // the counter's sales have no note
     await removeOrderLeftovers(request, note, [paymentMethodName])

@@ -1683,6 +1683,12 @@
         },
         "backToReady": "Back",
         "confirmReject": "Reject the order?",
+        "rejectHandedOut": "It was handed out on {time} already.",
+        "rejectRefunds": "Rejecting it refunds the {amount} it charged on the balance.",
+        "removeKeepsPayment": "It was handed out: its payment of {amount} stays booked on the balance and its items stay sold.",
+        "handBack": "Hand back {amount} in cash to {name} for order #{id}.",
+        "handsBackCash": "It was paid at the counter without the balance: hand back {amount} in cash.",
+        "cashOwed": "Canceled after it was paid at the counter: hand back {amount} in cash, then switch off Paid.",
         "lockOpen": "Lock open orders",
         "confirmLockOpen": "Lock {count} open orders? They can't be canceled anymore.",
         "empty": "No orders.",
@@ -1940,7 +1946,8 @@
         "cancel": "Cancel order",
         "confirmCancel": "Cancel order #{id}?",
         "past": "Past orders",
-        "keep": "Keep order"
+        "keep": "Keep order",
+        "cashOwed": "You paid at the counter: collect your {amount} there."
       },
       "status": {
         "ordered": "Ordered",

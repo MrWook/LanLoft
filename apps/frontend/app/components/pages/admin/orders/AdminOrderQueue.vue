@@ -75,6 +75,22 @@
       </VBtn>
     </div>
 
+    <!-- The cash a rejection or a delete leaves to hand back stays until the counter closes it, since a toast would be gone before
+    the attendee reaches the counter -->
+    <VAlert
+      v-for="handBack in handBacks"
+      :key="handBack.orderId"
+      type="warning"
+      variant="tonal"
+      density="compact"
+      class="mb-4"
+      closable
+      data-testid="admin-order-hand-back"
+      @click:close="dismissHandBack(handBack.orderId)"
+    >
+      {{ handBackText(handBack) }}
+    </VAlert>
+
     <LayoutWidgetGrid v-if="orders.length">
       <LayoutWidget
         v-for="order in orders"
@@ -108,6 +124,17 @@
           <OrderLines :lines="order.lines" class="mt-2" />
           <p v-if="order.note" class="mt-2" data-testid="admin-order-note">
             {{ order.note }}
+          </p>
+          <p
+            v-if="isCashOwedAfterCancel(order)"
+            class="mt-2 text-warning"
+            data-testid="admin-order-cash-owed"
+          >
+            {{
+              $t('pages.ordersAdmin.queue.cashOwed', {
+                amount: $n(order.total / 100, 'currency'),
+              })
+            }}
           </p>
           <div class="admin-order__summary">
             <span data-testid="admin-order-payment-method">
@@ -241,7 +268,16 @@
       :confirm-color="confirmDialogData?.confirmColor"
       :item-name="confirmDialogData?.itemName"
       @confirm="onConfirm"
-    />
+    >
+      <p
+        v-for="notice in confirmDialogData?.notices ?? []"
+        :key="notice"
+        class="mt-2"
+        data-testid="admin-order-confirm-notice"
+      >
+        {{ notice }}
+      </p>
+    </DialogConfirm>
   </div>
 </template>
 
@@ -263,10 +299,11 @@ import useConfirmationDialog from '~/composables/utils/useConfirmationDialog'
 import useLastLoaded from '~/composables/utils/useLastLoaded'
 import useLiveUpdates from '~/composables/utils/useLiveUpdates'
 import { adminOrderActions } from '~/utils/orderActions'
-import type { OrderEntry } from '@repo/shared/src/api/general/orders/orderList.schema'
 import {
   ADMIN_ORDERS_PAGE_SIZE,
+  type AdminOrderEntry,
   type AdminOrderListPayload,
+  type UpdateOrderStatusPayload,
 } from '@repo/shared/src/api/admin/orders/adminOrders.schema'
 import {
   OPEN_ORDER_STATUSES,
@@ -282,6 +319,8 @@ interface Confirmation {
   confirmColor?: string
   // names the order a delete concerns
   itemName?: string
+  // what the step does to the money of the order, below the question
+  notices?: readonly string[]
   // what happens once the counter confirms
   action: () => Promise<unknown>
 }
@@ -428,17 +467,17 @@ watch(current, (payload) => {
 // What "lock open orders" catches: the orders that are ordered and not locked yet, on any page and of any status
 const lockableCount = computed(() => current.value?.lockable ?? 0)
 
-const hasActions = (order: OrderEntry) =>
+const hasActions = (order: AdminOrderEntry) =>
   ($orders.isAllowedToUpdate.value && adminOrderActions(order).length > 0) ||
   $orders.isAllowedToRemove.value
 
 // Ready is the next step of an ordered order, but for one that was handed out it is the undo, so it reads "back" and is
 // not the prominent button
-const isUndoOfDone = (order: OrderEntry, status: OrderStatus) =>
+const isUndoOfDone = (order: AdminOrderEntry, status: OrderStatus) =>
   order.status === OrderStatus.DONE && status === OrderStatus.READY
-const isForward = (order: OrderEntry, status: OrderStatus) =>
+const isForward = (order: AdminOrderEntry, status: OrderStatus) =>
   status === OrderStatus.READY && !isUndoOfDone(order, status)
-const statusLabel = (order: OrderEntry, status: OrderStatus) =>
+const statusLabel = (order: AdminOrderEntry, status: OrderStatus) =>
   isUndoOfDone(order, status)
     ? 'pages.ordersAdmin.queue.backToReady'
     : `pages.ordersAdmin.queue.to.${status}`
@@ -459,7 +498,7 @@ const isLockingOpen = ref(false)
 const isAnyBusy = computed(
   () => isLockingOpen.value || busyOrderIds.value.length > 0,
 )
-const isOrderBusy = (order: OrderEntry) =>
+const isOrderBusy = (order: AdminOrderEntry) =>
   isLockingOpen.value || busyOrderIds.value.includes(order.id)
 
 // Every change loads the orders again, also a refused one: another counter may have moved the order meanwhile, so what
@@ -474,7 +513,7 @@ const reloadAfter = async (change: () => Promise<unknown>) => {
 }
 
 const changeOrder = async (
-  order: OrderEntry,
+  order: AdminOrderEntry,
   change: () => Promise<unknown>,
 ) => {
   if (isOrderBusy(order)) {
@@ -488,36 +527,134 @@ const changeOrder = async (
   }
 }
 
-const onStatus = async (order: OrderEntry, status: OrderStatus) => {
+// The cash that rejections and deletes left to hand back, one message per order until the counter closes it
+interface HandBack {
+  orderId: number
+  username: string | null
+  amount: number
+}
+const handBacks = ref<HandBack[]>([])
+const dismissHandBack = (orderId: number) => {
+  handBacks.value = handBacks.value.filter(
+    (handBack) => handBack.orderId !== orderId,
+  )
+}
+const noteHandBack = (
+  order: AdminOrderEntry,
+  answer: UpdateOrderStatusPayload | null,
+) => {
+  if (!answer || answer.cashToHandBack === 0) {
+    return
+  }
+  handBacks.value = [
+    ...handBacks.value.filter((handBack) => handBack.orderId !== order.id),
+    {
+      orderId: order.id,
+      username: order.username,
+      amount: answer.cashToHandBack,
+    },
+  ]
+}
+
+const formatCents = (cents: number) => $i18n.n(cents / 100, 'currency')
+
+const handBackText = (handBack: HandBack) =>
+  $i18n.t('pages.ordersAdmin.queue.handBack', {
+    amount: formatCents(handBack.amount),
+    name: handBack.username ?? $i18n.t('pages.orders.deletedUser'),
+    id: handBack.orderId,
+  })
+
+// Paid without a charge on the balance, which a refund would have cleared: paid at the counter by a manual method, so
+// taking the order back hands its total back in cash
+const isPaidInCash = (order: AdminOrderEntry) =>
+  order.isPaid && order.charged === 0 && order.total > 0
+
+// The attendee's cancel can't hand cash back, so the order keeps paid until the counter has and clears it
+const isCashOwedAfterCancel = (order: AdminOrderEntry) =>
+  order.status === OrderStatus.CANCELED && isPaidInCash(order)
+
+const handsBackCashNotice = (order: AdminOrderEntry) =>
+  $i18n.t('pages.ordersAdmin.queue.handsBackCash', {
+    amount: formatCents(order.total),
+  })
+
+// An order that went back to ready after it was handed out has been eaten already, and rejecting it gives back what it
+// charged on the balance. Any rejection hands back the cash of an order paid at the counter.
+const rejectNotices = (order: AdminOrderEntry) => {
+  const cash = isPaidInCash(order) ? [handsBackCashNotice(order)] : []
+  if (order.handedOutAt === null) {
+    return cash
+  }
+  const handedOut = $i18n.t('pages.ordersAdmin.queue.rejectHandedOut', {
+    time: $i18n.d(new Date(order.handedOutAt), 'dateDayTime'),
+  })
+  if (order.charged === 0) {
+    return [handedOut, ...cash]
+  }
+  return [
+    handedOut,
+    $i18n.t('pages.ordersAdmin.queue.rejectRefunds', {
+      amount: formatCents(order.charged),
+    }),
+  ]
+}
+
+// A plain delete of a handed-out order keeps its payment, only the counter's undo of a sale gives it back; any other
+// delete hands back the cash of an order paid at the counter, a canceled one's too
+const removeNotices = (order: AdminOrderEntry) => {
+  if (order.status === OrderStatus.DONE) {
+    return order.charged > 0
+      ? [
+          $i18n.t('pages.ordersAdmin.queue.removeKeepsPayment', {
+            amount: formatCents(order.charged),
+          }),
+        ]
+      : []
+  }
+  return isPaidInCash(order) ? [handsBackCashNotice(order)] : []
+}
+
+const changeStatus = async (order: AdminOrderEntry, status: OrderStatus) => {
+  await changeOrder(order, async () => {
+    const answer = await $orders.apiUpdateStatus(order.id, status)
+    noteHandBack(order, answer)
+  })
+}
+
+const onStatus = async (order: AdminOrderEntry, status: OrderStatus) => {
   if (status === OrderStatus.REJECTED) {
     ask({
       title: $i18n.t('pages.ordersAdmin.queue.to.rejected'),
       text: $i18n.t('pages.ordersAdmin.queue.confirmReject'),
       confirmText: $i18n.t('pages.ordersAdmin.queue.to.rejected'),
+      notices: rejectNotices(order),
       action: async () => {
-        await changeOrder(order, () =>
-          $orders.apiUpdateStatus(order.id, status),
-        )
+        await changeStatus(order, status)
       },
     })
     return
   }
-  await changeOrder(order, () => $orders.apiUpdateStatus(order.id, status))
+  await changeStatus(order, status)
 }
 
-const onPaid = async (order: OrderEntry, isPaid: boolean) => {
+const onPaid = async (order: AdminOrderEntry, isPaid: boolean) => {
   await changeOrder(order, () => $orders.apiSetPaid(order.id, isPaid))
 }
 
-const onLocked = async (order: OrderEntry, isLocked: boolean) => {
+const onLocked = async (order: AdminOrderEntry, isLocked: boolean) => {
   await changeOrder(order, () => $orders.apiSetLocked(order.id, isLocked))
 }
 
-const askRemove = (order: OrderEntry) => {
+const askRemove = (order: AdminOrderEntry) => {
   ask({
     itemName: `#${order.id}`,
+    notices: removeNotices(order),
     action: async () => {
-      await changeOrder(order, () => $orders.apiRemove(order.id))
+      await changeOrder(order, async () => {
+        const answer = await $orders.apiRemove(order.id)
+        noteHandBack(order, answer)
+      })
     },
   })
 }

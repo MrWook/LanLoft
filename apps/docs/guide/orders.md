@@ -59,7 +59,16 @@ The **Queue** tab holds the orders.
 
 1. Prepare an order and click **Ready for pickup**. The attendee gets a notification.
 2. When they pick it up, click **Handed out**. Cash orders are marked paid here.
-3. **Reject** an order you can't serve. The bin next to it deletes an order for good, e.g. a test order.
+3. **Reject** an order you can't serve: the stock and any balance charge go back. If it was handed out already, the
+   confirmation says when and how much goes back. A rejected cash order that was marked paid shows a message with the
+   cash to hand back to the attendee, which stays until you close it.
+4. The bin next to it deletes an order for good, e.g. a test order. An open order gives the stock and any balance
+   charge back; a handed out one keeps its payment, as its items were eaten, and the confirmation says so. Deleting an
+   open or canceled cash order that is marked paid shows the same message with the cash to hand back as a rejection.
+5. An attendee who cancels a cash order they paid already gets the cash back at the counter: the canceled order stays
+   marked paid and says so under the queue's **History**, and the attendee's order tells them to collect it. Hand the
+   cash back, then switch off **Paid**. To take back
+   a sale made by mistake, use **Undo** after the sale (see [Balances and cards](#balances-and-cards)).
 
 **Lock open orders** stops attendees from cancelling, e.g. once you start preparing a batch. Search the queue by number,
 name or note.

@@ -4,9 +4,9 @@ import { ref, type Ref } from 'vue'
 import { fireEvent, screen, within } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { flushPromises } from '@vue/test-utils'
-import type { OrderEntry } from '@repo/shared/src/api/general/orders/orderList.schema'
 import {
   ADMIN_ORDERS_PAGE_SIZE,
+  type AdminOrderEntry,
   type AdminOrderListPayload,
 } from '@repo/shared/src/api/admin/orders/adminOrders.schema'
 import {
@@ -41,8 +41,8 @@ const { ORDERED, READY, DONE, REJECTED, CANCELED } = OrderStatus
 
 const createOrder = (
   id: number,
-  overrides: Partial<OrderEntry> = {},
-): OrderEntry => ({
+  overrides: Partial<AdminOrderEntry> = {},
+): AdminOrderEntry => ({
   id,
   userId: 3,
   username: 'anna',
@@ -55,6 +55,8 @@ const createOrder = (
   total: 250,
   createdAt: '2019-11-22T12:40:00.000Z',
   statusChangedAt: '2019-11-22T12:40:00.000Z',
+  handedOutAt: null,
+  charged: 0,
   lines: [
     {
       id: id * 10,
@@ -86,7 +88,7 @@ const closedOrders = [
 
 // A page as the route sends it: by default all the orders given, and the lockable ones among them
 const listOf = (
-  orders: OrderEntry[],
+  orders: AdminOrderEntry[],
   overrides: Partial<AdminOrderListPayload> = {},
 ): AdminOrderListPayload => ({
   orders,
@@ -156,11 +158,11 @@ describe('AdminOrderQueue', () => {
     grantPermissions(...permissions)
     // the route sends the orders of the scope and the status asked for
     api.apiList.mockReset().mockImplementation(serve)
-    api.apiUpdateStatus.mockReset().mockResolvedValue({})
+    api.apiUpdateStatus.mockReset().mockResolvedValue({ cashToHandBack: 0 })
     api.apiSetPaid.mockReset().mockResolvedValue({})
     api.apiSetLocked.mockReset().mockResolvedValue({})
     api.apiLockOpen.mockReset().mockResolvedValue({ locked: 2 })
-    api.apiRemove.mockReset().mockResolvedValue({})
+    api.apiRemove.mockReset().mockResolvedValue({ cashToHandBack: 0 })
   })
 
   describe('loading', () => {
@@ -1060,6 +1062,149 @@ describe('AdminOrderQueue', () => {
       expect(api.apiList).toHaveBeenCalledTimes(2)
     })
 
+    it('should add nothing to the rejection of an order that was never handed out', async () => {
+      await renderQueue()
+
+      await userEvent.click(order(4).getByTestId('admin-order-status-rejected'))
+
+      const dialog = await confirmDialog()
+      expect(
+        dialog.queryAllByTestId('admin-order-confirm-notice'),
+      ).toHaveLength(0)
+    })
+
+    describe('of an order that went back to ready after it was handed out', () => {
+      const handedOutAt = '2019-11-22T12:50:00.000Z'
+
+      it('should warn when it was handed out and what the rejection refunds', async () => {
+        api.apiList.mockResolvedValue(
+          listOf([
+            createOrder(5, { status: READY, handedOutAt, charged: 250 }),
+          ]),
+        )
+        await renderQueue()
+
+        await userEvent.click(
+          order(5).getByTestId('admin-order-status-rejected'),
+        )
+
+        const dialog = await confirmDialog()
+        expect(
+          dialog
+            .getAllByTestId('admin-order-confirm-notice')
+            .map((notice) => notice.textContent.trim()),
+        ).toEqual([
+          'pages.ordersAdmin.queue.rejectHandedOut',
+          'pages.ordersAdmin.queue.rejectRefunds',
+        ])
+        expect(useI18n().t).toHaveBeenCalledWith(
+          'pages.ordersAdmin.queue.rejectHandedOut',
+          { time: `dateDayTime ${handedOutAt}` },
+        )
+        expect(useI18n().t).toHaveBeenCalledWith(
+          'pages.ordersAdmin.queue.rejectRefunds',
+          { amount: 'currency 2.5' },
+        )
+      })
+
+      it('should only warn when it was handed out when it charged nothing on the balance', async () => {
+        api.apiList.mockResolvedValue(
+          listOf([createOrder(5, { status: READY, handedOutAt })]),
+        )
+        await renderQueue()
+
+        await userEvent.click(
+          order(5).getByTestId('admin-order-status-rejected'),
+        )
+
+        const dialog = await confirmDialog()
+        expect(
+          dialog
+            .getAllByTestId('admin-order-confirm-notice')
+            .map((notice) => notice.textContent.trim()),
+        ).toEqual(['pages.ordersAdmin.queue.rejectHandedOut'])
+      })
+    })
+
+    describe('the cash to hand back', () => {
+      const reject = async () => {
+        await userEvent.click(
+          order(4).getByTestId('admin-order-status-rejected'),
+        )
+        await confirm('pages.ordersAdmin.queue.to.rejected')
+      }
+
+      it('should say so after a rejection that leaves cash to hand back', async () => {
+        api.apiUpdateStatus.mockResolvedValue({ cashToHandBack: 250 })
+        await renderQueue()
+
+        await reject()
+
+        expect(screen.getByTestId('admin-order-hand-back')).toHaveTextContent(
+          'pages.ordersAdmin.queue.handBack',
+        )
+        expect(useI18n().t).toHaveBeenCalledWith(
+          'pages.ordersAdmin.queue.handBack',
+          { amount: 'currency 2.5', name: 'anna', id: 4 },
+        )
+      })
+
+      it('should say in the confirmation that an order paid at the counter hands its cash back', async () => {
+        api.apiList.mockResolvedValue(
+          listOf([createOrder(4, { isPaid: true })]),
+        )
+        await renderQueue()
+
+        await userEvent.click(
+          order(4).getByTestId('admin-order-status-rejected'),
+        )
+
+        const dialog = await confirmDialog()
+        expect(
+          dialog
+            .getAllByTestId('admin-order-confirm-notice')
+            .map((notice) => notice.textContent.trim()),
+        ).toEqual(['pages.ordersAdmin.queue.handsBackCash'])
+        expect(useI18n().t).toHaveBeenCalledWith(
+          'pages.ordersAdmin.queue.handsBackCash',
+          { amount: 'currency 2.5' },
+        )
+      })
+
+      it('should show nothing when there is no cash to hand back', async () => {
+        await renderQueue()
+
+        await reject()
+
+        expect(screen.queryByTestId('admin-order-hand-back')).toBeNull()
+      })
+
+      it('should keep the message over a reload of the orders', async () => {
+        api.apiUpdateStatus.mockResolvedValue({ cashToHandBack: 250 })
+        await renderQueue()
+        await reject()
+
+        publishLiveUpdate(LiveUpdateTopic.ORDERS)
+        await flushPromises()
+
+        expect(screen.getByTestId('admin-order-hand-back')).toBeInTheDocument()
+      })
+
+      it('should close the message once the counter dismisses it', async () => {
+        api.apiUpdateStatus.mockResolvedValue({ cashToHandBack: 250 })
+        await renderQueue()
+        await reject()
+
+        await userEvent.click(
+          within(screen.getByTestId('admin-order-hand-back')).getByRole(
+            'button',
+          ),
+        )
+
+        expect(screen.queryByTestId('admin-order-hand-back')).toBeNull()
+      })
+    })
+
     it('should not reject the order when the confirmation is canceled', async () => {
       await renderQueue()
       await userEvent.click(order(4).getByTestId('admin-order-status-rejected'))
@@ -1274,6 +1419,33 @@ describe('AdminOrderQueue', () => {
     })
   })
 
+  // the attendee's cancel keeps paid as the mark of the cash the counter owes
+  describe('a canceled order paid at the counter', () => {
+    it('should say that its cash is still to hand back', async () => {
+      api.apiList.mockResolvedValue(
+        listOf([createOrder(1, { status: CANCELED, isPaid: true })]),
+      )
+      await renderQueue()
+
+      expect(order(1).getByTestId('admin-order-cash-owed')).toHaveTextContent(
+        'pages.ordersAdmin.queue.cashOwed',
+      )
+    })
+
+    it.each([
+      ['an unpaid canceled order', CANCELED, false, 0],
+      ['a canceled order of a deleted user still charged', CANCELED, true, 250],
+      ['a paid done order', DONE, true, 0],
+    ])('should say nothing for %s', async (_name, status, isPaid, charged) => {
+      api.apiList.mockResolvedValue(
+        listOf([createOrder(1, { status, isPaid, charged })]),
+      )
+      await renderQueue()
+
+      expect(order(1).queryByTestId('admin-order-cash-owed')).toBeNull()
+    })
+  })
+
   describe('delete', () => {
     it('should offer a delete button on every order', async () => {
       await renderQueue()
@@ -1301,6 +1473,84 @@ describe('AdminOrderQueue', () => {
         'dialog.confirm.textNamed',
       )
       expect(api.apiRemove).not.toHaveBeenCalled()
+    })
+
+    it('should say that a plain delete keeps the payment of a handed-out order charged on the balance', async () => {
+      api.apiList.mockResolvedValue(
+        listOf([createOrder(3, { status: DONE, isPaid: true, charged: 250 })]),
+      )
+      await renderQueue()
+
+      await userEvent.click(order(3).getByTestId('admin-order-remove'))
+
+      const dialog = await confirmDialog()
+      expect(
+        dialog
+          .getAllByTestId('admin-order-confirm-notice')
+          .map((notice) => notice.textContent.trim()),
+      ).toEqual(['pages.ordersAdmin.queue.removeKeepsPayment'])
+      expect(useI18n().t).toHaveBeenCalledWith(
+        'pages.ordersAdmin.queue.removeKeepsPayment',
+        { amount: 'currency 2.5' },
+      )
+    })
+
+    it.each([
+      ['an open order charged on the balance', READY, 250],
+      ['a handed-out order paid otherwise', DONE, 0],
+    ])(
+      'should add nothing to the delete of %s',
+      async (_name, status, charged) => {
+        api.apiList.mockResolvedValue(
+          listOf([createOrder(3, { status, charged })]),
+        )
+        await renderQueue()
+
+        await userEvent.click(order(3).getByTestId('admin-order-remove'))
+
+        const dialog = await confirmDialog()
+        expect(
+          dialog.queryAllByTestId('admin-order-confirm-notice'),
+        ).toHaveLength(0)
+      },
+    )
+
+    it.each([
+      ['an open order', READY],
+      ['a canceled order', CANCELED],
+    ])(
+      'should say that the delete of %s paid at the counter hands its cash back',
+      async (_name, status) => {
+        api.apiList.mockResolvedValue(
+          listOf([createOrder(3, { status, isPaid: true })]),
+        )
+        await renderQueue()
+
+        await userEvent.click(order(3).getByTestId('admin-order-remove'))
+
+        const dialog = await confirmDialog()
+        expect(
+          dialog
+            .getAllByTestId('admin-order-confirm-notice')
+            .map((notice) => notice.textContent.trim()),
+        ).toEqual(['pages.ordersAdmin.queue.handsBackCash'])
+      },
+    )
+
+    it('should say so after a delete that leaves cash to hand back', async () => {
+      api.apiRemove.mockResolvedValue({ cashToHandBack: 250 })
+      await renderQueue()
+      await userEvent.click(order(4).getByTestId('admin-order-remove'))
+
+      await confirm('form.delete')
+
+      expect(screen.getByTestId('admin-order-hand-back')).toHaveTextContent(
+        'pages.ordersAdmin.queue.handBack',
+      )
+      expect(useI18n().t).toHaveBeenCalledWith(
+        'pages.ordersAdmin.queue.handBack',
+        { amount: 'currency 2.5', name: 'anna', id: 4 },
+      )
     })
 
     it('should delete the order once confirmed and load the orders again', async () => {

@@ -51,8 +51,10 @@ import {
   expectedPriceKey,
   type RequestedOrderLine,
 } from '@repo/shared/src/api/general/orders/placeOrder.schema'
-import { ADMIN_ORDERS_PAGE_SIZE } from '@repo/shared/src/api/admin/orders/adminOrders.schema'
-import type { OrderEntry } from '@repo/shared/src/api/general/orders/orderList.schema'
+import {
+  ADMIN_ORDERS_PAGE_SIZE,
+  type AdminOrderEntry,
+} from '@repo/shared/src/api/admin/orders/adminOrders.schema'
 import { FoodRunPayment } from '@repo/shared/src/api/general/foodRuns/foodRunTypes'
 
 // The columns are datetimes without fractions, so a time to compare with has whole seconds
@@ -350,6 +352,7 @@ describe('OrdersRepository', () => {
         note: 'ohne Zwiebeln',
         createdAt: now,
         statusChangedAt: now,
+        handedOutAt: null,
       })
       // A line names its item or its bundle, never both: the database has no check for it
       const colaLine = {
@@ -1156,7 +1159,17 @@ describe('OrdersRepository', () => {
         const now = nowInSeconds()
         const { id, user, colaId } = await placeBalanceOrder()
 
-        await repository.cancel(id, user.id, now)
+        expect(await repository.cancel(id, user.id, now)).toMatchObject({
+          orderId: id,
+          userId: user.id,
+          total: 600,
+          refund: {
+            status: 'refunded',
+            amount: 600,
+            balance: { from: 400, to: 1000 },
+          },
+          cashToHandBack: 0,
+        })
         await expectOrderError(
           repository.cancel(id, user.id, nowInSeconds()),
           ErrorCodes.orderNotCancelable,
@@ -1183,13 +1196,18 @@ describe('OrdersRepository', () => {
       })
 
       // the counter hands cash back by hand, and clears the flag with it
-      it('should book nothing and leave the paid flag for the order of a manual method', async () => {
+      it('should book nothing, owe the cash and leave the paid flag for the order of a manual method', async () => {
         const { id, user } = await placeOpenOrder()
         await balances.seedTransaction(user.id, 1000)
         await repository.setPaid(id, true)
 
-        await repository.cancel(id, user.id, nowInSeconds())
+        const money = await repository.cancel(id, user.id, nowInSeconds())
 
+        // the counter is not there to hand the cash back, so the flag tells it the cash is owed
+        expect(money).toMatchObject({
+          refund: { status: 'none' },
+          cashToHandBack: 500,
+        })
         expect(await repository.findOrder(id)).toMatchObject({
           status: OrderStatus.CANCELED,
           isPaid: true,
@@ -1203,7 +1221,7 @@ describe('OrdersRepository', () => {
   describe('findPage', () => {
     // Every page of the scope, one after the other: the scope lists every order in the database
     const allPages = async (scope: OrderScope, status?: OrderStatus) => {
-      const orders: OrderEntry[] = []
+      const orders: AdminOrderEntry[] = []
       for (let page = 1; ; page++) {
         const result = await repository.findPage(scope, status, page)
         orders.push(...result.orders)
@@ -1305,6 +1323,41 @@ describe('OrdersRepository', () => {
           OrderStatus.READY,
         ),
       ).toEqual([{ id: ready.id, status: OrderStatus.READY }])
+    })
+
+    it('should tell when each order was handed out and what it has charged on the balance', async () => {
+      const now = nowInSeconds()
+      const charged = await placeBalanceOrder()
+      const refunded = await placeBalanceOrder()
+      const { id: cash } = await placeOpenOrder()
+      await repository.updateStatus(charged.id, OrderStatus.DONE, now, staff.id)
+      await repository.updateStatus(
+        charged.id,
+        OrderStatus.READY,
+        now,
+        staff.id,
+      )
+      await repository.cancel(refunded.id, refunded.user.id, now)
+
+      const entries = [
+        ...(await allPages(OrderScope.OPEN)),
+        ...(await allPages(OrderScope.CLOSED)),
+      ].filter((order) => [charged.id, refunded.id, cash].includes(order.id))
+
+      expect(
+        entries.map(({ id, handedOutAt, charged: cents }) => ({
+          id,
+          handedOutAt,
+          charged: cents,
+        })),
+      ).toEqual(
+        expect.arrayContaining([
+          { id: charged.id, handedOutAt: now.toISOString(), charged: 600 },
+          { id: refunded.id, handedOutAt: null, charged: 0 },
+          { id: cash, handedOutAt: null, charged: 0 },
+        ]),
+      )
+      expect(entries).toHaveLength(3)
     })
 
     it('should find nothing for a status outside of the scope', async () => {
@@ -1500,10 +1553,79 @@ describe('OrdersRepository', () => {
           nowInSeconds(),
           staff.id,
         ),
-      ).resolves.toBe(OrderStatus.ORDERED)
+      ).resolves.toEqual({ from: OrderStatus.ORDERED, money: null })
       await expect(
         repository.updateStatus(id, OrderStatus.DONE, nowInSeconds(), staff.id),
-      ).resolves.toBe(OrderStatus.READY)
+      ).resolves.toEqual({ from: OrderStatus.READY, money: null })
+    })
+
+    it('should stamp when the order was handed out and keep it when it goes back to ready', async () => {
+      const now = nowInSeconds()
+      const { id } = await placeOpenOrder(secondsBefore(now, 180))
+      const handedOutAt = secondsBefore(now, 60)
+
+      await repository.updateStatus(
+        id,
+        OrderStatus.READY,
+        secondsBefore(now, 120),
+        staff.id,
+      )
+      expect((await repository.findOrder(id))?.handedOutAt).toBeNull()
+
+      await repository.updateStatus(id, OrderStatus.DONE, handedOutAt, staff.id)
+      await repository.updateStatus(id, OrderStatus.READY, now, staff.id)
+
+      expect(await repository.findOrder(id)).toMatchObject({
+        status: OrderStatus.READY,
+        statusChangedAt: now,
+        handedOutAt,
+      })
+    })
+
+    describe('paid in cash', () => {
+      // The counter hands the cash back as it rejects the order, so the flag goes with it.
+      it('should resolve the total as the cash to hand back and clear paid when a paid order is rejected', async () => {
+        const { id, user } = await placeOpenOrder()
+        await repository.setPaid(id, true)
+
+        const { from, money } = await repository.updateStatus(
+          id,
+          OrderStatus.REJECTED,
+          nowInSeconds(),
+          staff.id,
+        )
+
+        expect(from).toBe(OrderStatus.ORDERED)
+        expect(money).toEqual({
+          orderId: id,
+          userId: user.id,
+          total: 500,
+          paymentMethod: {
+            id: expect.any(Number) as number,
+            name: expect.any(String) as string,
+          },
+          refund: { status: 'none' },
+          cashToHandBack: 500,
+        })
+        expect(await repository.findOrder(id)).toMatchObject({
+          status: OrderStatus.REJECTED,
+          isPaid: false,
+        })
+        expect(await balances.findTransactionsOf(user.id)).toEqual([])
+      })
+
+      it('should owe no cash for an unpaid order', async () => {
+        const { id } = await placeOpenOrder()
+
+        const { money } = await repository.updateStatus(
+          id,
+          OrderStatus.REJECTED,
+          nowInSeconds(),
+          staff.id,
+        )
+
+        expect(money?.cashToHandBack).toBe(0)
+      })
     })
 
     it('should store the status and when it changed, from ordered to ready to done and back to ready', async () => {
@@ -1618,9 +1740,21 @@ describe('OrdersRepository', () => {
           const now = nowInSeconds()
           const { id, user, colaId } = await placeBalanceOrder()
 
+          const results = []
           for (const status of statuses) {
-            await repository.updateStatus(id, status, now, staff.id)
+            results.push(
+              await repository.updateStatus(id, status, now, staff.id),
+            )
           }
+          // the refund is no cash to hand back
+          expect(results.at(-1)?.money).toMatchObject({
+            refund: {
+              status: 'refunded',
+              amount: 600,
+              balance: { from: 400, to: 1000 },
+            },
+            cashToHandBack: 0,
+          })
           await expectOrderError(
             repository.updateStatus(
               id,
@@ -1657,13 +1791,18 @@ describe('OrdersRepository', () => {
         const { id, user, colaId } = await placeBalanceOrder()
         await deleteUser(user.id)
 
-        await repository.updateStatus(
+        const { money } = await repository.updateStatus(
           id,
           OrderStatus.REJECTED,
           nowInSeconds(),
           staff.id,
         )
 
+        expect(money).toMatchObject({
+          userId: null,
+          refund: { status: 'skipped', amount: 600 },
+          cashToHandBack: 0,
+        })
         expect(await repository.findOrder(id)).toMatchObject({
           userId: null,
           status: OrderStatus.REJECTED,
@@ -1791,7 +1930,9 @@ describe('OrdersRepository', () => {
         const { id, colaId } = await placeOpenOrder()
         await updateOrder(id, { status })
 
-        expect(await repository.remove(id, nowInSeconds(), staff.id)).toBe(true)
+        expect(
+          await repository.remove(id, nowInSeconds(), staff.id),
+        ).not.toBeNull()
 
         expect(await repository.findOrder(id)).toBeNull()
         expect(await repository.findLines(id)).toEqual([])
@@ -1806,7 +1947,9 @@ describe('OrdersRepository', () => {
         const { id, colaId } = await placeOpenOrder()
         await updateOrder(id, { status })
 
-        expect(await repository.remove(id, nowInSeconds(), staff.id)).toBe(true)
+        expect(
+          await repository.remove(id, nowInSeconds(), staff.id),
+        ).not.toBeNull()
 
         expect(await repository.findOrder(id)).toBeNull()
         expect(await catalog.findItemStock(colaId)).toBe(3)
@@ -1818,9 +1961,9 @@ describe('OrdersRepository', () => {
       const { id, colaId } = await placeOpenOrder()
       await updateOrder(id, { status: OrderStatus.DONE })
 
-      expect(await repository.remove(id, nowInSeconds(), staff.id, true)).toBe(
-        true,
-      )
+      expect(
+        await repository.remove(id, nowInSeconds(), staff.id, true),
+      ).not.toBeNull()
 
       expect(await repository.findOrder(id)).toBeNull()
       expect(await catalog.findItemStock(colaId)).toBe(5)
@@ -1835,24 +1978,38 @@ describe('OrdersRepository', () => {
 
         expect(
           await repository.remove(id, nowInSeconds(), staff.id, true),
-        ).toBe(true)
+        ).not.toBeNull()
 
         expect(await catalog.findItemStock(colaId)).toBe(3)
       },
     )
 
-    it('should resolve false for an order that does not exist', async () => {
-      expect(await repository.remove(999999, nowInSeconds(), staff.id)).toBe(
-        false,
-      )
+    it('should resolve null for an order that does not exist', async () => {
+      expect(
+        await repository.remove(999999, nowInSeconds(), staff.id),
+      ).toBeNull()
     })
 
     describe('from the balance', () => {
       it('should refund the payment of an unfinished order and give its stock back', async () => {
         const now = nowInSeconds()
-        const { id, user, colaId } = await placeBalanceOrder()
+        const { id, user, colaId, paymentMethodId } = await placeBalanceOrder()
 
-        expect(await repository.remove(id, now, staff.id)).toBe(true)
+        expect(await repository.remove(id, now, staff.id)).toEqual({
+          orderId: id,
+          userId: user.id,
+          total: 600,
+          paymentMethod: {
+            id: paymentMethodId,
+            name: expect.any(String) as string,
+          },
+          refund: {
+            status: 'refunded',
+            amount: 600,
+            balance: { from: 400, to: 1000 },
+          },
+          cashToHandBack: 0,
+        })
 
         expect(await repository.findOrder(id)).toBeNull()
         // the transactions stay without the deleted order
@@ -1878,28 +2035,152 @@ describe('OrdersRepository', () => {
         expect(await catalog.findItemStock(colaId)).toBe(5)
       })
 
-      // the order goes, so its charge goes with it, while the items were handed out
-      it('should refund the payment of a done order and leave the stock', async () => {
+      // the items were handed out: deleting the order tidies the queue, it does not undo the sale
+      it('should keep the payment of a done order and leave the stock', async () => {
         const { id, user, colaId } = await placeBalanceOrder()
         await updateOrder(id, { status: OrderStatus.DONE })
 
-        expect(await repository.remove(id, nowInSeconds(), staff.id)).toBe(true)
+        expect(
+          (await repository.remove(id, nowInSeconds(), staff.id))?.refund,
+        ).toEqual({ status: 'kept', amount: 600 })
+
+        expect(await repository.findOrder(id)).toBeNull()
+        expect(await refundsOf(user.id)).toEqual([])
+        expect(await balances.balanceOf(user.id)).toBe(400)
+        expect(await catalog.findItemStock(colaId)).toBe(3)
+      })
+
+      // the counter's undo of a sale it just made: the items are back on the shelf, so the money goes back too
+      it('should refund the payment of a done order and give its stock back when asked to restock', async () => {
+        const { id, user, colaId } = await placeBalanceOrder()
+        await updateOrder(id, { status: OrderStatus.DONE })
+
+        expect(
+          (await repository.remove(id, nowInSeconds(), staff.id, true))?.refund,
+        ).toEqual({
+          status: 'refunded',
+          amount: 600,
+          balance: { from: 400, to: 1000 },
+        })
 
         expect(await refundsOf(user.id)).toEqual([
           expect.objectContaining({ amount: 600 }),
         ])
         expect(await balances.balanceOf(user.id)).toBe(1000)
-        expect(await catalog.findItemStock(colaId)).toBe(3)
+        expect(await catalog.findItemStock(colaId)).toBe(5)
+      })
+
+      it('should resolve the refund as skipped for the order of a deleted user', async () => {
+        const { id, user } = await placeBalanceOrder()
+        await deleteUser(user.id)
+
+        expect(await repository.remove(id, nowInSeconds(), staff.id)).toEqual(
+          expect.objectContaining({
+            userId: null,
+            refund: { status: 'skipped', amount: 600 },
+          }) as unknown,
+        )
+        expect(await repository.findOrder(id)).toBeNull()
       })
 
       it('should book nothing when the order was refunded already', async () => {
         const { id, user } = await placeBalanceOrder()
         await repository.cancel(id, user.id, nowInSeconds())
 
-        expect(await repository.remove(id, nowInSeconds(), staff.id)).toBe(true)
+        const money = await repository.remove(id, nowInSeconds(), staff.id)
 
+        expect(money?.refund).toEqual({ status: 'none' })
+        expect(money?.cashToHandBack).toBe(0)
         expect(await refundsOf(user.id)).toHaveLength(1)
         expect(await balances.balanceOf(user.id)).toBe(1000)
+      })
+
+      // only a done order keeps its payment; a rejected one whose user was deleted could never be refunded
+      it('should resolve the refund of a rejected order of a deleted user as skipped', async () => {
+        const { id, user } = await placeBalanceOrder()
+        await updateOrder(id, { status: OrderStatus.REJECTED })
+        await deleteUser(user.id)
+
+        expect(
+          (await repository.remove(id, nowInSeconds(), staff.id))?.refund,
+        ).toEqual({ status: 'skipped', amount: 600 })
+      })
+    })
+
+    describe('paid in cash', () => {
+      it.each([OrderStatus.ORDERED, OrderStatus.READY])(
+        'should owe the cash of a paid order that is %s',
+        async (status) => {
+          const { id, user } = await placeOpenOrder()
+          await updateOrder(id, { status, isPaid: true })
+
+          expect(await repository.remove(id, nowInSeconds(), staff.id)).toEqual(
+            expect.objectContaining({
+              refund: { status: 'none' },
+              cashToHandBack: 500,
+            }) as unknown,
+          )
+          expect(await balances.findTransactionsOf(user.id)).toEqual([])
+        },
+      )
+
+      // the attendee's cancel left the paid flag as the mark of cash owed
+      it('should owe the cash of a canceled order that is still paid', async () => {
+        const { id, user } = await placeOpenOrder()
+        await repository.setPaid(id, true)
+        await repository.cancel(id, user.id, nowInSeconds())
+
+        expect(
+          (await repository.remove(id, nowInSeconds(), staff.id))
+            ?.cashToHandBack,
+        ).toBe(500)
+      })
+
+      // the rejection handed the cash back already and cleared paid
+      it('should owe nothing for a rejected order', async () => {
+        const { id } = await placeOpenOrder()
+        await repository.setPaid(id, true)
+        await repository.updateStatus(
+          id,
+          OrderStatus.REJECTED,
+          nowInSeconds(),
+          staff.id,
+        )
+
+        expect(
+          (await repository.remove(id, nowInSeconds(), staff.id))
+            ?.cashToHandBack,
+        ).toBe(0)
+      })
+
+      it('should owe nothing for a paid done order, which keeps its payment', async () => {
+        const { id } = await placeOpenOrder()
+        await updateOrder(id, { status: OrderStatus.DONE, isPaid: true })
+
+        expect(
+          (await repository.remove(id, nowInSeconds(), staff.id))
+            ?.cashToHandBack,
+        ).toBe(0)
+      })
+
+      // the counter's undo of a cash sale gives the cash back with the items
+      it('should owe the cash of a paid done order when asked to restock', async () => {
+        const { id } = await placeOpenOrder()
+        await updateOrder(id, { status: OrderStatus.DONE, isPaid: true })
+
+        expect(
+          (await repository.remove(id, nowInSeconds(), staff.id, true))
+            ?.cashToHandBack,
+        ).toBe(500)
+      })
+
+      it('should owe nothing for an unpaid order', async () => {
+        const { id } = await placeOpenOrder()
+
+        expect(
+          (await repository.remove(id, nowInSeconds(), staff.id))
+            ?.cashToHandBack,
+        ).toBe(0)
       })
     })
   })
@@ -1958,6 +2239,8 @@ describe('OrdersRepository', () => {
         note: '',
         createdAt: now,
         statusChangedAt: now,
+        // a counter sale is handed out as it is stored
+        handedOutAt: now,
       })
       expect(await repository.findLines(id)).toEqual([
         {
@@ -2533,14 +2816,16 @@ describe('OrdersRepository', () => {
         const stock = await catalog.findItemStock(colaId)
         expect([
           {
-            cancel: { value: undefined },
+            cancel: {
+              value: expect.objectContaining({ orderId: id }) as unknown,
+            },
             ready: { refused: ErrorCodes.orderStatusInvalid },
             status: OrderStatus.CANCELED,
             stock: 5,
           },
           {
             cancel: { refused: ErrorCodes.orderNotCancelable },
-            ready: { value: OrderStatus.ORDERED },
+            ready: { value: { from: OrderStatus.ORDERED, money: null } },
             status: OrderStatus.READY,
             stock: 3,
           },
@@ -2568,7 +2853,9 @@ describe('OrdersRepository', () => {
         const stock = await catalog.findItemStock(colaId)
         expect([
           {
-            cancel: { value: undefined },
+            cancel: {
+              value: expect.objectContaining({ orderId: id }) as unknown,
+            },
             lock: { value: true },
             status: OrderStatus.CANCELED,
             isLocked: true,

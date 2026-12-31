@@ -81,6 +81,7 @@ const exportUserData = async (
       paymentMethod: paymentMethodsTable.name,
       createdAt: ordersTable.createdAt,
       statusChangedAt: ordersTable.statusChangedAt,
+      handedOutAt: ordersTable.handedOutAt,
     })
     .from(ordersTable)
     .innerJoin(
@@ -512,6 +513,7 @@ const exportUserData = async (
       ...order,
       createdAt: toIso(order.createdAt),
       statusChangedAt: toIso(order.statusChangedAt),
+      handedOutAt: toNullableIso(order.handedOutAt),
       items: orderItems
         .filter((item) => item.orderId === order.id)
         .map((item) => ({

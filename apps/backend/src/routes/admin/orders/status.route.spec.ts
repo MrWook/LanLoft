@@ -14,6 +14,7 @@ import {
 } from '../../../../tests/tournament/routeHarness'
 import statusRoute from './status.route'
 import type { ErrorBody } from '~/tests/utils/errorBody'
+import { orderMoney } from '~/tests/orders/fixtures'
 
 const setStatus = async (
   status: string = OrderStatus.READY,
@@ -45,7 +46,7 @@ describe('PUT /admin/orders/:id/status', () => {
   it('should move the order to the status as the staff user who asks', async () => {
     const updateStatusMock = vi
       .spyOn(OrdersRepository.prototype, 'updateStatus')
-      .mockResolvedValue(OrderStatus.ORDERED)
+      .mockResolvedValue({ from: OrderStatus.ORDERED, money: null })
     vi.spyOn(OrdersRepository.prototype, 'findOwner').mockResolvedValue(9)
     vi.spyOn(Notifier.prototype, 'notify').mockResolvedValue(true)
 
@@ -61,9 +62,10 @@ describe('PUT /admin/orders/:id/status', () => {
   })
 
   it('audits the status from and to', async () => {
-    vi.spyOn(OrdersRepository.prototype, 'updateStatus').mockResolvedValue(
-      OrderStatus.ORDERED,
-    )
+    vi.spyOn(OrdersRepository.prototype, 'updateStatus').mockResolvedValue({
+      from: OrderStatus.ORDERED,
+      money: null,
+    })
     vi.spyOn(OrdersRepository.prototype, 'findOwner').mockResolvedValue(9)
     vi.spyOn(Notifier.prototype, 'notify').mockResolvedValue(true)
     const { audits, prepare } = captureAudits()
@@ -74,6 +76,82 @@ describe('PUT /admin/orders/:id/status', () => {
     expect(audits[0]?.change).toEqual({
       status: { from: OrderStatus.ORDERED, to: OrderStatus.READY },
     })
+    expect(response.json()).toEqual({ cashToHandBack: 0 })
+  })
+
+  it('audits the money of a rejected order with its refund', async () => {
+    vi.spyOn(OrdersRepository.prototype, 'updateStatus').mockResolvedValue({
+      from: OrderStatus.READY,
+      money: orderMoney({
+        orderId: 4,
+        paymentMethod: { id: 3, name: 'Balance' },
+        refund: {
+          status: 'refunded',
+          amount: 600,
+          balance: { from: 400, to: 1000 },
+        },
+      }),
+    })
+    vi.spyOn(OrdersRepository.prototype, 'findOwner').mockResolvedValue(9)
+    vi.spyOn(Notifier.prototype, 'notify').mockResolvedValue(true)
+    const { audits, prepare } = captureAudits()
+
+    const response = await setStatus(OrderStatus.REJECTED, undefined, prepare)
+
+    expect(response.statusCode).toBe(200)
+    expect(response.json()).toEqual({ cashToHandBack: 0 })
+    expect(audits[0]?.targetId).toBe(4)
+    expect(audits[0]?.change).toEqual({
+      status: { from: OrderStatus.READY, to: OrderStatus.REJECTED },
+      userId: 9,
+      total: 600,
+      paymentMethod: { id: 3, name: 'Balance' },
+      refund: {
+        status: 'refunded',
+        amount: 600,
+        balance: { from: 400, to: 1000 },
+      },
+    })
+  })
+
+  it('answers and audits the cash to hand back of a rejected order paid in cash', async () => {
+    vi.spyOn(OrdersRepository.prototype, 'updateStatus').mockResolvedValue({
+      from: OrderStatus.READY,
+      money: orderMoney({ cashToHandBack: 600 }),
+    })
+    vi.spyOn(OrdersRepository.prototype, 'findOwner').mockResolvedValue(9)
+    vi.spyOn(Notifier.prototype, 'notify').mockResolvedValue(true)
+    const { audits, prepare } = captureAudits()
+
+    const response = await setStatus(OrderStatus.REJECTED, undefined, prepare)
+
+    expect(response.statusCode).toBe(200)
+    expect(response.json()).toEqual({ cashToHandBack: 600 })
+    expect(audits[0]?.change).toEqual(
+      expect.objectContaining({ cashToHandBack: 600 }) as unknown,
+    )
+  })
+
+  it('warns when the refund of a rejected order was skipped for a deleted user', async () => {
+    vi.spyOn(OrdersRepository.prototype, 'updateStatus').mockResolvedValue({
+      from: OrderStatus.READY,
+      money: orderMoney({
+        userId: null,
+        refund: { status: 'skipped', amount: 600 },
+      }),
+    })
+    vi.spyOn(OrdersRepository.prototype, 'findOwner').mockResolvedValue(null)
+    vi.spyOn(Notifier.prototype, 'notify').mockResolvedValue(true)
+    const warns: unknown[] = []
+
+    const response = await setStatus(OrderStatus.REJECTED, undefined, (app) => {
+      vi.spyOn(app.log, 'warn').mockImplementation((...args: unknown[]) => {
+        warns.push(args[0])
+      })
+    })
+
+    expect(response.statusCode).toBe(200)
+    expect(warns).toEqual([{ orderId: 4, amount: 600 }])
   })
 
   it('should answer 404 for an unknown order', async () => {
@@ -145,9 +223,10 @@ describe('PUT /admin/orders/:id/status', () => {
   })
   describe('notifications', () => {
     const mockOrder = () => {
-      vi.spyOn(OrdersRepository.prototype, 'updateStatus').mockResolvedValue(
-        OrderStatus.ORDERED,
-      )
+      vi.spyOn(OrdersRepository.prototype, 'updateStatus').mockResolvedValue({
+        from: OrderStatus.ORDERED,
+        money: null,
+      })
       vi.spyOn(OrdersRepository.prototype, 'findOwner').mockResolvedValue(9)
       return vi.spyOn(Notifier.prototype, 'notify').mockResolvedValue(true)
     }
