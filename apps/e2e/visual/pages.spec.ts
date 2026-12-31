@@ -68,13 +68,15 @@ const pages: {
       await expect(page.getByTestId('board-loans')).toBeVisible()
     },
   },
-  // the rota of seedExampleData.ts over two days, with two shifts running at the fixed clock and an open one
+  // the rota of seedExampleData.ts over two days, with two shifts running at the fixed clock, an open one and one up for
+  // grabs, which the admin can take
   {
     name: 'duty',
     path: '/general/duty',
     prepare: async (page) => {
       await expect(page.getByTestId('duty-shift')).toHaveCount(6)
       await expect(page.getByTestId('duty-running-chip')).toHaveCount(2)
+      await expect(page.getByTestId('duty-offered-chip')).toHaveCount(1)
     },
   },
   // the help requests of seedExampleData.ts: the admin's two and the three of the queue that are not closed; both lists

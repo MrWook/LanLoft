@@ -1678,7 +1678,7 @@ const seedBoard = async (
 }
 
 // The duty rota of the party's Friday and Saturday (Europe/Berlin, the instants are UTC): shifts before the fixed clock
-// of the screenshots, two running at 14:00, later ones and one nobody has taken yet
+// of the screenshots, two running at 14:00, later ones, one nobody has taken yet and one its holder offered up
 const seedDuty = async (
   db: MySql2Database,
   userId: (username: string) => number,
@@ -1715,6 +1715,7 @@ const seedDuty = async (
       start: new Date('2019-11-22T15:00:00Z'),
       end: new Date('2019-11-22T19:00:00Z'),
       note: null,
+      offeredAt: new Date('2019-11-22T10:30:00Z'),
     },
     {
       id: 5,
