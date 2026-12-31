@@ -42,14 +42,16 @@ const useApiCall = async <Response>(
     return $i18n.t('server.API_FAILED')
   }
 
-  let headers = {
+  // The browser sends its cookies on its own; on the server the request's cookie header is forwarded, and a header the
+  // caller passes stays, with the caller's value winning for the same name. useRequestHeaders is empty in the browser.
+  const headers = {
+    ...useRequestHeaders(['cookie']),
     // eslint-disable-next-line @typescript-eslint/no-misused-spread
     ...(options.headers && { ...options.headers }),
   }
 
   let { apiUrl } = $config.public
   if (import.meta.server) {
-    headers = useRequestHeaders(['cookie'])
     // eslint-disable-next-line prefer-destructuring
     apiUrl = $config.apiUrl
   }

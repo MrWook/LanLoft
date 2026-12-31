@@ -38,6 +38,21 @@ describe('useApiCall', () => {
     )
   })
 
+  it('should merge the request cookie into the headers of the caller', async () => {
+    fetchMock().mockResolvedValue({ id: 1 })
+    vi.mocked(useRequestHeaders).mockReturnValue({ cookie: 'session=abc' })
+
+    await useApiCall('/general/rules', { headers: { 'x-custom': 'yes' } })
+
+    expect($fetch).toHaveBeenCalledWith(
+      'http://localhost:3000/api/general/rules',
+      {
+        credentials: 'include',
+        headers: { 'cookie': 'session=abc', 'x-custom': 'yes' },
+      },
+    )
+  })
+
   it('should return the response', async () => {
     fetchMock().mockResolvedValue([{ id: 1 }])
 
