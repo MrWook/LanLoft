@@ -1,0 +1,249 @@
+import {
+  TOURNAMENT_SCORE_LIMIT,
+  TournamentMatchStage,
+  TournamentMatchStatus,
+  TournamentMode,
+  TournamentResultKind,
+} from '@repo/shared/src/api/gaming/tournaments/tournamentTypes'
+import { getResultKind } from '@repo/shared/src/api/gaming/tournaments/tournamentSettings'
+import { ErrorCodes } from '../../fastify/errors/customErrors'
+import { cloneMatches, moveTeams, settle } from './settle'
+import TournamentError from './TournamentError'
+import type {
+  EngineMatch,
+  EngineTournament,
+  MatchResultEntry,
+  ResultInput,
+} from './types'
+
+const { PENDING, READY, DONE } = TournamentMatchStatus
+
+const isScore = (score: number | null, min: number): score is number =>
+  Number.isInteger(score) && score! >= min && score! <= TOURNAMENT_SCORE_LIMIT
+
+const isOptionalScore = (score: number | null) =>
+  score === null || isScore(score, 0)
+
+const isRankUpTo = (rank: number | null, count: number): rank is number =>
+  Number.isInteger(rank) && rank! >= 1 && rank! <= count
+
+// Competition ranking, higher is better: 30, 30, 10 rank 1, 1, 3
+const rankByScore = (score: number, scores: number[]) =>
+  scores.filter((other) => other > score).length + 1
+
+// Checks a reported or set result and fills in what follows from it, by the result kind of the tournament
+export const normalizeResult = (
+  tournament: EngineTournament,
+  match: EngineMatch,
+  input: ResultInput[],
+): MatchResultEntry[] => {
+  const invalid = () => new TournamentError(ErrorCodes.tournamentResultInvalid)
+  const named = new Set(input.map((entry) => entry.teamId))
+
+  if (
+    input.length !== match.teams.length ||
+    named.size !== input.length ||
+    !match.teams.every((team) => named.has(team.teamId))
+  ) {
+    throw invalid()
+  }
+
+  const count = input.length
+
+  switch (getResultKind(tournament.mode, tournament.settings)) {
+    case TournamentResultKind.SCORE: {
+      const scores = input.map((entry) => entry.score)
+
+      if (!scores.every((score) => isScore(score, 0))) {
+        throw invalid()
+      }
+
+      const result = input.map((entry, index) => ({
+        teamId: entry.teamId,
+        score: scores[index],
+        rank: rankByScore(scores[index], scores),
+      }))
+      const isDraw = result.filter((entry) => entry.rank === 1).length > 1
+
+      if (
+        isDraw &&
+        match.stage !== TournamentMatchStage.GROUP &&
+        tournament.mode !== TournamentMode.ROUND_ROBIN
+      ) {
+        throw invalid()
+      }
+
+      return result
+    }
+
+    case TournamentResultKind.RANK: {
+      const ranks = input.map((entry) => entry.rank)
+
+      if (
+        !input.every(
+          (entry) =>
+            isRankUpTo(entry.rank, count) && isOptionalScore(entry.score),
+        ) ||
+        new Set(ranks).size !== count
+      ) {
+        throw invalid()
+      }
+
+      return input.map((entry) => ({
+        teamId: entry.teamId,
+        score: entry.score,
+        rank: entry.rank!,
+      }))
+    }
+
+    case TournamentResultKind.RANK_POINTS: {
+      if (
+        !input.every(
+          (entry) =>
+            isRankUpTo(entry.rank, count) && isOptionalScore(entry.score),
+        )
+      ) {
+        throw invalid()
+      }
+
+      return input.map((entry) => ({
+        teamId: entry.teamId,
+        score: entry.score,
+        rank: entry.rank!,
+      }))
+    }
+
+    case TournamentResultKind.IN_GAME_SCORE: {
+      const scores = input.map((entry) => entry.score)
+
+      if (!scores.every((score) => isScore(score, -TOURNAMENT_SCORE_LIMIT))) {
+        throw invalid()
+      }
+
+      return input.map((entry, index) => ({
+        teamId: entry.teamId,
+        score: scores[index],
+        rank: rankByScore(scores[index], scores),
+      }))
+    }
+  }
+}
+
+const hasResult = (match: EngineMatch) =>
+  match.status !== PENDING &&
+  match.status !== READY &&
+  !(match.status === DONE && match.isBye)
+
+// Placement mode: the placement bracket the losers of the match's round play in, and the ones its own rounds feed
+const placementBracketsFedBy = (
+  match: EngineMatch,
+  matches: EngineMatch[],
+): EngineMatch[] => {
+  const bracketOf = (group: number): EngineMatch[] => {
+    const bracket = matches.filter(
+      (candidate) =>
+        candidate.stage === TournamentMatchStage.PLACEMENT &&
+        candidate.group === group,
+    )
+    const finalRound = Math.max(...bracket.map((candidate) => candidate.round))
+    const fedGroups = new Set(
+      bracket
+        .filter((candidate) => candidate.round < finalRound)
+        .map((candidate) => candidate.placeFrom),
+    )
+
+    return [
+      ...bracket,
+      ...[...fedGroups].flatMap((fed) => (fed === null ? [] : bracketOf(fed))),
+    ]
+  }
+
+  // A final's losers have their place, they feed no bracket
+  if (
+    (match.stage !== TournamentMatchStage.BRACKET &&
+      match.stage !== TournamentMatchStage.PLACEMENT) ||
+    match.nextKey === null ||
+    match.placeFrom === null
+  ) {
+    return []
+  }
+
+  return bracketOf(match.placeFrom)
+}
+
+// Takes back where a done match moved its teams. A bye there is taken back the same way, a match with a result locks.
+const undoMoves = (match: EngineMatch, matches: EngineMatch[]) => {
+  const teamIds = match.teams.map((team) => team.teamId)
+
+  for (const key of new Set([match.nextKey, match.loserNextKey])) {
+    const target = matches.find((candidate) => candidate.key === key)
+
+    if (!target) {
+      continue
+    }
+
+    if (target.status === DONE && target.isBye) {
+      undoMoves(target, matches)
+      target.isBye = false
+      target.teams.forEach((team) => {
+        team.rank = null
+        team.score = null
+      })
+    } else if (target.status !== PENDING && target.status !== READY) {
+      throw new TournamentError(ErrorCodes.tournamentResultLocked)
+    }
+
+    target.teams = target.teams.filter((team) => !teamIds.includes(team.teamId))
+    target.status = PENDING
+  }
+}
+
+// Writes the result of a match (a done one is corrected), moves its teams on and settles what follows from it
+export const applyResult = (
+  tournament: EngineTournament,
+  matchKey: string,
+  result: MatchResultEntry[],
+): EngineMatch[] => {
+  let matches = cloneMatches(tournament.matches)
+  const match = matches.find((candidate) => candidate.key === matchKey)
+
+  if (!match) {
+    throw new TournamentError(ErrorCodes.notFound)
+  }
+
+  if (match.status === PENDING) {
+    throw new TournamentError(ErrorCodes.tournamentMatchNotReady)
+  }
+
+  if (match.status === DONE) {
+    if (
+      match.stage === TournamentMatchStage.GROUP &&
+      matches.some(
+        (candidate) => candidate.stage === TournamentMatchStage.PLAYOFFS,
+      )
+    ) {
+      throw new TournamentError(ErrorCodes.tournamentResultLocked)
+    }
+
+    const placement = placementBracketsFedBy(match, matches)
+
+    if (placement.some(hasResult)) {
+      throw new TournamentError(ErrorCodes.tournamentResultLocked)
+    }
+
+    matches = matches.filter((candidate) => !placement.includes(candidate))
+    undoMoves(match, matches)
+  }
+
+  match.teams.forEach((team) => {
+    const entry = result.find((candidate) => candidate.teamId === team.teamId)
+
+    team.rank = entry?.rank ?? null
+    team.score = entry?.score ?? null
+  })
+  match.status = DONE
+  match.isBye = false
+  moveTeams(match, matches, tournament.settings)
+
+  return settle({ ...tournament, matches })
+}

@@ -9,11 +9,10 @@ import { addThirdPlaceMatch, generateElimination } from './generateElimination'
 import { generateFfa } from './generateFfa'
 import { generateRoundRobin } from './generateRoundRobin'
 import { snakeDeal } from './seeding'
+import { settle } from './settle'
 import type { EngineMatch } from './types'
 
-// Builds the matches a mode starts with (teamIds in seed order, best first). Whatever has to wait for results, like
-// the playoffs behind the groups, is not part of it.
-export const generateMatches = (
+const generateUnsettled = (
   mode: TournamentMode,
   settings: ResolvedTournamentSettings,
   teamIds: number[],
@@ -64,6 +63,20 @@ export const generateMatches = (
       return generateRoundRobin(teamIds, TournamentMatchStage.ROUND, null)
   }
 }
+
+// Builds the matches a mode starts with (teamIds in seed order, best first), settled: the byes are done and the
+// playable matches ready. Whatever has to wait for results, like the playoffs behind the groups, is not part of it.
+export const generateMatches = (
+  mode: TournamentMode,
+  settings: ResolvedTournamentSettings,
+  teamIds: number[],
+): EngineMatch[] =>
+  settle({
+    mode,
+    settings,
+    teams: teamIds.map((id, index) => ({ id, seed: index + 1 })),
+    matches: generateUnsettled(mode, settings, teamIds),
+  })
 
 // The reason a tournament with this many teams cannot start, null when it can
 export const checkStart = (
