@@ -1,5 +1,5 @@
-import { expect, test } from '@playwright/test'
-import { removeLeftovers, uniqueName } from '../../support/api'
+import { type APIRequestContext, expect, test } from '@playwright/test'
+import { apiUrl, removeLeftovers, uniqueName } from '../../support/api'
 import de from '../../support/i18n'
 import { waitForHydration } from '../../support/nuxt'
 import { selectOption, typeOption, widgetByTitle } from '../../support/vuetify'
@@ -10,6 +10,7 @@ interface TimetableEntry {
 }
 
 const { dialog: labels } = de.pages.timetable
+const hour = 60 * 60 * 1000
 let title: string
 
 test.beforeEach(() => {
@@ -74,4 +75,66 @@ test('admin adds, renames and deletes a timetable event', async ({ page }) => {
     de.server.API_DELETE_SUCCEED,
   )
   await expect(calendar.getByText(renamedTitle, { exact: true })).toBeHidden()
+})
+
+test.describe('reminders', () => {
+  const addEvent = async (
+    request: APIRequestContext,
+    name: string,
+    startIn: number,
+    endIn: number,
+  ) => {
+    const now = Date.now()
+    const response = await request.post(apiUrl('/gaming/timetable'), {
+      data: {
+        title: name,
+        details: `${name}-details`,
+        start: new Date(now + startIn).toISOString(),
+        end: new Date(now + endIn).toISOString(),
+      },
+    })
+    expect(response.status()).toBe(200)
+    return ((await response.json()) as TimetableEntry).id
+  }
+
+  const reminders = async (request: APIRequestContext) => {
+    const response = await request.get(apiUrl('/gaming/timetable/reminders'))
+    expect(response.status()).toBe(200)
+    return (await response.json()) as number[]
+  }
+
+  // The calendar of a desktop shows only the days of the party from the settings, which a test may not change in the
+  // shared environment, so the bells are tested in the agenda of a phone.
+  test.describe('on a phone', () => {
+    test.use({ viewport: { width: 390, height: 844 } })
+
+    test('the bell of an upcoming event sets and clears the reminder, which a reload keeps; a past event has none', async ({
+      page,
+      request,
+    }) => {
+      const id = await addEvent(request, `${title}-up`, 2 * hour, 3 * hour)
+      await addEvent(request, `${title}-old`, -3 * hour, -2 * hour)
+      await page.goto('/gaming/timetable')
+      await waitForHydration(page)
+
+      const entries = page.getByTestId('timetable-agenda-entry')
+      const upcoming = entries.filter({ hasText: `${title}-up` })
+      const past = entries.filter({ hasText: `${title}-old` })
+      await expect(past).toHaveCount(1)
+      await expect(past.getByTestId('timetable-remind')).toHaveCount(0)
+
+      const bell = upcoming.getByTestId('timetable-remind')
+      await bell.click()
+      await expect(bell).toHaveAttribute('aria-pressed', 'true')
+      expect(await reminders(request)).toContain(id)
+
+      await page.reload()
+      await waitForHydration(page)
+      await expect(bell).toHaveAttribute('aria-pressed', 'true')
+
+      await bell.click()
+      await expect(bell).toHaveAttribute('aria-pressed', 'false')
+      expect(await reminders(request)).not.toContain(id)
+    })
+  })
 })

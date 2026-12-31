@@ -51,6 +51,7 @@ const addEvent = async (title: string, startIn: number, endIn: number) => {
     },
   })
   expect(response.status()).toBe(200)
+  return ((await response.json()) as TimetableEntry).id
 }
 
 // A past, a running and an upcoming event. The running one started days ago, so it comes before whatever else of the
@@ -139,4 +140,59 @@ test('the home page shows what runs now and comes next, without the past, and ta
 
   await nowNext.getByRole('link', { name: de.showMore }).click()
   await expect(page).toHaveURL('/gaming/timetable')
+})
+
+test('the timetable feed is a calendar with the events', async ({
+  request,
+}) => {
+  const id = await addEvent(`${base}-feed`, 2 * hour, 3 * hour)
+
+  const response = await request.get(apiUrl('/gaming/timetable.ics'))
+  expect(response.status()).toBe(200)
+  expect(response.headers()['content-type']).toMatch(/^text\/calendar/)
+  const body = await response.text()
+  expect(body.startsWith('BEGIN:VCALENDAR')).toBe(true)
+  expect(body).toContain('BEGIN:VEVENT')
+  expect(body).toContain(`UID:timetable-${id}@lanloft`)
+  expect(body).toContain(`SUMMARY:${base}-feed`)
+  // every line ends with CRLF, none with a bare LF
+  expect(body.replace(/\r\n/g, '')).not.toContain('\n')
+})
+
+test('a visitor subscribes to the timetable, but sets no reminders', async ({
+  page,
+}) => {
+  await page.goto('/gaming/timetable')
+  await waitForHydration(page)
+
+  const link = page
+    .getByTestId('timetable-subscribe')
+    .getByTestId('timetable-subscribe-link')
+  await expect(link).toBeVisible()
+  const { host } = new URL(page.url())
+  await expect(link).toHaveAttribute(
+    'href',
+    `webcal://${host}/api/gaming/timetable.ics`,
+  )
+  await expect(
+    page.getByTestId('timetable-subscribe').getByTestId('copy-to-clipboard'),
+  ).toBeVisible()
+})
+
+test.describe('on a phone', () => {
+  test.use({ viewport: { width: 390, height: 844 } })
+
+  test('the agenda has no reminder bell for a visitor', async ({ page }) => {
+    await addPastRunningUpcoming()
+
+    await page.goto('/gaming/timetable')
+    await waitForHydration(page)
+    await expect(
+      page
+        .getByTestId('timetable-agenda-entry')
+        .filter({ hasText: base })
+        .first(),
+    ).toBeVisible()
+    await expect(page.getByTestId('timetable-remind')).toHaveCount(0)
+  })
 })
