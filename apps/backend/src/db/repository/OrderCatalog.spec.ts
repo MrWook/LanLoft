@@ -546,6 +546,18 @@ describe('OrderCatalogRepository', () => {
       expect(await repository.findRestockAlertedAt(id)).toEqual(alertedAt)
     })
 
+    it('should keep the flag while the restock leaves the item short even if the quantity counted twice would not', async () => {
+      const id = await seedItem({
+        stock: 2,
+        minStock: 10,
+        restockAlertedAt: alertedAt,
+      })
+
+      expect(await repository.restock(id, 5)).toBe(7)
+
+      expect(await repository.findRestockAlertedAt(id)).toEqual(alertedAt)
+    })
+
     it('should resolve null for an unlimited item and one that does not exist', async () => {
       const unlimitedId = await seedItem({ stock: null })
 

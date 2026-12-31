@@ -259,8 +259,8 @@ class OrderCatalogRepository {
   }
 
   // Adds bought items to the stock and resolves the new stock, null for an item that doesn't exist or is unlimited.
-  // One UPDATE adds and clears the flag, so two restocks at once can't lose one of them; the flag's condition adds
-  // the quantity itself, since which stock a SET clause sees depends on the order the clauses run in.
+  // One UPDATE adds and clears the flag, so two restocks at once can't lose one of them; the flag's condition tests
+  // the new stock, since MariaDB applies the assignments left to right and `stock` is assigned first.
   async restock(id: number, quantity: number): Promise<number | null> {
     return await this.db.transaction(
       async (transaction) => {
@@ -268,7 +268,7 @@ class OrderCatalogRepository {
           .update(itemsTable)
           .set({
             stock: sql`${itemsTable.stock} + ${quantity}`,
-            restockAlertedAt: sql`if(${itemsTable.minStock} is not null and ${itemsTable.stock} + ${quantity} >= ${itemsTable.minStock}, null, ${itemsTable.restockAlertedAt})`,
+            restockAlertedAt: sql`if(${itemsTable.minStock} is not null and ${itemsTable.stock} >= ${itemsTable.minStock}, null, ${itemsTable.restockAlertedAt})`,
           })
           .where(and(eq(itemsTable.id, id), isNotNull(itemsTable.stock)))
           .execute()
