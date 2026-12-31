@@ -10,7 +10,13 @@ a page for a TV or projector in the hall that shows what is going on.
 1. Open **Organisation → Announcements** and click **Add**. The dialog **Send announcement** opens.
 2. Type the message.
 3. Pick the **Recipients**. Leave all recipient fields empty to reach everyone. You can also pick the players of a
-   tournament, a permission group (e.g. all `orga` members) or everyone seated in a seating plan.
+   tournament, a permission group (e.g. all `orga` members) or everyone seated in a seating plan. Narrower still:
+   **Seating tables** reaches who sits at a table, **Seating areas** reaches who sits at the tables whose middle lies
+   inside the area (a table on the border belongs to one area only), and **Games** reaches who ETI shows playing the
+   game at the moment the announcement goes out. Only players linked to a user are reached that way (see
+   [Who is playing](./eti)), and a game without an ETI id is not listed. The tables and areas are those of the
+   active seating plan. An area is named by its label, else by the seats of its tables (`C1–C8`), else `#` and its
+   number.
 4. Switch on **Take over the big screen** to fill the whole big screen with the message, and pick how long: 30
    seconds, 1, 2, 5 or 10 minutes. It only works for an announcement to everyone, so the switch is off and disabled as
    soon as you pick recipients.
@@ -22,6 +28,9 @@ a page for a TV or projector in the hall that shows what is going on.
    repeat needs the end of the party (**System → Settings**) or its own end.
 7. Send. The button says what happens: **Send to everyone now**, **Send now** to the picked recipients, or **Schedule
    for** the picked time.
+
+A scheduled announcement works out its recipients at the set time, not when you save it: who sits at a table or plays
+a game then is who gets it.
 
 A takeover that is running shows its end time in the list. Click **End takeover** on its row to give the screen back
 before the time is up.
