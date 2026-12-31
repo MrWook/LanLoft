@@ -41,6 +41,11 @@ export interface APP_STATIC {
     request: string[]
     methods: string[]
   }
+  publicPaths: {
+    publicPath: string
+    filesPath: string
+    imagesPath: string
+  }
 }
 
 export interface Config {
@@ -68,6 +73,17 @@ const readDefaultJwtSignatures = () => {
 }
 const { privateKey, publicKey } = readDefaultJwtSignatures()
 
+const getPaths = () => {
+  const publicPath = path.join(process.env.PWD ?? '', 'src', 'public')
+  const filesPath = `${publicPath}/files`
+  const imagesPath = `${publicPath}/images`
+
+  return {
+    publicPath,
+    filesPath,
+    imagesPath,
+  }
+}
 const schema = {
   type: 'object',
   required: Object.keys(EnvironmentKey),
@@ -98,6 +114,8 @@ const schema = {
           request: ['X-Requested-With', 'content-type', 'Authorization'],
           methods: ['GET', 'POST', 'OPTIONS', 'PUT', 'PATCH', 'DELETE'],
         },
+        rootPath: 3,
+        publicPaths: getPaths(),
       },
     },
     APP_PORT: {

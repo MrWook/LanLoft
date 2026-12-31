@@ -26,6 +26,7 @@
   },
   "prettier": "@repo/eslint-config/prettier.cjs",
   "dependencies": {
+    "drizzle-orm": "0.33.0"
   },
   "devDependencies": {
     "@commitlint/cli": "19.3.0",

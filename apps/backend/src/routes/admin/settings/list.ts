@@ -1,5 +1,6 @@
 import { FastifyPluginAsyncTypebox, Type } from '@fastify/type-provider-typebox'
 import { createSelectSchema } from 'drizzle-typebox'
+import { boolean, int, varchar } from 'drizzle-orm/mysql-core'
 import SettingsRepository from '../../../db/repository/Settings'
 import MenuRepository from '../../../db/repository/Menu'
 import menuTable, { MenuTable } from '../../../db/schema/independent/menu'
@@ -25,7 +26,7 @@ const schema = {
   response: {
     200: Type.Object({
       settings: Type.Record(Type.String(), Type.String()),
-      menu: MenuApiSchema,
+      menu: Type.Array(MenuApiSchema),
     }),
     404: { $ref: 'HttpError' },
   },
@@ -46,7 +47,6 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   const transformMenu = async () => {
     const menuRepository = new MenuRepository(fastify.db)
     const menu = await menuRepository.findAll()
-
     let parsedMenu: MenuApi[] = menu.map((entry) => ({
       ...entry,
       open: false,
@@ -63,7 +63,6 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         parsedMenu[foundEntryIndex].children.push({
           ...entry,
           open: false,
-          path: `/${parsedMenu[foundEntryIndex].title}${entry.path}`,
         })
         parsedMenu[index].delete = true
       }
@@ -80,6 +79,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     async () => {
       const settings = await transformSettings()
       const menu = await transformMenu()
+      console.log(menu)
       return {
         settings,
         menu,

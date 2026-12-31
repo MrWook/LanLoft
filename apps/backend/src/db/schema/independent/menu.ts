@@ -14,9 +14,7 @@ export const menuTable = mysqlTable(
   {
     id: int('id').autoincrement().primaryKey(),
     parentId: int('parentId'),
-    title: varchar('title', { length: 191 }).notNull(),
-    path: varchar('path', { length: 191 }).notNull(),
-    icon: varchar('icon', { length: 191 }).notNull(),
+    titleKey: varchar('titleKey', { length: 191 }).notNull(),
     needPermission: boolean('needPermission').notNull(),
     status: boolean('status').notNull(),
   },
