@@ -415,6 +415,7 @@
         "correctReport": "Meldung korrigieren",
         "confirm": "Bestätigen",
         "dispute": "Anfechten",
+        "confirmTouchedHint": "Ein geändertes Ergebnis speicherst du unten mit „{button}“.",
         "setResult": "Ergebnis eintragen",
         "server": "Server",
         "noServer": "Kein Server",

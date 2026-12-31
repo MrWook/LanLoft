@@ -415,6 +415,7 @@
         "correctReport": "Correct report",
         "confirm": "Confirm",
         "dispute": "Dispute",
+        "confirmTouchedHint": "Save a changed result with “{button}” below.",
         "setResult": "Enter result",
         "server": "Server",
         "noServer": "No server",

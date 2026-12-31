@@ -885,15 +885,74 @@ describe('DialogTournamentMatch', () => {
       expect(api.apiReport).not.toHaveBeenCalled()
     })
 
-    it('should also confirm and dispute for an admin who plays in the other team', async () => {
+    it('should also confirm and dispute for an admin who plays in the other team, right below the report', async () => {
       grantPermissions(SET_RESULT, CONFIRM, DISPUTE)
       await renderDialog(versus(REPORTED, [16, 12], { reportedByTeamId: 1 }), {
         ownTeamId: 2,
       })
 
       expect(getButton(`${t}.setResult`)).toBeInTheDocument()
-      expect(getButton(`${t}.confirm`)).toBeInTheDocument()
+      expect(getButton(`${t}.confirm`)).toBeEnabled()
       expect(getButton(`${t}.dispute`)).toBeInTheDocument()
+      // the buttons answer the report, the form below enters a result of the admin's own
+      const reportedBy = screen.getByTestId('match-dialog-reported-by')
+      const form = screen.getByTestId('match-dialog-form')
+      for (const button of [
+        getButton(`${t}.confirm`),
+        getButton(`${t}.dispute`),
+      ]) {
+        expect(
+          reportedBy.compareDocumentPosition(button) &
+            Node.DOCUMENT_POSITION_FOLLOWING,
+        ).toBeTruthy()
+        expect(
+          button.compareDocumentPosition(form) &
+            Node.DOCUMENT_POSITION_FOLLOWING,
+        ).toBeTruthy()
+      }
+      expect(text('confirmTouchedHint')).not.toBeInTheDocument()
+    })
+
+    it('should not confirm the report once the admin typed a result, which the save button saves', async () => {
+      grantPermissions(SET_RESULT, CONFIRM, DISPUTE)
+      await renderDialog(versus(REPORTED, [16, 12], { reportedByTeamId: 1 }), {
+        ownTeamId: 2,
+      })
+
+      await enterScores(['Bravo', '17'])
+
+      expect(getButton(`${t}.confirm`)).toBeDisabled()
+      expect(getButton(`${t}.dispute`)).toBeEnabled()
+      expect(screen.getByTestId('match-dialog-confirm-hint')).toHaveTextContent(
+        `${t}.confirmTouchedHint ${JSON.stringify({ button: `${t}.setResult` })}`,
+      )
+      await submit('setResult')
+      expect(api.apiSetResult).toHaveBeenCalledExactlyOnceWith(7, 5, [
+        { teamId: 1, score: 16, rank: null },
+        { teamId: 2, score: 17, rank: null },
+      ])
+      expect(api.apiConfirm).not.toHaveBeenCalled()
+    })
+
+    it('should let the admin confirm again after reopening the dialog', async () => {
+      grantPermissions(SET_RESULT, CONFIRM, DISPUTE)
+      const view = await renderDialog(
+        versus(REPORTED, [16, 12], { reportedByTeamId: 1 }),
+        { ownTeamId: 2 },
+      )
+      await enterScores(['Bravo', '17'])
+      expect(getButton(`${t}.confirm`)).toBeDisabled()
+
+      await view.rerender({ modelValue: false })
+      await view.rerender({ modelValue: true })
+
+      expect(getButton(`${t}.confirm`)).toBeEnabled()
+      expect(
+        screen.queryByTestId('match-dialog-confirm-hint'),
+      ).not.toBeInTheDocument()
+      await userEvent.click(getButton(`${t}.confirm`))
+      await flushPromises()
+      expect(api.apiConfirm).toHaveBeenCalledExactlyOnceWith(7, 5)
     })
   })
 

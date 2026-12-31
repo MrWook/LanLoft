@@ -32,6 +32,39 @@
             $t('pages.tournaments.match.reportedBy', { name: reportedByName })
           }}
         </p>
+        <!-- the answer to the report, above the form an admin who plays enters a result of their own with -->
+        <div v-if="canConfirm || canDispute" class="match-dialog__report">
+          <div class="match-dialog__actions">
+            <VBtn
+              v-if="canConfirm"
+              color="primary"
+              :disabled="isSaving || isResultTouched"
+              @click="onConfirm"
+            >
+              {{ $t('pages.tournaments.match.confirm') }}
+            </VBtn>
+            <VBtn
+              v-if="canDispute"
+              color="error"
+              variant="text"
+              :disabled="isSaving"
+              @click="askDispute(match)"
+            >
+              {{ $t('pages.tournaments.match.dispute') }}
+            </VBtn>
+          </div>
+          <p
+            v-if="canConfirm && isResultTouched"
+            class="text-body-2 text-medium-emphasis mt-2"
+            data-testid="match-dialog-confirm-hint"
+          >
+            {{
+              $t('pages.tournaments.match.confirmTouchedHint', {
+                button: $t(submitKey),
+              })
+            }}
+          </p>
+        </div>
 
         <section class="match-dialog__section">
           <h3 class="text-subtitle-2 mb-2">
@@ -120,26 +153,6 @@
         >
           {{ $t(`pages.tournaments.match.${hint}`) }}
         </p>
-
-        <div v-if="canConfirm || canDispute" class="match-dialog__actions">
-          <VBtn
-            v-if="canDispute"
-            color="error"
-            variant="text"
-            :disabled="isSaving"
-            @click="askDispute(match)"
-          >
-            {{ $t('pages.tournaments.match.dispute') }}
-          </VBtn>
-          <VBtn
-            v-if="canConfirm"
-            color="primary"
-            :disabled="isSaving"
-            @click="onConfirm"
-          >
-            {{ $t('pages.tournaments.match.confirm') }}
-          </VBtn>
-        </div>
 
         <section v-if="!match.isBye" class="match-dialog__section mt-4">
           <h3 class="text-subtitle-2 mb-2">
@@ -610,11 +623,14 @@ const onSaveServer = async () => {
   }
 }
 
+.match-dialog__report {
+  margin-bottom: 16px;
+}
+
 .match-dialog__actions {
   display: flex;
-  justify-content: flex-end;
+  flex-wrap: wrap;
   gap: 8px;
-  margin-top: 16px;
 }
 
 .match-dialog__server {
