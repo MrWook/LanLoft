@@ -1270,7 +1270,12 @@ describe('sending scheduled announcements', () => {
       await vi.waitFor(() => {
         expect(announce).toHaveBeenCalledOnce()
       })
-      expect(announce).toHaveBeenCalledWith('Doors close', null, 4)
+      expect(announce).toHaveBeenCalledWith('Doors close', null, {
+        id: 4,
+        message: 'Doors close',
+        targets: [],
+        dueBy: expect.any(Date) as Date,
+      })
     } finally {
       await app.close()
     }
