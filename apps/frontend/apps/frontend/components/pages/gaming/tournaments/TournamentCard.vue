@@ -79,7 +79,7 @@
           class="tournament-card__team-size"
           data-testid="tournament-team-size"
         >
-          {{ $t('pages.tournaments.teamSize', { size: tournament.teamSize }) }}
+          {{ $t(teamSizeLabel.key, teamSizeLabel.params ?? {}) }}
         </span>
       </div>
     </template>
@@ -95,7 +95,10 @@ import {
 } from '@mdi/js'
 import ImageWithFallback from '~/components/common/ImageWithFallback.vue'
 import getGameImage from '~/utils/getGameImage'
-import { tournamentStatusColors } from '~/components/pages/gaming/tournaments/tournamentLabels'
+import {
+  tournamentStatusColors,
+  type TournamentLabel,
+} from '~/components/pages/gaming/tournaments/tournamentLabels'
 import { type TournamentListEntry } from '@repo/shared/src/api/gaming/tournaments/listTournaments.schema'
 
 interface Props {
@@ -109,6 +112,17 @@ const $config = useRuntimeConfig()
 const statusColor = computed(
   () => tournamentStatusColors[props.tournament.status],
 )
+
+// One team against the other, e.g. 5v5. With more teams in a match, e.g. a race, the players of a team.
+const teamSizeLabel = computed<TournamentLabel>(() => {
+  const { teamSize, matchSize } = props.tournament
+  if (matchSize === 2) {
+    return { key: 'pages.tournaments.teamSize', params: { size: teamSize } }
+  }
+  return teamSize === 1
+    ? { key: 'pages.tournaments.solo' }
+    : { key: 'pages.tournaments.perTeam', params: { size: teamSize } }
+})
 </script>
 
 <style lang="scss" scoped>

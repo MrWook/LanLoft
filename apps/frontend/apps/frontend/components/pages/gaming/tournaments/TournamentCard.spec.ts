@@ -20,6 +20,7 @@ const tournament: TournamentListEntry = {
   teamSize: 5,
   maxTeams: 16,
   teamCount: 8,
+  matchSize: 2,
 }
 
 const renderCard = (values: Partial<TournamentListEntry> = {}) => {
@@ -79,11 +80,33 @@ describe('TournamentCard', () => {
     )
   })
 
-  it.each([1, 5])('should show the team size %i', (teamSize) => {
-    renderCard({ teamSize })
+  it.each([1, 5])(
+    'should show the team size %i of a match of two teams as one against the other',
+    (teamSize) => {
+      renderCard({ teamSize })
+
+      expect(screen.getByTestId('tournament-team-size')).toHaveTextContent(
+        `pages.tournaments.teamSize {"size":${teamSize}}`,
+      )
+    },
+  )
+
+  it.each([
+    ['everyone in one match', null],
+    ['heats of three', 3],
+  ])('should call players who play alone in %s solo', (_name, matchSize) => {
+    renderCard({ mode: TournamentMode.FFA_SCORE, teamSize: 1, matchSize })
 
     expect(screen.getByTestId('tournament-team-size')).toHaveTextContent(
-      `pages.tournaments.teamSize {"size":${teamSize}}`,
+      'pages.tournaments.solo',
+    )
+  })
+
+  it('should count the players of a team in a match of more than two teams', () => {
+    renderCard({ teamSize: 3, matchSize: 4 })
+
+    expect(screen.getByTestId('tournament-team-size')).toHaveTextContent(
+      'pages.tournaments.perTeam {"size":3}',
     )
   })
 

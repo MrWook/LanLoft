@@ -39,6 +39,7 @@ const createTournament = (
   teamSize: 1,
   maxTeams: null,
   teamCount: 0,
+  matchSize: 2,
 })
 
 const tournaments: ListTournamentsPayloadSchema = [

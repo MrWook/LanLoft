@@ -87,10 +87,45 @@ describe('GET /gaming/tournaments', () => {
         teamSize: 2,
         maxTeams: 8,
         teamCount: 5,
+        matchSize: 2,
       },
     ])
     expect(findAllMock).toHaveBeenCalledWith(false)
   })
+
+  it.each([
+    [
+      'a free for all of everyone in one match',
+      TournamentMode.FFA_SCORE,
+      {},
+      null,
+    ],
+    [
+      'a free for all of heats',
+      TournamentMode.FFA_RANK_POINTS,
+      { matchSize: 4 },
+      4,
+    ],
+    [
+      'an elimination of matches of three',
+      TournamentMode.SINGLE_ELIMINATION,
+      { matchSize: 3 },
+      3,
+    ],
+    ['a round robin', TournamentMode.ROUND_ROBIN, { matchSize: 4 }, 2],
+  ])(
+    'should tell how many teams a match of %s has',
+    async (_name, mode, settings, matchSize) => {
+      vi.spyOn(TournamentRepository.prototype, 'findAll').mockResolvedValue([
+        { ...row, mode, settings },
+      ])
+      const app = await setupApp()
+
+      const response = await app.inject({ method: 'GET', url: '/tournaments' })
+
+      expect(response.json()[0].matchSize).toBe(matchSize)
+    },
+  )
 
   it('should list a tournament without a game or a team limit', async () => {
     vi.spyOn(TournamentRepository.prototype, 'findAll').mockResolvedValue([

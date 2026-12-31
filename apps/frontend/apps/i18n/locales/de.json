@@ -196,6 +196,8 @@
       "teamCount": "Noch kein Team | Ein Team | {n} Teams",
       "teamCountMax": "{n}/{max} Teams",
       "teamSize": "{size}v{size}",
+      "solo": "Solo",
+      "perTeam": "{size} pro Team",
       "modes": {
         "singleElimination": "K.-o.-System",
         "placementElimination": "K.-o.-System mit Platzierungsspielen",

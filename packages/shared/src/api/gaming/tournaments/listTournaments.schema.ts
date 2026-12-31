@@ -13,6 +13,8 @@ const tournamentListEntry = Type.Object({
   teamSize: Type.Number(),
   maxTeams: Type.Union([Type.Number(), Type.Null()]),
   teamCount: Type.Number(),
+  // how many teams a match has as the settings resolve, null for everyone in one match
+  matchSize: Type.Union([Type.Number(), Type.Null()]),
 })
 export type TournamentListEntry = Static<typeof tournamentListEntry>
 

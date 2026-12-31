@@ -1,5 +1,6 @@
 import { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox'
 import { listTournamentsPayloadSchema } from '@repo/shared/src/api/gaming/tournaments/listTournaments.schema'
+import { resolveTournamentSettings } from '@repo/shared/src/api/gaming/tournaments/tournamentSettings'
 import TournamentRepository from '../../../db/repository/Tournament'
 import canEditTournaments from './helper/canEditTournaments'
 import getRequestUser from './helper/getRequestUser'
@@ -35,6 +36,10 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         teamSize: tournament.teamSize,
         maxTeams: tournament.maxTeams,
         teamCount: tournament.teamCount,
+        matchSize: resolveTournamentSettings(
+          tournament.mode,
+          tournament.settings,
+        ).matchSize,
       }))
     },
   )
