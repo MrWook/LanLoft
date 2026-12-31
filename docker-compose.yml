@@ -5,10 +5,11 @@ networks:
     driver: bridge
 volumes:
   mariadbdata: {}
-  backend_public: {}
+  backend_uploads: {}
 services:
   mysql:
     image: mariadb:11.4.2
+    restart: unless-stopped
     volumes:
       # Preload files for MySQL data
       - ./apps/backend/src/db/setup:/docker-entrypoint-initdb.d:z
@@ -19,16 +20,24 @@ services:
       MYSQL_DATABASE: "lanloft"
       MYSQL_USER: "lanloft"
       MYSQL_PASSWORD: "abced12345"
+    # only for the host itself, the backend reaches it through the network
     ports:
-      - 3306:3306
+      - 127.0.0.1:3306:3306
+    # the first start initializes the database before it takes connections, the backend waits for that
+    healthcheck:
+      test: ['CMD', 'healthcheck.sh', '--connect', '--innodb_initialized']
+      start_period: 30s
+      interval: 10s
+      timeout: 5s
+      retries: 3
     networks:
       - lan-loft2
   frontend:
     image: lanloft-frontend
+    restart: unless-stopped
     environment:
       LAN_LOFT_API_URL: "http://backend:3000"
       LAN_LOFT_PUBLIC_API_URL: "http://localhost:3000"
-      LAN_LOFT_BASE_URL: "http://frontend:2999"
       LAN_LOFT_PUBLIC_BASE_URL: "http://localhost:2999"
     ports:
       - 2999:2999
@@ -36,8 +45,10 @@ services:
       - lan-loft2
   backend:
     image: lanloft-backend
+    restart: unless-stopped
     depends_on:
-      - mysql
+      mysql:
+        condition: service_healthy
     environment:
       APP_PORT: "3000"
       APP_FRONTEND: "http://localhost:2999"
@@ -48,9 +59,11 @@ services:
       APP_MYSQL_PORT: "3306"
       APP_JWT_SECRET: "***REMOVED***Secret"
       APP_ENV: "stage"
+      APP_UPLOAD_DIR: "/data/uploads"
     ports:
       - 3000:3000
     networks:
       - lan-loft2
     volumes:
-      - ./backend_public:/app/app/backend/src/public
+      # the uploads (downloads, catalog and markup images), apart from the assets shipped in the image
+      - backend_uploads:/data/uploads

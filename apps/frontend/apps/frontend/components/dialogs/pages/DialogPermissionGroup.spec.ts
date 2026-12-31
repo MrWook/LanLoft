@@ -281,4 +281,32 @@ describe('DialogPermissionGroup', () => {
       screen.getByRole('button', { name: 'form.submit' }),
     ).toBeInTheDocument()
   })
+
+  it('should point out a permission that amounts to full admin rights', async () => {
+    renderComponent(DialogPermissionGroup, {
+      props: {
+        modelValue: true,
+        grantablePermissions: [
+          ...grantablePermissions,
+          {
+            name: 'settingsExportDatabase',
+            method: 'GET',
+            url: '/api/admin/settings/export',
+            area: 'adminSettings',
+          },
+        ],
+      },
+    })
+
+    expect(
+      await area('adminSettings').findByText(
+        'pages.permissionGroups.dialog.fullAdmin',
+      ),
+    ).toBeVisible()
+    expect(
+      area('generalPoll').queryByText(
+        'pages.permissionGroups.dialog.fullAdmin',
+      ),
+    ).toBeNull()
+  })
 })

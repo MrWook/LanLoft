@@ -26,6 +26,8 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         isPermissionNeeded: false,
         name: 'feedbackCreate',
         liveUpdateTopics: [LiveUpdateTopic.FEEDBACK],
+        // every feedback makes the open feedback pages refetch the list, so one visitor can't flood them
+        rateLimit: { max: 5, timeWindow: '1 minute' },
       },
     },
     async (request) => {

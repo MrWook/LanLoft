@@ -1,12 +1,23 @@
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { type RouteOptions } from 'fastify'
 import pluginRoutes from '@fastify/routes'
 import PermissionGroupsRepository from '../../../db/repository/PermissionGroups'
+import PermissionsRepository from '../../../db/repository/Permissions'
 import setupFastify from '../../../../tests/setup/setupFastify'
 import editPermissionGroupRoute from './edit.route'
 
-const setupApp = async () => {
+// Stands in for the jwtVerify of the authentication hook, which sets request.user
+const setupApp = async ({ isSuper = true } = {}) => {
   const app = await setupFastify()
+  app.addHook('onRequest', async (request) => {
+    request.user = {
+      userId: 1,
+      username: 'staff',
+      permissionGroupId: 1,
+      isSuper,
+      exp: new Date(),
+    }
+  })
   await app.register(pluginRoutes)
   app.register(editPermissionGroupRoute, { prefix: '/permission-groups' })
   app.post(
@@ -31,6 +42,18 @@ const inject = async (payload: object, url = '/permission-groups/5') => {
 const helpers = { id: 5, name: 'Helpers' }
 
 describe('PUT /admin/permission-groups/:id', () => {
+  // the permissions the group holds before the change, the requester's own group (1) holds none
+  beforeEach(() => {
+    vi.spyOn(
+      PermissionsRepository.prototype,
+      'findByGroupId',
+    ).mockImplementation(async (groupId) =>
+      groupId === 5
+        ? [{ id: 1, routeName: 'timetableCreate', permissionGroupId: 5 }]
+        : null,
+    )
+  })
+
   it('should need a permission', async () => {
     const app = await setupFastify()
     const routes: Pick<RouteOptions, 'method' | 'config'>[] = []
@@ -219,5 +242,51 @@ describe('PUT /admin/permission-groups/:id', () => {
 
     expect(response.statusCode).toBe(400)
     expect(findByIdMock).not.toHaveBeenCalled()
+  })
+
+  describe('requested by a member of a group', () => {
+    const injectAsMember = async (routeNames: string[]) => {
+      vi.spyOn(
+        PermissionGroupsRepository.prototype,
+        'findById',
+      ).mockResolvedValue(helpers)
+      vi.spyOn(
+        PermissionGroupsRepository.prototype,
+        'findByName',
+      ).mockResolvedValue(null)
+      const app = await setupApp({ isSuper: false })
+      return await app.inject({
+        method: 'PUT',
+        url: '/permission-groups/5',
+        payload: { name: 'Helpers', routeNames },
+      })
+    }
+
+    it('should not grant a permission the own group lacks', async () => {
+      const updateMock = vi.spyOn(
+        PermissionGroupsRepository.prototype,
+        'update',
+      )
+
+      const response = await injectAsMember([
+        'timetableCreate',
+        'permissionGroupsEdit',
+      ])
+
+      expect(response.statusCode).toBe(403)
+      expect(response.json().code).toBe('permissionNotHeld')
+      expect(updateMock).not.toHaveBeenCalled()
+    })
+
+    it('should let the group keep what it holds already', async () => {
+      const updateMock = vi
+        .spyOn(PermissionGroupsRepository.prototype, 'update')
+        .mockResolvedValue()
+
+      const response = await injectAsMember(['timetableCreate'])
+
+      expect(response.statusCode).toBe(200)
+      expect(updateMock).toHaveBeenCalled()
+    })
   })
 })

@@ -68,7 +68,6 @@ beforeEach(() => {
     public: {
       apiUrl: 'http://localhost:3000',
       publicUrl: 'http://localhost:3000/public',
-      staticUrl: 'http://localhost:3000/public/markup',
       imageUrl: 'http://localhost:3000/public/images',
       imageNotFound: '/image-not-found.png',
     },

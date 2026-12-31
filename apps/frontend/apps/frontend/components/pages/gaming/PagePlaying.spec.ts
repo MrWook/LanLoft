@@ -20,14 +20,17 @@ const playing: GamesListPayloadSchema = [
     gamedigId: 'counterstrike2',
     etiGameId: 'cs2',
     playerAmount: 2,
-    players: ['Alice', 'Bob'],
+    players: [
+      { name: 'Alice', hash: 'alice-pc' },
+      { name: 'Bob', hash: 'bob-pc' },
+    ],
   },
   {
     gameName: 'Minecraft',
     gamedigId: null,
     etiGameId: 'minecraft',
     playerAmount: 1,
-    players: ['Carol'],
+    players: [{ name: 'Carol', hash: 'carol-pc' }],
   },
   {
     gameName: 'Factorio',
@@ -48,11 +51,16 @@ const ImageWithFallback = defineComponent({
   setup: (props) => () => h('img', { src: props.src, alt: props.alt }),
 })
 
-const mockPlaying = (isAllowedToDelete = false) => {
+const mockPlaying = (
+  isAllowedToDelete = false,
+  isAllowedToDeleteMachine = false,
+) => {
   const $playing = {
     apiList: vi.fn().mockResolvedValue(playing),
     apiDelete: vi.fn().mockResolvedValue({ etiGameId: 'minecraft' }),
+    apiDeleteMachine: vi.fn().mockResolvedValue({ hash: 'alice-pc' }),
     isAllowedToDelete: computed(() => isAllowedToDelete),
+    isAllowedToDeleteMachine: computed(() => isAllowedToDeleteMachine),
   }
   vi.mocked(usePlaying).mockReturnValue($playing)
   return $playing
@@ -63,10 +71,16 @@ const renderPage = (props: InstanceType<typeof PagePlaying>['$props'] = {}) => {
     props,
     global: {
       stubs: { ImageWithFallback },
-      // shows the number a pluralized translation is chosen by
+      // shows the number a pluralized translation is chosen by and the name of a named one
       mocks: {
-        $t: (key: string, plural?: number) =>
-          plural === undefined ? key : `${key}(${plural})`,
+        $t: (key: string, argument?: number | { name: string }) => {
+          if (argument === undefined) {
+            return key
+          }
+          return typeof argument === 'number'
+            ? `${key}(${argument})`
+            : `${key}(${argument.name})`
+        },
       },
     },
   })
@@ -156,7 +170,7 @@ describe('PagePlaying', () => {
         gamedigId: null,
         etiGameId: 'terraria',
         playerAmount: 1,
-        players: ['Dave'],
+        players: [{ name: 'Dave', hash: 'dave-pc' }],
       },
     ])
 
@@ -176,7 +190,7 @@ describe('PagePlaying', () => {
         gamedigId: null,
         etiGameId: 'terraria',
         playerAmount: 1,
-        players: ['Dave'],
+        players: [{ name: 'Dave', hash: 'dave-pc' }],
       },
     ])
 
@@ -268,5 +282,108 @@ describe('PagePlaying', () => {
 
     expect($playing.apiDelete).toHaveBeenCalledExactlyOnceWith('minecraft')
     expect(screen.getByText('Minecraft')).toBeInTheDocument()
+  })
+
+  it.each([
+    [false, 0],
+    [true, 3],
+  ])(
+    'should render a remove button per player when allowed to remove a machine is %s',
+    async (isAllowedToDeleteMachine, amount) => {
+      mockPlaying(false, isAllowedToDeleteMachine)
+
+      await renderPage()
+
+      expect(
+        screen.queryAllByRole('button', {
+          name: /^pages\.gaming\.playing\.removeMachine/,
+        }),
+      ).toHaveLength(amount)
+    },
+  )
+
+  it('should remove one machine after confirming and keep the other players', async () => {
+    const $playing = mockPlaying(false, true)
+    await renderPage()
+
+    await userEvent.click(
+      screen.getByRole('button', {
+        name: 'pages.gaming.playing.removeMachine(Alice)',
+      }),
+    )
+    expect(useI18n().t).toHaveBeenCalledWith('dialog.confirm.textNamed', {
+      name: 'Alice',
+    })
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'form.delete' }),
+    )
+
+    expect($playing.apiDeleteMachine).toHaveBeenCalledExactlyOnceWith(
+      'alice-pc',
+    )
+    expect($playing.apiList).toHaveBeenCalledTimes(1)
+    const counterStrike = getGameWidget('Counter-Strike 2')
+    expect(within(counterStrike).queryByText('Alice')).not.toBeInTheDocument()
+    expect(within(counterStrike).getByText('Bob')).toBeInTheDocument()
+    expect(counterStrike).toHaveTextContent('pages.gaming.playing.players(1)')
+  })
+
+  it('should take a game off the list once its last machine is removed', async () => {
+    const $playing = mockPlaying(false, true)
+    $playing.apiDeleteMachine.mockResolvedValue({ hash: 'carol-pc' })
+    await renderPage()
+
+    await userEvent.click(
+      screen.getByRole('button', {
+        name: 'pages.gaming.playing.removeMachine(Carol)',
+      }),
+    )
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'form.delete' }),
+    )
+
+    expect($playing.apiDeleteMachine).toHaveBeenCalledExactlyOnceWith(
+      'carol-pc',
+    )
+    expect(screen.queryByText('Minecraft')).not.toBeInTheDocument()
+  })
+
+  it('should keep the player when removing the machine fails', async () => {
+    const $playing = mockPlaying(false, true)
+    $playing.apiDeleteMachine.mockResolvedValue(null)
+    await renderPage()
+
+    await userEvent.click(
+      screen.getByRole('button', {
+        name: 'pages.gaming.playing.removeMachine(Alice)',
+      }),
+    )
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'form.delete' }),
+    )
+
+    expect($playing.apiDeleteMachine).toHaveBeenCalledOnce()
+    expect(
+      within(getGameWidget('Counter-Strike 2')).getByText('Alice'),
+    ).toBeInTheDocument()
+  })
+
+  it('should keep the player when the removal is canceled', async () => {
+    const $playing = mockPlaying(false, true)
+    await renderPage()
+
+    await userEvent.click(
+      screen.getByRole('button', {
+        name: 'pages.gaming.playing.removeMachine(Alice)',
+      }),
+    )
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'form.cancel' }),
+    )
+
+    expect($playing.apiDeleteMachine).not.toHaveBeenCalled()
+    expect(
+      within(getGameWidget('Counter-Strike 2')).getByText('Alice'),
+    ).toBeInTheDocument()
   })
 })

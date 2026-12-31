@@ -47,8 +47,7 @@ describe('usePasteFile', () => {
     expect(url).toBe('/markup/file')
     expect(options.method).toBe('post')
     expect((options.body as FormData).get('file')).toBe(file)
-    const markdown =
-      '![screenshot.png](http://localhost:3000/public/markup/screenshot.png)'
+    const markdown = '![screenshot.png](/public/files/screenshot.png)'
     expect(model.value).toBe(`Look: ${markdown} Nice`)
     expect(event.preventDefault).toHaveBeenCalled()
     expect(event.stopPropagation).toHaveBeenCalled()
@@ -74,12 +73,8 @@ describe('usePasteFile', () => {
     await paste(event, model)
 
     expect(useApiCall).toHaveBeenCalledTimes(2)
-    expect(model.value).toContain(
-      '![first.png](http://localhost:3000/public/markup/first.png)',
-    )
-    expect(model.value).toContain(
-      '![second.png](http://localhost:3000/public/markup/second.png)',
-    )
+    expect(model.value).toContain('![first.png](/public/files/first.png)')
+    expect(model.value).toContain('![second.png](/public/files/second.png)')
   })
 
   it('should keep the text when the upload failed', async () => {

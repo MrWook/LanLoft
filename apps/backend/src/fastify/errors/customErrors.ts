@@ -71,6 +71,10 @@ export enum ErrorCodes {
   orderCardUnknown = 'orderCardUnknown',
   orderPaidByBalance = 'orderPaidByBalance',
   userHasBalance = 'userHasBalance',
+  tooManyRequests = 'tooManyRequests',
+  usernameTaken = 'usernameTaken',
+  downloadNameTaken = 'downloadNameTaken',
+  permissionNotHeld = 'permissionNotHeld',
 }
 
 interface ErrorDefinition {
@@ -296,6 +300,21 @@ export const errors: Record<ErrorCodes, ErrorDefinition> = {
   },
   [ErrorCodes.userHasBalance]: {
     message: 'The user still has a balance',
+  },
+  [ErrorCodes.tooManyRequests]: {
+    message: 'Too many requests, try again later',
+    httpCode: 429,
+  },
+  [ErrorCodes.usernameTaken]: {
+    message: 'The username is taken',
+  },
+  [ErrorCodes.downloadNameTaken]: {
+    message: 'A download with this name exists',
+  },
+  [ErrorCodes.permissionNotHeld]: {
+    message:
+      "Only the permissions of the requester's own group can be handed out",
+    httpCode: 403,
   },
 }
 

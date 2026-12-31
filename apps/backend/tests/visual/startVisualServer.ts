@@ -1,4 +1,7 @@
 import { MariaDbContainer } from '@testcontainers/mariadb'
+import { mkdtemp, rm } from 'node:fs/promises'
+import os from 'node:os'
+import path from 'node:path'
 import createServer from '../../src/createServer'
 import seedExampleData from './seedExampleData'
 
@@ -28,6 +31,10 @@ const startVisualServer = async () => {
   process.env.APP_MYSQL_PORT = String(container.getPort())
   process.env.APP_ENV = 'visual'
   process.env.APP_JWT_SECRET = 'visual-secret'
+  // the server empties the upload folder's .incoming on boot, which must not be the one of a running dev server;
+  // the seeded files show the game covers of src/public
+  const uploadDir = await mkdtemp(path.join(os.tmpdir(), 'lanloft-visual-'))
+  process.env.APP_UPLOAD_DIR = uploadDir
 
   // migrates and seeds the empty database
   const server = await createServer()
@@ -37,6 +44,7 @@ const startVisualServer = async () => {
   const stop = async () => {
     await server.close()
     await container.stop()
+    await rm(uploadDir, { recursive: true, force: true })
   }
   const listeners = ['SIGINT', 'SIGTERM']
   listeners.forEach((signal) => {

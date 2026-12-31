@@ -6,7 +6,9 @@ LABEL org.opencontainers.image.description="Backend image for LanLoft"
 LABEL org.opencontainers.image.licenses=MIT
 
 ENV NODE_ENV=production
-ENV PORT=3000
+ENV APP_PORT=3000
+# the uploads, apart from the assets in src/public, see docker-compose.yml for the volume
+ENV APP_UPLOAD_DIR=/data/uploads
 COPY package.json /app/
 COPY yarn.lock /app/
 COPY /apps/backend /app/apps/backend
@@ -14,7 +16,8 @@ COPY /packages/shared /app/packages/shared
 WORKDIR /app
 RUN yarn install --frozen-lockfile --no-cache --production  && yarn cache clean
 
-RUN chown -R node:node /app
+# a new volume takes over the owner of the folder it is mounted to
+RUN mkdir -p /data/uploads && chown -R node:node /app /data/uploads
 USER node
 
 WORKDIR /app/apps/backend

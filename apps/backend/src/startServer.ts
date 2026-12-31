@@ -1,16 +1,25 @@
 import createServer from './createServer'
 
 const startServer = async () => {
-  const server = await createServer({
-    pollGameServers: true,
-    closeStaleGameSearches: true,
-  })
+  let server: Awaited<ReturnType<typeof createServer>>
+  try {
+    // fails as well when the database isn't reachable yet, the restart policy of the container then tries again
+    server = await createServer({
+      pollGameServers: true,
+      closeStaleGameSearches: true,
+      removeStalePlaying: true,
+    })
+  } catch (err) {
+    console.error(err)
+    process.exit(1)
+  }
+  const port = server.config.APP_PORT
   try {
     await server.listen({
-      port: 3000,
+      port,
       ...(process.env.APP_ENV && { host: '0.0.0.0' }),
     })
-    server.log.info(`Server listening on http://localhost:3000`)
+    server.log.info(`Server listening on http://localhost:${port}`)
   } catch (err) {
     server.log.error(err)
     process.exit(1)

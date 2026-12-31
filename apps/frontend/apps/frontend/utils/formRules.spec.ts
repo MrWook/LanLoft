@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ruleMinDate, ruleRequire } from './formRules'
+import { ruleMinDate, ruleMinLength, ruleRequire } from './formRules'
 
 describe('formRules', () => {
   describe('ruleRequire', () => {
@@ -9,6 +9,20 @@ describe('formRules', () => {
 
     it.each(['', null, undefined])('should reject %j', (value) => {
       expect(ruleRequire(value)).toBe('is required.')
+    })
+  })
+
+  describe('ruleMinLength', () => {
+    it.each(['12345678', '123456789'])('should accept %s', (value) => {
+      expect(ruleMinLength(8)(value)).toBe(true)
+    })
+
+    it('should reject a shorter value', () => {
+      expect(ruleMinLength(8)('1234567')).toBe('needs at least 8 characters.')
+    })
+
+    it('should leave an empty value to ruleRequire', () => {
+      expect(ruleMinLength(8)('')).toBe(true)
     })
   })
 

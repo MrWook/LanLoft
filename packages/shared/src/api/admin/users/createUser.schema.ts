@@ -1,17 +1,25 @@
 import { Type, type Static } from '@fastify/type-provider-typebox'
 import { UserStatus } from '../../typeList.schema'
 
+export const PASSWORD_MIN_LENGTH = 2
+
+// bcrypt reads no more than 72 bytes of a password
+export const passwordTypebox = Type.String({
+  minLength: PASSWORD_MIN_LENGTH,
+  maxLength: 72,
+})
+
 export const createUserBodySchema = Type.Object({
-  username: Type.String(),
-  password: Type.String({ maxLength: 72 }),
+  username: Type.String({ minLength: 1, maxLength: 191 }),
+  password: passwordTypebox,
   status: Type.Enum(UserStatus),
   permissionGroupId: Type.Number(),
 })
 
+// without the password hash
 export const createUserPayloadSchema = Type.Object({
   id: Type.Number(),
   username: Type.String(),
-  password: Type.String(),
   status: Type.Enum(UserStatus),
   isSuper: Type.Boolean(),
   permissionGroupId: Type.Number(),

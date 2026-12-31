@@ -34,7 +34,7 @@ describe('GET /general/downloads/list', () => {
 
   async function createApp() {
     const app = await setupFastify()
-    app.decorate('config', createTestConfig({ publicPath }))
+    app.decorate('config', createTestConfig({ uploadPath: publicPath }))
     await app.register(createFilePlugin)
     app.register(listDownloadsRoute, { prefix: '/list' })
     return app

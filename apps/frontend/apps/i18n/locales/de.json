@@ -631,7 +631,8 @@
         "name": "Name",
         "attendeeName": "Die Gruppe der Teilnehmer behält ihren Namen, sie bekommt die neuen Berechtigungen für Teilnehmer.",
         "permissions": "Berechtigungen",
-        "allOfArea": "Alle Berechtigungen für {area}"
+        "allOfArea": "Alle Berechtigungen für {area}",
+        "fullAdmin": "Volle Admin-Rechte: der Export enthält die Passwort-Hashes aller Nutzer."
       },
       "areas": {
         "adminAnnouncements": "Ansagen-Übersicht",
@@ -688,6 +689,7 @@
         "gameServerEdit": "Game-Server bearbeiten",
         "gameServerDelete": "Game-Server löschen",
         "deletePlaying": "Ein Spiel aus der Liste entfernen",
+        "deletePlayingMachine": "Einen Rechner aus der Liste entfernen",
         "timetableCreate": "Events hinzufügen",
         "timetableEdit": "Events bearbeiten",
         "timetableDelete": "Events löschen",
@@ -945,7 +947,8 @@
         "noGames": "Momentan werden keine Spiele gespielt",
         "players": "{n} Spieler",
         "share": "{percent} % aller Spieler",
-        "sharePercent": "{percent} %"
+        "sharePercent": "{percent} %",
+        "removeMachine": "Rechner von {name} entfernen"
       },
       "server": {
         "addServer": "Server hinzufügen",
@@ -1311,7 +1314,11 @@
       "orderCardTaken": "Die Karte gehört schon jemand anderem.",
       "orderCardUnknown": "Diese Karte gehört niemandem.",
       "orderPaidByBalance": "Mit Guthaben bezahlt, das ändert sich beim Stornieren.",
-      "userHasBalance": "Der Nutzer hat noch Guthaben. Zahle es erst aus."
+      "userHasBalance": "Der Nutzer hat noch Guthaben. Zahle es erst aus.",
+      "tooManyRequests": "Zu viele Versuche. Warte etwas und versuche es dann noch einmal.",
+      "usernameTaken": "Diesen Benutzernamen gibt es schon.",
+      "downloadNameTaken": "Einen Download mit diesem Namen gibt es schon.",
+      "permissionNotHeld": "Du kannst nur Rechte vergeben, die deine eigene Gruppe hat."
     }
   },
   "server": {

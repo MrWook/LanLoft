@@ -6,6 +6,7 @@ import {
 } from '@repo/shared/src/api/authenticate/me.schema'
 import buildFlatRoutesConfig from './helper/buildFlatRoutesConfig'
 import getPermissionsPerRoute from './helper/getPermissionPerRoute'
+import findSessionUser from '../../fastify/plugins/authenticate/findSessionUser'
 import { JwtContent } from '../../types'
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
@@ -44,7 +45,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     }
   }
 
-  const getUserData = async (request: FastifyRequest) => {
+  const verifyToken = async (request: FastifyRequest) => {
     try {
       // verifies signature and expiry, a forged or expired token counts as invalid
       const userData = await request.jwtVerify<JwtContent>()
@@ -56,6 +57,16 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     } catch (unknownError) {
       return null
     }
+  }
+
+  const getUserData = async (request: FastifyRequest) => {
+    const userData = await verifyToken(request)
+    if (!userData) {
+      return null
+    }
+    // the token of a user blocked or deleted since counts as invalid, and the permissions are the ones of the group of now
+    const user = await findSessionUser(fastify.db, userData.userId)
+    return user ? { ...userData, ...user } : null
   }
   const schema = {
     description: 'Return user data',

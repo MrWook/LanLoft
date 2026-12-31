@@ -73,7 +73,8 @@ export default function markdownFactory(api: string) {
       replace(...args: string[]) {
         let template = args[0]
         let srcUrl = args[1]
-        if (srcUrl.startsWith('/static')) {
+        // an upload of the API, stored without its url
+        if (srcUrl.startsWith('/static') || srcUrl.startsWith('/public/')) {
           srcUrl = `${api}${srcUrl}`
           // a function, so `$&` etc. in the url are not replacement patterns
           template = args[0].replace(args[1], () => srcUrl)

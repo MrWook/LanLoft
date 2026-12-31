@@ -6,7 +6,9 @@ import {
 } from '@repo/shared/src/api/admin/permissionGroups/editPermissionGroup.schema'
 import { ATTENDEE_PERMISSION_GROUP_NAME } from '@repo/shared/src/api/admin/permissionGroups/permissionGroupFields.schema'
 import PermissionGroupsRepository from '../../../db/repository/PermissionGroups'
+import PermissionsRepository from '../../../db/repository/Permissions'
 import getGrantablePermissions from './helper/getGrantablePermissions'
+import requireHeldPermissions from './helper/requireHeldPermissions'
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   const schema = {
@@ -65,6 +67,17 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
           origin: 'permissionGroupsEdit',
         })
       }
+      // only what the group gets, so a group with more permissions can still be renamed or lose some
+      const heldRouteNames = (
+        (await new PermissionsRepository(fastify.db).findByGroupId(group.id)) ??
+        []
+      ).map((permission) => permission.routeName)
+      await requireHeldPermissions(
+        fastify,
+        request,
+        routeNames.filter((routeName) => !heldRouteNames.includes(routeName)),
+        'permissionGroupsEdit',
+      )
 
       await permissionGroupsRepository.update(
         group.id,

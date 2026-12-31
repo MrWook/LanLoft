@@ -57,7 +57,13 @@
                 :value="permission.name"
                 :label="permission.label"
                 density="compact"
-                hide-details
+                :hint="
+                  isFullAdmin(permission.name)
+                    ? $t('pages.permissionGroups.dialog.fullAdmin')
+                    : undefined
+                "
+                :persistent-hint="isFullAdmin(permission.name)"
+                :hide-details="!isFullAdmin(permission.name)"
               />
             </div>
           </section>
@@ -79,6 +85,7 @@ import {
   type ListPermissionGroupsEntry,
 } from '@repo/shared/src/api/admin/permissionGroups/listPermissionGroups.schema'
 import { type CreatePermissionGroupBodySchema } from '@repo/shared/src/api/admin/permissionGroups/createPermissionGroup.schema'
+import { FULL_ADMIN_PERMISSIONS } from '@repo/shared/src/api/admin/permissionGroups/permissionGroupFields.schema'
 
 export interface Props {
   modelValue: boolean
@@ -113,6 +120,10 @@ const resetForm = () => {
 
 const dialogClose = () => {
   isDialogOpen.value = false
+}
+
+const isFullAdmin = (name: string) => {
+  return FULL_ADMIN_PERMISSIONS.includes(name)
 }
 
 const namesOf = (area: PermissionArea) => {

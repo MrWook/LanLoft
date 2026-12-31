@@ -21,6 +21,20 @@ class UsersRepository {
     return result.length ? result[0] : null
   }
 
+  // What the authentication checks on every request, without the password hash
+  async findSession(id: number) {
+    const result = await this.db
+      .select({
+        status: usersTable.status,
+        permissionGroupId: usersTable.permissionGroupId,
+        isSuper: usersTable.isSuper,
+      })
+      .from(usersTable)
+      .where(eq(usersTable.id, id))
+      .execute()
+    return result.length ? result[0] : null
+  }
+
   async findById(id: number): Promise<UsersTable | null> {
     const result = await this.db
       .select()

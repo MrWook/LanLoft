@@ -5,90 +5,51 @@ import type {
   GamesTable,
   GamesTableNew,
 } from '../../../db/schema/independent/games'
-import sqlite3 from 'sqlite3'
-import { writeFileSync, rmSync } from 'fs'
+import { games as gamedigGameList } from 'gamedig'
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import os from 'node:os'
+import path from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
 import ensureError from '../../../helper/ensureError'
 import GamesRepository from '../../../db/repository/Games'
 
-// Types for external data sources
-type GamedigGames = Record<
-  string,
-  {
-    name: string
-    release_year: number
-    options: { port: number; port_query: number; protocol: string }
-  }
->
+// the games gamedig can query, from the installed version the game server poll uses as well
+type GamedigGames = typeof gamedigGameList
 
-const parseGamedigGames = (code: string) => {
-  // Remove comments
-  let objectCode = code
-    .replace(/\/\/.*$/gm, '')
-    .replace(/\/\*[\s\S]*?\*\//g, '')
-
-  // Remove functions (replace function definitions with null)
-  objectCode = objectCode
-    .replace(/:[ \t]*function\s*\([^)]*\)\s*\{[\s\S]*?}/g, ': null')
-    .replace(/:[ \t]*\([^)]*\)\s*=>\s*\{[\s\S]*?}/g, ': null')
-    .replace(/:[ \t]*\([^)]*\)\s*=>\s*[^{][^\n,]*/g, ': null')
-
-  // add double qoutes
-  objectCode = objectCode
-    .replace('export const games =', '')
-    .replace(/(^\s*)([a-zA-Z0-9_]+):\s*/gm, '$1"$2": ')
-    .split('\n')
-    .map((line) => {
-      if (line.endsWith('",')) {
-        return line
-      }
-      return line.replace(/'(.*)'/, '"$1"')
-    })
-    .join('\n')
-
-  return JSON.parse(objectCode) as GamedigGames
-}
-
-const fetchGamedigGames = async () => {
-  const response = await fetch(
-    'https://raw.githubusercontent.com/gamedig/node-gamedig/master/lib/games.js',
-  )
-  return parseGamedigGames(await response.text())
-}
+const ETI_DATABASE_URL =
+  'https://github.com/eti-lan/LANPage/raw/refs/heads/master/db/game.db'
 
 interface EtiGame {
   gameId: string
   gameName: string
 }
 
-export const fetchEtiGames = async () => {
-  const sqliteFilePath = './game.db'
-
-  const res = await fetch(
-    'https://github.com/eti-lan/LANPage/raw/refs/heads/master/db/game.db',
-  )
-  const buf = Buffer.from(await res.arrayBuffer())
-  writeFileSync(sqliteFilePath, buf)
-
-  return new Promise<EtiGame[]>((resolve, reject) => {
-    const db = new sqlite3.Database(sqliteFilePath, (openErr) => {
-      if (openErr) {
-        rmSync(sqliteFilePath)
-        reject(openErr)
-      }
-    })
-
-    db.all(
-      'SELECT game_id AS gameId, game_title AS gameName FROM games',
-      (err, rows) => {
-        rmSync(sqliteFilePath)
-        if (err) {
-          reject(err)
-        } else {
-          resolve(rows as EtiGame[])
-        }
-      },
+// the sqlite database the ETI LANPage project publishes
+export const fetchEtiGames = async (): Promise<EtiGame[]> => {
+  const response = await fetch(ETI_DATABASE_URL)
+  if (!response.ok) {
+    throw new Error(
+      `The ETI game database answered with ${response.status} ${response.statusText}`.trim(),
     )
-  })
+  }
+  const database = Buffer.from(await response.arrayBuffer())
+
+  // a folder of its own per update, so two updates at once don't write the same file
+  const directory = await mkdtemp(path.join(os.tmpdir(), 'lanloft-eti-'))
+  try {
+    const databasePath = path.join(directory, 'game.db')
+    await writeFile(databasePath, database)
+    const db = new DatabaseSync(databasePath, { readOnly: true })
+    try {
+      return db
+        .prepare('SELECT game_id AS gameId, game_title AS gameName FROM games')
+        .all() as unknown as EtiGame[]
+    } finally {
+      db.close()
+    }
+  } finally {
+    await rm(directory, { recursive: true, force: true })
+  }
 }
 
 // Decides which external games are new. A gamedig game is merged with the
@@ -197,12 +158,11 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       const gamesRepository = new GamesRepository(fastify.db)
 
       try {
-        const gamedigGames = await fetchGamedigGames()
         const etiGames = await fetchEtiGames()
         const existingGames = await gamesRepository.findAll()
 
         const { gamesToInsert, skipped, mergedEntries } = matchGames(
-          gamedigGames,
+          gamedigGameList,
           etiGames,
           existingGames,
         )
@@ -215,7 +175,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
           skipped,
           errors: [],
           summary: {
-            gamedigEntries: Object.keys(gamedigGames).length,
+            gamedigEntries: Object.keys(gamedigGameList).length,
             etiEntries: etiGames.length,
             mergedEntries,
           },

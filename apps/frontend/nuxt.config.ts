@@ -55,22 +55,17 @@ export default defineNuxtConfig({
     '@vite-pwa/nuxt',
   ],
 
+  // set from the LAN_LOFT_* variables by apps/server/plugins/config.ts
   runtimeConfig: {
     apiUrl: '',
-    baseUrl: '',
     publicUrl: '',
-    staticUrl: '',
     imageUrl: '',
     imageNotFound: '',
-    filesUrl: '',
     public: {
       apiUrl: '',
-      baseUrl: '',
       publicUrl: '',
-      staticUrl: '',
       imageUrl: '',
       imageNotFound: '',
-      filesUrl: '',
     },
   },
   app: {

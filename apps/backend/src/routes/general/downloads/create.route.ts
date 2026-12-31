@@ -6,6 +6,10 @@ import {
   createDownloadsPayloadSchema,
 } from '@repo/shared/src/api/general/downloads/createDownloads.schema'
 import DownloadsRepository from '../../../db/repository/Downloads'
+import FilesRepository from '../../../db/repository/Files'
+import isDuplicateEntry from '../../../db/isDuplicateEntry'
+
+const NAME_INDEX = 'downloads_name_unique'
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   const schema = {
@@ -31,28 +35,57 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     },
     async (request) => {
       const downloadsRepository = new DownloadsRepository(fastify.db)
+      const filesRepository = new FilesRepository(fastify.db)
+      const name = request.body.name.value
+      const downloadNameTaken = () =>
+        fastify.customErrors.downloadNameTaken({ origin: 'downloadsCreate' })
+
+      // before the files are stored, the insert below still catches a download of the same name created meanwhile
+      if (await downloadsRepository.findByName(name)) {
+        throw downloadNameTaken()
+      }
 
       const file = request.body.file as MultipartFile
       const image = request.body.image as MultipartFile
-      const { id: fileId, filename: fileFileName } =
-        await fastify.createFile(file)
-      const { id: imageId, filename: fileImageName } = await fastify.createFile(
-        image,
-        false,
-      )
-      // an empty field of the form counts as no description
-      const description = request.body.description?.value.trim() ?? ''
+      // A step that fails takes the files stored before it along, as they would block the next try of the same file.
+      // A failed cleanup is logged and leaves the file behind, it must not hide the error that made it necessary
+      const storedFiles: { id: number; filePath: string }[] = []
+      const removeStoredFiles = async () => {
+        for (const storedFile of storedFiles) {
+          try {
+            await filesRepository.remove(storedFile.id)
+            fastify.removeFile(storedFile.filePath)
+          } catch (error) {
+            request.log.error({ err: error }, 'Could not delete a stored file')
+          }
+        }
+      }
 
-      const result = await downloadsRepository.create({
-        fileId,
-        imageId,
-        name: request.body.name.value,
-        description: description === '' ? null : description,
-      })
-      return {
-        ...result,
-        filename: fileFileName,
-        imageName: fileImageName,
+      try {
+        const storedFile = await fastify.createFile(file)
+        storedFiles.push(storedFile)
+        const storedImage = await fastify.createFile(image, false)
+        storedFiles.push(storedImage)
+        // an empty field of the form counts as no description
+        const description = request.body.description?.value.trim() ?? ''
+
+        const result = await downloadsRepository.create({
+          fileId: storedFile.id,
+          imageId: storedImage.id,
+          name,
+          description: description === '' ? null : description,
+        })
+        return {
+          ...result,
+          filename: storedFile.filename,
+          imageName: storedImage.filename,
+        }
+      } catch (error) {
+        await removeStoredFiles()
+        if (isDuplicateEntry(error, NAME_INDEX)) {
+          throw downloadNameTaken()
+        }
+        throw error
       }
     },
   )

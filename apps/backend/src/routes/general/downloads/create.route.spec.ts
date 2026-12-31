@@ -1,6 +1,15 @@
 import type { FastifyInstance } from 'fastify'
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest'
 import DownloadsRepository from '../../../db/repository/Downloads'
+import FilesRepository from '../../../db/repository/Files'
 import setupFastify from '../../../../tests/setup/setupFastify'
 import registerMultipart from '../../../../tests/setup/registerMultipart'
 import createDownloadsRoute from './create.route'
@@ -36,12 +45,14 @@ describe('POST /general/downloads', () => {
   // One app for all tests: ajvFilePlugin rewrites the `isFile` schemas it compiles into plain
   // strings, and the route schema is a module-level object, so a second app would reject every file
   const createFile = vi.fn()
+  const removeFile = vi.fn()
   let app: FastifyInstance
 
   beforeAll(async () => {
     app = await setupFastify()
     await registerMultipart(app)
     app.decorate('createFile', createFile)
+    app.decorate('removeFile', removeFile)
     app.register(createDownloadsRoute, { prefix: '/general/downloads' })
     await app.ready()
   })
@@ -50,10 +61,24 @@ describe('POST /general/downloads', () => {
     await app.close()
   })
 
+  beforeEach(() => {
+    vi.spyOn(DownloadsRepository.prototype, 'findByName').mockResolvedValue(
+      null,
+    )
+  })
+
   const mockStoredFiles = () => {
     createFile
-      .mockResolvedValueOnce({ id: 11, filename: 'game.zip' })
-      .mockResolvedValueOnce({ id: 12, filename: 'cover.png' })
+      .mockResolvedValueOnce({
+        id: 11,
+        filename: 'game.zip',
+        filePath: '/files/game.zip',
+      })
+      .mockResolvedValueOnce({
+        id: 12,
+        filename: 'cover.png',
+        filePath: '/images/cover.png',
+      })
   }
 
   it('should store file and image and create the downloads entry', async () => {
@@ -170,5 +195,80 @@ describe('POST /general/downloads', () => {
     )
     expect(createFile).not.toHaveBeenCalled()
     expect(createMock).not.toHaveBeenCalled()
+  })
+
+  it('should refuse a taken name before storing anything', async () => {
+    vi.spyOn(DownloadsRepository.prototype, 'findByName').mockResolvedValue({
+      ...createdDownload,
+    })
+    const createMock = vi.spyOn(DownloadsRepository.prototype, 'create')
+
+    const response = await app.inject({
+      method: 'POST',
+      url: '/general/downloads',
+      payload: createForm(),
+    })
+
+    expect(response.statusCode).toBe(400)
+    expect(response.json().code).toBe('downloadNameTaken')
+    expect(createFile).not.toHaveBeenCalled()
+    expect(createMock).not.toHaveBeenCalled()
+  })
+
+  it('should delete the stored file when the image is refused', async () => {
+    createFile
+      .mockResolvedValueOnce({
+        id: 11,
+        filename: 'game.zip',
+        filePath: '/files/game.zip',
+      })
+      .mockRejectedValueOnce(
+        app.customErrors.fileAlreadyExists({ origin: 'test' }),
+      )
+    const removeMock = vi
+      .spyOn(FilesRepository.prototype, 'remove')
+      .mockResolvedValue(true)
+    const createMock = vi.spyOn(DownloadsRepository.prototype, 'create')
+
+    const response = await app.inject({
+      method: 'POST',
+      url: '/general/downloads',
+      payload: createForm(),
+    })
+
+    expect(response.statusCode).toBe(400)
+    expect(response.json().code).toBe('fileAlreadyExists')
+    expect(removeMock).toHaveBeenCalledExactlyOnceWith(11)
+    expect(removeFile).toHaveBeenCalledExactlyOnceWith('/files/game.zip')
+    expect(createMock).not.toHaveBeenCalled()
+  })
+
+  it('should delete both stored files when the name was taken meanwhile', async () => {
+    mockStoredFiles()
+    vi.spyOn(DownloadsRepository.prototype, 'create').mockRejectedValue(
+      Object.assign(
+        new Error(
+          "Duplicate entry 'Cool Game' for key 'downloads_name_unique'",
+        ),
+        { code: 'ER_DUP_ENTRY' },
+      ),
+    )
+    const removeMock = vi
+      .spyOn(FilesRepository.prototype, 'remove')
+      .mockResolvedValue(true)
+
+    const response = await app.inject({
+      method: 'POST',
+      url: '/general/downloads',
+      payload: createForm(),
+    })
+
+    expect(response.statusCode).toBe(400)
+    expect(response.json().code).toBe('downloadNameTaken')
+    expect(removeMock.mock.calls).toEqual([[11], [12]])
+    expect(removeFile.mock.calls).toEqual([
+      ['/files/game.zip'],
+      ['/images/cover.png'],
+    ])
   })
 })

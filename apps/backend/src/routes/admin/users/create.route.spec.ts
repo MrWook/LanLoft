@@ -1,16 +1,42 @@
 import { describe, expect, it, vi } from 'vitest'
 import bcrypt from 'bcrypt'
+import pluginRoutes from '@fastify/routes'
 import { UserStatus } from '@repo/shared/src/api/typeList.schema'
 import UsersRepository from '../../../db/repository/Users'
+import PermissionsRepository from '../../../db/repository/Permissions'
 import setupFastify from '../../../../tests/setup/setupFastify'
 import createTestConfig from '../../../../tests/setup/createTestConfig'
 import createUserRoute from './create.route'
 
-const setupApp = async () => {
+// Stands in for the jwtVerify of the authentication hook, which sets request.user
+const setupApp = async ({ isSuper = true } = {}) => {
   const app = await setupFastify()
   app.decorate('config', createTestConfig())
+  app.addHook('onRequest', async (request) => {
+    request.user = {
+      userId: 1,
+      username: 'staff',
+      permissionGroupId: 1,
+      isSuper,
+      exp: new Date(),
+    }
+  })
+  await app.register(pluginRoutes)
   app.register(createUserRoute, { prefix: '/create' })
+  app.put(
+    '/users',
+    { config: { name: 'usersEdit', isPermissionNeeded: true } },
+    async () => 'ok',
+  )
+  await app.ready()
   return app
+}
+
+const newUser = {
+  username: 'newUser',
+  password: 'secret-password',
+  status: UserStatus.ACTIVE,
+  permissionGroupId: 2,
 }
 
 describe('POST /admin/users/create', () => {
@@ -30,13 +56,7 @@ describe('POST /admin/users/create', () => {
     const response = await app.inject({
       method: 'POST',
       url: '/create',
-      payload: {
-        username: 'newUser',
-        password: 'secret',
-        status: UserStatus.ACTIVE,
-        permissionGroupId: 2,
-        isSuper: true,
-      },
+      payload: { ...newUser, isSuper: true },
     })
 
     expect(response.statusCode).toBe(200)
@@ -54,8 +74,11 @@ describe('POST /admin/users/create', () => {
       permissionGroupId: 2,
       isSuper: false,
     })
-    expect(storedUser.password).not.toBe('secret')
-    expect(await bcrypt.compare('secret', storedUser.password)).toBe(true)
+    expect(storedUser.password).not.toBe('secret-password')
+    expect(await bcrypt.compare('secret-password', storedUser.password)).toBe(
+      true,
+    )
+    expect(response.json()).not.toHaveProperty('password')
   })
 
   it('should reject a password longer than bcrypt can handle', async () => {
@@ -86,13 +109,68 @@ describe('POST /admin/users/create', () => {
       url: '/create',
       payload: {
         username: 'newUser',
-        password: 'secret',
+        password: 'secret-password',
         status: 'superadmin',
         permissionGroupId: 2,
       },
     })
 
     expect(response.statusCode).toBe(400)
+    expect(createMock).not.toHaveBeenCalled()
+  })
+
+  it('should reject a password shorter than 8 characters', async () => {
+    const createMock = vi.spyOn(UsersRepository.prototype, 'create')
+    const app = await setupApp()
+
+    const response = await app.inject({
+      method: 'POST',
+      url: '/create',
+      payload: { ...newUser, password: 'short' },
+    })
+
+    expect(response.statusCode).toBe(400)
+    expect(createMock).not.toHaveBeenCalled()
+  })
+
+  it('should refuse a username another user has', async () => {
+    vi.spyOn(UsersRepository.prototype, 'create').mockRejectedValue(
+      Object.assign(new Error("Duplicate entry 'newUser' for key 'username'"), {
+        code: 'ER_DUP_ENTRY',
+      }),
+    )
+    const app = await setupApp()
+
+    const response = await app.inject({
+      method: 'POST',
+      url: '/create',
+      payload: newUser,
+    })
+
+    expect(response.statusCode).toBe(400)
+    expect(response.json().code).toBe('usernameTaken')
+  })
+
+  it('should not let the requester create a user of a group that holds more than their own', async () => {
+    vi.spyOn(
+      PermissionsRepository.prototype,
+      'findByGroupId',
+    ).mockImplementation(async (groupId) =>
+      (groupId === 1 ? ['usersCreate'] : ['usersCreate', 'usersEdit']).map(
+        (routeName, id) => ({ id, routeName, permissionGroupId: groupId }),
+      ),
+    )
+    const createMock = vi.spyOn(UsersRepository.prototype, 'create')
+    const app = await setupApp({ isSuper: false })
+
+    const response = await app.inject({
+      method: 'POST',
+      url: '/create',
+      payload: newUser,
+    })
+
+    expect(response.statusCode).toBe(403)
+    expect(response.json().code).toBe('permissionNotHeld')
     expect(createMock).not.toHaveBeenCalled()
   })
 })

@@ -1,2 +1,24 @@
-node_modules
-.turbo
+# Only what the Dockerfiles copy, so nothing local ends up in an image that gets pushed
+*
+!package.json
+!yarn.lock
+!apps/backend
+!packages/shared
+!apps/frontend/.output
+
+# and below those, still nothing local: env files, database dumps, uploads, test output
+**/node_modules
+**/.turbo
+**/.env
+**/.env.*
+**/.DS_Store
+**/dump*.sql
+apps/backend/uploads
+apps/backend/tests/coverage
+apps/backend/tests/reports
+apps/frontend/.output/visual
+# the uploads of a setup from before APP_UPLOAD_DIR, the folder holds only the shipped assets now
+apps/backend/src/public/files
+apps/backend/src/public/images/*
+!apps/backend/src/public/images/eti
+!apps/backend/src/public/images/image-not-found.png

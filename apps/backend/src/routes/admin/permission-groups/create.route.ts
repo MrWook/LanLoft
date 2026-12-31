@@ -5,6 +5,7 @@ import {
 } from '@repo/shared/src/api/admin/permissionGroups/createPermissionGroup.schema'
 import PermissionGroupsRepository from '../../../db/repository/PermissionGroups'
 import getGrantablePermissions from './helper/getGrantablePermissions'
+import requireHeldPermissions from './helper/requireHeldPermissions'
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   const schema = {
@@ -46,6 +47,12 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
           origin: 'permissionGroupsCreate',
         })
       }
+      await requireHeldPermissions(
+        fastify,
+        request,
+        routeNames,
+        'permissionGroupsCreate',
+      )
 
       return await permissionGroupsRepository.create({ name }, routeNames)
     },

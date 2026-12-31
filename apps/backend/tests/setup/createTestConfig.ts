@@ -1,13 +1,13 @@
-import type { Config } from '../../src/fastify/plugins/env'
+import { getUploadPaths, type Config } from '../../src/fastify/plugins/env'
 
 interface TestConfigOptions {
-  publicPath?: string
+  uploadPath?: string
 }
 
 // Mirrors the defaults of src/fastify/plugins/env.ts, with a cheap bcrypt cost
 // so password hashing does not slow the specs down.
 export default function createTestConfig({
-  publicPath = '/public',
+  uploadPath = '/uploads',
 }: TestConfigOptions = {}): Config {
   return {
     APP_PORT: 3000,
@@ -19,6 +19,7 @@ export default function createTestConfig({
     APP_MYSQL_PORT: 3306,
     APP_ENV: 'test',
     APP_JWT_SECRET: 'test-secret',
+    APP_UPLOAD_DIR: uploadPath,
     APP_STATIC: {
       jwt: {
         expiresInDays: 3,
@@ -28,22 +29,17 @@ export default function createTestConfig({
         charset: 'utf8mb4',
         timezone: 'Z',
         connectionLimit: 10,
-        multipleStatements: true,
+        multipleStatements: false,
       },
       password: {
-        hashValidTill: 24,
-        hashLength: 4,
-        strengthMin: 3,
+        bcryptCost: 4,
       },
       headers: {
         request: [],
         methods: [],
       },
-      publicPaths: {
-        publicPath,
-        filesPath: `${publicPath}/files`,
-        imagesPath: `${publicPath}/images`,
-      },
+      assetsPath: '/assets',
+      uploadPaths: getUploadPaths(uploadPath),
     },
   }
 }

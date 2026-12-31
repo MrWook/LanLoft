@@ -23,6 +23,26 @@ describe('usePlaying', () => {
     })
   })
 
+  it('should delete one machine by its hash', async () => {
+    vi.mocked(useApiCall).mockResolvedValue({ hash: 'abc' })
+
+    expect(await usePlaying().apiDeleteMachine('abc')).toEqual({ hash: 'abc' })
+    expect(useApiCall).toHaveBeenCalledWith('/gaming/playing/machine/abc', {
+      method: 'delete',
+    })
+  })
+
+  it('should grant isAllowedToDeleteMachine with deletePlayingMachine', () => {
+    const { isAllowedToDelete, isAllowedToDeleteMachine } = usePlaying()
+
+    expect(isAllowedToDeleteMachine.value).toBe(false)
+
+    grantPermissions('deletePlayingMachine')
+
+    expect(isAllowedToDeleteMachine.value).toBe(true)
+    expect(isAllowedToDelete.value).toBe(false)
+  })
+
   it('should grant isAllowedToDelete with deletePlaying', () => {
     const { isAllowedToDelete } = usePlaying()
 

@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
+import { UserStatus } from '@repo/shared/src/api/typeList.schema'
 import PermissionsRepository from '../../../db/repository/Permissions'
+import UsersRepository from '../../../db/repository/Users'
 import setupFastify from '../../../../tests/setup/setupFastify'
 import createTestConfig from '../../../../tests/setup/createTestConfig'
 import registerJwt from '../../../../tests/setup/registerJwt'
@@ -19,11 +21,20 @@ const setupApp = async () => {
   app.get(
     '/protected',
     { config: { name: 'protectedRoute', isPermissionNeeded: true } },
-    async () => ({ ok: true }),
+    async (request) => ({ ok: true, user: request.user }),
   )
   await app.ready()
   return app
 }
+
+const mockStoredUser = ({
+  status = UserStatus.ACTIVE,
+  permissionGroupId = 2,
+  isSuper = false,
+} = {}) =>
+  vi
+    .spyOn(UsersRepository.prototype, 'findSession')
+    .mockResolvedValue({ status, permissionGroupId, isSuper })
 
 const signToken = (
   app: Awaited<ReturnType<typeof setupApp>>,
@@ -95,6 +106,7 @@ describe('authentication plugin', () => {
         routeName: 'protectedRoute',
         permissionGroupId: 2,
       })
+    mockStoredUser()
     const app = await setupApp()
 
     const response = await app.inject({
@@ -104,7 +116,7 @@ describe('authentication plugin', () => {
     })
 
     expect(response.statusCode).toBe(200)
-    expect(response.json()).toEqual({ ok: true })
+    expect(response.json()).toMatchObject({ ok: true })
     expect(findRoutePermissionMock).toHaveBeenCalledWith(2, 'protectedRoute')
   })
 
@@ -113,6 +125,7 @@ describe('authentication plugin', () => {
       PermissionsRepository.prototype,
       'findRoutePermission',
     ).mockResolvedValue(null)
+    mockStoredUser()
     const app = await setupApp()
 
     const response = await app.inject({
@@ -132,6 +145,7 @@ describe('authentication plugin', () => {
       PermissionsRepository.prototype,
       'findRoutePermission',
     ).mockResolvedValue(null)
+    mockStoredUser({ isSuper: true })
     const app = await setupApp()
 
     const response = await app.inject({
@@ -141,5 +155,86 @@ describe('authentication plugin', () => {
     })
 
     expect(response.statusCode).toBe(200)
+  })
+
+  // the token keeps what was true at the login, for days
+  describe('the stored user', () => {
+    it.each([UserStatus.BLOCKED, UserStatus.REGISTERED, UserStatus.DELETED])(
+      'should end the session of a %s user',
+      async (status) => {
+        const findRoutePermissionMock = vi.spyOn(
+          PermissionsRepository.prototype,
+          'findRoutePermission',
+        )
+        mockStoredUser({ status })
+        const app = await setupApp()
+
+        const response = await app.inject({
+          method: 'GET',
+          url: '/protected',
+          cookies: { authorization: signToken(app, true) },
+        })
+
+        expect(response.statusCode).toBe(401)
+        expect(response.json().code).toBe('authenticationNeeded')
+        expect(findRoutePermissionMock).not.toHaveBeenCalled()
+      },
+    )
+
+    it('should end the session of a deleted user', async () => {
+      vi.spyOn(UsersRepository.prototype, 'findSession').mockResolvedValue(null)
+      const app = await setupApp()
+
+      const response = await app.inject({
+        method: 'GET',
+        url: '/protected',
+        cookies: { authorization: signToken(app) },
+      })
+
+      expect(response.statusCode).toBe(401)
+    })
+
+    it('should check the permissions of the group the user is in now', async () => {
+      const findRoutePermissionMock = vi
+        .spyOn(PermissionsRepository.prototype, 'findRoutePermission')
+        .mockResolvedValue({
+          id: 1,
+          routeName: 'protectedRoute',
+          permissionGroupId: 7,
+        })
+      mockStoredUser({ permissionGroupId: 7 })
+      const app = await setupApp()
+
+      const response = await app.inject({
+        method: 'GET',
+        url: '/protected',
+        cookies: { authorization: signToken(app) },
+      })
+
+      expect(response.statusCode).toBe(200)
+      expect(findRoutePermissionMock).toHaveBeenCalledWith(7, 'protectedRoute')
+      expect(response.json().user).toMatchObject({
+        userId: 1,
+        permissionGroupId: 7,
+        isSuper: false,
+      })
+    })
+
+    it('should not take the super user from the token alone', async () => {
+      vi.spyOn(
+        PermissionsRepository.prototype,
+        'findRoutePermission',
+      ).mockResolvedValue(null)
+      mockStoredUser({ isSuper: false })
+      const app = await setupApp()
+
+      const response = await app.inject({
+        method: 'GET',
+        url: '/protected',
+        cookies: { authorization: signToken(app, true) },
+      })
+
+      expect(response.statusCode).toBe(403)
+    })
   })
 })

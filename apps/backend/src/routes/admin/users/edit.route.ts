@@ -6,7 +6,11 @@ import {
   editUserPayloadSchema,
 } from '@repo/shared/src/api/admin/users/editUser.schema'
 import UsersRepository from '../../../db/repository/Users'
+import isDuplicateEntry from '../../../db/isDuplicateEntry'
 import { EnvironmentKey } from '../../../fastify/plugins/env'
+import { requireHeldGroup } from '../permission-groups/helper/requireHeldPermissions'
+
+const USERNAME_INDEX = 'username'
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   const schema = {
@@ -51,17 +55,40 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         }
       }
 
+      // the group the user is in and the one they get, so no one takes over a user with more permissions than their own
+      await requireHeldGroup(
+        fastify,
+        request,
+        userData.permissionGroupId,
+        'usersEdit',
+      )
+      if (request.body.permissionGroupId !== userData.permissionGroupId) {
+        await requireHeldGroup(
+          fastify,
+          request,
+          request.body.permissionGroupId,
+          'usersEdit',
+        )
+      }
+
       let hashedPassword = userData.password
       if (request.body.password) {
         hashedPassword = await bcrypt.hash(
           request.body.password,
-          fastify.config[EnvironmentKey.APP_STATIC].password.hashLength,
+          fastify.config[EnvironmentKey.APP_STATIC].password.bcryptCost,
         )
       }
-      await usersRepository.update(userData.id, {
-        ...request.body,
-        password: hashedPassword,
-      })
+      try {
+        await usersRepository.update(userData.id, {
+          ...request.body,
+          password: hashedPassword,
+        })
+      } catch (error) {
+        if (isDuplicateEntry(error, USERNAME_INDEX)) {
+          throw fastify.customErrors.usernameTaken({ origin: 'usersEdit' })
+        }
+        throw error
+      }
     },
   )
 }

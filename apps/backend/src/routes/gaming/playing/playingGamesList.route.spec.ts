@@ -1,9 +1,15 @@
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import PlayingRepository from '../../../db/repository/Playing'
 import setupFastify from '../../../../tests/setup/setupFastify'
 import playingGamesListRoute from './playingGamesList.route'
 
+const lastSeenAt = new Date()
+
 describe('GET /gaming/playing/games', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
   it('should return currently played games successfully', async () => {
     const mockPlaying = [
       {
@@ -11,6 +17,7 @@ describe('GET /gaming/playing/games', () => {
         ip: '127.0.0.1',
         player: 'Player1',
         etiGameId: 'game1',
+        lastSeenAt,
         gameName: 'Game 1',
         gamedigId: 'g1',
       },
@@ -19,6 +26,7 @@ describe('GET /gaming/playing/games', () => {
         ip: '127.0.0.1',
         player: 'Player2',
         etiGameId: 'game1',
+        lastSeenAt,
         gameName: 'Game 1',
         gamedigId: 'g1',
       },
@@ -40,8 +48,10 @@ describe('GET /gaming/playing/games', () => {
     expect(payload).toHaveLength(1)
     expect(payload[0].gameName).toBe('Game 1')
     expect(payload[0].playerAmount).toBe(2)
-    expect(payload[0].players).toContain('Player1')
-    expect(payload[0].players).toContain('Player2')
+    expect(payload[0].players).toEqual([
+      { name: 'Player1', hash: 'hash1' },
+      { name: 'Player2', hash: 'hash2' },
+    ])
     expect(findAllWithGameInfoMock).toHaveBeenCalledTimes(1)
   })
 
@@ -51,6 +61,7 @@ describe('GET /gaming/playing/games', () => {
       ip: '127.0.0.1',
       player,
       etiGameId,
+      lastSeenAt,
       gameName,
       gamedigId: etiGameId,
     })
@@ -76,21 +87,27 @@ describe('GET /gaming/playing/games', () => {
         gamedigId: 'cs2',
         etiGameId: 'cs2',
         playerAmount: 3,
-        players: ['Player2', 'Player3', 'Player5'],
+        players: ['Player2', 'Player3', 'Player5'].map((name) => ({
+          name,
+          hash: `hash-${name}`,
+        })),
       },
       {
         gameName: 'Warcraft III',
         gamedigId: 'wc3',
         etiGameId: 'wc3',
         playerAmount: 2,
-        players: ['Player4', 'Player6'],
+        players: ['Player4', 'Player6'].map((name) => ({
+          name,
+          hash: `hash-${name}`,
+        })),
       },
       {
         gameName: 'Minecraft',
         gamedigId: 'mc',
         etiGameId: 'mc',
         playerAmount: 1,
-        players: ['Player1'],
+        players: [{ name: 'Player1', hash: 'hash-Player1' }],
       },
     ])
   })
@@ -105,6 +122,7 @@ describe('GET /gaming/playing/games', () => {
         ip: '10.0.0.1',
         player: 'PlayerOne',
         etiGameId: 'stardew',
+        lastSeenAt,
         gameName: 'Stardew Valley',
         gamedigId: null,
       },
@@ -121,9 +139,25 @@ describe('GET /gaming/playing/games', () => {
         gamedigId: null,
         etiGameId: 'stardew',
         playerAmount: 1,
-        players: ['PlayerOne'],
+        players: [{ name: 'PlayerOne', hash: 'h1' }],
       },
     ])
+  })
+
+  it('should only list the machines that reported within the last 10 minutes', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2019-11-22T13:00:00.000Z'))
+    const findAllWithGameInfoMock = vi
+      .spyOn(PlayingRepository.prototype, 'findAllWithGameInfo')
+      .mockResolvedValue([])
+
+    const app = await setupFastify()
+    app.register(playingGamesListRoute)
+    await app.inject({ method: 'GET', url: '/games' })
+
+    expect(findAllWithGameInfoMock).toHaveBeenCalledExactlyOnceWith(
+      new Date('2019-11-22T12:50:00.000Z'),
+    )
   })
 
   it('should return an empty list when nobody is playing', async () => {

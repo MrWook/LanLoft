@@ -45,7 +45,7 @@ describe('DELETE /general/downloads/:id', () => {
 
   async function createApp() {
     const app = await setupFastify()
-    app.decorate('config', createTestConfig({ publicPath }))
+    app.decorate('config', createTestConfig({ uploadPath: publicPath }))
     await app.register(createFilePlugin)
     app.register(removeDownloadsRoute, { prefix: '/general/downloads' })
     return app

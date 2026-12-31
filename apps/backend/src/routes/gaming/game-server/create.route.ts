@@ -37,8 +37,15 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       })
 
       if (!request.body.customServer) {
+        // the route's own live update goes out before the info of the server is in
         const gamedigGameServerPoll = new GamedigGameServerPoll(
           gameServersRepository,
+          {
+            log: fastify.log,
+            onPolled: () => {
+              fastify.liveUpdates.publish([LiveUpdateTopic.GAME_SERVERS])
+            },
+          },
         )
 
         // not awaited, the server info is updated in the background

@@ -99,15 +99,21 @@ describe('markdownFactory', () => {
   })
 
   describe('images', () => {
+    it('should load /public images from the api and resize them', () => {
+      expect(render('![logo](/public/files/logo.png)')).toBe(
+        '<p><img src="http://api.test/public/files/logo.png" alt="logo" width="50%" height="50%" /></p>',
+      )
+    })
+
     it('should load /static images from the api and resize them', () => {
       expect(render('![logo](/static/images/logo.png)')).toBe(
         '<p><img src="http://api.test/static/images/logo.png" alt="logo" width="50%" height="50%" /></p>',
       )
     })
 
-    it.each(['$&', "$'"])('should keep %s in a /static image url', (part) => {
-      expect(render(`![logo](/static/${part}.png)`)).toBe(
-        `<p><img src="http://api.test/static/${part}.png" alt="logo" width="50%" height="50%" /></p>`,
+    it.each(['$&', "$'"])('should keep %s in a /public image url', (part) => {
+      expect(render(`![logo](/public/files/${part}.png)`)).toBe(
+        `<p><img src="http://api.test/public/files/${part}.png" alt="logo" width="50%" height="50%" /></p>`,
       )
     })
 
@@ -118,7 +124,7 @@ describe('markdownFactory', () => {
     })
 
     it('should escape attributes injected through the alt text', () => {
-      const html = render('![a" onerror="alert(1)](/static/a.png)')
+      const html = render('![a" onerror="alert(1)](/public/files/a.png)')
 
       expect(html).not.toContain('onerror="')
     })

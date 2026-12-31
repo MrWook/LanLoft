@@ -34,9 +34,7 @@ describe('GET /eti', () => {
     const response = await app.inject({
       method: 'GET',
       url: '/eti',
-      headers: {
-        'x-forwarded-for': '127.0.0.2',
-      },
+      remoteAddress: '127.0.0.2',
       query: {
         player_name: 'PlayerOne',
         current_game: 'game-123',
@@ -56,6 +54,46 @@ describe('GET /eti', () => {
 
     await app.close()
   })
+
+  it('keeps the address of the connection rather than the one the client claims', async () => {
+    const { app, add } = await setupApp()
+
+    await app.inject({
+      method: 'GET',
+      url: '/eti',
+      remoteAddress: '10.0.0.5',
+      headers: { 'x-forwarded-for': '1.2.3.4, 5.6.7.8' },
+      query: { player_name: 'PlayerOne', ...hardware },
+    })
+
+    expect(add).toHaveBeenCalledWith(
+      expect.objectContaining({ ip: '10.0.0.5' }),
+    )
+
+    await app.close()
+  })
+
+  it.each(['player_name', 'current_game', 'cpu'])(
+    'rejects a %s longer than its column',
+    async (field) => {
+      const { app, add } = await setupApp()
+
+      const response = await app.inject({
+        method: 'GET',
+        url: '/eti',
+        query: {
+          player_name: 'PlayerOne',
+          ...hardware,
+          [field]: 'a'.repeat(192),
+        },
+      })
+
+      expect(response.statusCode).toBe(400)
+      expect(add).not.toHaveBeenCalled()
+
+      await app.close()
+    },
+  )
 
   it('uses the request ip and an empty game when not provided', async () => {
     const { app, add } = await setupApp()

@@ -1,52 +1,112 @@
-import type { FastifyPluginAsync } from 'fastify'
+import type { FastifyPluginAsync, FastifyRequest } from 'fastify'
 import fastifyPlugin from 'fastify-plugin'
 import { MultipartFile } from '@fastify/multipart'
+import { randomUUID } from 'node:crypto'
+import { pipeline } from 'node:stream/promises'
 import path from 'path'
 import fs from 'fs'
 import slugify from 'slugify'
 import FilesRepository from '../../db/repository/Files'
+import isDuplicateEntry from '../../db/isDuplicateEntry'
 
 export type CreateFile = (
   part: MultipartFile,
   isFile?: boolean,
 ) => Promise<{ id: number; filename: string; filePath: string }>
 
-// Stored file paths are relative to the public folder, e.g. "/files/foo.png",
+// The onFile of the multipart plugin: streams an uploaded file into the incoming folder while the request arrives, so
+// a file never sits in memory as a whole
+export type ReceiveUpload = (
+  request: FastifyRequest,
+  part: MultipartFile,
+) => Promise<void>
+
+// Stored file paths are relative to the upload folder, e.g. "/files/foo.png",
 // so they double as the URL path below the public static route
 export type ResolvePublicFile = (storedPath: string) => string
 
 export type RemoveFile = (storedPath: string) => void
 
+// the received file of a part, and the received files of a request that the cleanup deletes once it answered
+const receivedFiles = new WeakMap<MultipartFile, string>()
+const requestFiles = new WeakMap<FastifyRequest, string[]>()
+
+const FILES_NAME_INDEX = 'files_name_unique'
+
 const createFilePlugin: FastifyPluginAsync = async (fastify) => {
-  const resolvePublicFile: ResolvePublicFile = (storedPath) => {
-    const { publicPath } = fastify.config.APP_STATIC.publicPaths
-    return path.join(publicPath, storedPath)
-  }
+  const { uploadPaths } = fastify.config.APP_STATIC
+  fs.mkdirSync(uploadPaths.filesPath, { recursive: true })
+  fs.mkdirSync(uploadPaths.imagesPath, { recursive: true })
+  // what is left in there belongs to requests of a process that is gone
+  fs.rmSync(uploadPaths.incomingPath, { recursive: true, force: true })
+  fs.mkdirSync(uploadPaths.incomingPath, { recursive: true })
+
+  const resolvePublicFile: ResolvePublicFile = (storedPath) =>
+    path.join(uploadPaths.uploadPath, storedPath)
 
   const removeFile: RemoveFile = (storedPath) => {
     fs.rmSync(resolvePublicFile(storedPath), { force: true })
   }
 
+  const receiveUpload: ReceiveUpload = async (request, part) => {
+    const incomingFile = path.join(uploadPaths.incomingPath, randomUUID())
+    requestFiles.set(request, [
+      ...(requestFiles.get(request) ?? []),
+      incomingFile,
+    ])
+    await pipeline(
+      part.file,
+      fs.createWriteStream(incomingFile, { flags: 'wx' }),
+    )
+    // the stream ends early once the file exceeds the size limit
+    if (part.file.truncated) {
+      throw new fastify.multipartErrors.RequestFileTooLargeError()
+    }
+    receivedFiles.set(part, incomingFile)
+  }
+
+  const removeReceivedFiles = async (request: FastifyRequest) => {
+    const files = requestFiles.get(request) ?? []
+    requestFiles.delete(request)
+    await Promise.all(
+      files.map((file) => fs.promises.rm(file, { force: true })),
+    )
+  }
+  // createFile moved the files it took, the rest was not used, e.g. as the request failed its validation
+  fastify.addHook('onResponse', removeReceivedFiles)
+  fastify.addHook('onRequestAbort', removeReceivedFiles)
+
   const createFile: CreateFile = async (part: MultipartFile, isFile = true) => {
+    const receivedFile = receivedFiles.get(part)
+    if (!receivedFile) {
+      throw new Error(`The file ${part.filename} was not received`)
+    }
     const filesRepository = new FilesRepository(fastify.db)
-    const { publicPaths } = fastify.config.APP_STATIC
-    const usedPath = isFile ? publicPaths.filesPath : publicPaths.imagesPath
+    const usedPath = isFile ? uploadPaths.filesPath : uploadPaths.imagesPath
     const filename = slugify(part.filename)
     const filePath = path.join(usedPath, filename)
-    const fileAlreadyExists = fs.existsSync(filePath)
-    if (fileAlreadyExists) {
-      throw fastify.customErrors.fileAlreadyExists({
-        origin: 'files: filesCreate',
-      })
-    }
     const storedPath = `/${path
-      .relative(publicPaths.publicPath, filePath)
+      .relative(uploadPaths.uploadPath, filePath)
       .split(path.sep)
       .join('/')}`
+    const fileAlreadyExists = () =>
+      fastify.customErrors.fileAlreadyExists({
+        origin: 'files: filesCreate',
+      })
 
-    const buffer = await part.toBuffer()
-    fs.writeFileSync(filePath, buffer)
+    // claims the name in one step, so two uploads of the same name can't overwrite each other, the rename then puts
+    // the received file in place of the empty one
     try {
+      await fs.promises.writeFile(filePath, '', { flag: 'wx' })
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'EEXIST') {
+        throw fileAlreadyExists()
+      }
+      throw error
+    }
+    try {
+      await fs.promises.rename(receivedFile, filePath)
+      receivedFiles.delete(part)
       const result = await filesRepository.create({
         name: filename,
         filePath: storedPath,
@@ -58,11 +118,16 @@ const createFilePlugin: FastifyPluginAsync = async (fastify) => {
       }
     } catch (error) {
       removeFile(storedPath)
+      // the name is unique across both folders, so a file can't take the name of an image
+      if (isDuplicateEntry(error, FILES_NAME_INDEX)) {
+        throw fileAlreadyExists()
+      }
       throw error
     }
   }
 
   fastify.decorate('createFile', createFile)
+  fastify.decorate('receiveUpload', receiveUpload)
   fastify.decorate('resolvePublicFile', resolvePublicFile)
   fastify.decorate('removeFile', removeFile)
 }

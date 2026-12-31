@@ -14,6 +14,7 @@ export enum EnvironmentKey {
   APP_ENV = 'APP_ENV',
   APP_STATIC = 'APP_STATIC',
   APP_JWT_SECRET = 'APP_JWT_SECRET',
+  APP_UPLOAD_DIR = 'APP_UPLOAD_DIR',
 }
 
 export interface APP_STATIC {
@@ -28,19 +29,24 @@ export interface APP_STATIC {
     multipleStatements: boolean
   }
   password: {
-    hashValidTill: number
-    hashLength: number
-    strengthMin: number
+    bcryptCost: number
   }
   headers: {
     request: string[]
     methods: string[]
   }
-  publicPaths: {
-    publicPath: string
-    filesPath: string
-    imagesPath: string
-  }
+  // the assets shipped with the app, served below /public/ next to the uploads
+  assetsPath: string
+  // stored file paths are relative to uploadPath, see plugins/createFile.ts
+  uploadPaths: UploadPaths
+}
+
+export interface UploadPaths {
+  uploadPath: string
+  filesPath: string
+  imagesPath: string
+  // where an upload is streamed to while its request is still arriving
+  incomingPath: string
 }
 
 export interface Config {
@@ -53,20 +59,22 @@ export interface Config {
   [EnvironmentKey.APP_MYSQL_PORT]: number
   [EnvironmentKey.APP_ENV]: string
   [EnvironmentKey.APP_JWT_SECRET]: string
+  [EnvironmentKey.APP_UPLOAD_DIR]: string
   [EnvironmentKey.APP_STATIC]: APP_STATIC
 }
 
-const getPaths = () => {
-  const publicPath = path.join(process.env.PWD ?? '', 'src', 'public')
-  const filesPath = `${publicPath}/files`
-  const imagesPath = `${publicPath}/images`
+// The upload folders below APP_UPLOAD_DIR, apart from the assets in src/public, so a volume mounted for the uploads
+// doesn't hide the assets of the image
+export const getUploadPaths = (uploadPath: string): UploadPaths => ({
+  uploadPath,
+  filesPath: path.join(uploadPath, 'files'),
+  imagesPath: path.join(uploadPath, 'images'),
+  incomingPath: path.join(uploadPath, '.incoming'),
+})
 
-  return {
-    publicPath,
-    filesPath,
-    imagesPath,
-  }
-}
+// both from the location of this file, so they don't depend on the working directory the backend was started from
+const backendPath = path.join(__dirname, '..', '..', '..')
+const assetsPath = path.join(backendPath, 'src', 'public')
 const schema = {
   type: 'object',
   required: Object.keys(EnvironmentKey),
@@ -82,24 +90,21 @@ const schema = {
           charset: 'utf8mb4',
           timezone: 'Z',
           connectionLimit: 10,
-          multipleStatements: true,
+          multipleStatements: false,
         },
         password: {
-          hashValidTill: 24,
-          hashLength: 12,
-          strengthMin: 3,
+          bcryptCost: 12,
         },
         headers: {
           request: ['X-Requested-With', 'content-type', 'Authorization'],
           methods: ['GET', 'POST', 'OPTIONS', 'PUT', 'PATCH', 'DELETE'],
         },
-        rootPath: 3,
-        publicPaths: getPaths(),
+        assetsPath,
       },
     },
     APP_PORT: {
       type: 'number',
-      default: 1337,
+      default: 3000,
     },
     APP_FRONTEND: {
       type: 'string',
@@ -133,6 +138,10 @@ const schema = {
       type: 'string',
       default: 'local',
     },
+    APP_UPLOAD_DIR: {
+      type: 'string',
+      default: path.join(backendPath, 'uploads'),
+    },
   },
 }
 const envConfig: FastifyPluginAsync = async (fastify) => {
@@ -141,6 +150,11 @@ const envConfig: FastifyPluginAsync = async (fastify) => {
     schema,
     dotenv: true,
   })
+  // a copy, as the schema's default object is shared by every server of the process
+  fastify.config.APP_STATIC = {
+    ...fastify.config.APP_STATIC,
+    uploadPaths: getUploadPaths(path.resolve(fastify.config.APP_UPLOAD_DIR)),
+  }
 }
 
 export default fastifyPlugin(envConfig)

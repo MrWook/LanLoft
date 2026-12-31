@@ -185,6 +185,84 @@ describe('POST /authenticate/login', () => {
     },
   )
 
+  it('should compare the password of an unknown username as well', async () => {
+    vi.spyOn(UsersRepository.prototype, 'findByUsername').mockResolvedValue(
+      null,
+    )
+    const compareSpy = vi.spyOn(bcrypt, 'compare')
+    const app = await setupApp()
+
+    await app.inject({
+      method: 'POST',
+      url: '/login',
+      payload: { username: 'nobody', password: 'secret' },
+    })
+
+    expect(compareSpy).toHaveBeenCalledWith('secret', expect.any(String))
+  })
+
+  describe('failed logins', () => {
+    const login = (
+      app: Awaited<ReturnType<typeof setupApp>>,
+      { username = 'user1', password = 'wrong', ip = '10.0.0.1' } = {},
+    ) =>
+      app.inject({
+        method: 'POST',
+        url: '/login',
+        payload: { username, password },
+        remoteAddress: ip,
+      })
+
+    it('should refuse further tries of a username from an IP after 10 failures', async () => {
+      vi.spyOn(UsersRepository.prototype, 'findByUsername').mockResolvedValue(
+        createUser(),
+      )
+      const app = await setupApp()
+      for (let attempt = 0; attempt < 10; attempt += 1) {
+        expect((await login(app)).statusCode).toBe(400)
+      }
+
+      const locked = await login(app, { password: 'secret' })
+
+      expect(locked.statusCode).toBe(429)
+      expect(locked.json().code).toBe('tooManyRequests')
+      expect(locked.cookies).toHaveLength(0)
+    })
+
+    it('should keep the lock to the IP and the username', async () => {
+      vi.spyOn(UsersRepository.prototype, 'findByUsername').mockResolvedValue(
+        createUser(),
+      )
+      vi.spyOn(
+        PermissionsRepository.prototype,
+        'findByGroupId',
+      ).mockResolvedValue([])
+      const app = await setupApp()
+      for (let attempt = 0; attempt < 10; attempt += 1) {
+        await login(app)
+      }
+
+      expect(
+        (await login(app, { password: 'secret', ip: '10.0.0.2' })).statusCode,
+      ).toBe(200)
+      expect((await login(app, { username: 'user2' })).statusCode).toBe(400)
+    })
+
+    it('should not count a successful login', async () => {
+      vi.spyOn(UsersRepository.prototype, 'findByUsername').mockResolvedValue(
+        createUser(),
+      )
+      vi.spyOn(
+        PermissionsRepository.prototype,
+        'findByGroupId',
+      ).mockResolvedValue([])
+      const app = await setupApp()
+      for (let attempt = 0; attempt < 15; attempt += 1) {
+        expect((await login(app, { password: 'secret' })).statusCode).toBe(200)
+      }
+    })
+  })
+
   it('should reject a request without password', async () => {
     const findByUsernameMock = vi.spyOn(
       UsersRepository.prototype,

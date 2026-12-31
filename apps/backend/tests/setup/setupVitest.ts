@@ -3,6 +3,8 @@ import mysql from 'mysql2/promise'
 import { drizzle } from 'drizzle-orm/mysql2'
 import { migrate } from 'drizzle-orm/mysql2/migrator'
 import path from 'path'
+import { mkdtemp, rm } from 'node:fs/promises'
+import os from 'node:os'
 
 export default async function setup() {
   const container = await new MariaDbContainer('mariadb:11.4.2').start()
@@ -51,8 +53,14 @@ export default async function setup() {
   process.env.APP_MYSQL_USER = process.env.TEST_DB_USER
   process.env.APP_MYSQL_PASSWORD = process.env.TEST_DB_PASSWORD
   process.env.APP_MYSQL_PORT = process.env.TEST_DB_PORT
+  // the full server empties the upload folder's .incoming on boot, which must not be the one of a running dev server
+  const uploadDir = await mkdtemp(
+    path.join(os.tmpdir(), 'lanloft-test-uploads-'),
+  )
+  process.env.APP_UPLOAD_DIR = uploadDir
 
   return async () => {
     await container.stop()
+    await rm(uploadDir, { recursive: true, force: true })
   }
 }

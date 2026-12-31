@@ -2,44 +2,32 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import sqlite3 from 'sqlite3'
+import { DatabaseSync } from 'node:sqlite'
 import GamesRepository from '../../../db/repository/Games'
 import setupFastify from '../../../../tests/setup/setupFastify'
 import updateGamesDataRoute, { matchGames } from './updateData.route'
 
-// Same format as lib/games.js of node-gamedig
-const gamedigSource = `export const games = {
-  // Valve
-  counterstrike2: {
-    name: 'Counter-Strike 2',
-    release_year: 2023,
-    options: {
-      port: 27015,
-      protocol: 'valve'
+// The games list of the installed gamedig, in its format
+vi.mock('gamedig', () => ({
+  games: {
+    counterstrike2: {
+      name: 'Counter-Strike 2',
+      release_year: 2023,
+      options: { port: 27015, protocol: 'valve' },
+      extra: { old_id: 'cs2' },
     },
-    extra: {
-      old_id: 'cs2'
-    }
+    minecraft: {
+      name: 'Minecraft',
+      release_year: 2009,
+      options: { port: 25565, protocol: 'minecraft' },
+    },
+    ut2004: {
+      name: 'Unreal Tournament 2004',
+      release_year: 2004,
+      options: { port: 7777, port_query: 7778, protocol: 'unreal2' },
+    },
   },
-  minecraft: {
-    name: 'Minecraft',
-    release_year: 2009,
-    options: {
-      port: 25565,
-      protocol: 'minecraft'
-    }
-  },
-  ut2004: {
-    name: 'Unreal Tournament 2004',
-    release_year: 2004,
-    options: {
-      port: 7777,
-      port_query: 7778,
-      protocol: 'unreal2'
-    }
-  }
-}
-`
+}))
 
 const etiGames = [
   // matches gamedig by name
@@ -50,42 +38,31 @@ const etiGames = [
 ]
 
 // Builds the sqlite database the ETI LANPage project publishes
-const createEtiDatabase = async () => {
-  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'lanloft-'))
+const createEtiDatabase = () => {
+  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'lanloft-test-'))
   const databasePath = path.join(tempDir, 'game.db')
-  await new Promise<void>((resolve, reject) => {
-    const db = new sqlite3.Database(databasePath)
-    db.serialize(() => {
-      db.run('CREATE TABLE games (game_id TEXT, game_title TEXT)')
-      const statement = db.prepare('INSERT INTO games VALUES (?, ?)')
-      etiGames.forEach((game) => statement.run(game.gameId, game.gameName))
-      statement.finalize()
-    })
-    db.close((error) => {
-      if (error) {
-        reject(error)
-      } else {
-        resolve()
-      }
-    })
-  })
+  const db = new DatabaseSync(databasePath)
+  db.exec('CREATE TABLE games (game_id TEXT, game_title TEXT)')
+  const statement = db.prepare('INSERT INTO games VALUES (?, ?)')
+  etiGames.forEach((game) => statement.run(game.gameId, game.gameName))
+  db.close()
   const database = fs.readFileSync(databasePath)
   fs.rmSync(tempDir, { recursive: true, force: true })
   return database
 }
 
-const stubSources = async ({
-  gamedig = gamedigSource,
-  etiDatabase,
-}: { gamedig?: string; etiDatabase?: Uint8Array } = {}) => {
-  const database = etiDatabase ?? new Uint8Array(await createEtiDatabase())
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async (url: string) =>
-      url.endsWith('games.js') ? new Response(gamedig) : new Response(database),
-    ),
-  )
+const stubEtiDatabase = (
+  etiDatabase: Uint8Array = new Uint8Array(createEtiDatabase()),
+  init?: ResponseInit,
+) => {
+  const fetchMock = vi.fn(async () => new Response(etiDatabase, init))
+  vi.stubGlobal('fetch', fetchMock)
+  return fetchMock
 }
+
+// the folders the route downloads the ETI database into
+const etiDownloadFolders = () =>
+  fs.readdirSync(os.tmpdir()).filter((name) => name.startsWith('lanloft-eti-'))
 
 const mockExistingGames = ({
   gamedigIds = [] as string[],
@@ -116,13 +93,12 @@ const updateData = async () => {
 describe('POST /admin/games/update-data', () => {
   afterEach(() => {
     vi.unstubAllGlobals()
-    // the route downloads the ETI database into the working directory
-    fs.rmSync('./game.db', { force: true })
   })
 
   it('should import gamedig and ETI games and merge matching ones', async () => {
-    await stubSources()
+    const fetchMock = stubEtiDatabase()
     const addManyMock = mockExistingGames({})
+    const foldersBefore = etiDownloadFolders()
 
     const response = await updateData()
 
@@ -139,11 +115,13 @@ describe('POST /admin/games/update-data', () => {
       { name: 'Unreal Tournament 2004', gamedigId: 'ut2004', etiId: 'UT2004' },
       { name: 'Warcraft III', gamedigId: null, etiId: 'warcraft3' },
     ])
-    expect(fs.existsSync('./game.db')).toBe(false)
+    // only the ETI database is downloaded, gamedig's list comes with the package
+    expect(fetchMock).toHaveBeenCalledOnce()
+    expect(etiDownloadFolders()).toEqual(foldersBefore)
   })
 
   it('should skip games that are already known', async () => {
-    await stubSources()
+    stubEtiDatabase()
     const addManyMock = mockExistingGames({
       gamedigIds: ['minecraft'],
       etiIds: ['warcraft3'],
@@ -163,7 +141,7 @@ describe('POST /admin/games/update-data', () => {
   })
 
   it('should compare known ids case-insensitively like the database', async () => {
-    await stubSources()
+    stubEtiDatabase()
     const addManyMock = mockExistingGames({
       gamedigIds: ['MINECRAFT'],
       etiIds: ['ut2004'],
@@ -179,7 +157,7 @@ describe('POST /admin/games/update-data', () => {
   })
 
   it('should not write anything when every game is known', async () => {
-    await stubSources()
+    stubEtiDatabase()
     const addManyMock = mockExistingGames({
       gamedigIds: ['counterstrike2', 'minecraft', 'ut2004'],
       etiIds: ['cs2', 'UT2004', 'warcraft3'],
@@ -208,10 +186,9 @@ describe('POST /admin/games/update-data', () => {
   })
 
   it('should report a download that is not a database and remove it', async () => {
-    await stubSources({
-      etiDatabase: new TextEncoder().encode('404: Not Found'),
-    })
+    stubEtiDatabase(new TextEncoder().encode('just some text'))
     const addManyMock = mockExistingGames({})
+    const foldersBefore = etiDownloadFolders()
 
     const response = await updateData()
 
@@ -220,11 +197,14 @@ describe('POST /admin/games/update-data', () => {
       errors: [expect.stringContaining('file is not a database')],
     })
     expect(addManyMock).not.toHaveBeenCalled()
-    expect(fs.existsSync('./game.db')).toBe(false)
+    expect(etiDownloadFolders()).toEqual(foldersBefore)
   })
 
-  it('should report gamedig data that cannot be parsed', async () => {
-    await stubSources({ gamedig: '404: Not Found' })
+  it('should report an answer of the ETI download that is not ok without reading it', async () => {
+    stubEtiDatabase(createEtiDatabase(), {
+      status: 404,
+      statusText: 'Not Found',
+    })
     const addManyMock = mockExistingGames({})
 
     const response = await updateData()
@@ -232,10 +212,22 @@ describe('POST /admin/games/update-data', () => {
     expect(response.json()).toMatchObject({
       imported: 0,
       errors: [
-        expect.stringMatching(/^Failed to fetch or process external data: /),
+        'Failed to fetch or process external data: The ETI game database answered with 404 Not Found',
       ],
     })
     expect(addManyMock).not.toHaveBeenCalled()
+  })
+
+  it('should give every update a database file of its own', async () => {
+    stubEtiDatabase()
+    const addManyMock = mockExistingGames({})
+
+    const responses = await Promise.all([updateData(), updateData()])
+
+    responses.forEach((response) => {
+      expect(response.json()).toMatchObject({ imported: 4, errors: [] })
+    })
+    expect(addManyMock).toHaveBeenCalledTimes(2)
   })
 })
 

@@ -2,11 +2,22 @@ import { describe, expect, it, vi } from 'vitest'
 import { type RouteOptions } from 'fastify'
 import pluginRoutes from '@fastify/routes'
 import PermissionGroupsRepository from '../../../db/repository/PermissionGroups'
+import PermissionsRepository from '../../../db/repository/Permissions'
 import setupFastify from '../../../../tests/setup/setupFastify'
 import createPermissionGroupRoute from './create.route'
 
-const setupApp = async () => {
+// Stands in for the jwtVerify of the authentication hook, which sets request.user
+const setupApp = async ({ isSuper = true } = {}) => {
   const app = await setupFastify()
+  app.addHook('onRequest', async (request) => {
+    request.user = {
+      userId: 1,
+      username: 'staff',
+      permissionGroupId: 1,
+      isSuper,
+      exp: new Date(),
+    }
+  })
   await app.register(pluginRoutes)
   app.register(createPermissionGroupRoute, { prefix: '/permission-groups' })
   app.post(
@@ -118,5 +129,50 @@ describe('POST /admin/permission-groups', () => {
 
     expect(response.statusCode).toBe(400)
     expect(createMock).not.toHaveBeenCalled()
+  })
+
+  describe('requested by a member of a group', () => {
+    const injectAsMember = async (routeNames: string[]) => {
+      vi.spyOn(
+        PermissionsRepository.prototype,
+        'findByGroupId',
+      ).mockResolvedValue([
+        { id: 1, routeName: 'permissionGroupsCreate', permissionGroupId: 1 },
+      ])
+      vi.spyOn(
+        PermissionGroupsRepository.prototype,
+        'findByName',
+      ).mockResolvedValue(null)
+      const app = await setupApp({ isSuper: false })
+      return await app.inject({
+        method: 'POST',
+        url: '/permission-groups',
+        payload: { name: 'Helpers', routeNames },
+      })
+    }
+
+    it('should not grant a permission the own group lacks', async () => {
+      const createMock = vi.spyOn(
+        PermissionGroupsRepository.prototype,
+        'create',
+      )
+
+      const response = await injectAsMember(['timetableCreate'])
+
+      expect(response.statusCode).toBe(403)
+      expect(response.json().code).toBe('permissionNotHeld')
+      expect(createMock).not.toHaveBeenCalled()
+    })
+
+    it('should grant the permissions of the own group', async () => {
+      const createMock = vi
+        .spyOn(PermissionGroupsRepository.prototype, 'create')
+        .mockResolvedValue({ id: 5 })
+
+      const response = await injectAsMember(['permissionGroupsCreate'])
+
+      expect(response.statusCode).toBe(200)
+      expect(createMock).toHaveBeenCalled()
+    })
   })
 })

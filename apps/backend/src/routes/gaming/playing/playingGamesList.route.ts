@@ -9,6 +9,7 @@ import {
 import PlayingRepository, {
   PlayingWithGameInfo,
 } from '../../../db/repository/Playing'
+import { playingSeenSince } from '../../../services/Playing'
 
 type ResponseDataType = Static<typeof gamesListResponseDataType>
 
@@ -30,7 +31,7 @@ const formatGames = (gamesWithPlayers: PlayingWithGameInfo[]) => {
       currentlyPlayedGames.set(gameName, game)
     }
     game.playerAmount += 1
-    game.players.push(entry.player)
+    game.players.push({ name: entry.player, hash: entry.hash })
   })
 
   return [...currentlyPlayedGames.values()].sort((gameA, gameB) => {
@@ -54,7 +55,9 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     config: { isPermissionNeeded: false, name: 'playingGamesList' },
     handler: async () => {
       const playingRepository = new PlayingRepository(fastify.db)
-      const games = await playingRepository.findAllWithGameInfo()
+      const games = await playingRepository.findAllWithGameInfo(
+        playingSeenSince(new Date()),
+      )
 
       return formatGames(games)
     },

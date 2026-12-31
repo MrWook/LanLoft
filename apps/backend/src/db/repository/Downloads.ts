@@ -55,6 +55,15 @@ class DownloadsRepository {
     return result.length ? result[0] : null
   }
 
+  async findByName(name: string): Promise<DownloadsTable | null> {
+    const result = await this.db
+      .select()
+      .from(downloadsTable)
+      .where(eq(downloadsTable.name, name))
+      .execute()
+    return result.length ? result[0] : null
+  }
+
   async create(data: DownloadsTableNew): Promise<DownloadsTable> {
     const result = await this.db
       .insert(downloadsTable)

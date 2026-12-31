@@ -56,14 +56,17 @@
 
 <script lang="ts" setup>
 import DialogEditAdd from '~/components/dialogs/DialogEditAdd.vue'
-import { ruleRequire } from '~/utils/formRules'
+import { ruleMinLength, ruleRequire } from '~/utils/formRules'
 import type { LayoutWidgetFormProps } from '~/components/layout/Widget/layoutWidgetForm.props'
 import useTypes from '~/composables/useTypes'
 import useModelWrapper from '~/composables/utils/useModelWrapper'
 import useUsers from '~/composables/pages/admin/useUsers'
 import { type ListUserEntry } from '@repo/shared/src/api/admin/users/listUser.schema'
 import { UserStatus } from '@repo/shared/src/api/typeList.schema'
-import { type CreateUserBodySchema } from '@repo/shared/src/api/admin/users/createUser.schema'
+import {
+  type CreateUserBodySchema,
+  PASSWORD_MIN_LENGTH,
+} from '@repo/shared/src/api/admin/users/createUser.schema'
 
 export interface Props extends LayoutWidgetFormProps {
   modelValue: boolean
@@ -147,8 +150,10 @@ const onEdit = async () => {
   }
 }
 
+// an empty password keeps the old one while editing
 const passwordFieldRules = computed(() => {
-  return isEdit.value ? [] : [ruleRequire]
+  const ruleLength = ruleMinLength(PASSWORD_MIN_LENGTH)
+  return isEdit.value ? [ruleLength] : [ruleRequire, ruleLength]
 })
 
 const permissionGroups = computed(() => {

@@ -90,6 +90,22 @@ describe('DialogUser', () => {
     expect(apiCreate).not.toHaveBeenCalled()
   })
 
+  it('should refuse a password shorter than 8 characters', async () => {
+    renderComponent(DialogUser, { props: { modelValue: true } })
+    await screen.findByText('pages.users.dialog.header')
+
+    await userEvent.type(
+      screen.getByLabelText('pages.users.dialog.password'),
+      'short',
+    )
+    await userEvent.click(screen.getByRole('button', { name: 'form.submit' }))
+
+    expect(
+      await screen.findByText('needs at least 8 characters.'),
+    ).toBeVisible()
+    expect(apiCreate).not.toHaveBeenCalled()
+  })
+
   it('should create the user, emit it and close', async () => {
     apiCreate.mockResolvedValue({ id: 8 })
     const view = renderComponent(DialogUser, {
@@ -103,7 +119,7 @@ describe('DialogUser', () => {
     )
     await userEvent.type(
       screen.getByLabelText('pages.users.dialog.password'),
-      'secret',
+      'secret-password',
     )
     await selectOption('pages.users.dialog.permissionGroupId', 'Helper')
     await selectOption(
@@ -114,7 +130,7 @@ describe('DialogUser', () => {
 
     const body = {
       username: 'alyx',
-      password: 'secret',
+      password: 'secret-password',
       permissionGroupId: 2,
       status: UserStatus.ACTIVE,
     }
@@ -137,7 +153,7 @@ describe('DialogUser', () => {
     )
     await userEvent.type(
       screen.getByLabelText('pages.users.dialog.password'),
-      'secret',
+      'secret-password',
     )
     await userEvent.click(screen.getByRole('button', { name: 'form.submit' }))
 

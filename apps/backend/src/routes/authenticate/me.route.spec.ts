@@ -1,7 +1,9 @@
 import Fastify from 'fastify'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import pluginRoutes from '@fastify/routes'
+import { UserStatus } from '@repo/shared/src/api/typeList.schema'
 import PermissionsRepository from '../../db/repository/Permissions'
+import UsersRepository from '../../db/repository/Users'
 import setupFastify from '../../../tests/setup/setupFastify'
 import createTestConfig from '../../../tests/setup/createTestConfig'
 import registerJwt from '../../../tests/setup/registerJwt'
@@ -30,6 +32,14 @@ const userPayload = {
 }
 
 describe('POST /authenticate/me', () => {
+  beforeEach(() => {
+    vi.spyOn(UsersRepository.prototype, 'findSession').mockResolvedValue({
+      status: UserStatus.ACTIVE,
+      permissionGroupId: 2,
+      isSuper: false,
+    })
+  })
+
   it('should report a missing cookie as not logged in', async () => {
     const findByGroupIdMock = vi.spyOn(
       PermissionsRepository.prototype,
@@ -102,6 +112,50 @@ describe('POST /authenticate/me', () => {
 
     expect(response.statusCode).toBe(200)
     expect(response.json().exp).toBe(new Date(exp * 1000).toISOString())
+  })
+
+  it.each([UserStatus.BLOCKED, UserStatus.DELETED])(
+    'should report the token of a %s user as invalid',
+    async (status) => {
+      vi.spyOn(UsersRepository.prototype, 'findSession').mockResolvedValue({
+        status,
+        permissionGroupId: 2,
+        isSuper: false,
+      })
+      const app = await setupApp()
+
+      const response = await app.inject({
+        method: 'POST',
+        url: '/me',
+        cookies: {
+          authorization: app.jwt.sign(userPayload, { expiresIn: '3d' }),
+        },
+      })
+
+      expect(response.json()).toEqual({ status: 'invalid', permissions: [] })
+    },
+  )
+
+  it('should return the permissions of the group the user is in now', async () => {
+    vi.spyOn(UsersRepository.prototype, 'findSession').mockResolvedValue({
+      status: UserStatus.ACTIVE,
+      permissionGroupId: 7,
+      isSuper: false,
+    })
+    const findByGroupIdMock = vi
+      .spyOn(PermissionsRepository.prototype, 'findByGroupId')
+      .mockResolvedValue([])
+    const app = await setupApp()
+
+    await app.inject({
+      method: 'POST',
+      url: '/me',
+      cookies: {
+        authorization: app.jwt.sign(userPayload, { expiresIn: '3d' }),
+      },
+    })
+
+    expect(findByGroupIdMock).toHaveBeenCalledWith(7)
   })
 
   it('should report an expired token as invalid', async () => {

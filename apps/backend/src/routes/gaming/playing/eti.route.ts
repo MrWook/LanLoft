@@ -37,11 +37,11 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     { schema, config: { isPermissionNeeded: false, name: 'eti' } },
     async (request) => {
       const hash = generateHash(request.query)
-      const ip = (request.headers['x-forwarded-for'] ?? request.ip) as string
 
       await fastify.playingService.add({
         hash,
-        ip,
+        // the address of the connection, a client could claim any in a header such as X-Forwarded-For
+        ip: request.ip,
         player: request.query.player_name,
         etiGameId: request.query.current_game ?? '',
       })

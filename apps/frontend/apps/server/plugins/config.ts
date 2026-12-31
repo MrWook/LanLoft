@@ -1,13 +1,9 @@
-const buildEnv = (API_URL: string, BASE_URL: string, type = '') => {
+const buildEnv = (API_URL: string, type = '') => {
   const envConfig = {
     API_URL,
-    BASE_URL,
     PUBLIC_URL: `${API_URL}/public`,
-    STATIC_URL: `${API_URL}/public/files`,
     IMAGE_URL: `${API_URL}/public/images`,
     IMAGE_NOT_FOUND: `${API_URL}/public/images/image-not-found.png`,
-    FILES_URL: `${API_URL}/api/files`,
-    I18N_BASE_URL: BASE_URL,
   }
 
   Object.entries(envConfig).forEach(([key, value]) => {
@@ -16,14 +12,17 @@ const buildEnv = (API_URL: string, BASE_URL: string, type = '') => {
 }
 const publicEnv = () => {
   const API_URL = process.env.LAN_LOFT_PUBLIC_API_URL ?? 'http://localhost:3000'
-  const BASE_URL = process.env.LAN_LOFT_BASE_URL ?? 'http://localhost:2999'
-  buildEnv(API_URL, BASE_URL, 'PUBLIC_')
+  buildEnv(API_URL, 'PUBLIC_')
+  // the base url of the links i18n puts into the page, so the url the browser opens rather than an internal one
+  process.env.NUXT_PUBLIC_I18N_BASE_URL =
+    process.env.LAN_LOFT_PUBLIC_BASE_URL ??
+    process.env.LAN_LOFT_BASE_URL ??
+    'http://localhost:2999'
 }
 
 const serverEnv = () => {
   const API_URL = process.env.LAN_LOFT_API_URL ?? 'http://localhost:3000'
-  const BASE_URL = process.env.LAN_LOFT_BASE_URL ?? 'http://localhost:2999'
-  buildEnv(API_URL, BASE_URL)
+  buildEnv(API_URL)
 }
 
 export default defineNitroPlugin(() => {

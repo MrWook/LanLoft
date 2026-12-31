@@ -29,9 +29,8 @@ describe('config plugin', () => {
 
     expect(nuxtEnv()).toMatchObject({
       NUXT_PUBLIC_API_URL: 'http://localhost:3000',
-      NUXT_PUBLIC_BASE_URL: 'http://localhost:2999',
+      NUXT_PUBLIC_I18N_BASE_URL: 'http://localhost:2999',
       NUXT_API_URL: 'http://localhost:3000',
-      NUXT_BASE_URL: 'http://localhost:2999',
     })
   })
 
@@ -58,23 +57,30 @@ describe('config plugin', () => {
 
     expect(nuxtEnv()).toMatchObject({
       [`NUXT_${type}PUBLIC_URL`]: `${apiUrl}/public`,
-      [`NUXT_${type}STATIC_URL`]: `${apiUrl}/public/files`,
       [`NUXT_${type}IMAGE_URL`]: `${apiUrl}/public/images`,
       [`NUXT_${type}IMAGE_NOT_FOUND`]: `${apiUrl}/public/images/image-not-found.png`,
-      [`NUXT_${type}FILES_URL`]: `${apiUrl}/api/files`,
     })
   })
 
-  it('should share the base url with both sides', () => {
+  it('should give i18n the public base url', () => {
+    process.env.LAN_LOFT_BASE_URL = 'http://frontend:2999'
+    process.env.LAN_LOFT_PUBLIC_BASE_URL = 'https://lan.party'
+
+    config({} as never)
+
+    expect(nuxtEnv()).toMatchObject({
+      NUXT_PUBLIC_I18N_BASE_URL: 'https://lan.party',
+    })
+    expect(nuxtEnv()).not.toHaveProperty('NUXT_I18N_BASE_URL')
+  })
+
+  it('should fall back to the base url without a public one', () => {
     process.env.LAN_LOFT_BASE_URL = 'https://lan.party'
 
     config({} as never)
 
     expect(nuxtEnv()).toMatchObject({
-      NUXT_PUBLIC_BASE_URL: 'https://lan.party',
       NUXT_PUBLIC_I18N_BASE_URL: 'https://lan.party',
-      NUXT_BASE_URL: 'https://lan.party',
-      NUXT_I18N_BASE_URL: 'https://lan.party',
     })
   })
 })

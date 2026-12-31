@@ -8,6 +8,7 @@ import LiveUpdatesService from '../src/services/LiveUpdates'
 import type { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import {
   CreateFile,
+  ReceiveUpload,
   RemoveFile,
   ResolvePublicFile,
 } from '../src/fastify/plugins/createFile'
@@ -20,6 +21,7 @@ declare module 'fastify' {
     playingService: PlayingService
     liveUpdates: LiveUpdatesService
     createFile: CreateFile
+    receiveUpload: ReceiveUpload
     resolvePublicFile: ResolvePublicFile
     removeFile: RemoveFile
   }

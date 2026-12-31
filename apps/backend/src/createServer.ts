@@ -3,6 +3,7 @@ import { ajvFilePlugin } from '@fastify/multipart'
 import { stdTimeFunctions, stdSerializers } from 'pino'
 import path from 'node:path'
 import pluginAutoload from '@fastify/autoload'
+import { sql } from 'drizzle-orm'
 import pluginRegister from './fastify/plugins'
 import PlayingService from './services/Playing'
 import PlayingRepository from './db/repository/Playing'
@@ -10,6 +11,7 @@ import GameServersRepository from './db/repository/GameServers'
 import GameSearchRepository from './db/repository/GameSearch'
 import GamedigGameServerPoll from './helper/GamedigGameServerPoll'
 import GameSearchCloser from './helper/GameSearchCloser'
+import StalePlayingRemover from './helper/StalePlayingRemover'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 
 interface CreateServerOptions {
@@ -19,11 +21,15 @@ interface CreateServerOptions {
   // Only the running app closes the stale game searches, the tests and the visual regression
   // tests keep the searches they seeded
   closeStaleGameSearches?: boolean
+  // Only the running app deletes the playing records of the machines that stopped reporting, the visual regression
+  // tests keep the ones they seeded
+  removeStalePlaying?: boolean
 }
 
 const createServer = async ({
   pollGameServers = false,
   closeStaleGameSearches = false,
+  removeStalePlaying = false,
 }: CreateServerOptions = {}) => {
   const formatters = {
     level(label: string) {
@@ -70,14 +76,19 @@ const createServer = async ({
     cascadeHooks: true,
   })
 
-  // eslint-disable-next-line @typescript-eslint/no-empty-function
-  fastify.get('/.well-known/server-health', async () => {})
+  // healthy once the database answers, so a container check sees a backend that lost it
+  fastify.get('/.well-known/server-health', async () => {
+    await fastify.db.execute(sql`select 1`)
+  })
 
   if (pollGameServers) {
     const gamedigGameServerPoll = new GamedigGameServerPoll(
       new GameServersRepository(fastify.db),
-      () => {
-        fastify.liveUpdates.publish([LiveUpdateTopic.GAME_SERVERS])
+      {
+        log: fastify.log,
+        onPolled: () => {
+          fastify.liveUpdates.publish([LiveUpdateTopic.GAME_SERVERS])
+        },
       },
     )
     let firstPoll: Promise<void> | undefined
@@ -122,6 +133,24 @@ const createServer = async ({
     // running close still needs, as the onClose hooks run in reverse order of registration
     fastify.addHook('onClose', async () => {
       await gameSearchCloser.stop()
+    })
+  }
+
+  if (removeStalePlaying) {
+    const stalePlayingRemover = new StalePlayingRemover(
+      fastify.playingService,
+      (error) => {
+        fastify.log.error({ err: error }, 'Removing stale playing failed')
+      },
+    )
+    fastify.addHook('onListen', async () => {
+      // removes what went stale while the app was down, not awaited as nothing waits for it
+      void stalePlayingRemover.removeNow()
+      stalePlayingRemover.start()
+    })
+    // runs before the onClose hook of the drizzle plugin, see the game search closer
+    fastify.addHook('onClose', async () => {
+      await stalePlayingRemover.stop()
     })
   }
 

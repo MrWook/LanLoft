@@ -7,6 +7,10 @@ export const PERMISSION_GROUP_NAME_MAX_LENGTH = 191
 // removed; what it may do can still be changed
 export const ATTENDEE_PERMISSION_GROUP_NAME = 'user'
 
+// Permissions that amount to every permission, which the admin page points out: the database export holds the password
+// hash of every user. Handing out the others is limited to what the requester's own group holds
+export const FULL_ADMIN_PERMISSIONS = ['settingsExportDatabase']
+
 // At least one character that is not whitespace
 export const permissionGroupNameTypebox = Type.String({
   minLength: 1,

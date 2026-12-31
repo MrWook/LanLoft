@@ -19,14 +19,18 @@ const playing: GamesListPayloadSchema = [
     gamedigId: 'counterstrike2',
     etiGameId: 'cs2',
     playerAmount: 3,
-    players: ['Alice', 'Bob', 'Carol'],
+    players: [
+      { name: 'Alice', hash: 'alice-pc' },
+      { name: 'Bob', hash: 'bob-pc' },
+      { name: 'Carol', hash: 'carol-pc' },
+    ],
   },
   {
     gameName: 'Minecraft',
     gamedigId: null,
     etiGameId: 'minecraft',
     playerAmount: 1,
-    players: ['Dave'],
+    players: [{ name: 'Dave', hash: 'dave-pc' }],
   },
 ]
 
@@ -44,7 +48,9 @@ const mockPlaying = () => {
   const $playing = {
     apiList: vi.fn().mockResolvedValue(playing),
     apiDelete: vi.fn(),
+    apiDeleteMachine: vi.fn(),
     isAllowedToDelete: computed(() => false),
+    isAllowedToDeleteMachine: computed(() => false),
   }
   vi.mocked(usePlaying).mockReturnValue($playing)
   return $playing
@@ -199,8 +205,20 @@ describe('playingStats', () => {
     const $playing = mockPlaying()
     await renderStats()
     $playing.apiList.mockResolvedValue([
-      { ...playing[0], playerAmount: 1, players: ['Alice'] },
-      { ...playing[1], playerAmount: 3, players: ['Bob', 'Carol', 'Dave'] },
+      {
+        ...playing[0],
+        playerAmount: 1,
+        players: [{ name: 'Alice', hash: 'alice-pc' }],
+      },
+      {
+        ...playing[1],
+        playerAmount: 3,
+        players: [
+          { name: 'Bob', hash: 'bob-pc' },
+          { name: 'Carol', hash: 'carol-pc' },
+          { name: 'Dave', hash: 'dave-pc' },
+        ],
+      },
     ])
 
     await vi.advanceTimersByTimeAsync(pollInterval)
@@ -221,8 +239,20 @@ describe('playingStats', () => {
     const $playing = mockPlaying()
     await renderStats()
     $playing.apiList.mockResolvedValue([
-      { ...playing[0], playerAmount: 1, players: ['Alice'] },
-      { ...playing[1], playerAmount: 3, players: ['Bob', 'Carol', 'Dave'] },
+      {
+        ...playing[0],
+        playerAmount: 1,
+        players: [{ name: 'Alice', hash: 'alice-pc' }],
+      },
+      {
+        ...playing[1],
+        playerAmount: 3,
+        players: [
+          { name: 'Bob', hash: 'bob-pc' },
+          { name: 'Carol', hash: 'carol-pc' },
+          { name: 'Dave', hash: 'dave-pc' },
+        ],
+      },
     ])
 
     publishLiveUpdate(LiveUpdateTopic.PLAYING)

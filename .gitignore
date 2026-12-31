@@ -43,8 +43,10 @@ yarn-error.log*
 
 # turbo
 .turbo
-apps/backend/src/public/files
-apps/backend/src/public/images
+# the uploads of a local backend (APP_UPLOAD_DIR), src/public holds only the shipped assets
+apps/backend/uploads
+# database exports, they hold every password hash
+dump*.sql
 
 .cursor/specs
 

@@ -1,7 +1,9 @@
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import bcrypt from 'bcrypt'
+import pluginRoutes from '@fastify/routes'
 import { UserStatus } from '@repo/shared/src/api/typeList.schema'
 import UsersRepository from '../../../db/repository/Users'
+import PermissionsRepository from '../../../db/repository/Permissions'
 import setupFastify from '../../../../tests/setup/setupFastify'
 import createTestConfig from '../../../../tests/setup/createTestConfig'
 import editUserRoute from './edit.route'
@@ -19,8 +21,22 @@ const setupApp = async ({ isSuper = false } = {}) => {
       exp: new Date(),
     }
   })
+  await app.register(pluginRoutes)
   app.register(editUserRoute, { prefix: '/edit' })
+  app.post(
+    '/settings',
+    { config: { name: 'settingsEdit', isPermissionNeeded: true } },
+    async () => 'ok',
+  )
+  await app.ready()
   return app
+}
+
+// the requester is in group 1, the edited user in group 2; group 3 holds a permission group 1 doesn't
+const groupPermissions: Record<number, string[]> = {
+  1: ['usersEdit'],
+  2: ['usersEdit', 'profileUpdate'],
+  3: ['usersEdit', 'settingsEdit'],
 }
 
 const existingUser = {
@@ -40,6 +56,19 @@ const body = {
 }
 
 describe('PUT /admin/users/edit/:id', () => {
+  beforeEach(() => {
+    vi.spyOn(
+      PermissionsRepository.prototype,
+      'findByGroupId',
+    ).mockImplementation(async (groupId) =>
+      groupPermissions[groupId].map((routeName, id) => ({
+        id,
+        routeName,
+        permissionGroupId: groupId,
+      })),
+    )
+  })
+
   it('should hash a new password before storing it', async () => {
     vi.spyOn(UsersRepository.prototype, 'findById').mockResolvedValue(
       existingUser,
@@ -183,6 +212,116 @@ describe('PUT /admin/users/edit/:id', () => {
       method: 'PUT',
       url: '/edit/abc',
       payload: body,
+    })
+
+    expect(response.statusCode).toBe(400)
+    expect(findByIdMock).not.toHaveBeenCalled()
+  })
+
+  describe('permissions beyond the own group', () => {
+    it('should not let the requester edit a user whose group holds more', async () => {
+      vi.spyOn(UsersRepository.prototype, 'findById').mockResolvedValue({
+        ...existingUser,
+        permissionGroupId: 3,
+      })
+      const updateMock = vi.spyOn(UsersRepository.prototype, 'update')
+      const app = await setupApp()
+
+      const response = await app.inject({
+        method: 'PUT',
+        url: '/edit/3',
+        payload: { ...body, password: 'taken-over', permissionGroupId: 3 },
+      })
+
+      expect(response.statusCode).toBe(403)
+      expect(response.json().code).toBe('permissionNotHeld')
+      expect(updateMock).not.toHaveBeenCalled()
+    })
+
+    it('should not let the requester move a user into a group that holds more', async () => {
+      vi.spyOn(UsersRepository.prototype, 'findById').mockResolvedValue(
+        existingUser,
+      )
+      const updateMock = vi.spyOn(UsersRepository.prototype, 'update')
+      const app = await setupApp()
+
+      const response = await app.inject({
+        method: 'PUT',
+        url: '/edit/3',
+        payload: { ...body, permissionGroupId: 3 },
+      })
+
+      expect(response.statusCode).toBe(403)
+      expect(updateMock).not.toHaveBeenCalled()
+    })
+
+    // group 2 holds profileUpdate, whose route doesn't exist yet
+    it('should only count the permissions of existing routes', async () => {
+      vi.spyOn(UsersRepository.prototype, 'findById').mockResolvedValue({
+        ...existingUser,
+        permissionGroupId: 1,
+      })
+      const updateMock = vi
+        .spyOn(UsersRepository.prototype, 'update')
+        .mockResolvedValue(null)
+      const app = await setupApp()
+
+      const response = await app.inject({
+        method: 'PUT',
+        url: '/edit/3',
+        payload: { ...body, permissionGroupId: 2 },
+      })
+
+      expect(response.statusCode).toBe(200)
+      expect(updateMock).toHaveBeenCalled()
+    })
+
+    it('should let a super user move a user into any group', async () => {
+      vi.spyOn(UsersRepository.prototype, 'findById').mockResolvedValue(
+        existingUser,
+      )
+      vi.spyOn(UsersRepository.prototype, 'update').mockResolvedValue(null)
+      const app = await setupApp({ isSuper: true })
+
+      const response = await app.inject({
+        method: 'PUT',
+        url: '/edit/3',
+        payload: { ...body, permissionGroupId: 3 },
+      })
+
+      expect(response.statusCode).toBe(200)
+    })
+  })
+
+  it('should refuse a username another user has', async () => {
+    vi.spyOn(UsersRepository.prototype, 'findById').mockResolvedValue(
+      existingUser,
+    )
+    vi.spyOn(UsersRepository.prototype, 'update').mockRejectedValue(
+      Object.assign(new Error("Duplicate entry 'taken' for key 'username'"), {
+        code: 'ER_DUP_ENTRY',
+      }),
+    )
+    const app = await setupApp()
+
+    const response = await app.inject({
+      method: 'PUT',
+      url: '/edit/3',
+      payload: { ...body, username: 'taken' },
+    })
+
+    expect(response.statusCode).toBe(400)
+    expect(response.json().code).toBe('usernameTaken')
+  })
+
+  it('should refuse a new password shorter than 8 characters', async () => {
+    const findByIdMock = vi.spyOn(UsersRepository.prototype, 'findById')
+    const app = await setupApp()
+
+    const response = await app.inject({
+      method: 'PUT',
+      url: '/edit/3',
+      payload: { ...body, password: 'short' },
     })
 
     expect(response.statusCode).toBe(400)

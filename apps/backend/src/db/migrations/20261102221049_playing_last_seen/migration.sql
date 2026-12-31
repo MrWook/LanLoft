@@ -1,0 +1,1 @@
+ALTER TABLE `playing` ADD `lastSeenAt` datetime DEFAULT (now()) NOT NULL;

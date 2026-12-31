@@ -1,14 +1,16 @@
 import { Type, type Static } from '@fastify/type-provider-typebox'
 import { emptyResponseTypebox } from '../../emptyResponse.schema'
 import { UserStatus } from '../../typeList.schema'
+import { passwordTypebox } from './createUser.schema'
 
 export const editUserParamsSchema = Type.Object({
   id: Type.Number(),
 })
 
 export const editUserBodySchema = Type.Object({
-  username: Type.String(),
-  password: Type.String({ maxLength: 72 }),
+  username: Type.String({ minLength: 1, maxLength: 191 }),
+  // empty keeps the password
+  password: Type.Union([Type.Literal(''), passwordTypebox]),
   status: Type.Enum(UserStatus),
   permissionGroupId: Type.Number(),
 })

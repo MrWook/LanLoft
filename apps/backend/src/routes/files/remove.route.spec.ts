@@ -22,7 +22,7 @@ describe('DELETE /files/:id', () => {
 
   const setupApp = async () => {
     const app = await setupFastify()
-    app.decorate('config', createTestConfig({ publicPath }))
+    app.decorate('config', createTestConfig({ uploadPath: publicPath }))
     await app.register(createFilePlugin)
     app.register(removeFileRoute, { prefix: '/files' })
     return app

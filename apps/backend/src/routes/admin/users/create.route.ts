@@ -5,7 +5,11 @@ import {
   createUserPayloadSchema,
 } from '@repo/shared/src/api/admin/users/createUser.schema'
 import UsersRepository from '../../../db/repository/Users'
+import isDuplicateEntry from '../../../db/isDuplicateEntry'
 import { EnvironmentKey } from '../../../fastify/plugins/env'
+import { requireHeldGroup } from '../permission-groups/helper/requireHeldPermissions'
+
+const USERNAME_INDEX = 'username'
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   const schema = {
@@ -22,18 +26,30 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     '',
     { schema, config: { isPermissionNeeded: true, name: 'usersCreate' } },
     async (request) => {
+      await requireHeldGroup(
+        fastify,
+        request,
+        request.body.permissionGroupId,
+        'usersCreate',
+      )
       const usersRepository = new UsersRepository(fastify.db)
       const passwordHashed = await bcrypt.hash(
         request.body.password,
-        fastify.config[EnvironmentKey.APP_STATIC].password.hashLength,
+        fastify.config[EnvironmentKey.APP_STATIC].password.bcryptCost,
       )
-      const result = await usersRepository.create({
-        ...request.body,
-        password: passwordHashed,
-        isSuper: false,
-      })
-
-      return result
+      try {
+        // the response schema leaves out the password hash
+        return await usersRepository.create({
+          ...request.body,
+          password: passwordHashed,
+          isSuper: false,
+        })
+      } catch (error) {
+        if (isDuplicateEntry(error, USERNAME_INDEX)) {
+          throw fastify.customErrors.usernameTaken({ origin: 'usersCreate' })
+        }
+        throw error
+      }
     },
   )
 }

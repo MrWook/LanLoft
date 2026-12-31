@@ -12,13 +12,14 @@ import pluginMultipart from '@fastify/multipart'
 import pluginStatic from '@fastify/static'
 import pluginJwt from '@fastify/jwt'
 import pluginCookie from '@fastify/cookie'
-import path from 'node:path'
+import pluginRateLimit from '@fastify/rate-limit'
 import pluginCustomErrors from './customErrors'
 import pluginEnv from './env'
 import pluginDrizzle from './drizzle'
 import pluginAuthentication from './authenticate/authentication'
 import pluginCreateFile from './createFile'
 import pluginLiveUpdates from './liveUpdates'
+import createUploadHeaders from './uploadHeaders'
 
 // Register plugins
 const pluginRegister: FastifyPluginAsync = async (fastify) => {
@@ -41,6 +42,14 @@ const pluginRegister: FastifyPluginAsync = async (fastify) => {
     },
   })
   await fastify.register(pluginCookie)
+  // only the routes with a `config.rateLimit` of their own are limited, e.g. the login
+  await fastify.register(pluginRateLimit, {
+    global: false,
+    errorResponseBuilder: (request) =>
+      fastify.customErrors.tooManyRequests({
+        origin: request.routeOptions.config.name,
+      }),
+  })
   await fastify.register(pluginJwt, {
     cookie: {
       cookieName: fastify.config.APP_STATIC.jwt.cookieName,
@@ -66,29 +75,36 @@ const pluginRegister: FastifyPluginAsync = async (fastify) => {
         description: 'LanLoft API Documentation',
         version: '1.0.0',
       },
-      servers: [
-        {
-          url: 'http://localhost:3000',
-          description: 'Development server',
-        },
-      ],
     },
   })
-  await fastify.register(pluginSwaggerUi)
+  // lists every route and permission, so only for development
+  if (fastify.config.APP_ENV === 'local') {
+    await fastify.register(pluginSwaggerUi)
+  }
+  // before the multipart plugin, whose onFile it is
+  await fastify.register(pluginCreateFile)
   await fastify.register(pluginMultipart, {
     attachFieldsToBody: true,
     sharedSchemaId: '#multipartSharedSchema',
+    // streams every file to disk, instead of the default that holds it in memory
+    onFile(part) {
+      return fastify.receiveUpload(this, part)
+    },
     limits: {
       fileSize: 131100 * 1000, // is in bytes so 131100 bytes * 1000 are 1gb
     },
   })
+  const { assetsPath, uploadPaths } = fastify.config.APP_STATIC
   await fastify.register(pluginStatic, {
-    root: path.join(__dirname, '..', '..', 'public'),
+    // the assets first, so an upload can't take the place of one, e.g. of the image placeholder
+    root: [assetsPath, uploadPaths.uploadPath],
     prefix: '/public/',
+    // hides the incoming folder of the uploads
+    dotfiles: 'ignore',
+    setHeaders: createUploadHeaders(uploadPaths.uploadPath),
   })
 
   await fastify.register(pluginDrizzle)
-  await fastify.register(pluginCreateFile)
 }
 
 export default fastifyPlugin(pluginRegister)

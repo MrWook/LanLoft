@@ -572,7 +572,8 @@
         "noGames": "No games are currently being played",
         "players": "{n} player | {n} players",
         "share": "{percent}% of all players",
-        "sharePercent": "{percent}%"
+        "sharePercent": "{percent}%",
+        "removeMachine": "Remove the machine of {name}"
       },
       "server": {
         "addServer": "Add server",
@@ -681,7 +682,8 @@
         "name": "Name",
         "attendeeName": "The group of the attendees keeps its name, new attendee permissions are granted to it.",
         "permissions": "Permissions",
-        "allOfArea": "All permissions of {area}"
+        "allOfArea": "All permissions of {area}",
+        "fullAdmin": "Full admin rights: the export holds every user's password hash."
       },
       "areas": {
         "adminAnnouncements": "Announcement overview",
@@ -738,6 +740,7 @@
         "gameServerEdit": "Edit game servers",
         "gameServerDelete": "Delete game servers",
         "deletePlaying": "Remove a game from the list",
+        "deletePlayingMachine": "Remove a machine from the list",
         "timetableCreate": "Add events",
         "timetableEdit": "Edit events",
         "timetableDelete": "Delete events",
@@ -1310,7 +1313,11 @@
       "orderCardTaken": "This card belongs to someone else.",
       "orderCardUnknown": "This card isn't linked to anyone.",
       "orderPaidByBalance": "Paid from the balance; canceling refunds it.",
-      "userHasBalance": "The user still has a balance. Pay it out first."
+      "userHasBalance": "The user still has a balance. Pay it out first.",
+      "tooManyRequests": "Too many attempts. Wait a little and try again.",
+      "usernameTaken": "This username is taken already.",
+      "downloadNameTaken": "A download with this name already exists.",
+      "permissionNotHeld": "You can only hand out the permissions your own group holds."
     }
   },
   "server": {

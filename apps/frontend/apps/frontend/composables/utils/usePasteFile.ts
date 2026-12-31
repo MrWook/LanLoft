@@ -19,7 +19,6 @@ interface FileLoopOptions {
 }
 
 const usePasteFile = () => {
-  const $config = useRuntimeConfig()
   const updateModel = ({ element, model, result }: UpdateModelOptions) => {
     // merged the newly pasted text with original text
     if (!element) {
@@ -57,7 +56,8 @@ const usePasteFile = () => {
       },
     )
     if (response) {
-      const imageUrl = `${$config.public.staticUrl}/${response.filename}`
+      // relative, the markdown renderer puts the API url of the moment in front, so the image survives a change of it
+      const imageUrl = `/public/files/${response.filename}`
       return `![${response.filename}](${imageUrl})`
     }
     return null

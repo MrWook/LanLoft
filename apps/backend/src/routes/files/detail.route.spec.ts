@@ -23,7 +23,7 @@ describe('GET /files/:name', () => {
 
   const setupApp = async () => {
     const app = await setupFastify()
-    app.decorate('config', createTestConfig({ publicPath }))
+    app.decorate('config', createTestConfig({ uploadPath: publicPath }))
     await app.register(createFilePlugin)
     await app.register(pluginStatic, { root: publicPath, serve: false })
     app.register(detailFileRoute, { prefix: '/files' })

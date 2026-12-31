@@ -64,7 +64,7 @@ describe('FormTextArea', () => {
 
     await waitFor(() => {
       expect(view.emitted('update:modelValue')).toEqual([
-        ['Look ![map.png](http://localhost:3000/public/markup/map.png)'],
+        ['Look ![map.png](/public/files/map.png)'],
       ])
     })
     expect(useApiCall).toHaveBeenCalledWith('/markup/file', {

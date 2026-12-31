@@ -21,6 +21,7 @@
             v-model="model.username"
             name="username"
             :label="$t('feedback.username')"
+            :maxlength="FEEDBACK_USERNAME_MAX_LENGTH"
           />
         </VCol>
         <VCol cols="12">
@@ -29,6 +30,7 @@
             name="feedback"
             :label="$t('feedback.feedback')"
             :rules="[ruleRequire]"
+            :maxlength="FEEDBACK_MAX_LENGTH"
           />
         </VCol>
       </VRow>
@@ -41,6 +43,10 @@ import { mdiComment } from '@mdi/js'
 import DialogWrapper from '~/components/dialogs/DialogWrapper.vue'
 import { ruleRequire } from '~/utils/formRules'
 import FormTextArea from '~/components/common/form/FormTextArea.vue'
+import {
+  FEEDBACK_MAX_LENGTH,
+  FEEDBACK_USERNAME_MAX_LENGTH,
+} from '@repo/shared/src/api/admin/feedback/createFeedback.schema'
 import useApiCall from '~/composables/utils/useApiCall'
 
 const dialog = ref(false)

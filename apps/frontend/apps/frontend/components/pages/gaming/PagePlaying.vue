@@ -49,15 +49,27 @@
 
                     <div v-if="game.players.length > 0" class="mt-2">
                       <div class="player-chips-container">
+                        <!-- the chip would hide itself on its close button; Vuetify keeps a model-value only with an
+                             update listener, so only the list removes it and a canceled confirmation or a failed
+                             request leaves the player listed -->
                         <VChip
                           v-for="player in game.players"
-                          :key="player"
+                          :key="player.hash"
+                          :model-value="true"
                           size="small"
                           variant="outlined"
                           color="primary"
                           class="ma-1"
+                          :closable="$playing.isAllowedToDeleteMachine.value"
+                          :close-label="
+                            $t('pages.gaming.playing.removeMachine', {
+                              name: player.name,
+                            })
+                          "
+                          @update:model-value="() => {}"
+                          @click:close="onDeleteMachine(player)"
                         >
-                          {{ player }}
+                          {{ player.name }}
                         </VChip>
                       </div>
                     </div>
@@ -89,6 +101,12 @@
       :item-name="confirmDialogData?.gameName"
       @confirm="onConfirmRemove"
     />
+    <DialogConfirm
+      v-model="isMachineConfirmDialogOpen"
+      :data="machineConfirmDialogData"
+      :item-name="machineConfirmDialogData?.name"
+      @confirm="onConfirmRemoveMachine"
+    />
   </div>
 </template>
 
@@ -97,6 +115,7 @@ import { mdiAccountMultiple, mdiGamepadVariantOutline } from '@mdi/js'
 import {
   type GamesListPayloadSchema,
   type GamesListPayloadEntry,
+  type GamesListPlayer,
 } from '@repo/shared/src/api/gaming/playing/gamesList.schema'
 import DialogConfirm from '~/components/dialogs/DialogConfirm.vue'
 import usePlaying from '~/composables/pages/gaming/usePlaying'
@@ -154,6 +173,30 @@ const onConfirmRemove = async (entry: GamesListPayloadEntry) => {
   if (success) {
     playing.value = playing.value!.filter((filteredEntry) => {
       return filteredEntry.etiGameId !== entry.etiGameId
+    })
+  }
+}
+
+// a machine that was switched off without the ETI client noticing; it is listed again with its next report
+const {
+  isConfirmDialogOpen: isMachineConfirmDialogOpen,
+  confirmDialogData: machineConfirmDialogData,
+  onDelete: onDeleteMachine,
+} = useConfirmationDialog<GamesListPlayer>()
+const onConfirmRemoveMachine = async (player: GamesListPlayer) => {
+  const success = await $playing.apiDeleteMachine(player.hash)
+  if (success) {
+    playing.value = playing.value!.flatMap((game) => {
+      const players = game.players.filter(
+        (filteredPlayer) => filteredPlayer.hash !== player.hash,
+      )
+      if (players.length === game.players.length) {
+        return [game]
+      }
+      // the list leaves out a game nobody plays
+      return players.length > 0
+        ? [{ ...game, players, playerAmount: players.length }]
+        : []
     })
   }
 }

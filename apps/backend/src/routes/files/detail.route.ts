@@ -36,7 +36,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
 
       return reply.sendFile(
         file.filePath,
-        fastify.config.APP_STATIC.publicPaths.publicPath,
+        fastify.config.APP_STATIC.uploadPaths.uploadPath,
       )
     },
   )
