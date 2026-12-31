@@ -1,0 +1,173 @@
+import { createHash } from 'node:crypto'
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { createServer, request, type Server } from 'node:http'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { createFileListener } from './serveFolder'
+
+const content = '0123456789'
+const checksum = createHash('sha256').update(content).digest('hex')
+
+let folder = ''
+let server: Server
+let socketPath = ''
+
+interface Answer {
+  status: number | undefined
+  headers: Record<string, string | string[] | undefined>
+  text: string
+}
+
+// The requests go through a socket file, since a sandbox may refuse every connection to a port. A path is sent as is,
+// so a ".." reaches the server unnormalised.
+const send = (
+  path: string,
+  headers: Record<string, string> = {},
+  method = 'GET',
+): Promise<Answer> =>
+  new Promise((resolve, reject) => {
+    const req = request({ socketPath, path, method, headers }, (response) => {
+      const chunks: Buffer[] = []
+      response.on('data', (chunk: Buffer) => chunks.push(chunk))
+      response.on('end', () => {
+        resolve({
+          status: response.statusCode,
+          headers: response.headers,
+          text: Buffer.concat(chunks).toString('utf8'),
+        })
+      })
+    })
+    req.on('error', reject)
+    req.end()
+  })
+
+beforeEach(async () => {
+  folder = await mkdtemp(join(tmpdir(), 'serve-'))
+  await mkdir(join(folder, '1'))
+  await writeFile(join(folder, '1', 'game.zip'), content)
+  await writeFile(join(folder, '1', 'ünï code.zip'), content)
+  await writeFile(join(folder, '1', 'half.zip.part'), 'abc')
+  await writeFile(join(folder, 'secret.txt'), 'secret')
+  socketPath = join(folder, 's.sock')
+  server = createServer(
+    createFileListener(folder, (id) => (id === 1 ? checksum : null)),
+  )
+  await new Promise<void>((resolve) => server.listen(socketPath, resolve))
+})
+afterEach(async () => {
+  await new Promise<void>((resolve) => {
+    server.close(() => {
+      resolve()
+    })
+    server.closeAllConnections()
+  })
+  await rm(folder, { recursive: true, force: true })
+})
+
+describe('serveFolder', () => {
+  it('serves a file whole', async () => {
+    const answer = await send('/files/1/game.zip')
+
+    expect(answer.status).toBe(200)
+    expect(answer.headers['accept-ranges']).toBe('bytes')
+    expect(answer.text).toBe(content)
+  })
+
+  it('serves a range with 206', async () => {
+    const answer = await send('/files/1/game.zip', { Range: 'bytes=2-4' })
+
+    expect(answer.status).toBe(206)
+    expect(answer.headers['content-range']).toBe('bytes 2-4/10')
+    expect(answer.text).toBe('234')
+  })
+
+  it('serves an open-ended range', async () => {
+    const answer = await send('/files/1/game.zip', { Range: 'bytes=7-' })
+
+    expect(answer.status).toBe(206)
+    expect(answer.text).toBe('789')
+  })
+
+  it('serves the last bytes for a suffix range', async () => {
+    const answer = await send('/files/1/game.zip', { Range: 'bytes=-3' })
+
+    expect(answer.status).toBe(206)
+    expect(answer.text).toBe('789')
+  })
+
+  it('answers 416 for a range past the end', async () => {
+    const answer = await send('/files/1/game.zip', { Range: 'bytes=10-20' })
+
+    expect(answer.status).toBe(416)
+    expect(answer.headers['content-range']).toBe('bytes */10')
+  })
+
+  it('refuses a path outside the folder with 404', async () => {
+    const paths = [
+      '/files/1/..%2Fsecret.txt',
+      '/files/1/%2e%2e%2fsecret.txt',
+      '/files/1/..',
+      '/files/1/%2Fetc%2Fpasswd',
+      '/files/1/..%5Csecret.txt',
+      '/files/../secret.txt',
+    ]
+    for (const path of paths) {
+      const answer = await send(path)
+      expect(answer.status, path).toBe(404)
+    }
+  })
+
+  it('does not serve a part file', async () => {
+    const answer = await send('/files/1/half.zip.part')
+
+    expect(answer.status).toBe(404)
+  })
+
+  it('answers 404 for a file that is not there', async () => {
+    const answer = await send('/files/2/game.zip')
+
+    expect(answer.status).toBe(404)
+  })
+
+  it('answers 304 for a matching ETag', async () => {
+    const answer = await send('/files/1/game.zip', {
+      'If-None-Match': `"${checksum}"`,
+    })
+
+    expect(answer.status).toBe(304)
+    expect(answer.headers.etag).toBe(`"${checksum}"`)
+  })
+
+  it('sets the ETag from the checksum', async () => {
+    const answer = await send('/files/1/game.zip')
+
+    expect(answer.headers.etag).toBe(`"${checksum}"`)
+  })
+
+  it('serves without an ETag when the checksum is unknown', async () => {
+    await mkdir(join(folder, '2'))
+    await writeFile(join(folder, '2', 'a.zip'), content)
+
+    const answer = await send('/files/2/a.zip', { 'If-None-Match': '"x"' })
+
+    expect(answer.status).toBe(200)
+    expect(answer.headers.etag).toBeUndefined()
+  })
+
+  it('sets Content-Disposition with the encoded name', async () => {
+    const answer = await send(`/files/1/${encodeURIComponent('ünï code.zip')}`)
+
+    expect(answer.headers['content-disposition']).toBe(
+      "attachment; filename*=UTF-8''%C3%BCn%C3%AF%20code.zip",
+    )
+  })
+
+  it('answers HEAD without a body', async () => {
+    const answer = await send('/files/1/game.zip', {}, 'HEAD')
+
+    expect(answer.status).toBe(200)
+    expect(answer.headers['content-length']).toBe('10')
+    expect(answer.text).toBe('')
+  })
+})

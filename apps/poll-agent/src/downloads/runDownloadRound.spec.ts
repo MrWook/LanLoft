@@ -60,6 +60,31 @@ const reportOf = (fetchMock: ReturnType<typeof vi.fn<typeof fetch>>) => {
 }
 
 describe('runDownloadRound', () => {
+  it('records the checksum of a ready download', async () => {
+    await mkdir(join(folder, '1'))
+    await writeFile(join(folder, '1', 'game.zip'), content)
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(
+        answer(200, [
+          wantedItem(1),
+          { ...wantedItem(2, 'b.zip'), size: null, checksum: null },
+        ]),
+      )
+      .mockResolvedValueOnce(new Response('fetched content'))
+      .mockResolvedValueOnce(answer(204))
+    const checksums = new Map<number, string>()
+
+    await runDownloadRound(config, { ...deps(fetchMock), checksums })
+
+    expect(checksums).toEqual(
+      new Map([
+        [1, sha256(content)],
+        [2, sha256('fetched content')],
+      ]),
+    )
+  })
+
   it('removes files that are no longer wanted', async () => {
     await mkdir(join(folder, '9'))
     await writeFile(join(folder, '9', 'old.zip'), 'old')

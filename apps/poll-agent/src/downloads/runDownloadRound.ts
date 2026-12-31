@@ -21,6 +21,8 @@ export interface DownloadRoundDeps {
   fs: FolderFs
   log: (line: string) => void
   now: () => number
+  // The SHA-256 of each ready download by its id, which the file server answers as ETag.
+  checksums?: Map<number, string>
 }
 
 type ReportedDownload = AgentDownloadReportBody['downloads'][number]
@@ -121,6 +123,22 @@ export async function runDownloadRound(
       }
     }
     scan = await scanFolder(downloads.folder, deps.fs)
+    const { checksums } = deps
+    if (checksums) {
+      for (const downloadId of checksums.keys()) {
+        if (!wantedIds.has(downloadId)) {
+          checksums.delete(downloadId)
+        }
+      }
+      for (const item of wanted) {
+        // a file that is not ready or was replaced has no known hash until its fetch is done
+        if (!isReady(item, scan)) {
+          checksums.delete(item.downloadId)
+        } else if (item.checksum !== null) {
+          checksums.set(item.downloadId, item.checksum.toLowerCase())
+        }
+      }
+    }
 
     const outcomes = new Map<number, ReportedDownload>()
     const pending = wanted.filter((item) => !isReady(item, scan))
@@ -157,7 +175,11 @@ export async function runDownloadRound(
     let lastReportAt = deps.now()
     for (const item of pending) {
       const result = await fetchDownload(
-        { fetch: deps.fetch, fs: deps.fs },
+        {
+          fetch: deps.fetch,
+          fs: deps.fs,
+          onChecksum: (sha256) => deps.checksums?.set(item.downloadId, sha256),
+        },
         item,
         downloads.folder,
         (bytes) => {

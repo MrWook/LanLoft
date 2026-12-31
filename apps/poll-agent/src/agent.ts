@@ -4,6 +4,7 @@ import {
 } from '@repo/shared/src/gameServers/queryGameServer'
 import { readConfig, USAGE, type AgentConfig } from './config'
 import { runDownloadRound } from './downloads/runDownloadRound'
+import { serveFolder } from './downloads/serveFolder'
 import { nodeFs } from './downloads/folderFs'
 import { runRound } from './runRound'
 import { skipWhileRunning } from './skipWhileRunning'
@@ -38,7 +39,21 @@ if (config.downloads) {
   log(
     `Fetching the downloads of ${config.url} into ${config.downloads.folder} every ${GAME_SERVER_POLL_INTERVAL_MS / 1000} s`,
   )
+  // The round fills the map, the file server reads it for the ETag.
+  const checksums = new Map<number, string>()
+  serveFolder(
+    config.downloads.folder,
+    config.downloads.port,
+    (id) => checksums.get(id) ?? null,
+  )
+  log(`Serving the downloads on port ${config.downloads.port}`)
   startRole(() =>
-    runDownloadRound(config, { fetch, fs: nodeFs, log, now: Date.now }),
+    runDownloadRound(config, {
+      fetch,
+      fs: nodeFs,
+      log,
+      now: Date.now,
+      checksums,
+    }),
   )
 }

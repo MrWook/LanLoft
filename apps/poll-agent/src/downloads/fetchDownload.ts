@@ -10,6 +10,8 @@ import { PART_SUFFIX } from './scanFolder'
 export interface FetchDownloadDeps {
   fetch: typeof fetch
   fs: FolderFs
+  // Hands the SHA-256 of a finished file back, for the ETag of the file server.
+  onChecksum?: (sha256: string) => void
 }
 
 export type FetchOutcome = 'ready' | 'failed' | 'noSpace'
@@ -123,14 +125,14 @@ export async function fetchDownload(
       await fs.rm(part, { force: true })
       return 'failed'
     }
-    if (wanted.checksum !== null) {
-      const actual = await hashFile(fs, part)
-      if (actual !== wanted.checksum.toLowerCase()) {
-        await fs.rm(part, { force: true })
-        return 'failed'
-      }
+    // a resumed part holds bytes of an earlier round, so the hash is read from the file and not kept while writing
+    const actual = await hashFile(fs, part)
+    if (wanted.checksum !== null && actual !== wanted.checksum.toLowerCase()) {
+      await fs.rm(part, { force: true })
+      return 'failed'
     }
     await fs.rename(part, finalPath)
+    deps.onChecksum?.(actual)
     return 'ready'
   } catch (error) {
     return isOutOfSpace(error) ? 'noSpace' : 'failed'
