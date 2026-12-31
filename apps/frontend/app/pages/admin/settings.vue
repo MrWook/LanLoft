@@ -89,7 +89,9 @@
         :btn-secondary-show="false"
         :enable-content-actions="true"
         :is-loading="isLoading"
-        :is-primary-disabled="!isGeneralUnsaved || isShopOverlapping"
+        :is-primary-disabled="
+          !isGeneralUnsaved || isShopOverlapping || isShopInvalid
+        "
         btn-primary-variant="flat"
         @primary="save"
       >
@@ -237,12 +239,14 @@
               {{ $t('pages.settings.groups.shop') }}
             </h2>
             <p class="settings-group-intro">
+              <strong>{{ $t('pages.settings.shopOpeningHours') }}</strong>
+              <br />
               {{ $t('pages.settings.shopOpeningHoursHint') }}
             </p>
           </VCol>
           <VCol
             v-for="(window, index) in form.shopWindows"
-            :key="index"
+            :key="shopWindowKey(window)"
             cols="12"
           >
             <div class="shop-window" data-testid="shop-window">
@@ -701,6 +705,26 @@ const omitShopSwitch = (config: Config) => {
 const shopWindowRule = (window: OpeningWindow) => () =>
   (window.from !== '' && window.until !== '' && window.from !== window.until) ||
   $i18n.t('pages.settings.shopWindowInvalid')
+// A row with an empty or equal time blocks the save, not only the field's error.
+const isShopInvalid = computed(() =>
+  form.value.shopWindows.some(
+    (window) =>
+      window.from === '' || window.until === '' || window.from === window.until,
+  ),
+)
+// A row keeps its key when another one is removed, so it keeps its own validation state. The key is not part of the
+// form, which the unsaved check compares.
+const shopWindowKeys = new WeakMap<OpeningWindow, number>()
+let lastShopWindowKey = 0
+const shopWindowKey = (window: OpeningWindow) => {
+  const known = shopWindowKeys.get(window)
+  if (known !== undefined) {
+    return known
+  }
+  lastShopWindowKey += 1
+  shopWindowKeys.set(window, lastShopWindowKey)
+  return lastShopWindowKey
+}
 const isShopOverlapping = computed(() =>
   openingHoursOverlap(
     form.value.shopWindows.filter(

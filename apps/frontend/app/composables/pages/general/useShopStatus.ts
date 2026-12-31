@@ -18,7 +18,7 @@ export default function useShopStatus() {
   })
 
   // The backend refused an order as the shop was closed, which a clock that is off or a switch flipped a moment ago
-  // hides from the settings. It lasts until the settings change or an order goes through.
+  // hides from the settings. It lasts until the settings change, an order goes through or a tick finds the shop open by its hours.
   const isRefused = ref(false)
   watch(
     () => {
@@ -30,6 +30,14 @@ export default function useShopStatus() {
       isRefused.value = false
     },
   )
+
+  // The settings don't change when a window starts, so a refusal from a clock that was a moment behind would stay. It
+  // ends on the first tick that finds the shop open by the settings, as the next order is then worth a try.
+  watch(now, () => {
+    if (isRefused.value && isOpenBySettings.value) {
+      isRefused.value = false
+    }
+  })
 
   const isClosed = computed(() => !isOpenBySettings.value || isRefused.value)
   const reason = computed(() =>

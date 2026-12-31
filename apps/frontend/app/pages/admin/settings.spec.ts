@@ -377,6 +377,38 @@ describe('settings page', () => {
     })
   })
 
+  it('should not save while a window is empty', async () => {
+    await renderPage()
+
+    await userEvent.click(screen.getByTestId('shop-window-add'))
+
+    expect(screen.getByRole('button', { name: 'form.save' })).toBeDisabled()
+    expect(useApiCall).not.toHaveBeenCalled()
+  })
+
+  it('should keep the other windows when the first one is removed', async () => {
+    await renderPage()
+
+    await userEvent.click(screen.getByTestId('shop-window-add'))
+    await userEvent.click(screen.getByTestId('shop-window-add'))
+    const from = document.querySelectorAll<HTMLInputElement>(
+      'input[name^="shopWindowFrom"]',
+    )
+    const until = document.querySelectorAll<HTMLInputElement>(
+      'input[name^="shopWindowUntil"]',
+    )
+    await fireEvent.update(from[0], '08:00')
+    await fireEvent.update(until[0], '09:00')
+    await fireEvent.update(from[1], '14:00')
+    await fireEvent.update(until[1], '22:00')
+    await userEvent.click(screen.getAllByTestId('shop-window-remove')[0])
+    await save()
+
+    expect(sentBody().settings).toMatchObject({
+      shopOpeningHours: '14:00-22:00',
+    })
+  })
+
   it('should save 0 to switch the help desk reminder off', async () => {
     await renderPage()
 
