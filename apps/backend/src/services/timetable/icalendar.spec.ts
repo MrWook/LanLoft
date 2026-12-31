@@ -9,11 +9,12 @@ const build = (title: string, details: string | null = null) =>
       name: 'Party',
       events: [
         {
-          uid: 'timetable-1@lanloft',
+          uid: 'timetable-3-1@lan.example',
           title,
           details,
           start: new Date('2026-11-21T18:00:00+01:00'),
           end: new Date('2026-11-21T19:30:00+01:00'),
+          lastModified: new Date('2026-11-20T09:00:00Z'),
         },
       ],
     },
@@ -27,9 +28,18 @@ describe('toICalendar', () => {
     expect(ics).toContain('DTSTART:20261121T170000Z\r\n')
     expect(ics).toContain('DTEND:20261121T183000Z\r\n')
     expect(ics).toContain('DTSTAMP:20261120T100000Z\r\n')
-    expect(ics).toContain('UID:timetable-1@lanloft\r\n')
+    expect(ics).toContain('UID:timetable-3-1@lan.example\r\n')
     expect(ics).toContain('PRODID:-//LanLoft//Timetable//EN\r\n')
     expect(ics).toContain('X-WR-CALNAME:Party\r\n')
+  })
+
+  it('writes the last change and a sequence that grows with it', () => {
+    const ics = build('Opening')
+
+    expect(ics).toContain('LAST-MODIFIED:20261120T090000Z\r\n')
+    expect(ics).toContain(
+      `SEQUENCE:${Date.parse('2026-11-20T09:00:00Z') / 1000}\r\n`,
+    )
   })
 
   it('escapes', () => {

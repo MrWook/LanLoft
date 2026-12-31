@@ -13,6 +13,7 @@ describe('GET /gaming/timetable/list', () => {
         details: 'Details 1',
         start: new Date(),
         end: new Date(),
+        updatedAt: new Date(),
       },
     ]
 

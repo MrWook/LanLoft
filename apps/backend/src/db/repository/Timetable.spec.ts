@@ -56,6 +56,17 @@ describe('TimetableRepository', () => {
     expect(entry?.title).toBe('new')
   })
 
+  it('should move updatedAt forward with an edit', async () => {
+    const seeded = await timetableRepository.seedEntry({ title: 'old' })
+    const before = await timetableRepository.findById(seeded.id)
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    await timetableRepository.update(seeded.id, { title: 'new' })
+    const after = await timetableRepository.findById(seeded.id)
+    expect(after?.updatedAt.getTime()).toBeGreaterThan(
+      before?.updatedAt.getTime() ?? Infinity,
+    )
+  })
+
   it('should update an entry that is still as it was loaded', async () => {
     const seeded = await timetableRepository.seedEntry({ title: 'old' })
     const loaded = (await timetableRepository.findById(seeded.id))!

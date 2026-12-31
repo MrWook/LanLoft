@@ -62,6 +62,18 @@ class PartiesRepository {
     return party?.createdAt ?? null
   }
 
+  // The id of the newest archived party, 0 before the first. It tells the parties apart that an install runs one after
+  // the other, whose timetable ids start at 1 each time.
+  async findLastId(): Promise<number> {
+    const parties = await this.db
+      .select({ id: partiesTable.id })
+      .from(partiesTable)
+      .orderBy(desc(partiesTable.id))
+      .limit(1)
+      .execute()
+    return parties.at(0)?.id ?? 0
+  }
+
   async insert(party: {
     name: string
     start: Date

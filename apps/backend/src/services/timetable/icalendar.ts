@@ -4,6 +4,7 @@ interface CalendarEvent {
   details: string | null
   start: Date
   end: Date
+  lastModified: Date
 }
 
 interface Calendar {
@@ -19,6 +20,11 @@ const formatUtc = (date: Date) =>
     .toISOString()
     .replace(/[-:]/g, '')
     .replace(/\.\d{3}Z$/, 'Z')
+
+// A client takes an event with a higher SEQUENCE as the newer version. The seconds of the last change only grow, so
+// every edit raises it without a counter of its own.
+const toSequence = (lastModified: Date) =>
+  Math.floor(lastModified.getTime() / 1000)
 
 const escapeText = (text: string) =>
   text
@@ -62,6 +68,8 @@ export const toICalendar = (calendar: Calendar, now: Date): string => {
       'BEGIN:VEVENT',
       `UID:${event.uid}`,
       `DTSTAMP:${formatUtc(now)}`,
+      `LAST-MODIFIED:${formatUtc(event.lastModified)}`,
+      `SEQUENCE:${toSequence(event.lastModified)}`,
       `DTSTART:${formatUtc(event.start)}`,
       `DTEND:${formatUtc(event.end)}`,
       `SUMMARY:${escapeText(event.title)}`,

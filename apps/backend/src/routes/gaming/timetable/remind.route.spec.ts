@@ -29,6 +29,7 @@ const entry = {
   details: '',
   start: new Date(),
   end: new Date(),
+  updatedAt: new Date(),
 }
 
 describe('PUT /gaming/timetable/:id/remind', () => {

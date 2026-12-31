@@ -40,6 +40,25 @@ describe('PartiesRepository', () => {
     await isolated.stop()
   })
 
+  it('finds the id of the newest party', async () => {
+    const first = await insert(
+      'A',
+      '2024-05-01T10:00:00Z',
+      '2024-05-02T10:00:00Z',
+    )
+    expect(await repository.findLastId()).toBe(first)
+    const second = await insert(
+      'B',
+      '2023-05-01T10:00:00Z',
+      '2023-05-02T10:00:00Z',
+    )
+    expect(await repository.findLastId()).toBe(second)
+  })
+
+  it('finds 0 before the first party', async () => {
+    expect(await repository.findLastId()).toBe(0)
+  })
+
   it('lists newest first', async () => {
     const old = await insert(
       'Old',

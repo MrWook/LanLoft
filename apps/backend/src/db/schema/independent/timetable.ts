@@ -5,6 +5,7 @@ import {
   datetime,
   int,
 } from 'drizzle-orm/mysql-core'
+import { sql } from 'drizzle-orm'
 import { createInsertSchema, createSelectSchema } from 'drizzle-orm/typebox'
 import { Type } from '@fastify/type-provider-typebox'
 
@@ -14,6 +15,11 @@ export const timetableTable = mysqlTable('timetable', {
   details: longtext('details').notNull().default(''),
   start: datetime('start', { mode: 'date' }).notNull(),
   end: datetime('end', { mode: 'date' }).notNull(),
+  // The database sets it on insert and on every change, so the ics feed can tell a client which entries changed.
+  updatedAt: datetime('updatedAt', { mode: 'date', fsp: 3 })
+    .notNull()
+    .default(sql`CURRENT_TIMESTAMP(3)`)
+    .$onUpdate(() => sql`CURRENT_TIMESTAMP(3)`),
 })
 
 export default timetableTable
