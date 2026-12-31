@@ -20,6 +20,9 @@ const row = (id: number, customServer: boolean) => ({
 
 const result = (serverId: number, name = 'LAN') => ({
   serverId,
+  gamedigId: 'counterstrike2',
+  ip: `10.0.0.${serverId}`,
+  port: '27015',
   online: true,
   name,
   map: 'de_dust2',
@@ -100,6 +103,32 @@ describe('POST /gaming/game-server/agent/report', () => {
       info: { serverId: number }
     }[]
     expect(passed.map((entry) => entry.info.serverId)).toEqual([1])
+  })
+
+  it.each([
+    ['ip', { ip: '10.0.0.9' }],
+    ['port', { port: '27016' }],
+    ['game', { gamedigId: 'minecraft' }],
+  ])(
+    'should skip a server whose %s changed since the agent fetched its list',
+    async (_field, change) => {
+      const { app, receiveReport } = await setupApp()
+
+      await post(app, [{ ...result(1), ...change }])
+
+      expect(receiveReport).toHaveBeenCalledWith([])
+    },
+  )
+
+  it('should store only the last result of a server listed twice', async () => {
+    const { app, receiveReport } = await setupApp()
+
+    await post(app, [result(1, 'first'), result(1, 'last')])
+
+    const passed = receiveReport.mock.calls[0][0] as {
+      info: { name: string }
+    }[]
+    expect(passed.map((entry) => entry.info.name)).toEqual(['last'])
   })
 
   it('should cut a long name and map', async () => {

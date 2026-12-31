@@ -51,7 +51,12 @@ export async function runRound(
     }
     const servers = (await serversResponse.json()) as AgentServersPayload
     const results = await Promise.all(
-      servers.map((server) => deps.query(server)),
+      servers.map(async (server) => ({
+        ...(await deps.query(server)),
+        gamedigId: server.gamedigId,
+        ip: server.ip,
+        port: server.port,
+      })),
     )
     // GameDig types a player's raw as an object, which JSON sends as the record the schema expects
     const body: AgentReportBody = {

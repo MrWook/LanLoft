@@ -35,10 +35,23 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         servers.map((entry) => [entry.gameServers.id, entry]),
       )
 
+      // A server listed twice would be stored twice at once, so the last result of each server wins.
+      const latestResults = new Map(
+        request.body.results.map((result) => [result.serverId, result]),
+      )
+
       // A server deleted since the agent fetched its list has no row to store into, and a custom one is never polled.
-      const results = request.body.results.flatMap((result) => {
+      // One edited since then was queried at its old address, which says nothing about the new one, so its result
+      // waits for the next round.
+      const results = [...latestResults.values()].flatMap((result) => {
         const server = serversById.get(result.serverId)
-        if (!server || server.gameServers.customServer) {
+        if (
+          !server ||
+          server.gameServers.customServer ||
+          server.gameServers.gamedigId !== result.gamedigId ||
+          server.gameServers.ip !== result.ip ||
+          server.gameServers.port !== result.port
+        ) {
           return []
         }
         return [

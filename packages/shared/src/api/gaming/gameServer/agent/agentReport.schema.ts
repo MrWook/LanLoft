@@ -5,6 +5,10 @@ export const agentReportBodySchema = Type.Object({
   results: Type.Array(
     Type.Object({
       serverId: Type.Integer(),
+      // the address the agent queried, so a result of a server edited since its list was fetched can be told apart
+      gamedigId: Type.String(),
+      ip: Type.String(),
+      port: Type.String(),
       online: Type.Boolean(),
       name: Type.String(),
       map: Type.String(),

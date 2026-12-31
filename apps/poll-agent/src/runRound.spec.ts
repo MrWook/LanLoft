@@ -56,7 +56,22 @@ describe('runRound', () => {
           'Authorization': 'Bearer secret-token',
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ results: [onlineResult, offlineResult(2)] }),
+        body: JSON.stringify({
+          results: [
+            {
+              ...onlineResult,
+              gamedigId: 'counterstrike2',
+              ip: '10.0.0.1',
+              port: '27015',
+            },
+            {
+              ...offlineResult(2),
+              gamedigId: 'minecraft',
+              ip: '10.0.0.2',
+              port: '',
+            },
+          ],
+        }),
         signal: expect.any(AbortSignal),
       },
     )
