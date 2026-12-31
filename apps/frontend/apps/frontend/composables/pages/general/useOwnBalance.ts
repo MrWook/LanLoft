@@ -15,8 +15,16 @@ interface OwnBalanceState {
 
 // What the followers of one app share and the payload must not carry: the load in flight and the one subscription.
 // Keyed by the Nuxt app, so two requests on the server never share them.
+interface Pending {
+  userId: number
+  promise: Promise<void>
+  // Set by a load asked for while the request is on its way, since that request may have read the balance before the
+  // change the load was asked for.
+  isStale: boolean
+}
+
 interface Following {
-  pending: { userId: number; promise: Promise<void> } | null
+  pending: Pending | null
   followers: number
   scope: EffectScope | null
 }
@@ -79,8 +87,9 @@ export default function useOwnBalance() {
     state.value = { userId, payload }
   }
 
-  // The chip, the block and a live update often ask at the same moment, e.g. both for one message, so a load of the
-  // same viewer that is still on its way answers all of them
+  // The chip, the block and a live update often ask at the same moment, so a load of the same viewer that is still on
+  // its way answers all of them. It may have read the balance before the change that asked again, though, so it then
+  // requests once more, however many asked meanwhile, and settles only after that.
   const load = async () => {
     const { userId } = user.value
     if (!isAvailable.value || !userId) {
@@ -88,15 +97,39 @@ export default function useOwnBalance() {
       return
     }
     if (following.pending?.userId === userId) {
+      following.pending.isStale = true
       return following.pending.promise
     }
-    const promise = request(userId).finally(() => {
-      if (following.pending?.promise === promise) {
+    // It reads `pending` only after its first await, by when `pending` below is set.
+    const requestUntilFresh = async (): Promise<void> => {
+      await request(userId)
+      // Once a load of another viewer has taken over, a further answer would be dropped anyway.
+      if (pending.isStale && following.pending === pending) {
+        pending.isStale = false
+        await requestUntilFresh()
+      }
+    }
+    const promise = requestUntilFresh().finally(() => {
+      if (following.pending === pending) {
         following.pending = null
       }
     })
-    following.pending = { userId, promise }
-    return promise
+    const pending: Pending = { userId, promise, isStale: false }
+    following.pending = pending
+    return pending.promise
+  }
+
+  // For whoever needs the viewer's balance but no newer one than it has (a first load, the page rendered on the server,
+  // a switched viewer): it joins a load in flight instead of asking for one more, and requests nothing while the state
+  // belongs to the viewer, so one live update still makes one request.
+  const loadMissing = async () => {
+    const { userId } = user.value
+    if (following.pending?.userId === userId) {
+      return following.pending.promise
+    }
+    if (state.value?.userId !== userId) {
+      await load()
+    }
   }
 
   // Every follower keeps the balance up to date, but one subscription serves all of them: a subscription per
@@ -105,15 +138,15 @@ export default function useOwnBalance() {
   const subscribe = () => {
     const leader = useOwnBalance()
     useLiveUpdates([LiveUpdateTopic.ORDERS], leader.load)
-    // Logging in and out happens without a reload: the old balance goes at once, in case loading the next fails
+    // Logging in and out happens without a reload: the old balance goes at once, in case loading the next fails.
     watch([() => user.value.userId, leader.isAvailable], () => {
       state.value = null
-      void leader.load()
+      void leader.loadMissing()
     })
   }
 
   const follow = () => {
-    // the server renders once, there is nothing to keep up to date
+    // The server renders once, so there is nothing to keep up to date.
     if (import.meta.server) {
       return
     }
@@ -130,15 +163,9 @@ export default function useOwnBalance() {
       }
     })
     onMounted(() => {
-      const { userId } = user.value
-      if (
-        state.value?.userId !== userId &&
-        following.pending?.userId !== userId
-      ) {
-        void load()
-      }
+      void loadMissing()
     })
   }
 
-  return { balance, isShown, isAvailable, load, follow }
+  return { balance, isShown, isAvailable, load, loadMissing, follow }
 }

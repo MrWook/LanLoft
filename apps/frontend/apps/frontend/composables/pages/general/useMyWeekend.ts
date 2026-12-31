@@ -69,14 +69,16 @@ export default async function useMyWeekend() {
   const remindersLoad = useAsyncData('weekend-reminders', async () => {
     return remindersAvailable() ? await $timetable.apiListReminders() : []
   })
-  // The timetable is public, but only the reminded entries are shown, so it is needed with reminders only
+  // The timetable is public, but only the reminded entries are shown, so it is needed with reminders only.
   const timetableLoad = useAsyncData('weekend-timetable', async () => {
     return remindersAvailable() ? await $timetable.apiList() : []
   })
-  // The balance shares the permission and the page of the orders, so it loads along with them
+  // The balance shares the permission and the page of the orders, so it loads along with them and shares their gate.
+  // It loads only while missing, since the balance's own subscription reloads it on a message, which should make one
+  // request.
   const ordersLoad = useAsyncData('weekend-orders', async () => {
-    const balanceLoad = ownBalance.load()
-    const orders = isAvailable('/general/orders', 'ordersList')
+    const balanceLoad = ownBalance.loadMissing()
+    const orders = ownBalance.isAvailable.value
       ? await $orders.apiOwnOrders()
       : []
     await balanceLoad
@@ -119,14 +121,14 @@ export default async function useMyWeekend() {
   )
 
   // One call per topic instead of one array, unlike the other pages: the sources are independent, and a message
-  // about another attendee's order should refetch the orders, not every route of the block
+  // about another attendee's order should refetch the orders, not every route of the block.
   useLiveUpdates(LiveUpdateTopic.TOURNAMENTS, matchesLoad.refresh)
   useLiveUpdates(LiveUpdateTopic.TIMETABLE, timetableLoad.refresh)
   useLiveUpdates(LiveUpdateTopic.ORDERS, ordersLoad.refresh)
   useLiveUpdates(LiveUpdateTopic.DUTY, dutyLoad.refresh)
   useLiveUpdates(LiveUpdateTopic.BOARD, boardLoad.refresh)
   useLiveUpdates(LiveUpdateTopic.SEATING, seatingLoad.refresh)
-  // Reminders publish no topic, so the block reloads them whenever it is shown again, e.g. after the timetable page
+  // Reminders publish no topic, so the block reloads them whenever it is shown again, e.g. after the timetable page.
   onMounted(() => {
     void remindersLoad.refresh()
   })
@@ -158,7 +160,7 @@ export default async function useMyWeekend() {
     void seatingLoad.refresh()
   })
 
-  // An ended shift or entry leaves the block on the clock, without a refetch
+  // An ended shift or entry leaves the block on the clock, without a refetch.
   const now = useNow({
     scheduler: (callback) => useIntervalFn(callback, pollInterval),
   })
@@ -188,7 +190,7 @@ export default async function useMyWeekend() {
       seat.value === null,
   )
 
-  // The requests already run side by side, so awaiting them one after another waits only as long as the slowest
+  // The requests already run side by side, so awaiting them one after another waits only as long as the slowest.
   await matchesLoad
   await remindersLoad
   await timetableLoad

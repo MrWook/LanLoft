@@ -202,15 +202,61 @@ describe('useOwnBalance', () => {
     expect(useApiCall).toHaveBeenCalledOnce()
   })
 
-  it('should share a load that is in flight', async () => {
+  it('should load once more after the load in flight for the calls meanwhile', async () => {
     const own = useOwnBalance()
 
     const first = own.load()
     const second = useOwnBalance().load()
+    const third = useOwnBalance().load()
     await first
     await second
+    await third
+
+    expect(useApiCall).toHaveBeenCalledTimes(2)
+  })
+
+  it('should join a load in flight for a missing balance', async () => {
+    const first = useOwnBalance().load()
+    const missing = useOwnBalance().loadMissing()
+    await first
+    await missing
 
     expect(useApiCall).toHaveBeenCalledOnce()
+    expect(useOwnBalance().balance.value).toBe(1550)
+  })
+
+  it('should request nothing for a missing balance once it is loaded', async () => {
+    await useOwnBalance().load()
+    vi.mocked(useApiCall).mockClear()
+
+    await useOwnBalance().loadMissing()
+
+    expect(useApiCall).not.toHaveBeenCalled()
+  })
+
+  it('should end with a balance read after the last orders live update', async () => {
+    const own = await mount()
+    const answers: ((value: OwnBalancePayload) => void)[] = []
+    vi.mocked(useApiCall).mockImplementation((() => {
+      // eslint-disable-next-line compat/compat
+      return new Promise<OwnBalancePayload>((resolve) => {
+        answers.push(resolve)
+      })
+    }) as typeof useApiCall)
+
+    publishLiveUpdate(LiveUpdateTopic.ORDERS)
+    await flushPromises()
+    // The second message comes while the first request is still on its way, which may have read the balance before
+    // the change of the second message.
+    publishLiveUpdate(LiveUpdateTopic.ORDERS)
+    await flushPromises()
+    answers[0](payload(900))
+    await flushPromises()
+    expect(answers).toHaveLength(2)
+    answers[1](payload(700))
+    await flushPromises()
+
+    expect(own.balance.value).toBe(700)
   })
 
   it('should keep following after the first follower unmounts', async () => {

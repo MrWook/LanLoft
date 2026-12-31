@@ -263,16 +263,38 @@ describe('useMyWeekend', () => {
     expect(weekend.isEmpty.value).toBe(false)
   })
 
-  it('should drop the data of the previous viewer', async () => {
+  it('should drop the data of the previous viewer and load the next one', async () => {
+    const next = 2
     const weekend = await mount()
     vi.mocked(useApiCall).mockClear()
-    // the next viewer's answers are still on their way
-    vi.mocked(useApiCall).mockImplementation(
+    // The next viewer's answers are still on their way.
+    const answers: (() => void)[] = []
+    const nextAnswers: Record<string, unknown> = {
+      ...responses(),
+      '/gaming/tournaments/current': {
+        ownMatches: [{ ...match, matchId: 5 }],
+        liveMatches: [],
+      },
+      '/general/orders': [{ ...order, id: 10, userId: next }],
+      '/general/orders/balance': {
+        balance: 300,
+        hasCard: true,
+        transactions: [],
+      },
+      '/general/duty': {
+        shifts: [{ ...shift, user: { id: next, displayName: 'next' } }],
+      },
+    }
+    vi.mocked(useApiCall).mockImplementation(((url: string) => {
       // eslint-disable-next-line compat/compat
-      (() => new Promise(() => undefined)) as typeof useApiCall,
-    )
+      return new Promise<unknown>((resolve) => {
+        answers.push(() => {
+          resolve(nextAnswers[url] ?? null)
+        })
+      })
+    }) as typeof useApiCall)
 
-    useUser().user.value.userId = 2
+    useUser().user.value.userId = next
     await flushPromises()
 
     expect(weekend.matches.value).toEqual([])
@@ -284,6 +306,23 @@ describe('useMyWeekend', () => {
     expect(weekend.seat.value).toBeNull()
     expect(weekend.isEmpty.value).toBe(true)
     expect(requested()).toContain('/general/duty')
+    expect(
+      requested().filter((url) => url === '/general/orders/balance'),
+    ).toHaveLength(1)
+
+    answers.forEach((answer) => {
+      answer()
+    })
+    await flushPromises()
+
+    expect(weekend.matches.value).toEqual([{ ...match, matchId: 5 }])
+    expect(weekend.orders.value).toEqual([{ ...order, id: 10, userId: next }])
+    expect(weekend.balance.value).toBe(300)
+    expect(weekend.shift.value).toEqual({
+      ...shift,
+      user: { id: next, displayName: 'next' },
+    })
+    expect(weekend.isEmpty.value).toBe(false)
   })
 
   it('should keep the last rows on a failed reload', async () => {
