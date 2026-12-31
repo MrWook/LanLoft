@@ -12,9 +12,15 @@ import getVapidConfig from '../../services/notifications/getVapidConfig'
 // `db` and `liveUpdates` decorators, so it is registered after them.
 const notificationsPlugin: FastifyPluginAsync = async (fastify) => {
   const settings = new SettingsRepository(fastify.db)
-  const vapid = getVapidConfig(fastify.config)
+  let vapid = getVapidConfig(fastify.config)
   if (vapid) {
-    setVapidDetails(vapid.subject, vapid.publicKey, vapid.privateKey)
+    try {
+      setVapidDetails(vapid.subject, vapid.publicKey, vapid.privateKey)
+    } catch (error) {
+      // a typo in the keys must not keep the whole party app from starting, only the push goes without
+      fastify.log.warn({ error }, 'The VAPID keys are invalid, push is off')
+      vapid = null
+    }
   }
 
   fastify.decorate(

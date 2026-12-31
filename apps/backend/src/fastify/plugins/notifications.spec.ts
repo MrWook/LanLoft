@@ -63,4 +63,14 @@ describe('notifications plugin', () => {
       expect(pushOf(app.notifier)).toBeNull()
     },
   )
+
+  it('should start with push off when the VAPID keys are malformed', async () => {
+    vi.mocked(setVapidDetails).mockImplementationOnce(() => {
+      throw new Error('Vapid public key must be a URL safe Base 64')
+    })
+
+    const app = await setupApp(keys)
+
+    expect(pushOf(app.notifier)).toBeNull()
+  })
 })
