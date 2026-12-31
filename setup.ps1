@@ -127,9 +127,10 @@ function Confirm-Yes([string] $question) {
 # writes the backup into the current folder and returns its name; the name is UTC, as in the admin area
 function New-Backup {
   $name = 'lanloft-backup-' + (Get-Date).ToUniversalTime().ToString('yyyy-MM-dd-HHmm') + '.tar.gz'
-  Invoke-Docker compose exec -T backend node -r esbuild-register src/cli/createBackup.ts /tmp/lanloft-backup.tar.gz
-  Invoke-Docker compose cp backend:/tmp/lanloft-backup.tar.gz (Join-Path (Get-Location) $name)
-  Invoke-Docker compose exec -T backend rm -f /tmp/lanloft-backup.tar.gz
+  # the output of docker goes to the console, or it would become part of the returned value
+  Invoke-Docker compose exec -T backend node -r esbuild-register src/cli/createBackup.ts /tmp/lanloft-backup.tar.gz | Out-Host
+  Invoke-Docker compose cp backend:/tmp/lanloft-backup.tar.gz (Join-Path (Get-Location) $name) | Out-Host
+  Invoke-Docker compose exec -T backend rm -f /tmp/lanloft-backup.tar.gz | Out-Host
   return $name
 }
 
@@ -152,10 +153,15 @@ function Invoke-Restore([string] $file) {
   Confirm-Yes "This replaces the database and the uploads with the ones of $file."
   # compose cp leaves the copy to root, so only root removes it again
   Invoke-Docker compose cp (Resolve-Path -LiteralPath $file).Path backend:/tmp/lanloft-restore.tar.gz
-  # the CLI names the reason when it refuses the backup; nothing is restarted then
+  # the CLI names the reason when it refuses the backup; nothing is restarted then. Exit code 3 means it stopped after
+  # it dropped the tables, which only a new restore of the same file repairs
   docker compose exec -T backend node -r esbuild-register src/cli/restoreBackup.ts /tmp/lanloft-restore.tar.gz
   $restoreExitCode = $LASTEXITCODE
   docker compose exec -T -u root backend rm -f /tmp/lanloft-restore.tar.gz
+  if ($restoreExitCode -eq 3) {
+    Write-Host "The restore stopped halfway, see the message above. Run it again with the same file: setup.ps1 restore $file"
+    exit 1
+  }
   if ($restoreExitCode -ne 0) {
     Write-Host 'The restore failed, see the message above. Nothing was restarted.'
     exit 1
@@ -174,6 +180,11 @@ function Invoke-Update([string] $version) {
     }
   }
   $version = $version -replace '^v', ''
+  # the version goes into the .env, so it may only be a release number or latest
+  if ($version -notmatch '^(latest|\d+(\.\d+)*(-[0-9A-Za-z.-]+)?)$') {
+    Write-Host "$version is no version. Name a release like 1.4.0 or latest: setup.ps1 update <version>"
+    exit 1
+  }
   if (-not (Test-Path .env)) {
     Write-Host 'There is no .env here. Run setup.ps1 first.'
     exit 1

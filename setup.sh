@@ -147,10 +147,17 @@ restore() {
   confirm "This replaces the database and the uploads with the ones of $file."
   # compose cp leaves the copy to root, so only root removes it again
   docker compose cp "$file" backend:/tmp/lanloft-restore.tar.gz
-  # the CLI names the reason when it refuses the backup; nothing is restarted then
-  if ! docker compose exec -T backend node -r esbuild-register src/cli/restoreBackup.ts /tmp/lanloft-restore.tar.gz; then
+  # the CLI names the reason when it refuses the backup; nothing is restarted then. Exit code 3 means it stopped after
+  # it dropped the tables, which only a new restore of the same file repairs
+  restore_exit_code=0
+  docker compose exec -T backend node -r esbuild-register src/cli/restoreBackup.ts /tmp/lanloft-restore.tar.gz || restore_exit_code=$?
+  if [ "$restore_exit_code" -ne 0 ]; then
     docker compose exec -T -u root backend rm -f /tmp/lanloft-restore.tar.gz || true
-    echo "The restore failed, see the message above. Nothing was restarted."
+    if [ "$restore_exit_code" -eq 3 ]; then
+      echo "The restore stopped halfway, see the message above. Run it again with the same file: sh setup.sh restore $file"
+    else
+      echo "The restore failed, see the message above. Nothing was restarted."
+    fi
     exit 1
   fi
   docker compose exec -T -u root backend rm -f /tmp/lanloft-restore.tar.gz
@@ -169,6 +176,11 @@ update() {
     fi
   fi
   version=${version#v}
+  # the version goes into a sed expression and the .env, so it may only be a release number or latest
+  if ! printf '%s\n' "$version" | grep -Eq '^(latest|[0-9]+(\.[0-9]+)*(-[0-9A-Za-z.-]+)?)$'; then
+    echo "$version is no version. Name a release like 1.4.0 or latest: sh setup.sh update <version>"
+    exit 1
+  fi
   if [ ! -f .env ]; then
     echo "There is no .env here. Run sh setup.sh first."
     exit 1
