@@ -14,12 +14,16 @@
         :class="{
           'match-card__team--winner': row.isWinner,
           'match-card__team--own': row.isOwn,
-          'match-card__team--empty': row.name === null,
+          'match-card__team--empty': row.isFree,
+          'match-card__team--unknown': row.isUnknown,
         }"
         data-testid="tournament-match-team"
       >
         <span class="match-card__name" :title="row.name ?? undefined">
           <template v-if="row.name !== null">{{ row.name }}</template>
+          <template v-else-if="row.isUnknown">
+            {{ $t('pages.tournaments.match.unknownTeam') }}
+          </template>
           <template v-else-if="match.isBye">
             {{ $t('pages.tournaments.match.bye') }}
           </template>
@@ -84,14 +88,8 @@ defineEmits<{
   select: [match: TournamentDetailsMatch]
 }>()
 
-// Only the statuses that ask for something are told by a chip
-const statusColor = computed(() =>
-  props.match.status === TournamentMatchStatus.READY ||
-  props.match.status === TournamentMatchStatus.REPORTED ||
-  props.match.status === TournamentMatchStatus.DISPUTED
-    ? matchStatusColors[props.match.status]
-    : undefined,
-)
+// Only the statuses that ask for something have a color, and are told by a chip
+const statusColor = computed(() => matchStatusColors[props.match.status])
 
 const rowCount = computed(() =>
   Math.max(props.matchSize, ...props.match.teams.map(({ slot }) => slot + 1)),
@@ -102,7 +100,8 @@ const movingOnRank = computed(() =>
   props.match.nextMatchId === null ? 1 : props.advanceCount,
 )
 
-// A team sits in the row of its slot, the other rows wait for their team
+// A team sits in the row of its slot, the other rows wait for their team. A team the list doesn't know has no name to
+// show, which is not the same as a free slot.
 const rows = computed(() =>
   Array.from({ length: rowCount.value }, (_, slot) => {
     const entry = props.match.teams.find((team) => team.slot === slot)
@@ -110,14 +109,19 @@ const rows = computed(() =>
       return {
         slot,
         name: null,
+        isFree: true,
+        isUnknown: false,
         result: null,
         isWinner: false,
         isOwn: false,
       }
     }
+    const name = props.teams.find((team) => team.id === entry.teamId)?.name
     return {
       slot,
-      name: props.teams.find((team) => team.id === entry.teamId)?.name ?? '—',
+      name: name ?? null,
+      isFree: false,
+      isUnknown: name === undefined,
       // the score, or the place of a team in a match of more than two. A bye has no result to tell.
       result: props.match.isBye
         ? null
@@ -188,6 +192,10 @@ const rows = computed(() =>
 
 .match-card__team--empty {
   color: rgba(var(--v-theme-on-surface), var(--v-medium-emphasis-opacity));
+}
+
+.match-card__team--unknown {
+  font-style: italic;
 }
 
 .match-card__team--winner {

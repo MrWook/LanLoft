@@ -18,12 +18,13 @@
           class="tournament-bracket__round"
           data-testid="tournament-bracket-round"
         >
-          <h4
+          <component
+            :is="columnHeading"
             class="tournament-bracket__round-label"
             data-testid="tournament-bracket-round-label"
           >
             {{ $t(column.label.key, column.label.params ?? {}) }}
-          </h4>
+          </component>
           <div class="tournament-bracket__slots">
             <div
               v-for="slot in column.slots"
@@ -111,6 +112,9 @@ const props = withDefaults(defineProps<Props>(), {
 defineEmits<{
   select: [match: TournamentDetailsMatch]
 }>()
+
+// The title is an h3, the columns come below it. Without a title they are the h3s themselves.
+const columnHeading = computed(() => (props.title ? 'h4' : 'h3'))
 
 const joinOf = (index: number, count: number): Join | null => {
   if (count === 1) {

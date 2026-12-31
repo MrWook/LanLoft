@@ -128,6 +128,44 @@ describe('TournamentMatchCard', () => {
     })
   })
 
+  describe('a team that is not in the list', () => {
+    it('should name it unknown instead of showing it as a free slot', () => {
+      renderCard(
+        doneMatch({
+          teams: [
+            createMatchTeam(99, 0, { score: 2, rank: 1 }),
+            createMatchTeam(2, 1, { score: 1, rank: 2 }),
+          ],
+        }),
+        { ownTeamId: 99 },
+      )
+
+      const [unknown, known] = rows()
+      expect(unknown).toHaveTextContent('pages.tournaments.match.unknownTeam')
+      expect(unknown).not.toHaveTextContent('—')
+      expect(unknown).not.toHaveClass('match-card__team--empty')
+      expect(unknown.querySelector('[title]')).toBeNull()
+      // it still is a team of the match, with its result
+      expect(unknown).toHaveClass('match-card__team--winner')
+      expect(unknown).toHaveClass('match-card__team--own')
+      expect(
+        within(unknown).getByTestId('tournament-match-score'),
+      ).toHaveTextContent('2')
+      expect(known).not.toHaveTextContent('pages.tournaments.match.unknownTeam')
+    })
+
+    it('should still show a free slot as a dash', () => {
+      renderCard(
+        createMatch(10, { status: PENDING, teams: [createMatchTeam(99, 1)] }),
+      )
+
+      const [free, unknown] = rows()
+      expect(free).toHaveTextContent('—')
+      expect(free).toHaveClass('match-card__team--empty')
+      expect(unknown).not.toHaveTextContent('—')
+    })
+  })
+
   describe('score and rank', () => {
     it('should show the score of a team, also when it has a rank', () => {
       renderCard(doneMatch())

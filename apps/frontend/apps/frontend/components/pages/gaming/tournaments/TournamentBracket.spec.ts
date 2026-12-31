@@ -210,6 +210,27 @@ describe('TournamentBracket', () => {
       ).toEqual([['1', '2'], ['3']])
     })
 
+    it('should make the headings of the columns h3 when there is no title', () => {
+      renderBracket(eliminationMatches(2))
+
+      screen
+        .getAllByTestId('tournament-bracket-round-label')
+        .forEach((label) => {
+          expect(label.tagName).toBe('H3')
+        })
+    })
+
+    it('should make the headings of the columns h4 under the h3 of a title', () => {
+      renderBracket(eliminationMatches(2), { title: 'Places 5-8' })
+
+      expect(screen.getByTestId('tournament-bracket-title').tagName).toBe('H3')
+      screen
+        .getAllByTestId('tournament-bracket-round-label')
+        .forEach((label) => {
+          expect(label.tagName).toBe('H4')
+        })
+    })
+
     it('should show no title unless there is one', () => {
       renderBracket(eliminationMatches(2))
 
@@ -350,6 +371,155 @@ describe('TournamentBracket', () => {
       expect(connectorsOfColumn(final)).toEqual([
         { in: true, out: false, join: null },
       ])
+    })
+
+    it('should draw the same lines whatever order the matches come in', () => {
+      const matches = eliminationMatches(3)
+      // the rounds mixed up, and the matches of each round too
+      renderBracket([5, 2, 6, 0, 3, 4, 1].map((index) => matches[index]))
+
+      const [quarterFinals, semiFinals, final] = columns()
+      expect(
+        columns().map((column) =>
+          slotsOf(column).map((slot) => slot.dataset.matchId),
+        ),
+      ).toEqual([['1', '2', '3', '4'], ['5', '6'], ['7']])
+      expect(connectorsOfColumn(quarterFinals)).toEqual([
+        { in: false, out: true, join: 'first' },
+        { in: false, out: true, join: 'last' },
+        { in: false, out: true, join: 'first' },
+        { in: false, out: true, join: 'last' },
+      ])
+      expect(connectorsOfColumn(semiFinals)).toEqual([
+        { in: true, out: true, join: 'first' },
+        { in: true, out: true, join: 'last' },
+      ])
+      expect(connectorsOfColumn(final)).toEqual([
+        { in: true, out: false, join: null },
+      ])
+    })
+
+    it('should join the first round of five teams, with its three byes, two by two', () => {
+      // eight seats for five teams: the teams 1, 2 and 3 are on a bye, 4 and 5 play, and the byes have moved on already
+      const bye = (id: number, position: number, teamId: number) =>
+        createMatch(id, {
+          round: 1,
+          position,
+          isBye: true,
+          status: DONE,
+          nextMatchId: 5 + Math.floor(position / 2),
+          nextSlot: position % 2,
+          teams: [createMatchTeam(teamId, 0, { rank: 1 })],
+        })
+      renderBracket([
+        bye(1, 0, 1),
+        createMatch(2, {
+          round: 1,
+          position: 1,
+          status: READY,
+          nextMatchId: 5,
+          nextSlot: 1,
+          teams: [createMatchTeam(4, 0), createMatchTeam(5, 1)],
+        }),
+        bye(3, 2, 2),
+        bye(4, 3, 3),
+        createMatch(5, {
+          round: 2,
+          position: 0,
+          nextMatchId: 7,
+          nextSlot: 0,
+          teams: [createMatchTeam(1, 0)],
+        }),
+        createMatch(6, {
+          round: 2,
+          position: 1,
+          status: READY,
+          nextMatchId: 7,
+          nextSlot: 1,
+          teams: [createMatchTeam(2, 0), createMatchTeam(3, 1)],
+        }),
+        createMatch(7, { round: 3, position: 0 }),
+      ])
+
+      const [firstRound, semiFinals, final] = columns()
+      expect(
+        cardsOf(firstRound).map((card) =>
+          card.classList.contains('match-card--bye'),
+        ),
+      ).toEqual([true, false, true, true])
+      expect(connectorsOfColumn(firstRound)).toEqual([
+        { in: false, out: true, join: 'first' },
+        { in: false, out: true, join: 'last' },
+        { in: false, out: true, join: 'first' },
+        { in: false, out: true, join: 'last' },
+      ])
+      expect(connectorsOfColumn(semiFinals)).toEqual([
+        { in: true, out: true, join: 'first' },
+        { in: true, out: true, join: 'last' },
+      ])
+      expect(connectorsOfColumn(final)).toEqual([
+        { in: true, out: false, join: null },
+      ])
+    })
+
+    it('should join the two matches of four that fill the four slots of the final', () => {
+      // two matches of four teams, the best two of each move on: the final gets the teams of the first match in its
+      // slots 0 and 1, the ones of the second in 2 and 3
+      const firstRound = (id: number, firstTeam: number, nextSlot: number) =>
+        createMatch(id, {
+          round: 1,
+          position: id - 1,
+          status: DONE,
+          nextMatchId: 3,
+          nextSlot,
+          teams: [0, 1, 2, 3].map((slot) =>
+            createMatchTeam(firstTeam + slot, slot, { rank: slot + 1 }),
+          ),
+        })
+      renderBracket(
+        [
+          firstRound(1, 1, 0),
+          firstRound(2, 5, 2),
+          createMatch(3, {
+            round: 2,
+            position: 0,
+            status: READY,
+            teams: [
+              createMatchTeam(1, 0),
+              createMatchTeam(2, 1),
+              createMatchTeam(5, 2),
+              createMatchTeam(6, 3),
+            ],
+          }),
+        ],
+        { matchSize: 4, advanceCount: 2 },
+      )
+
+      const [firstColumn, finalColumn] = columns()
+      expect(connectorsOfColumn(firstColumn)).toEqual([
+        { in: false, out: true, join: 'first' },
+        { in: false, out: true, join: 'last' },
+      ])
+      expect(connectorsOfColumn(finalColumn)).toEqual([
+        { in: true, out: false, join: null },
+      ])
+      const [finalCard] = cardsOf(finalColumn)
+      const finalRows = within(finalCard).getAllByTestId(
+        'tournament-match-team',
+      )
+      expect(finalRows.map((row) => row.textContent)).toEqual([
+        expect.stringContaining('Team 1'),
+        expect.stringContaining('Team 2'),
+        expect.stringContaining('Team 5'),
+        expect.stringContaining('Team 6'),
+      ])
+      // the first round's cards have four rows as well, and the two best of each move on
+      cardsOf(firstColumn).forEach((card) => {
+        const rows = within(card).getAllByTestId('tournament-match-team')
+        expect(
+          rows.map((row) => row.classList.contains('match-card__team--winner')),
+        ).toEqual([true, true, false, false])
+      })
     })
 
     it('should join all matches that feed the same match', () => {

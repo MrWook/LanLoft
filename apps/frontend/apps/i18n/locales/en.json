@@ -390,6 +390,7 @@
         "rankOf": "Place of {name}",
         "bye": "Bye",
         "winner": "Winner",
+        "unknownTeam": "Unknown team",
         "pendingHint": "The match starts as soon as the teams are known.",
         "scoreHint": "Enter the points each team scored.",
         "rankHint": "Pick the place each team took in the match.",

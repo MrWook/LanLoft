@@ -390,6 +390,7 @@
         "rankOf": "Platz von {name}",
         "bye": "Freilos",
         "winner": "Sieger",
+        "unknownTeam": "Unbekanntes Team",
         "pendingHint": "Das Match beginnt, sobald die Teams feststehen.",
         "scoreHint": "Trag für jedes Team die erreichten Punkte ein.",
         "rankHint": "Wähle für jedes Team den Platz, den es im Match belegt hat.",
