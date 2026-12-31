@@ -18,7 +18,7 @@
           {{ getPermissionGroup(item) }}
         </template>
         <template #item.status="{ item }">
-          {{ $types.getUserStatus(item) }}
+          {{ $types.types[item.status] }}
         </template>
         <template #item.actions="{ item }">
           <ButtonDelete

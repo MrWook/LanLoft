@@ -1,15 +1,21 @@
-import { FastifyPluginAsyncTypebox, Type } from '@fastify/type-provider-typebox'
-import { UserStatus } from '@repo/shared/src/db/schema/users'
+import {
+  FastifyPluginAsyncTypebox,
+  Static,
+  Type,
+} from '@fastify/type-provider-typebox'
 import { selectPermissionGroupsSchema } from '@repo/shared/src/db/schema/permissionGroups'
 import PermissionGroupsRepository from '../db/repository/PermissionGroups'
+
+const typeListPayload = Type.Object({
+  permissionGroups: selectPermissionGroupsSchema,
+})
+
+export type TypeListPayload = Static<typeof typeListPayload>
 
 const schema = {
   description: 'List all types',
   response: {
-    200: Type.Object({
-      permissionGroups: selectPermissionGroupsSchema,
-      userStatus: Type.Array(Type.Enum(UserStatus)),
-    }),
+    200: typeListPayload,
     404: { $ref: 'HttpError' },
   },
 }
@@ -25,7 +31,6 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       const permissionGroups = await permissionGroupsRepository.findAll()
       return {
         permissionGroups,
-        userStatus: Object.values(UserStatus),
       }
     },
   )

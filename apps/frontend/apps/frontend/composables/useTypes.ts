@@ -1,23 +1,12 @@
 import useApiCall from '~/composables/utils/useApiCall'
-import { type LooseObject } from '~/types'
+import type { TypeListPayload } from '@lan-loft/backend/src/routes/typeList.route'
+import { UserStatus } from '@repo/shared/src/db/schema/users'
 
-export interface PermissionGroup {
-  id: number
-  name: string
-}
-export interface UserStatus {
-  id: number
-  name: string
-}
-export interface Types {
-  permissionGroups: PermissionGroup[]
-  userStatus: UserStatus[]
-}
 export default () => {
-  const types = useState<Types>('types', () => {
+  const types = useState<TypeListPayload>('types', () => {
     return {
       permissionGroups: [],
-      userStatus: [],
+      userStatus: Object.values(UserStatus),
     }
   })
   const getTypes = async () => {
@@ -26,31 +15,24 @@ export default () => {
       method: 'get' as const,
     }
 
-    const response = await useApiCall<Types>(apiConfig.route, {
+    const response = await useApiCall<TypeListPayload>(apiConfig.route, {
       method: apiConfig.method,
     })
     if (response) {
       types.value.permissionGroups = response.permissionGroups
-      types.value.userStatus = response.userStatus
     }
   }
 
-  const findById = (array: LooseObject[], id: number) => {
-    return array.find((item) => item.id === id)
-  }
   const getPermissionName = (id: number) => {
-    const permission = findById(types.value.permissionGroups, id)
+    const permission = types.value.permissionGroups.find(
+      (item) => item.id === id,
+    )
     return permission ? permission.name : ''
-  }
-  const getUserStatus = (id: number) => {
-    const userStatus = findById(types.value.userStatus, id)
-    return userStatus ? userStatus.name : ''
   }
 
   return {
     types,
     getTypes,
     getPermissionName,
-    getUserStatus,
   }
 }

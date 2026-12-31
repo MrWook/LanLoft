@@ -43,6 +43,7 @@ export default function useTimetable() {
     return $permissions.checkPermissionByRouteName('timetableCreate')
   })
 
+  console.log(isAllowedToAdd)
   return {
     apiList,
     apiCreate,

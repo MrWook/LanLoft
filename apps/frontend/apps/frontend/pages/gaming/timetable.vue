@@ -2,7 +2,7 @@
   <VRow>
     <VCol cols="12">
       <LayoutWidget :title="$t('menu.gaming.timetable')">
-        <template v-if="$timetable.isAllowedToAdd" #widget-header-action>
+        <template v-if="$timetable.isAllowedToAdd.value" #widget-header-action>
           <VBtn data-testid="dialog-open-add" @click="openAdd">
             <VIcon>mdi-plus</VIcon>
             <span>{{ $t('add') }}</span>
