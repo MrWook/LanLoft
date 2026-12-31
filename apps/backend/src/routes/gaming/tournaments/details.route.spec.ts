@@ -57,8 +57,11 @@ const mockTournament = (
   const findMatchesMock = vi
     .spyOn(TournamentMatchesRepository.prototype, 'findByTournament')
     .mockResolvedValue(storedMatches(played))
+  const captainSeatsMock = vi
+    .spyOn(TournamentTeamsRepository.prototype, 'captainSeatLabels')
+    .mockResolvedValue(new Map())
 
-  return { findByIdMock, findTeamsMock, findMatchesMock }
+  return { findByIdMock, findTeamsMock, findMatchesMock, captainSeatsMock }
 }
 
 const cookieOf = (
@@ -222,6 +225,27 @@ describe('GET /gaming/tournaments/:id', () => {
     })
     expect(details.groups).toEqual([])
     expect(details.ownTeamId).toBeNull()
+  })
+
+  it('should send the seat label of the captain of each team and null for the others', async () => {
+    const { captainSeatsMock } = mockTournament()
+    captainSeatsMock.mockResolvedValue(new Map([[101, 'A12']]))
+    const app = await setupApp()
+
+    const response = await app.inject({
+      method: 'GET',
+      url: '/tournaments/3',
+    })
+
+    expect(response.statusCode).toBe(200)
+    expect(captainSeatsMock).toHaveBeenCalledWith(3)
+    const { teams } = response.json<TournamentDetails>()
+    expect(teams.map((team) => team.captainSeatLabel)).toEqual([
+      'A12',
+      null,
+      null,
+      null,
+    ])
   })
 
   it('should send the points and rounds of the standings of a free for all', async () => {

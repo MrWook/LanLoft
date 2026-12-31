@@ -47,6 +47,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         await teamsRepository.findByTournament(tournament.id),
         await matchesRepository.findByTournament(tournament.id),
         user?.userId ?? null,
+        await teamsRepository.captainSeatLabels(tournament.id),
       )
     },
   )

@@ -6,6 +6,10 @@ import tournamentTeamsTable, {
 } from '../schema/tournament/tournamentTeams'
 import tournamentTeamMembersTable from '../schema/tournament/tournamentTeamMembers'
 import usersTable from '../schema/users'
+import seatingOccupantsTable from '../schema/seating/seatingOccupants'
+import seatingSeatsTable from '../schema/seating/seatingSeats'
+import seatingElementsTable from '../schema/seating/seatingElements'
+import seatingPlansTable from '../schema/seating/seatingPlans'
 import TournamentError from '../../services/tournament/TournamentError'
 import { ErrorCodes } from '../../fastify/errors/customErrors'
 import isDuplicateEntry from '../isDuplicateEntry'
@@ -141,6 +145,46 @@ class TournamentTeamsRepository {
         .filter((member) => member.teamId === team.id)
         .map(({ teamId: _teamId, ...member }) => member),
     }))
+  }
+
+  // The seat label of each team's captain on the active plan, one query for the tournament. A team whose captain is a
+  // guest, has no seat, has no captain at all or sits on an inactive plan has no entry, so it never drops out of the
+  // details
+  async captainSeatLabels(tournamentId: number): Promise<Map<number, string>> {
+    const rows = await this.db
+      .select({
+        teamId: tournamentTeamMembersTable.teamId,
+        label: seatingSeatsTable.label,
+      })
+      .from(tournamentTeamMembersTable)
+      .innerJoin(
+        seatingOccupantsTable,
+        eq(seatingOccupantsTable.userId, tournamentTeamMembersTable.userId),
+      )
+      .innerJoin(
+        seatingSeatsTable,
+        eq(seatingSeatsTable.id, seatingOccupantsTable.seatId),
+      )
+      .innerJoin(
+        seatingElementsTable,
+        eq(seatingElementsTable.id, seatingSeatsTable.elementId),
+      )
+      .innerJoin(
+        seatingPlansTable,
+        and(
+          eq(seatingPlansTable.id, seatingElementsTable.planId),
+          eq(seatingPlansTable.isActive, true),
+        ),
+      )
+      .where(
+        and(
+          eq(tournamentTeamMembersTable.tournamentId, tournamentId),
+          eq(tournamentTeamMembersTable.isCaptain, true),
+        ),
+      )
+      .execute()
+
+    return new Map(rows.map((row) => [row.teamId, row.label]))
   }
 
   async findMembership(

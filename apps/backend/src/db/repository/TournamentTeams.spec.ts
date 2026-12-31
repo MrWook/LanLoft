@@ -1,10 +1,14 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import mysql, { type Pool } from 'mysql2/promise'
 import { drizzle } from 'drizzle-orm/mysql2'
+import { eq } from 'drizzle-orm'
+import tournamentTeamMembersTable from '~/src/db/schema/tournament/tournamentTeamMembers'
 import TournamentTeamsRepository from './TournamentTeams'
 import TournamentTestRepository from '~/tests/db/repositories/TournamentTest'
 import UsersTestRepository from '~/tests/db/repositories/UsersTest'
 import PermissionGroupsTestRepository from '~/tests/db/repositories/PermissionGroupsTest'
+import SeatingTestRepository from '~/tests/db/repositories/SeatingTest'
+import { SeatingSide } from '@repo/shared/src/api/general/seating/seatingTypes'
 import getDrizzleClient, { DrizzleSetup } from '~/tests/setup/getDrizzleClient'
 import type { TournamentsTable } from '~/src/db/schema/tournament/tournaments'
 import TournamentError from '~/src/services/tournament/TournamentError'
@@ -166,6 +170,126 @@ describe('TournamentTeamsRepository', () => {
       const tournament = await seedTournament()
 
       expect(await repository.findByTournament(tournament.id)).toEqual([])
+    })
+  })
+
+  describe('captainSeatLabels', () => {
+    let seatingRepository: SeatingTestRepository
+    let createdPlanIds: number[] = []
+
+    beforeAll(() => {
+      seatingRepository = new SeatingTestRepository(drizzleSetup.db)
+    })
+
+    afterEach(async () => {
+      for (const id of createdPlanIds) {
+        await seatingRepository.deletePlan(id)
+      }
+      createdPlanIds = []
+    })
+
+    const seedSeat = async (isActive: boolean, label: string) => {
+      const plan = await seatingRepository.seedPlan({ isActive })
+      createdPlanIds.push(plan.id)
+      const { seatIds } = await seatingRepository.seedTable(plan.id, {
+        seats: [{ side: SeatingSide.LEFT, position: 0, label }],
+      })
+      return seatIds[0]
+    }
+
+    it('returns the seat of a seated captain', async () => {
+      const tournament = await seedTournament()
+      const captain = await seedUser()
+      const team = await tournamentRepository.seedTeam(tournament.id, {}, [
+        { userId: captain.id },
+      ])
+      await seatingRepository.seatUser(await seedSeat(true, 'A12'), captain.id)
+
+      const labels = await repository.captainSeatLabels(tournament.id)
+
+      expect(labels.get(team.id)).toBe('A12')
+    })
+
+    it('returns a team with an unseated captain', async () => {
+      const tournament = await seedTournament()
+      const captain = await seedUser()
+      const seated = await seedUser()
+      const unseatedTeam = await tournamentRepository.seedTeam(
+        tournament.id,
+        { name: 'unseated' },
+        [{ userId: captain.id }],
+      )
+      const seatedTeam = await tournamentRepository.seedTeam(
+        tournament.id,
+        { name: 'seated' },
+        [{ userId: seated.id }],
+      )
+      await seatingRepository.seatUser(await seedSeat(true, '7'), seated.id)
+
+      const labels = await repository.captainSeatLabels(tournament.id)
+
+      expect(labels.has(unseatedTeam.id)).toBe(false)
+      expect(labels.get(seatedTeam.id)).toBe('7')
+      expect(
+        (await repository.findByTournament(tournament.id)).map(
+          (team) => team.id,
+        ),
+      ).toContain(unseatedTeam.id)
+    })
+
+    it('returns null for a guest captain', async () => {
+      const tournament = await seedTournament()
+      const team = await tournamentRepository.seedTeam(tournament.id, {}, [
+        { guestName: 'someGuest' },
+      ])
+
+      const labels = await repository.captainSeatLabels(tournament.id)
+
+      expect(labels.get(team.id) ?? null).toBeNull()
+    })
+
+    it('returns null without an active plan', async () => {
+      const tournament = await seedTournament()
+      const captain = await seedUser()
+      const team = await tournamentRepository.seedTeam(tournament.id, {}, [
+        { userId: captain.id },
+      ])
+
+      const labels = await repository.captainSeatLabels(tournament.id)
+
+      expect(labels.get(team.id) ?? null).toBeNull()
+    })
+
+    it('ignores a seat on an inactive plan', async () => {
+      const tournament = await seedTournament()
+      const captain = await seedUser()
+      const team = await tournamentRepository.seedTeam(tournament.id, {}, [
+        { userId: captain.id },
+      ])
+      await seatingRepository.seatUser(await seedSeat(false, 'B3'), captain.id)
+
+      const labels = await repository.captainSeatLabels(tournament.id)
+
+      expect(labels.get(team.id) ?? null).toBeNull()
+    })
+
+    it('returns null for a team without a captain', async () => {
+      const tournament = await seedTournament()
+      const member = await seedUser()
+      const team = await tournamentRepository.seedTeam(tournament.id, {}, [
+        { userId: member.id },
+      ])
+      await seatingRepository.seatUser(await seedSeat(true, 'C1'), member.id)
+      // The captain left, the member stays without the flag
+      await drizzleSetup.db
+        .update(tournamentTeamMembersTable)
+        .set({ isCaptain: false })
+        .where(eq(tournamentTeamMembersTable.teamId, team.id))
+        .execute()
+
+      const labels = await repository.captainSeatLabels(tournament.id)
+
+      expect(labels.get(team.id) ?? null).toBeNull()
     })
   })
 

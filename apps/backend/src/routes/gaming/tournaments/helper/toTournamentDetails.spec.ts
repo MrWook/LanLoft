@@ -36,6 +36,7 @@ const detailsOf = (
     storedTeams(engine),
     storedMatches(engine),
     userId,
+    new Map(),
   )
 
 describe('toTournamentDetails', () => {
@@ -104,6 +105,7 @@ describe('toTournamentDetails', () => {
       teams,
       storedMatches(engine),
       null,
+      new Map([[101, 'A12']]),
     )
 
     expect(details.tournament.gameEtiId).toBeNull()
@@ -113,6 +115,7 @@ describe('toTournamentDetails', () => {
         name: 'Team 101',
         seed: 1,
         status: TournamentTeamStatus.PLAYING,
+        captainSeatLabel: 'A12',
         members: [
           {
             id: 1010,
@@ -135,6 +138,7 @@ describe('toTournamentDetails', () => {
         name: 'Team 102',
         seed: 2,
         status: TournamentTeamStatus.PLAYING,
+        captainSeatLabel: null,
         members: [
           {
             id: 1020,
@@ -171,6 +175,7 @@ describe('toTournamentDetails', () => {
       storedTeams(engine),
       [match],
       null,
+      new Map(),
     )
 
     expect(details.matches).toEqual([
@@ -254,6 +259,7 @@ describe('toTournamentDetails', () => {
       })),
       [],
       null,
+      new Map(),
     )
 
     expect(registered.standings).toEqual([])
