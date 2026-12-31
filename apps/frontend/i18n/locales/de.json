@@ -2353,6 +2353,7 @@
         "preview": "Schichten der Serie",
         "noHolder": "Wer die Schichten hat, wird danach eingetragen.",
         "tooMany": "Das wären mehr als {max} Schichten.",
+        "afterEnd": "Die letzte Schicht würde nach dem Ende der Party enden.",
         "none": "Keine Schicht passt: Der letzte Beginn liegt vor dem ersten, oder die Länge oder der Abstand ist ungültig."
       }
     },

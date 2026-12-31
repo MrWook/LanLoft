@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event'
 import { fireEvent } from '@testing-library/vue'
 import type { DutyShiftEntry } from '@repo/shared/src/api/general/duty/listDuty.schema'
 import renderComponent from '~~/tests/utils/renderComponent'
+import useSettings from '~/composables/useSettings'
 import DialogDutyShift from './DialogDutyShift.vue'
 
 const { create, update, apiUsers, createSeries } = vi.hoisted(() => ({
@@ -418,6 +419,24 @@ describe('DialogDutyShift', () => {
       expect(await screen.findByTestId('duty-series-too-many')).toBeTruthy()
       const submit = screen.getByRole('button', { name: 'form.submit' })
       expect(submit.hasAttribute('disabled')).toBe(true)
+    })
+
+    it('blocks the save for a last shift that ends after the party', async () => {
+      // a date, which the settings read as its UTC midnight: the party ends at 00:00 of the 23rd
+      useSettings().settings.value.config.lanPartyEnd = new Date('2019-11-22')
+      await openSeries()
+      await setDate('pages.duty.dialog.lastStart', '2019-11-23T04:00')
+
+      expect(await screen.findByTestId('duty-series-after-end')).toBeTruthy()
+      const submit = screen.getByRole('button', { name: 'form.submit' })
+      expect(submit.hasAttribute('disabled')).toBe(true)
+
+      await setDate('pages.duty.dialog.lastStart', '2019-11-22T16:00')
+
+      await waitFor(() => {
+        expect(screen.queryByTestId('duty-series-after-end')).toBeNull()
+      })
+      expect(submit.hasAttribute('disabled')).toBe(false)
     })
 
     it('offers no repeat when editing a shift', async () => {

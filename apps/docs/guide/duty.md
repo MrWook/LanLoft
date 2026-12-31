@@ -22,12 +22,13 @@ For a desk that is staffed all weekend, create the shifts at once instead of one
    every shift of the series.
 2. Switch on **Repeat as a series**. The holders are assigned afterwards, so the field is hidden.
 3. Leave **Back to back** on for shifts that follow each other, or switch it off and enter an **Interval in minutes**
-   (a multiple of 15, e.g. a pause between the shifts).
+   (at least 15, the field steps by 15, e.g. a pause between the shifts).
 4. Choose how the series ends: with a **Last start** or with a **Number of shifts**.
 5. Check the preview, which lists the shifts in the zone of the party, and save.
 
-A series has at most 100 shifts, and its last shift has to end inside the party. The times keep their clock time across
-the change to and from daylight saving time. The shifts are ordinary shifts afterwards: edit, assign or delete each one.
+A series has at most 100 shifts, and its last shift has to end inside the party. The starts and the ends keep their clock time across
+the change to and from daylight saving time, so back to back shifts still abut (a shift across the change lasts an hour
+more or less). The preview warns when the last shift would end after the party. The shifts are ordinary shifts afterwards: edit, assign or delete each one.
 A shift of a series carries a repeat icon.
 
 **Delete series** (in the row of such a shift, for who may, `dutySeriesRemove`) deletes the shifts of the series that

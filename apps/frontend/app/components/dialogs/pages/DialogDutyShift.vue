@@ -187,6 +187,15 @@
                 $t('pages.duty.dialog.tooMany', { max: DUTY_SERIES_MAX_SHIFTS })
               }}
             </VAlert>
+            <VAlert
+              v-else-if="isAfterPartyEnd"
+              type="warning"
+              variant="tonal"
+              density="compact"
+              data-testid="duty-series-after-end"
+            >
+              {{ $t('pages.duty.dialog.afterEnd') }}
+            </VAlert>
             <ul v-else class="duty-series-preview">
               <li
                 v-for="{ start, end } in seriesShifts"
@@ -206,12 +215,20 @@
 <script lang="ts" setup>
 import { mdiAlert } from '@mdi/js'
 import { TZDate } from '@date-fns/tz'
-import { addHours, format, startOfHour } from 'date-fns'
+import {
+  addDays,
+  addHours,
+  format,
+  isValid,
+  parseISO,
+  startOfHour,
+} from 'date-fns'
 import DialogEditAdd from '~/components/dialogs/DialogEditAdd.vue'
 import useFormRules from '~/composables/utils/useFormRules'
 import useModelWrapper from '~/composables/utils/useModelWrapper'
 import useDuty from '~/composables/pages/general/useDuty'
 import useTimeZone from '~/composables/useTimeZone'
+import useSettings from '~/composables/useSettings'
 import {
   buildSeriesShifts,
   DUTY_SERIES_MAX_SHIFTS,
@@ -263,6 +280,7 @@ const $emit = defineEmits(['update:modelValue', 'save', 'edit'])
 const isDialogOpen = useModelWrapper<boolean>(props)
 const $i18n = useI18n()
 const { timeZone, inTimeZone } = useTimeZone()
+const { settings } = useSettings()
 
 const isEdit = computed(() => Boolean(props.data))
 
@@ -345,8 +363,32 @@ const seriesShifts = computed(() =>
 const isTooMany = computed(
   () => seriesShifts.value.length > DUTY_SERIES_MAX_SHIFTS,
 )
+// Like the server's `partyWindow`: the party ends at 00:00 of the day after the `lanPartyEnd` day in the party's zone.
+// The setting is a date, which the settings read as the UTC midnight of that day, so only its date part counts.
+const partyEnd = computed(() => {
+  const { lanPartyEnd } = settings.value.config
+  if (Number.isNaN(lanPartyEnd.getTime())) {
+    return null
+  }
+  const endDay = parseISO(lanPartyEnd.toISOString().slice(0, 10), {
+    in: inTimeZone.value,
+  })
+  if (!isValid(endDay)) {
+    return null
+  }
+  return new Date(addDays(endDay, 1, { in: inTimeZone.value }).getTime())
+})
+const isAfterPartyEnd = computed(() => {
+  const lastShift = seriesShifts.value.at(-1)
+  return (
+    lastShift !== undefined &&
+    partyEnd.value !== null &&
+    lastShift.end.getTime() > partyEnd.value.getTime()
+  )
+})
 const isSeriesValid = computed(
-  () => seriesShifts.value.length > 0 && !isTooMany.value,
+  () =>
+    seriesShifts.value.length > 0 && !isTooMany.value && !isAfterPartyEnd.value,
 )
 
 const formatShift = (start: Date, end: Date) =>

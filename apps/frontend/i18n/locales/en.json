@@ -2353,6 +2353,7 @@
         "preview": "Shifts of the series",
         "noHolder": "The holders are assigned afterwards.",
         "tooMany": "That would be more than {max} shifts.",
+        "afterEnd": "The last shift would end after the end of the party.",
         "none": "No shift fits: the last start lies before the first, or the length or interval is invalid."
       }
     },
