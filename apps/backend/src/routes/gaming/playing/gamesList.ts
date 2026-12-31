@@ -4,6 +4,7 @@ import {
   Type,
 } from '@fastify/type-provider-typebox'
 import PlayingRepository from '../../../db/repository/Playing'
+import { PlayingTable } from '../../../db/schema/independent/playing'
 
 const responseDataTypeBox = Type.Object({
   name: Type.String(),
@@ -12,6 +13,30 @@ const responseDataTypeBox = Type.Object({
 })
 
 type ResponseDataType = Static<typeof responseDataTypeBox>
+
+const formatGames = (games: PlayingTable[]) => {
+  const currentlyPlayedGames: ResponseDataType[] = []
+
+  games.forEach((entry) => {
+    const gameName = entry.game
+    let gameIndex = currentlyPlayedGames.findIndex(
+      (game) => game.name === gameName,
+    )
+
+    if (gameIndex === -1) {
+      currentlyPlayedGames.push({
+        name: gameName,
+        playerAmount: 0,
+        players: [],
+      })
+      gameIndex = games.length - 1
+    }
+    currentlyPlayedGames[gameIndex].playerAmount += 1
+    currentlyPlayedGames[gameIndex].players.push(entry.player)
+  })
+
+  return currentlyPlayedGames
+}
 
 const schema = {
   description: 'List currently played games',
@@ -22,34 +47,32 @@ const schema = {
   },
 }
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
-  fastify.get(
-    '/playing/games',
-    { schema, config: { isPermissionNeeded: false, name: 'gamesList' } },
-    async () => {
+  fastify.route({
+    method: 'GET',
+    url: '/playing/games',
+    schema,
+    config: { isPermissionNeeded: false, name: 'gamesList' },
+    handler: async () => {
       const playingRepository = new PlayingRepository(fastify.db)
       const games = await playingRepository.findAll()
-      const currentlyPlayedGames: ResponseDataType[] = []
-      games.forEach((entry) => {
-        const gameName = entry.game
-        let gameIndex = currentlyPlayedGames.findIndex(
-          (game) => game.name === gameName,
-        )
 
-        if (gameIndex === -1) {
-          currentlyPlayedGames.push({
-            name: gameName,
-            playerAmount: 0,
-            players: [],
-          })
-          gameIndex = games.length - 1
-        }
-        currentlyPlayedGames[gameIndex].playerAmount += 1
-        currentlyPlayedGames[gameIndex].players.push(entry.player)
+      return formatGames(games)
+    },
+    wsHandler: (socket) => {
+      const playingRepository = new PlayingRepository(fastify.db)
+
+      // eslint-disable-next-line @typescript-eslint/no-misused-promises
+      socket.on('message', async () => {
+        const games = await playingRepository.findAll()
+        socket.send(JSON.stringify(formatGames(games)))
       })
 
-      return currentlyPlayedGames
+      fastify.playingService.onUpdate(async () => {
+        const games = await playingRepository.findAll()
+        socket.send(JSON.stringify(formatGames(games)))
+      })
     },
-  )
+  })
 }
 
 export default routes

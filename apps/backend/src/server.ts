@@ -2,6 +2,8 @@ import Fastify from 'fastify'
 import { stdTimeFunctions, stdSerializers } from 'pino'
 import pluginRegister from './plugins'
 import routeRegister from './routes'
+import PlayingService from './services/Playing'
+import PlayingRepository from './db/repository/Playing'
 
 const createServer = async () => {
   const formatters = {
@@ -24,6 +26,10 @@ const createServer = async () => {
 
   await fastify.register(pluginRegister)
 
+  fastify.decorate(
+    'playingService',
+    new PlayingService(new PlayingRepository(fastify.db)),
+  )
   await fastify.register(routeRegister)
 
   await fastify.ready()

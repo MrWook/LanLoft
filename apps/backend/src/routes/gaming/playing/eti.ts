@@ -4,7 +4,6 @@ import {
   Static,
   Type,
 } from '@fastify/type-provider-typebox'
-import PlayingRepository from '../../../db/repository/Playing'
 import emptyResponseTypebox from '../../../helper/emptyResponseTypebox'
 
 const queryTypeBox = Type.Object({
@@ -50,12 +49,11 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     '/eti',
     { schema, config: { isPermissionNeeded: false, name: 'eti' } },
     async (request) => {
-      const playingRepository = new PlayingRepository(fastify.db)
       const hash = generateHash(request.query)
       const ip = (request.headers['x-forwarded-for'] ??
         request.connection.remoteAddress) as string
 
-      await playingRepository.add({
+      await fastify.playingService.add({
         hash,
         ip,
         player: request.query.player_name,

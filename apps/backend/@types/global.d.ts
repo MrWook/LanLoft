@@ -3,12 +3,14 @@ import type { MySql2Database } from 'drizzle-orm/mysql2'
 import type { CustomErrors } from '../src/plugins/customErrors'
 import type { Config } from '../src/plugins/env'
 import type { JsonSchema } from '../src/types'
+import PlayingService from '../src/services/Playing'
 
 declare module 'fastify' {
   export interface FastifyInstance {
     config: Config
     db: MySql2Database
     customErrors: CustomErrors
+    playingService: PlayingService
   }
   export interface FastifyRequestContext {
     schema: JsonSchema

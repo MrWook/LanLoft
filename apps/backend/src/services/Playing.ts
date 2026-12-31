@@ -1,0 +1,25 @@
+import EventEmitter from 'events'
+import PlayingRepository from '../db/repository/Playing'
+import { PlayingTableNew } from '../db/schema/independent/playing'
+
+export enum PlayingServiceEvent {
+  UPDATED = 'updated',
+}
+
+class PlayingService {
+  public event = new EventEmitter()
+
+  constructor(private playingRepository: PlayingRepository) {}
+
+  public async add(data: PlayingTableNew) {
+    await this.playingRepository.add(data)
+
+    this.event.emit(PlayingServiceEvent.UPDATED)
+  }
+
+  onUpdate(callback: () => Promise<void>) {
+    this.event.on(PlayingServiceEvent.UPDATED, callback)
+  }
+}
+
+export default PlayingService
