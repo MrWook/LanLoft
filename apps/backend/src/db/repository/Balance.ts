@@ -1,5 +1,5 @@
 import type { MySql2Database } from 'drizzle-orm/mysql2'
-import { type SQLWrapper, asc, desc, eq, sql } from 'drizzle-orm'
+import { type SQLWrapper, asc, desc, eq, inArray, sql } from 'drizzle-orm'
 import balanceCardsTable from '../schema/orders/balanceCards'
 import balanceTransactionsTable from '../schema/orders/balanceTransactions'
 import usersTable from '../schema/users'
@@ -256,6 +256,24 @@ class BalanceRepository {
     if (!users.length) {
       throw new OrderError(ErrorCodes.notFound)
     }
+  }
+
+  // Locks the rows of several users, as a transaction that books for all of them does before anything else. Every caller
+  // locks in ascending id, so two of them sharing users wait for each other instead of deadlocking; a single statement
+  // locks the rows in the order it reads them, which ORDER BY makes the ascending one. A user that does not exist is
+  // skipped, as a deleted one has nothing left to book.
+  async lockUsers(transaction: Transaction, userIds: number[]): Promise<void> {
+    const ids = [...new Set(userIds)].sort((a, b) => a - b)
+    if (!ids.length) {
+      return
+    }
+    await transaction
+      .select({ id: usersTable.id })
+      .from(usersTable)
+      .where(inArray(usersTable.id, ids))
+      .orderBy(asc(usersTable.id))
+      .for('update')
+      .execute()
   }
 
   // The latest transactions of the user, newest first

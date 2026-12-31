@@ -1682,7 +1682,15 @@
       "passwordUnchanged": "The new password has to differ from the current one.",
       "registrationClosed": "Signing up is turned off.",
       "partyJustArchived": "A party was archived less than a minute ago.",
-      "partyOpenMoney": "Balances or unpaid orders are still open, archiving would delete them."
+      "partyOpenMoney": "Balances or unpaid orders are still open, archiving would delete them.",
+      "foodRunNotOpen": "The food run doesn't take orders anymore.",
+      "foodRunStatusInvalid": "The food run can't change to this status.",
+      "foodRunMenuItemInUse": "Participants ordered this menu item, so it stays on the menu.",
+      "foodRunMenuItemUnknown": "The menu item isn't part of this food run.",
+      "foodRunDeadlinePast": "The deadline is in the past.",
+      "foodRunEmpty": "Nobody ordered anything yet.",
+      "foodRunChanged": "The participants kept changing, please try again.",
+      "foodRunPaidByBalance": "The share was paid from the balance."
     }
   },
   "server": {

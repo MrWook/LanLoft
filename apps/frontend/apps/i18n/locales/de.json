@@ -1682,7 +1682,15 @@
       "passwordUnchanged": "Das neue Passwort muss sich vom aktuellen unterscheiden.",
       "registrationClosed": "Die Registrierung ist ausgeschaltet.",
       "partyJustArchived": "Eine Party wurde vor weniger als einer Minute archiviert.",
-      "partyOpenMoney": "Es sind noch Guthaben oder unbezahlte Bestellungen offen, das Archivieren würde sie löschen."
+      "partyOpenMoney": "Es sind noch Guthaben oder unbezahlte Bestellungen offen, das Archivieren würde sie löschen.",
+      "foodRunNotOpen": "Die Sammelbestellung nimmt keine Bestellungen mehr an.",
+      "foodRunStatusInvalid": "Die Sammelbestellung kann nicht in diesen Status wechseln.",
+      "foodRunMenuItemInUse": "Teilnehmende haben das Gericht bestellt, es bleibt auf der Karte.",
+      "foodRunMenuItemUnknown": "Das Gericht gehört nicht zu dieser Sammelbestellung.",
+      "foodRunDeadlinePast": "Die Frist liegt in der Vergangenheit.",
+      "foodRunEmpty": "Es hat noch niemand etwas bestellt.",
+      "foodRunChanged": "Die Teilnehmenden haben sich laufend geändert, bitte versuche es noch einmal.",
+      "foodRunPaidByBalance": "Der Anteil wurde mit Guthaben bezahlt."
     }
   },
   "server": {

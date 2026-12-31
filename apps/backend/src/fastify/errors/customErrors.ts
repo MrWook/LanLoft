@@ -92,6 +92,14 @@ export enum ErrorCodes {
   helpDeskNotClaimer = 'helpDeskNotClaimer',
   partyJustArchived = 'partyJustArchived',
   partyOpenMoney = 'partyOpenMoney',
+  foodRunNotOpen = 'foodRunNotOpen',
+  foodRunStatusInvalid = 'foodRunStatusInvalid',
+  foodRunMenuItemInUse = 'foodRunMenuItemInUse',
+  foodRunMenuItemUnknown = 'foodRunMenuItemUnknown',
+  foodRunDeadlinePast = 'foodRunDeadlinePast',
+  foodRunEmpty = 'foodRunEmpty',
+  foodRunChanged = 'foodRunChanged',
+  foodRunPaidByBalance = 'foodRunPaidByBalance',
 }
 
 interface ErrorDefinition {
@@ -385,6 +393,32 @@ export const errors: Record<ErrorCodes, ErrorDefinition> = {
   [ErrorCodes.partyOpenMoney]: {
     message:
       'Balances or unpaid orders are still open, the archive would delete them',
+  },
+  // A conflict with the run's state, which a reload of the page shows
+  [ErrorCodes.foodRunNotOpen]: {
+    message: "The food run doesn't take orders anymore",
+    httpCode: 409,
+  },
+  [ErrorCodes.foodRunStatusInvalid]: {
+    message: "The food run can't change to this status",
+  },
+  [ErrorCodes.foodRunMenuItemInUse]: {
+    message: 'Participants ordered the menu item',
+  },
+  [ErrorCodes.foodRunMenuItemUnknown]: {
+    message: "The menu item isn't part of the food run",
+  },
+  [ErrorCodes.foodRunDeadlinePast]: {
+    message: 'The deadline is in the past',
+  },
+  [ErrorCodes.foodRunEmpty]: {
+    message: 'Nobody ordered anything yet',
+  },
+  [ErrorCodes.foodRunChanged]: {
+    message: 'The participants kept changing, try again',
+  },
+  [ErrorCodes.foodRunPaidByBalance]: {
+    message: 'The share was paid from the balance',
   },
   [ErrorCodes.permissionNotHeld]: {
     message:

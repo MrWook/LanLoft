@@ -1,0 +1,792 @@
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
+import FoodRunRepository from './FoodRuns'
+import FoodRunsTestRepository from '~/tests/db/repositories/FoodRunsTest'
+import BalanceTestRepository from '~/tests/db/repositories/BalanceTest'
+import UsersTestRepository from '~/tests/db/repositories/UsersTest'
+import PermissionGroupsTestRepository from '~/tests/db/repositories/PermissionGroupsTest'
+import createIsolatedDatabase, {
+  ISOLATED_DATABASE_TIMEOUT,
+  type IsolatedDatabase,
+} from '~/tests/setup/createIsolatedDatabase'
+import FoodRunError from '~/src/services/foodRuns/FoodRunError'
+import { ErrorCodes } from '~/src/fastify/errors/customErrors'
+import { BalanceTransactionKind } from '@repo/shared/src/api/general/orders/orderTypes'
+import {
+  FoodRunPayment,
+  FoodRunStatus,
+} from '@repo/shared/src/api/general/foodRuns/foodRunTypes'
+
+// The deadline column has no fractions, so every time of these tests has whole seconds
+const NOW = new Date('2026-11-24T18:00:00Z')
+const DEADLINE = '2026-11-24T19:00:00.000Z'
+const AFTER_DEADLINE = new Date('2026-11-24T19:00:00Z')
+const SENT_AT = new Date('2026-11-24T19:05:00Z')
+const LATER = new Date('2026-11-24T20:00:00Z')
+const ROUNDS = 20
+
+const PIZZA = { name: 'Pizza', price: 950 }
+const COLA = { name: 'Cola', price: 300 }
+const SALAD = { name: 'Salad', price: 800 }
+
+// The code of a FoodRunError, the message of anything else, so a failed expectation shows what went wrong
+const reasonOf = (reason: unknown) =>
+  reason instanceof FoodRunError ? reason.code : String(reason)
+
+const outcomeOf = (result: PromiseSettledResult<unknown>) =>
+  result.status === 'fulfilled' ? 'done' : reasonOf(result.reason)
+
+const expectFoodRunError = async (
+  promise: Promise<unknown>,
+  code: ErrorCodes,
+) => {
+  const error = await promise.then(
+    () => null,
+    (reason: unknown) => reason,
+  )
+  expect(reasonOf(error)).toBe(code)
+}
+
+const sumOf = (amounts: number[]) =>
+  amounts.reduce((sum, amount) => sum + amount, 0)
+
+describe('FoodRunRepository', () => {
+  // The bookings of these tests would change the balance totals other specs compare, so they run on their own database
+  let isolated: IsolatedDatabase
+  let repository: FoodRunsTestRepository
+  let balances: BalanceTestRepository
+  let usersRepository: UsersTestRepository
+  let permissionGroupsRepository: PermissionGroupsTestRepository
+  let permissionGroupId: number
+  // Each on a connection of its own, for the calls a test makes at once
+  let first: FoodRunRepository
+  let second: FoodRunRepository
+  let third: FoodRunRepository
+
+  let runIds: number[] = []
+  let userIds: number[] = []
+
+  const seedUser = async (nickname: string | null = null) => {
+    const user = await usersRepository.seedEntry({
+      permissionGroupId,
+      nickname,
+    })
+    userIds.push(user.id)
+    return user
+  }
+
+  const seedRun = async (hostUserId: number, menu = [PIZZA, COLA, SALAD]) => {
+    const { id } = await repository.create(
+      hostUserId,
+      {
+        title: 'Pizza night',
+        description: 'From the corner',
+        deadline: DEADLINE,
+        menu,
+      },
+      NOW,
+    )
+    runIds.push(id)
+    const items = await repository.findMenu(id)
+    return { id, items }
+  }
+
+  const lines = (...entries: [number, number][]) =>
+    entries.map(([menuItemId, quantity]) => ({
+      menuItemId,
+      quantity,
+      note: '',
+    }))
+
+  // The host with a pizza of their own, A paying 2 pizzas and a cola (2200) and B a salad (800) from the balance, and
+  // C a cola in cash
+  const seedSentScenario = async () => {
+    const host = await seedUser()
+    const a = await seedUser()
+    const b = await seedUser()
+    const c = await seedUser()
+    await balances.seedTransaction(a.id, 5000)
+    await balances.seedTransaction(b.id, 800)
+    await balances.seedTransaction(c.id, 10000)
+    const { id, items } = await seedRun(host.id)
+    const [pizza, cola, salad] = items
+    await repository.setOwnLines(
+      id,
+      host.id,
+      { payment: FoodRunPayment.BALANCE, lines: lines([pizza.id, 1]) },
+      NOW,
+    )
+    await repository.setOwnLines(
+      id,
+      a.id,
+      {
+        payment: FoodRunPayment.BALANCE,
+        lines: lines([pizza.id, 2], [cola.id, 1]),
+      },
+      NOW,
+    )
+    await repository.setOwnLines(
+      id,
+      b.id,
+      { payment: FoodRunPayment.BALANCE, lines: lines([salad.id, 1]) },
+      NOW,
+    )
+    await repository.setOwnLines(
+      id,
+      c.id,
+      { payment: FoodRunPayment.CASH, lines: lines([cola.id, 1]) },
+      NOW,
+    )
+    return { id, items, host, a, b, c }
+  }
+
+  beforeAll(async () => {
+    isolated = await createIsolatedDatabase()
+    repository = new FoodRunsTestRepository(isolated.db)
+    balances = new BalanceTestRepository(isolated.db)
+    usersRepository = new UsersTestRepository(isolated.db)
+    permissionGroupsRepository = new PermissionGroupsTestRepository(isolated.db)
+    permissionGroupId = (await permissionGroupsRepository.seedEntry()).id
+    first = new FoodRunRepository(await isolated.connect())
+    second = new FoodRunRepository(await isolated.connect())
+    third = new FoodRunRepository(await isolated.connect())
+  }, ISOLATED_DATABASE_TIMEOUT)
+
+  afterEach(async () => {
+    await repository.deleteTransactionsOfRuns(runIds)
+    await balances.deleteTransactionsOf(userIds)
+    await repository.deleteRuns(runIds)
+    for (const id of userIds) {
+      await usersRepository.deleteEntry(id)
+    }
+    runIds = []
+    userIds = []
+  })
+
+  afterAll(async () => {
+    await isolated.stop()
+  })
+
+  it('creates a run with its menu', async () => {
+    const host = await seedUser('Hosty')
+    const { id, items } = await seedRun(host.id, [PIZZA, COLA])
+
+    expect(await repository.findRun(id)).toEqual({
+      id,
+      title: 'Pizza night',
+      description: 'From the corner',
+      hostUserId: host.id,
+      deadline: new Date(DEADLINE),
+      status: FoodRunStatus.OPEN,
+      createdAt: NOW,
+      orderedAt: null,
+      deliveredAt: null,
+    })
+    expect(items.map(({ name, price }) => ({ name, price }))).toEqual([
+      PIZZA,
+      COLA,
+    ])
+    expect(await repository.get(id)).toEqual({
+      id,
+      title: 'Pizza night',
+      description: 'From the corner',
+      deadline: DEADLINE,
+      status: FoodRunStatus.OPEN,
+      host: { id: host.id, displayName: 'Hosty' },
+      orderedAt: null,
+      deliveredAt: null,
+      menu: items.map(({ id: itemId, name, price }) => ({
+        id: itemId,
+        name,
+        price,
+      })),
+      people: [],
+      itemTotals: [],
+      total: 0,
+    })
+  })
+
+  it('refuses a deadline in the past on create', async () => {
+    const host = await seedUser()
+
+    await expectFoodRunError(
+      repository.create(
+        host.id,
+        { title: 'Late', description: '', deadline: DEADLINE, menu: [PIZZA] },
+        AFTER_DEADLINE,
+      ),
+      ErrorCodes.foodRunDeadlinePast,
+    )
+  })
+
+  it('replaces the own lines and leaves the run on an empty list', async () => {
+    const host = await seedUser()
+    const user = await seedUser()
+    const { id, items } = await seedRun(host.id)
+    const [pizza, cola] = items
+
+    await repository.setOwnLines(
+      id,
+      user.id,
+      { payment: FoodRunPayment.BALANCE, lines: lines([pizza.id, 1]) },
+      NOW,
+    )
+    await repository.setOwnLines(
+      id,
+      user.id,
+      {
+        payment: FoodRunPayment.CASH,
+        lines: [{ menuItemId: cola.id, quantity: 3, note: 'cold' }],
+      },
+      NOW,
+    )
+
+    expect(await repository.findParticipants(id)).toEqual([
+      {
+        foodRunId: id,
+        userId: user.id,
+        payment: FoodRunPayment.CASH,
+        paidAt: null,
+        chargedAmount: null,
+      },
+    ])
+    expect(await repository.findLines(id)).toEqual([
+      {
+        id: expect.any(Number),
+        foodRunId: id,
+        userId: user.id,
+        menuItemId: cola.id,
+        quantity: 3,
+        note: 'cold',
+      },
+    ])
+
+    await repository.setOwnLines(
+      id,
+      user.id,
+      { payment: FoodRunPayment.CASH, lines: [] },
+      NOW,
+    )
+
+    expect(await repository.findParticipants(id)).toEqual([])
+    expect(await repository.findLines(id)).toEqual([])
+  })
+
+  it('refuses lines after the deadline', async () => {
+    const host = await seedUser()
+    const user = await seedUser()
+    const { id, items } = await seedRun(host.id)
+
+    await expectFoodRunError(
+      repository.setOwnLines(
+        id,
+        user.id,
+        { payment: FoodRunPayment.CASH, lines: lines([items[0].id, 1]) },
+        AFTER_DEADLINE,
+      ),
+      ErrorCodes.foodRunNotOpen,
+    )
+    expect(await repository.findParticipants(id)).toEqual([])
+  })
+
+  it('refuses a menu item of another run', async () => {
+    const host = await seedUser()
+    const user = await seedUser()
+    const { id } = await seedRun(host.id)
+    const other = await seedRun(host.id)
+
+    await expectFoodRunError(
+      repository.setOwnLines(
+        id,
+        user.id,
+        { payment: FoodRunPayment.CASH, lines: lines([other.items[0].id, 1]) },
+        NOW,
+      ),
+      ErrorCodes.foodRunMenuItemUnknown,
+    )
+    await expectFoodRunError(
+      repository.edit(id, {
+        title: 'Pizza night',
+        description: '',
+        deadline: DEADLINE,
+        menu: [{ id: other.items[0].id, ...PIZZA }],
+      }),
+      ErrorCodes.foodRunMenuItemUnknown,
+    )
+    expect(await repository.findParticipants(id)).toEqual([])
+  })
+
+  it('refuses removing a menu item in use', async () => {
+    const host = await seedUser()
+    const user = await seedUser()
+    const { id, items } = await seedRun(host.id)
+    const [pizza, cola, salad] = items
+    await repository.setOwnLines(
+      id,
+      user.id,
+      { payment: FoodRunPayment.CASH, lines: lines([pizza.id, 1]) },
+      NOW,
+    )
+
+    await expectFoodRunError(
+      repository.edit(id, {
+        title: 'Pizza night',
+        description: '',
+        deadline: DEADLINE,
+        menu: [cola, salad],
+      }),
+      ErrorCodes.foodRunMenuItemInUse,
+    )
+    expect(await repository.findMenu(id)).toEqual(items)
+
+    // An item nobody ordered goes, a kept one changes, a new one comes
+    await repository.edit(id, {
+      title: 'Pizza night',
+      description: '',
+      deadline: DEADLINE,
+      menu: [
+        { id: pizza.id, name: 'Pizza XL', price: 1200 },
+        { name: 'Water', price: 100 },
+      ],
+    })
+    expect(
+      (await repository.findMenu(id)).map(({ id: itemId, name, price }) => ({
+        id: itemId,
+        name,
+        price,
+      })),
+    ).toEqual([
+      { id: pizza.id, name: 'Pizza XL', price: 1200 },
+      { id: expect.any(Number), name: 'Water', price: 100 },
+    ])
+  })
+
+  it('edit with a past deadline closes the run early', async () => {
+    const host = await seedUser()
+    const user = await seedUser()
+    const { id, items } = await seedRun(host.id)
+
+    await repository.edit(id, {
+      title: 'Closed early',
+      description: 'Now',
+      deadline: '2026-11-24T17:00:00.000Z',
+      menu: items,
+    })
+
+    expect(await repository.findRun(id)).toMatchObject({
+      title: 'Closed early',
+      description: 'Now',
+      deadline: new Date('2026-11-24T17:00:00Z'),
+      status: FoodRunStatus.OPEN,
+    })
+    await expectFoodRunError(
+      repository.setOwnLines(
+        id,
+        user.id,
+        { payment: FoodRunPayment.CASH, lines: lines([items[0].id, 1]) },
+        NOW,
+      ),
+      ErrorCodes.foodRunNotOpen,
+    )
+  })
+
+  it('send charges balance payers and credits the host in one transaction', async () => {
+    const { id, host, a, b, c } = await seedSentScenario()
+
+    const result = await repository.send(id, host.id, SENT_AT)
+
+    expect(result).toEqual({
+      cash: [host.id, c.id],
+      participantIds: [host.id, a.id, b.id, c.id],
+      bookings: [
+        { userId: a.id, amount: -2200, balance: { from: 5000, to: 2800 } },
+        { userId: b.id, amount: -800, balance: { from: 800, to: 0 } },
+        { userId: host.id, amount: 3000, balance: { from: 0, to: 3000 } },
+      ],
+    })
+    expect(await repository.findTransactionsOfRun(id)).toEqual([
+      {
+        id: expect.any(Number),
+        userId: a.id,
+        amount: -2200,
+        kind: BalanceTransactionKind.FOOD_RUN_PAYMENT,
+        orderId: null,
+        foodRunId: id,
+        createdByUserId: host.id,
+        createdAt: SENT_AT,
+      },
+      {
+        id: expect.any(Number),
+        userId: b.id,
+        amount: -800,
+        kind: BalanceTransactionKind.FOOD_RUN_PAYMENT,
+        orderId: null,
+        foodRunId: id,
+        createdByUserId: host.id,
+        createdAt: SENT_AT,
+      },
+      {
+        id: expect.any(Number),
+        userId: host.id,
+        amount: 3000,
+        kind: BalanceTransactionKind.FOOD_RUN_CREDIT,
+        orderId: null,
+        foodRunId: id,
+        createdByUserId: host.id,
+        createdAt: SENT_AT,
+      },
+    ])
+    expect(
+      (await repository.findParticipants(id)).map(
+        ({ userId, chargedAmount }) => ({ userId, chargedAmount }),
+      ),
+    ).toEqual([
+      { userId: host.id, chargedAmount: null },
+      { userId: a.id, chargedAmount: 2200 },
+      { userId: b.id, chargedAmount: 800 },
+      { userId: c.id, chargedAmount: null },
+    ])
+    expect(await repository.findRun(id)).toMatchObject({
+      status: FoodRunStatus.ORDERED,
+      orderedAt: SENT_AT,
+    })
+
+    const run = await repository.get(id)
+    expect(
+      run?.people.map(({ userId, share, chargedAmount }) => ({
+        userId,
+        share,
+        chargedAmount,
+      })),
+    ).toEqual(
+      expect.arrayContaining([
+        { userId: host.id, share: 950, chargedAmount: 0 },
+        { userId: a.id, share: 2200, chargedAmount: 2200 },
+        { userId: b.id, share: 800, chargedAmount: 800 },
+        { userId: c.id, share: 300, chargedAmount: 0 },
+      ]),
+    )
+    expect(run?.total).toBe(4250)
+
+    // a second send finds the run ordered
+    await expectFoodRunError(
+      repository.send(id, host.id, LATER),
+      ErrorCodes.foodRunStatusInvalid,
+    )
+  })
+
+  it('send refuses an empty run', async () => {
+    const host = await seedUser()
+    const { id } = await seedRun(host.id)
+
+    await expectFoodRunError(
+      repository.send(id, host.id, SENT_AT),
+      ErrorCodes.foodRunEmpty,
+    )
+    expect(await repository.findRun(id)).toMatchObject({
+      status: FoodRunStatus.OPEN,
+    })
+  })
+
+  it('a line change racing the send is either charged or refused', async () => {
+    const host = await seedUser()
+    const a = await seedUser()
+    const b = await seedUser()
+    await balances.seedTransaction(a.id, 1_000_000)
+    await balances.seedTransaction(b.id, 1_000_000)
+
+    for (let round = 0; round < ROUNDS; round++) {
+      const { id, items } = await seedRun(host.id)
+      const [pizza, cola] = items
+      await repository.setOwnLines(
+        id,
+        a.id,
+        { payment: FoodRunPayment.BALANCE, lines: lines([pizza.id, 1]) },
+        NOW,
+      )
+
+      // A changes the lines, B joins, and the host sends, all at once
+      const results = await Promise.allSettled([
+        first.send(id, host.id, NOW),
+        second.setOwnLines(
+          id,
+          a.id,
+          { payment: FoodRunPayment.BALANCE, lines: lines([pizza.id, 2]) },
+          NOW,
+        ),
+        third.setOwnLines(
+          id,
+          b.id,
+          { payment: FoodRunPayment.BALANCE, lines: lines([cola.id, 1]) },
+          NOW,
+        ),
+      ])
+      const [send, ...changes] = results.map(outcomeOf)
+      expect(send).toBe('done')
+      for (const change of changes) {
+        expect(['done', ErrorCodes.foodRunNotOpen]).toContain(change)
+      }
+
+      // every balance payer of the ordered run was charged their share of the lines it holds
+      const run = await repository.get(id)
+      const payers = run!.people.filter(
+        (person) => person.payment === FoodRunPayment.BALANCE,
+      )
+      for (const person of payers) {
+        expect(person.chargedAmount).toBe(person.share)
+      }
+      const transactions = await repository.findTransactionsOfRun(id)
+      const charges = transactions.filter(
+        (transaction) =>
+          transaction.kind === BalanceTransactionKind.FOOD_RUN_PAYMENT,
+      )
+      expect(-sumOf(charges.map((charge) => charge.amount))).toBe(
+        sumOf(payers.map((person) => person.share)),
+      )
+      expect(sumOf(transactions.map((transaction) => transaction.amount))).toBe(
+        0,
+      )
+    }
+  })
+
+  it('setPaid refuses a participant charged by balance', async () => {
+    const { id, host, a, c } = await seedSentScenario()
+    await repository.send(id, host.id, SENT_AT)
+
+    await expectFoodRunError(
+      repository.setPaid(id, a.id, true, LATER),
+      ErrorCodes.foodRunPaidByBalance,
+    )
+    await repository.setPaid(id, c.id, true, LATER)
+    expect(
+      (await repository.findParticipants(id)).find(
+        (participant) => participant.userId === c.id,
+      )?.paidAt,
+    ).toEqual(LATER)
+
+    await repository.setPaid(id, c.id, false, LATER)
+    expect(
+      (await repository.findParticipants(id)).find(
+        (participant) => participant.userId === c.id,
+      )?.paidAt,
+    ).toBeNull()
+
+    const stranger = await seedUser()
+    await expectFoodRunError(
+      repository.setPaid(id, stranger.id, true, LATER),
+      ErrorCodes.notFound,
+    )
+  })
+
+  it('deleting the host keeps the run with a null host', async () => {
+    const host = await seedUser()
+    const { id } = await seedRun(host.id)
+
+    await usersRepository.deleteEntry(host.id)
+
+    expect(await repository.findRun(id)).toMatchObject({ hostUserId: null })
+    expect((await repository.get(id))?.host).toBeNull()
+  })
+
+  it('cancel of a sent run refunds each charge and takes the host credit back', async () => {
+    const { id, host, a, b, c } = await seedSentScenario()
+    await repository.send(id, host.id, SENT_AT)
+
+    const result = await repository.cancel(id, host.id, LATER)
+
+    expect(result).toEqual({
+      participantIds: [host.id, a.id, b.id, c.id],
+      bookings: [
+        { userId: a.id, amount: 2200, balance: { from: 2800, to: 5000 } },
+        { userId: b.id, amount: 800, balance: { from: 0, to: 800 } },
+        { userId: host.id, amount: -3000, balance: { from: 3000, to: 0 } },
+      ],
+    })
+    const refunds = (await repository.findTransactionsOfRun(id)).filter(
+      (transaction) =>
+        transaction.kind === BalanceTransactionKind.FOOD_RUN_REFUND,
+    )
+    expect(
+      refunds.map(({ userId, amount, createdByUserId, createdAt }) => ({
+        userId,
+        amount,
+        createdByUserId,
+        createdAt,
+      })),
+    ).toEqual([
+      {
+        userId: a.id,
+        amount: 2200,
+        createdByUserId: host.id,
+        createdAt: LATER,
+      },
+      { userId: b.id, amount: 800, createdByUserId: host.id, createdAt: LATER },
+      {
+        userId: host.id,
+        amount: -3000,
+        createdByUserId: host.id,
+        createdAt: LATER,
+      },
+    ])
+    expect(await balances.balanceOf(a.id)).toBe(5000)
+    expect(await balances.balanceOf(b.id)).toBe(800)
+    expect(await balances.balanceOf(c.id)).toBe(10000)
+    expect(await balances.balanceOf(host.id)).toBe(0)
+    expect(await repository.findRun(id)).toMatchObject({
+      status: FoodRunStatus.CANCELED,
+    })
+  })
+
+  it('cancel leaves the host negative when the credit was spent', async () => {
+    const { id, host } = await seedSentScenario()
+    await repository.send(id, host.id, SENT_AT)
+    const staff = await seedUser()
+    await balances.book(
+      host.id,
+      BalanceTransactionKind.PAYOUT,
+      3000,
+      staff.id,
+      SENT_AT,
+    )
+
+    await repository.cancel(id, host.id, LATER)
+
+    expect(await balances.balanceOf(host.id)).toBe(-3000)
+    expect(await repository.findRun(id)).toMatchObject({
+      status: FoodRunStatus.CANCELED,
+    })
+  })
+
+  it('cancel refunds the participants of a run whose host was deleted', async () => {
+    const { id, host, a, b } = await seedSentScenario()
+    await repository.send(id, host.id, SENT_AT)
+    const staff = await seedUser()
+    await usersRepository.deleteEntry(host.id)
+
+    const result = await repository.cancel(id, staff.id, LATER)
+
+    expect(result.bookings).toEqual([
+      { userId: a.id, amount: 2200, balance: { from: 2800, to: 5000 } },
+      { userId: b.id, amount: 800, balance: { from: 0, to: 800 } },
+    ])
+    expect(await balances.balanceOf(a.id)).toBe(5000)
+    expect(await balances.balanceOf(b.id)).toBe(800)
+    expect(await repository.findRun(id)).toMatchObject({
+      hostUserId: null,
+      status: FoodRunStatus.CANCELED,
+    })
+  })
+
+  it('cancel of an open run books nothing', async () => {
+    const { id, host, a, b, c } = await seedSentScenario()
+
+    const result = await repository.cancel(id, host.id, LATER)
+
+    expect(result).toEqual({
+      participantIds: [host.id, a.id, b.id, c.id],
+      bookings: [],
+    })
+    expect(await repository.findTransactionsOfRun(id)).toEqual([])
+    expect(await repository.findRun(id)).toMatchObject({
+      status: FoodRunStatus.CANCELED,
+    })
+  })
+
+  it('refuses cancel after delivery', async () => {
+    const { id, host } = await seedSentScenario()
+    await repository.send(id, host.id, SENT_AT)
+    await repository.setStatus(id, FoodRunStatus.DELIVERED, LATER)
+
+    expect(await repository.findRun(id)).toMatchObject({
+      status: FoodRunStatus.DELIVERED,
+      deliveredAt: LATER,
+    })
+    await expectFoodRunError(
+      repository.cancel(id, host.id, LATER),
+      ErrorCodes.foodRunStatusInvalid,
+    )
+    await expectFoodRunError(
+      repository.setStatus(id, FoodRunStatus.DELIVERED, LATER),
+      ErrorCodes.foodRunStatusInvalid,
+    )
+  })
+
+  it('a cancel racing a delivery or a second cancel refunds exactly once', async () => {
+    const host = await seedUser()
+    const user = await seedUser()
+    await balances.seedTransaction(user.id, 1_000_000)
+
+    const sendRun = async () => {
+      const { id, items } = await seedRun(host.id)
+      await repository.setOwnLines(
+        id,
+        user.id,
+        { payment: FoodRunPayment.BALANCE, lines: lines([items[0].id, 1]) },
+        NOW,
+      )
+      await repository.send(id, host.id, NOW)
+      return id
+    }
+
+    const refundsOf = async (id: number) =>
+      (await repository.findTransactionsOfRun(id)).filter(
+        (transaction) =>
+          transaction.kind === BalanceTransactionKind.FOOD_RUN_REFUND,
+      )
+
+    const ledgerSumOf = async (id: number) =>
+      sumOf(
+        (await repository.findTransactionsOfRun(id)).map(
+          (transaction) => transaction.amount,
+        ),
+      )
+
+    for (let round = 0; round < ROUNDS; round++) {
+      const delivered = await sendRun()
+      const outcomes = (
+        await Promise.allSettled([
+          first.cancel(delivered, host.id, LATER),
+          second.setStatus(delivered, FoodRunStatus.DELIVERED, LATER),
+        ])
+      ).map(outcomeOf)
+      expect(outcomes.filter((outcome) => outcome === 'done')).toHaveLength(1)
+      expect(outcomes).toContain(ErrorCodes.foodRunStatusInvalid)
+      const isCanceled = outcomes[0] === 'done'
+      expect(await refundsOf(delivered)).toHaveLength(isCanceled ? 2 : 0)
+      expect(await ledgerSumOf(delivered)).toBe(0)
+
+      const canceled = await sendRun()
+      const twice = (
+        await Promise.allSettled([
+          first.cancel(canceled, host.id, LATER),
+          second.cancel(canceled, host.id, LATER),
+        ])
+      ).map(outcomeOf)
+      expect([...twice].sort()).toEqual(
+        ['done', ErrorCodes.foodRunStatusInvalid].sort(),
+      )
+      expect(await refundsOf(canceled)).toHaveLength(2)
+      expect(await ledgerSumOf(canceled)).toBe(0)
+    }
+  })
+
+  it('lists runs with the participant count, the total and the own share', async () => {
+    const { id, host, a } = await seedSentScenario()
+    const stranger = await seedUser()
+
+    const entry = {
+      id,
+      title: 'Pizza night',
+      status: FoodRunStatus.OPEN,
+      deadline: DEADLINE,
+      hostDisplayName: host.username,
+      participantCount: 4,
+      total: 4250,
+    }
+    expect(
+      (await repository.list(a.id)).filter((run) => run.id === id),
+    ).toEqual([{ ...entry, ownShare: 2200 }])
+    expect(
+      (await repository.list(stranger.id)).filter((run) => run.id === id),
+    ).toEqual([{ ...entry, ownShare: 0 }])
+  })
+})

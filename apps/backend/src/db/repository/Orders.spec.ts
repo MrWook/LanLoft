@@ -8,7 +8,7 @@ import {
   vi,
 } from 'vitest'
 import mysql, { type Pool } from 'mysql2/promise'
-import { drizzle } from 'drizzle-orm/mysql2'
+import { drizzle, type MySql2Database } from 'drizzle-orm/mysql2'
 import { eq } from 'drizzle-orm'
 import { randomUUID } from 'node:crypto'
 import OrdersRepository from './Orders'
@@ -16,6 +16,7 @@ import BalanceRepository from './Balance'
 import OrdersTestRepository from '~/tests/db/repositories/OrdersTest'
 import BalanceTestRepository from '~/tests/db/repositories/BalanceTest'
 import OrderCatalogTestRepository from '~/tests/db/repositories/OrderCatalogTest'
+import FoodRunsTestRepository from '~/tests/db/repositories/FoodRunsTest'
 import UsersTestRepository from '~/tests/db/repositories/UsersTest'
 import PermissionGroupsTestRepository from '~/tests/db/repositories/PermissionGroupsTest'
 import getDrizzleClient, { DrizzleSetup } from '~/tests/setup/getDrizzleClient'
@@ -25,6 +26,7 @@ import paymentMethodsTable, {
   PaymentMethodsTableNew,
 } from '~/src/db/schema/orders/paymentMethods'
 import balanceTransactionsTable from '~/src/db/schema/orders/balanceTransactions'
+import usersTable from '~/src/db/schema/users'
 import OrderError from '~/src/services/orders/OrderError'
 import { ErrorCodes } from '~/src/fastify/errors/customErrors'
 import {
@@ -35,6 +37,7 @@ import {
   PaymentMethodKind,
 } from '@repo/shared/src/api/general/orders/orderTypes'
 import type { RequestedOrderLine } from '@repo/shared/src/api/general/orders/placeOrder.schema'
+import { FoodRunPayment } from '@repo/shared/src/api/general/foodRuns/foodRunTypes'
 
 // The columns are datetimes without fractions, so a time to compare with has whole seconds
 const nowInSeconds = () => new Date(Math.floor(Date.now() / 1000) * 1000)
@@ -2073,6 +2076,7 @@ describe('BalanceRepository', () => {
   let permissionGroupId: number
   let pool: Pool
   let poolRepository: BalanceRepository
+  let poolDb: MySql2Database
 
   // Every test works with the users it created and removes them again, with their transactions and cards. The
   // transactions of a user that a test deleted outlive it, so those are removed by id.
@@ -2119,7 +2123,8 @@ describe('BalanceRepository', () => {
     for (const connection of connections) {
       connection.release()
     }
-    poolRepository = new BalanceRepository(drizzle({ client: pool }))
+    poolDb = drizzle({ client: pool })
+    poolRepository = new BalanceRepository(poolDb)
   })
 
   afterEach(async () => {
@@ -2610,6 +2615,66 @@ describe('BalanceRepository', () => {
     })
   })
 
+  describe('lockUsers', () => {
+    // Whether another transaction could take the user's row right now, without waiting for it
+    const isFree = async (userId: number) =>
+      await poolDb
+        .transaction(async (transaction) => {
+          await transaction
+            .select({ id: usersTable.id })
+            .from(usersTable)
+            .where(eq(usersTable.id, userId))
+            .for('update', { noWait: true })
+            .execute()
+        })
+        .then(
+          () => true,
+          () => false,
+        )
+
+    it('lockUsers locks in ascending order and skips missing ids', async () => {
+      const low = await seedUser()
+      const high = await seedUser()
+
+      // One transaction holds the higher row, so a lock in ascending order takes the lower one and then waits
+      const { promise: highHeld, resolve: releaseHigh } =
+        Promise.withResolvers<unknown>()
+      const { promise: isHighLocked, resolve: highLocked } =
+        Promise.withResolvers<unknown>()
+      const holder = poolDb.transaction(async (transaction) => {
+        await transaction
+          .select({ id: usersTable.id })
+          .from(usersTable)
+          .where(eq(usersTable.id, high.id))
+          .for('update')
+          .execute()
+        highLocked(null)
+        await highHeld
+      })
+      await isHighLocked
+
+      const locker = poolDb.transaction(async (transaction) => {
+        await repository.lockUsers(transaction, [
+          high.id,
+          2_000_000_000,
+          low.id,
+        ])
+      })
+
+      let isLowTaken = false
+      for (let attempt = 0; attempt < 100 && !isLowTaken; attempt++) {
+        isLowTaken = !(await isFree(low.id))
+      }
+      releaseHigh(null)
+      await holder
+      await locker
+
+      expect(isLowTaken).toBe(true)
+      expect(await isFree(low.id)).toBe(true)
+      expect(await isFree(high.id)).toBe(true)
+    })
+  })
+
   describe('totals', () => {
     it('should grow by the top-ups, payouts, payments and refunds of the test', async () => {
       const user = await seedUser()
@@ -2649,6 +2714,55 @@ describe('BalanceRepository', () => {
         spent: after.spent - before.spent,
         outstanding: after.outstanding - before.outstanding,
       }).toEqual({ topUps: 3000, payouts: 1000, spent: 300, outstanding: 1700 })
+    })
+
+    it('should stay the same through a sent and a canceled food run', async () => {
+      const host = await seedUser()
+      const payer = await seedUser()
+      await repository.seedTransaction(payer.id, 3000)
+      const foodRuns = new FoodRunsTestRepository(drizzleSetup.db)
+      const now = nowInSeconds()
+      const { id } = await foodRuns.create(
+        host.id,
+        {
+          title: `Food run ${randomUUID().slice(0, 8)}`,
+          description: '',
+          deadline: new Date(now.getTime() + 3_600_000).toISOString(),
+          menu: [{ name: 'Pizza', price: 950 }],
+        },
+        now,
+      )
+      try {
+        const [pizza] = await foodRuns.findMenu(id)
+        await foodRuns.setOwnLines(
+          id,
+          payer.id,
+          {
+            payment: FoodRunPayment.BALANCE,
+            lines: [{ menuItemId: pizza.id, quantity: 2, note: '' }],
+          },
+          now,
+        )
+        const before = await repository.totals()
+
+        await foodRuns.send(id, host.id, now)
+        const sent = await repository.totals()
+        await foodRuns.cancel(id, host.id, now)
+        const canceled = await repository.totals()
+
+        // the payment and the credit move money between two users, so the report sees no spending and no new money
+        for (const after of [sent, canceled]) {
+          expect({
+            topUps: after.topUps - before.topUps,
+            payouts: after.payouts - before.payouts,
+            spent: after.spent - before.spent,
+            outstanding: after.outstanding - before.outstanding,
+          }).toEqual({ topUps: 0, payouts: 0, spent: 0, outstanding: 0 })
+        }
+      } finally {
+        await foodRuns.deleteTransactionsOfRuns([id])
+        await foodRuns.deleteRuns([id])
+      }
     })
 
     it('should not count the transactions of a deleted user as outstanding', async () => {
