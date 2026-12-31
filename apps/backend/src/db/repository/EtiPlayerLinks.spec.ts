@@ -6,6 +6,8 @@ import PermissionGroupsTestRepository from '~/tests/db/repositories/PermissionGr
 import getDrizzleClient, { DrizzleSetup } from '~/tests/setup/getDrizzleClient'
 import { EtiPlayerSource } from '~/src/db/schema/independent/etiPlayers'
 import { UserStatus } from '@repo/shared/src/api/typeList.schema'
+import { and, eq } from 'drizzle-orm'
+import etiPlayerLinksTable from '~/src/db/schema/independent/etiPlayerLinks'
 
 describe('EtiPlayerLinksRepository', () => {
   let drizzleSetup: DrizzleSetup
@@ -96,6 +98,61 @@ describe('EtiPlayerLinksRepository', () => {
       })
     },
   )
+
+  // The link vanishes while the claim waits for its lock, so the claim finds the player free and links it.
+  it('should claim a player whose link another transaction deletes while the claim waits', async () => {
+    const holder = await seedUser()
+    const claimer = await seedUser()
+    const player = await seedPlayer()
+    await links.claim(player.id, holder.id)
+    const isLinkOfPlayer = and(
+      eq(etiPlayerLinksTable.source, player.source),
+      eq(etiPlayerLinksTable.sourceKey, player.sourceKey),
+    )
+    const other = await getDrizzleClient()
+    try {
+      let claim: Promise<boolean> | undefined
+      await other.db.transaction(async (tx) => {
+        await tx
+          .select()
+          .from(etiPlayerLinksTable)
+          .where(isLinkOfPlayer)
+          .for('update')
+        claim = links.claim(player.id, claimer.id)
+        // gives the claim the time to reach the locked link
+        await new Promise((resolve) => setTimeout(resolve, 200))
+        await tx.delete(etiPlayerLinksTable).where(isLinkOfPlayer)
+      })
+
+      expect(await claim).toBe(true)
+      expect(await links.findByPlayerId(player.id)).toEqual({
+        userId: claimer.id,
+      })
+    } finally {
+      await other.stop()
+    }
+  })
+
+  it('should let exactly one of two claims of a free player at once win', async () => {
+    const first = await seedUser()
+    const second = await seedUser()
+    const player = await seedPlayer()
+    const other = await getDrizzleClient()
+    try {
+      const otherLinks = new EtiPlayerLinksTestRepository(other.db)
+
+      const results = await Promise.all([
+        links.claim(player.id, first.id),
+        otherLinks.claim(player.id, second.id),
+      ])
+
+      expect(results.filter(Boolean)).toHaveLength(1)
+      const winner = results[0] ? first.id : second.id
+      expect(await links.findByPlayerId(player.id)).toEqual({ userId: winner })
+    } finally {
+      await other.stop()
+    }
+  })
 
   it('should report false for a second claim of the own link', async () => {
     const owner = await seedUser()
