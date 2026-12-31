@@ -6,6 +6,7 @@ import userEvent from '@testing-library/user-event'
 import { type AnnouncementEntry } from '@repo/shared/src/api/general/announcements/listAnnouncements.schema'
 import renderComponent from '~~/tests/utils/renderComponent'
 import { ANNOUNCEMENT_DISPLAY_MS } from '~/composables/useAnnouncementStrip'
+import useSettings from '~/composables/useSettings'
 import AnnouncementStrip from './AnnouncementStrip.vue'
 
 // The countdown and the queue have their own spec, here the state is set by hand
@@ -28,7 +29,7 @@ const showAnnouncement = (announcement: Partial<AnnouncementEntry> = {}) => {
   strip.current.value = {
     id: 1,
     message: 'Pizza is here',
-    createdAt: '2019-11-22T13:02:00',
+    createdAt: '2019-11-22T12:02:00.000Z',
     ...announcement,
   }
 }
@@ -51,7 +52,8 @@ describe('AnnouncementStrip', () => {
   it('should show the label, the time and the message', () => {
     showAnnouncement({
       message: 'Pizza is here',
-      createdAt: '2019-11-22T13:02:00',
+      // 13:02 in Europe/Berlin, the time zone of the LAN party
+      createdAt: '2019-11-22T12:02:00.000Z',
     })
 
     renderComponent(AnnouncementStrip)
@@ -60,6 +62,15 @@ describe('AnnouncementStrip', () => {
     expect(element).toHaveTextContent('pages.announcements.strip.label')
     expect(element).toHaveTextContent('13:02')
     expect(element).toHaveTextContent('Pizza is here')
+  })
+
+  it('should show the time in the time zone of the LAN party', () => {
+    useSettings().settings.value.config.timeZone = 'America/New_York'
+    showAnnouncement({ createdAt: '2019-11-22T12:02:00.000Z' })
+
+    renderComponent(AnnouncementStrip)
+
+    expect(screen.getByTestId('announcement-strip')).toHaveTextContent('07:02')
   })
 
   it('should show markup in the message as text', () => {

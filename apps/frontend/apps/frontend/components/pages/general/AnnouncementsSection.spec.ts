@@ -16,6 +16,7 @@ import {
   setLiveUpdatesConnected,
 } from '~~/tests/utils/liveUpdates'
 import pollInterval from '~/utils/pollInterval'
+import useSettings from '~/composables/useSettings'
 import useUser from '~/composables/useUser'
 import AnnouncementsSection from './AnnouncementsSection.vue'
 
@@ -60,9 +61,10 @@ const DialogAnnouncement = defineComponent({
   },
 })
 
-// 2019-11-22 14:00 in the time zone of the test run, so that the weekday logic does not depend on it
-const now = new Date('2019-11-22T14:00:00')
-const at = (localTime: string) => new Date(localTime).toISOString()
+// Times in Europe/Berlin (UTC+1 in November), the time zone of the LAN party unless a spec sets another
+const inBerlin = (time: string) => new Date(`${time}+01:00`)
+const at = (time: string) => inBerlin(time).toISOString()
+const now = inBerlin('2019-11-22T14:00:00')
 
 const announcement = (
   id: number,
@@ -158,6 +160,25 @@ describe('AnnouncementsSection', () => {
     expect(yesterday).toHaveTextContent('20:15')
   })
 
+  // 05:00 of the same day in Berlin, 23:00 of the day before in New York, where it is 08:00 now
+  it.each([
+    ['Europe/Berlin', '05:00', false],
+    ['America/New_York', '23:00', true],
+  ])(
+    'should show the time and the day in %s, the time zone of the LAN party',
+    async (timeZone, time, isEarlierDay) => {
+      useSettings().settings.value.config.timeZone = timeZone
+
+      await renderSection([
+        announcement(1, 'Frühstück', at('2019-11-22T05:00:00')),
+      ])
+
+      const shown = screen.getByTestId('announcement-time')
+      expect(shown).toHaveTextContent(time)
+      expect(shown.textContent?.includes('weekDayShort')).toBe(isEarlierDay)
+    },
+  )
+
   it('should name the weekday once the day is over', async () => {
     vi.useFakeTimers({ now, toFake: ['Date', 'setInterval', 'clearInterval'] })
     await renderSection([
@@ -167,7 +188,7 @@ describe('AnnouncementsSection', () => {
       'weekDayShort',
     )
 
-    vi.setSystemTime(new Date('2019-11-23T00:30:00'))
+    vi.setSystemTime(inBerlin('2019-11-23T00:30:00'))
     await vi.advanceTimersByTimeAsync(pollInterval)
 
     expect(screen.getByTestId('announcement-time')).toHaveTextContent(

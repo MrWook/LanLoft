@@ -585,6 +585,8 @@
       "name": "Name",
       "livestreamUrl": "Livestream-URL",
       "livestreamUrlHint": "Adresse des FLV-Streams, z. B. http://stream.lan/live/lanloft.flv. Ohne Adresse zeigt die Livestream-Seite keinen Player.",
+      "timeZone": "Zeitzone",
+      "timeZoneHint": "Die Seite zeigt alle Zeiten in der Zeitzone der LAN-Party, egal, auf welche Zeitzone der Server oder das Gerät gestellt ist.",
       "menuSelection": "Menüauswahl",
       "menuSelectionHint": "Nur ausgewählte Seiten erscheinen im Menü und auf der Startseite.",
       "exportDatabase": "Datenbank exportieren",
@@ -1159,7 +1161,8 @@
       "gameSearchNotCreator": "Nur wer die Suche erstellt hat, kann sie ändern.",
       "gameSearchCreatorCannotLeave": "Als Ersteller kannst du die Suche nur beenden.",
       "gameSearchStatusInvalid": "Die Suche kann nicht in diesen Status wechseln.",
-      "gameSearchAlreadyCreated": "Du hast schon eine offene Suche."
+      "gameSearchAlreadyCreated": "Du hast schon eine offene Suche.",
+      "settingsTimeZoneInvalid": "Die Zeitzone ist unbekannt."
     }
   },
   "server": {

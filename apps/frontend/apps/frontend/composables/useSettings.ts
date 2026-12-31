@@ -10,6 +10,8 @@ export interface Config {
   name: string
   // the FLV stream of the livestream page, empty while there is none
   livestreamUrl: string
+  // the IANA time zone of the LAN party, see useTimeZone
+  timeZone: string
 }
 
 export interface MenuRoutes {
@@ -39,6 +41,7 @@ interface SettingsResponse {
     language: Language
     name: string
     livestreamUrl: string
+    timeZone: string
   }
   menu: string[]
 }
@@ -54,6 +57,7 @@ export default () => {
         language: Language.DE,
         name: 'LanPage',
         livestreamUrl: '',
+        timeZone: 'Europe/Berlin',
       },
       menu: [],
     }
@@ -112,6 +116,7 @@ export default () => {
       settings.value.config.language = response.settings.language
       settings.value.config.name = response.settings.name
       settings.value.config.livestreamUrl = response.settings.livestreamUrl
+      settings.value.config.timeZone = response.settings.timeZone
 
       settings.value.menu = normalizeMenuEntry(getMenu(), response.menu)
     }

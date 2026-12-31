@@ -12,7 +12,8 @@
         data-testid="timetable-agenda-time"
       >
         <span v-if="showDay">{{ $d(event.start, 'weekDayShort') }}</span>
-        {{ format(event.start, 'HH:mm') }} – {{ format(event.end, 'HH:mm') }}
+        {{ format(event.start, 'HH:mm', { in: inTimeZone }) }} –
+        {{ format(event.end, 'HH:mm', { in: inTimeZone }) }}
       </div>
       <div class="agenda-entry__headline">
         <span class="agenda-entry__title">{{ event.title }}</span>
@@ -48,6 +49,7 @@ import ButtonDelete from '~/components/common/buttons/ButtonDelete.vue'
 import ButtonEdit from '~/components/common/buttons/ButtonEdit.vue'
 import type { TimetableEvent } from '~/components/pages/gaming/timetable/formTimetable/formTimetable.props'
 import timetableEventColors from '~/components/pages/gaming/timetable/timetableEventColors'
+import useTimeZone from '~/composables/useTimeZone'
 
 interface Props {
   event: TimetableEvent
@@ -65,6 +67,7 @@ defineEmits<{
 }>()
 
 const status = computed(() => props.event.status ?? 'upcoming')
+const { inTimeZone } = useTimeZone()
 </script>
 
 <style lang="scss" scoped>

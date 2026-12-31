@@ -35,6 +35,7 @@ import TimetableAgendaEntry from '~/components/pages/gaming/timetable/TimetableA
 import toTimetableEvent from '~/components/pages/gaming/timetable/toTimetableEvent'
 import type { TimetableEvent } from '~/components/pages/gaming/timetable/formTimetable/formTimetable.props'
 import useTimetable from '~/composables/pages/gaming/useTimetable'
+import useTimeZone from '~/composables/useTimeZone'
 import pollInterval from '~/utils/pollInterval'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import useLiveUpdates from '~/composables/utils/useLiveUpdates'
@@ -72,7 +73,8 @@ const shownEvents = computed(() => {
   return [...running, ...upcoming].slice(0, props.maxEntries)
 })
 
+const { inTimeZone } = useTimeZone()
 const isToday = (event: TimetableEvent) => {
-  return isSameDay(event.start, now.value)
+  return isSameDay(event.start, now.value, { in: inTimeZone.value })
 }
 </script>

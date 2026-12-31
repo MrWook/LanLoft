@@ -35,7 +35,7 @@
               <span v-if="!isToday(entry.date)">
                 {{ $d(entry.date, 'weekDayShort') }}
               </span>
-              {{ format(entry.date, 'HH:mm') }}
+              {{ format(entry.date, 'HH:mm', { in: inTimeZone }) }}
             </span>
             <span class="announcement-entry__message">{{ entry.message }}</span>
             <ButtonDelete
@@ -79,6 +79,7 @@ import useAnnouncements from '~/composables/pages/general/useAnnouncements'
 import useConfirmationDialog from '~/composables/utils/useConfirmationDialog'
 import useLastLoaded from '~/composables/utils/useLastLoaded'
 import useLiveUpdates from '~/composables/utils/useLiveUpdates'
+import useTimeZone from '~/composables/useTimeZone'
 import useUser from '~/composables/useUser'
 import pollInterval from '~/utils/pollInterval'
 
@@ -127,8 +128,9 @@ const shownEntries = computed(() => {
     .map((entry) => ({ ...entry, date: new Date(entry.createdAt) }))
 })
 
+const { inTimeZone } = useTimeZone()
 const isToday = (date: Date) => {
-  return isSameDay(date, now.value)
+  return isSameDay(date, now.value, { in: inTimeZone.value })
 }
 
 const isDialogOpen = ref(false)

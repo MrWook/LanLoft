@@ -22,6 +22,7 @@ const renderPage = async (menu: MenuRoutes[] = []) => {
     language: Language.EN,
     name: 'LanLoft',
     livestreamUrl: 'http://stream.lan/live/lanloft.flv',
+    timeZone: 'Europe/Berlin',
   }
   settings.value.menu = menu
   renderComponent(Settings)
@@ -70,6 +71,7 @@ describe('settings page', () => {
     )
     expect(screen.getByLabelText('pages.settings.name')).toHaveValue('LanLoft')
     expect(screen.getByText('English')).toBeInTheDocument()
+    expect(screen.getByText('Europe/Berlin')).toBeInTheDocument()
     expect(screen.getByLabelText('pages.settings.livestreamUrl')).toHaveValue(
       'http://stream.lan/live/lanloft.flv',
     )
@@ -113,6 +115,7 @@ describe('settings page', () => {
           language: Language.EN,
           name: 'LanLoft',
           livestreamUrl: 'http://stream.lan/live/lanloft.flv',
+          timeZone: 'Europe/Berlin',
         },
         menu: [],
       },
@@ -145,6 +148,7 @@ describe('settings page', () => {
       language: Language.EN,
       name: 'Frag',
       livestreamUrl: 'http://obs.lan/live/stage.flv',
+      timeZone: 'Europe/Berlin',
     })
     expect(settings.value.config.lanPartyStart).toEqual(new Date('2026-10-20'))
   })
@@ -153,6 +157,32 @@ describe('settings page', () => {
     await renderPage()
 
     await userEvent.clear(screen.getByLabelText('pages.settings.name'))
+    await userEvent.click(screen.getByRole('button', { name: 'form.save' }))
+
+    expect(await screen.findByText('is required.')).toBeInTheDocument()
+    expect(useApiCall).not.toHaveBeenCalled()
+  })
+
+  it('should save the time zone picked from the known ones', async () => {
+    await renderPage()
+
+    const field = screen.getByRole('combobox', {
+      name: 'pages.settings.timeZone',
+    })
+    await userEvent.clear(field)
+    await userEvent.type(field, 'New_York')
+    await userEvent.click(
+      await screen.findByRole('option', { name: 'America/New_York' }),
+    )
+    await save()
+
+    expect(sentBody().settings.timeZone).toBe('America/New_York')
+  })
+
+  it('should not save without a time zone', async () => {
+    const settings = await renderPage()
+    settings.value.config.timeZone = ''
+
     await userEvent.click(screen.getByRole('button', { name: 'form.save' }))
 
     expect(await screen.findByText('is required.')).toBeInTheDocument()

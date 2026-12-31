@@ -12,6 +12,7 @@ const settingsResponse = {
     language: Language.EN,
     name: 'Rock n Frag',
     livestreamUrl: 'http://stream.lan/live/lanloft.flv',
+    timeZone: 'America/New_York',
   },
   menu: ['general', 'rules', 'food', 'admin', 'settings'],
 }
@@ -37,6 +38,7 @@ describe('useSettings', () => {
       language: Language.DE,
       name: 'LanPage',
       livestreamUrl: '',
+      timeZone: 'Europe/Berlin',
     })
     expect(settings.value.menu).toEqual([])
   })
@@ -57,6 +59,7 @@ describe('useSettings', () => {
         language: Language.EN,
         name: 'Rock n Frag',
         livestreamUrl: 'http://stream.lan/live/lanloft.flv',
+        timeZone: 'America/New_York',
       })
     })
 

@@ -6,6 +6,16 @@ import {
 import SettingsRepository from '../../../db/repository/Settings'
 import MenuRepository from '../../../db/repository/Menu'
 
+// the zones Intl knows, the frontend formats every date in this one
+const isTimeZone = (timeZone: string) => {
+  try {
+    Intl.DateTimeFormat('en-US', { timeZone })
+    return true
+  } catch {
+    return false
+  }
+}
+
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   const schema = {
     description: 'Edit settings',
@@ -20,6 +30,13 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     '',
     { schema, config: { isPermissionNeeded: true, name: 'settingsEdit' } },
     async (request) => {
+      const { timeZone } = request.body.settings
+      if (timeZone !== undefined && !isTimeZone(timeZone)) {
+        throw fastify.customErrors.settingsTimeZoneInvalid({
+          origin: 'settingsEdit',
+        })
+      }
+
       const settingsRepository = new SettingsRepository(fastify.db)
       const menuRepository = new MenuRepository(fastify.db)
 

@@ -48,6 +48,17 @@
             />
           </VCol>
           <VCol cols="12">
+            <VAutocomplete
+              v-model="settings.config.timeZone"
+              name="timeZone"
+              :label="$t('pages.settings.timeZone')"
+              :hint="$t('pages.settings.timeZoneHint')"
+              :rules="[ruleRequire]"
+              :items="timeZones"
+              persistent-hint
+            />
+          </VCol>
+          <VCol cols="12">
             <VTextField
               v-model="settings.config.livestreamUrl"
               name="livestreamUrl"
@@ -114,6 +125,9 @@ const languages = Object.values(Language).map((language) => ({
     language,
   value: language,
 }))
+
+// the zones the browser knows, the server checks the chosen one against its own
+const timeZones = Intl.supportedValuesOf('timeZone')
 
 const lanPartyStart = ref()
 const lanPartyEnd = ref()
@@ -208,6 +222,7 @@ const save = async () => {
         language: settings.value.config.language,
         name: settings.value.config.name,
         livestreamUrl: settings.value.config.livestreamUrl,
+        timeZone: settings.value.config.timeZone,
       },
       menu: activeEntriesWithChildren(
         selectedMenuEntries.value,

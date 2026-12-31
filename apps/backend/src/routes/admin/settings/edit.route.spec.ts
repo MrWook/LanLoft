@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+import { ErrorCodes } from '../../../fastify/errors/customErrors'
 import SettingsRepository from '../../../db/repository/Settings'
 import MenuRepository from '../../../db/repository/Menu'
 import setupFastify from '../../../../tests/setup/setupFastify'
@@ -61,4 +62,49 @@ describe('PUT /admin/settings/edit', () => {
     expect(deactivateMenuMock).toHaveBeenCalledWith(2)
     expect(updateSettingMock).not.toHaveBeenCalled()
   })
+
+  it.each(['Europe/Berlin', 'America/New_York', 'UTC'])(
+    'should save the time zone %s',
+    async (timeZone) => {
+      const updateSettingMock = vi
+        .spyOn(SettingsRepository.prototype, 'update')
+        .mockResolvedValue(undefined)
+      vi.spyOn(MenuRepository.prototype, 'findAll').mockResolvedValue([])
+
+      const app = await setupFastify()
+      app.register(editSettingsRoute, { prefix: '/edit' })
+      const response = await app.inject({
+        method: 'PUT',
+        url: '/edit',
+        payload: { settings: { timeZone }, menu: [] },
+      })
+
+      expect(response.statusCode).toBe(200)
+      expect(updateSettingMock).toHaveBeenCalledExactlyOnceWith(
+        'timeZone',
+        timeZone,
+      )
+    },
+  )
+
+  it.each(['Europe/Atlantis', 'CET+1', ''])(
+    'should save nothing with the unknown time zone "%s"',
+    async (timeZone) => {
+      const updateSettingMock = vi.spyOn(SettingsRepository.prototype, 'update')
+      const findMenuMock = vi.spyOn(MenuRepository.prototype, 'findAll')
+
+      const app = await setupFastify()
+      app.register(editSettingsRoute, { prefix: '/edit' })
+      const response = await app.inject({
+        method: 'PUT',
+        url: '/edit',
+        payload: { settings: { name: 'LanLoft', timeZone }, menu: [1] },
+      })
+
+      expect(response.statusCode).toBe(400)
+      expect(response.json().code).toBe(ErrorCodes.settingsTimeZoneInvalid)
+      expect(updateSettingMock).not.toHaveBeenCalled()
+      expect(findMenuMock).not.toHaveBeenCalled()
+    },
+  )
 })

@@ -635,6 +635,8 @@
       "name": "Name",
       "livestreamUrl": "Livestream URL",
       "livestreamUrlHint": "Address of the FLV stream, e.g. http://stream.lan/live/lanloft.flv. Without one, the livestream page shows no player.",
+      "timeZone": "Time zone",
+      "timeZoneHint": "The page shows every time in the time zone of the LAN party, whatever time zone the server or the device is set to.",
       "menuSelection": "Menu selection",
       "menuSelectionHint": "Only the selected pages appear in the menu and on the home page.",
       "exportDatabase": "Export database",
@@ -1091,7 +1093,8 @@
       "gameSearchNotCreator": "Only the creator can change this search.",
       "gameSearchCreatorCannotLeave": "As the creator you can only end the search.",
       "gameSearchStatusInvalid": "The search can't change to this status.",
-      "gameSearchAlreadyCreated": "You already have an open search."
+      "gameSearchAlreadyCreated": "You already have an open search.",
+      "settingsTimeZoneInvalid": "The time zone is unknown."
     }
   },
   "server": {

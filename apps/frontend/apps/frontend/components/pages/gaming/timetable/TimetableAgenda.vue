@@ -27,6 +27,7 @@
 import { format } from 'date-fns'
 import type { TimetableEvent } from '~/components/pages/gaming/timetable/formTimetable/formTimetable.props'
 import TimetableAgendaEntry from '~/components/pages/gaming/timetable/TimetableAgendaEntry.vue'
+import useTimeZone from '~/composables/useTimeZone'
 
 interface Props {
   events: TimetableEvent[]
@@ -38,6 +39,8 @@ defineEmits<{
   edit: [event: TimetableEvent]
   delete: [event: TimetableEvent]
 }>()
+
+const { inTimeZone } = useTimeZone()
 
 interface Day {
   key: string
@@ -51,7 +54,7 @@ const days = computed(() => {
     (eventA, eventB) => eventA.start.getTime() - eventB.start.getTime(),
   )
   return sorted.reduce<Day[]>((grouped, event) => {
-    const key = format(event.start, 'yyyy-MM-dd')
+    const key = format(event.start, 'yyyy-MM-dd', { in: inTimeZone.value })
     const day = grouped.at(-1)
     if (day?.key === key) {
       day.events.push(event)

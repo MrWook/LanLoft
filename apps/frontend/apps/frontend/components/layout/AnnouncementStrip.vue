@@ -18,7 +18,7 @@
       <div class="announcement-strip__text">
         <div class="announcement-strip__label text-caption">
           {{ $t('pages.announcements.strip.label') }} ·
-          {{ format(new Date(current.createdAt), 'HH:mm') }}
+          {{ format(new Date(current.createdAt), 'HH:mm', { in: inTimeZone }) }}
         </div>
         <div class="announcement-strip__message">{{ current.message }}</div>
       </div>
@@ -63,12 +63,14 @@ import { format } from 'date-fns'
 import useAnnouncementStrip, {
   ANNOUNCEMENT_DISPLAY_MS,
 } from '~/composables/useAnnouncementStrip'
+import useTimeZone from '~/composables/useTimeZone'
 
 // The layout mounts this once at a time. The state of the strip lives in useState, since entering or leaving the
 // error page mounts the layout anew: the new strip goes on where the last one left off instead of showing the
 // announcements of the last 10 minutes again.
 const { current, waitingCount, remaining, isHovered, isFocused, dismiss } =
   useAnnouncementStrip()
+const { inTimeZone } = useTimeZone()
 </script>
 
 <style lang="scss" scoped>

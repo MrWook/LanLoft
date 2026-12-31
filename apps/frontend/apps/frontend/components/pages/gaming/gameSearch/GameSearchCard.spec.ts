@@ -6,10 +6,8 @@ import { type GameSearchEntry } from '@repo/shared/src/api/gaming/gameSearch/gam
 import { GameSearchStatus } from '@repo/shared/src/api/gaming/gameSearch/gameSearchTypes'
 import { type GameSearchAction } from '~/utils/gameSearchActions'
 import renderComponent from '~~/tests/utils/renderComponent'
+import useSettings from '~/composables/useSettings'
 import GameSearchCard from './GameSearchCard.vue'
-
-// Local times, so the expectations work in every timezone
-const at = (localTime: string) => new Date(localTime).toISOString()
 
 const search: GameSearchEntry = {
   id: 5,
@@ -19,8 +17,9 @@ const search: GameSearchEntry = {
   maxPlayers: 3,
   status: GameSearchStatus.OPEN,
   creatorUserId: 1,
-  createdAt: at('2019-11-22T13:40:00'),
-  statusChangedAt: at('2019-11-22T13:40:00'),
+  // 13:40 in the time zone of the LAN party, Europe/Berlin unless a spec sets another
+  createdAt: '2019-11-22T12:40:00.000Z',
+  statusChangedAt: '2019-11-22T12:40:00.000Z',
   players: [
     { id: 1, username: 'anna' },
     { id: 2, username: 'ben' },
@@ -106,6 +105,16 @@ describe('GameSearchCard', () => {
 
     expect(screen.getByTestId('game-search-since')).toHaveTextContent(
       'pages.gameSearch.since {"time":"13:40"}',
+    )
+  })
+
+  it('should show the time in the time zone of the LAN party', () => {
+    useSettings().settings.value.config.timeZone = 'America/New_York'
+
+    renderCard()
+
+    expect(screen.getByTestId('game-search-since')).toHaveTextContent(
+      'pages.gameSearch.since {"time":"07:40"}',
     )
   })
 

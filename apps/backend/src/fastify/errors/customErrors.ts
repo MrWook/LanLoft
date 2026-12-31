@@ -56,6 +56,7 @@ export enum ErrorCodes {
   gameSearchCreatorCannotLeave = 'gameSearchCreatorCannotLeave',
   gameSearchStatusInvalid = 'gameSearchStatusInvalid',
   gameSearchAlreadyCreated = 'gameSearchAlreadyCreated',
+  settingsTimeZoneInvalid = 'settingsTimeZoneInvalid',
 }
 
 interface ErrorDefinition {
@@ -236,6 +237,9 @@ export const errors: Record<ErrorCodes, ErrorDefinition> = {
   },
   [ErrorCodes.gameSearchAlreadyCreated]: {
     message: 'The user already has an open game search',
+  },
+  [ErrorCodes.settingsTimeZoneInvalid]: {
+    message: 'The time zone is unknown',
   },
 }
 

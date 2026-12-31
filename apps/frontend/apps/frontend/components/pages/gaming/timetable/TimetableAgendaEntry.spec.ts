@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import renderComponent from '~~/tests/utils/renderComponent'
+import useSettings from '~/composables/useSettings'
 import type { TimetableEvent } from './formTimetable/formTimetable.props'
 import TimetableAgendaEntry from './TimetableAgendaEntry.vue'
 
@@ -10,8 +11,9 @@ const event: TimetableEvent = {
   id: 3,
   title: 'Tournament',
   content: 'Bring your own mouse',
-  start: new Date(2026, 9, 16, 18, 0),
-  end: new Date(2026, 9, 16, 20, 30),
+  // 18:00 to 20:30 in the time zone of the LAN party, Europe/Berlin unless a spec sets another
+  start: new Date('2026-10-16T16:00:00Z'),
+  end: new Date('2026-10-16T18:30:00Z'),
   editable: false,
   deletable: false,
   color: 'cyan-darken-4',
@@ -37,6 +39,16 @@ describe('TimetableAgendaEntry', () => {
     )
     expect(screen.getByText('Tournament')).toBeInTheDocument()
     expect(screen.getByText('Bring your own mouse')).toBeInTheDocument()
+  })
+
+  it('should show the time in the time zone of the LAN party', () => {
+    useSettings().settings.value.config.timeZone = 'America/New_York'
+
+    renderEntry()
+
+    expect(screen.getByTestId('timetable-agenda-time')).toHaveTextContent(
+      '12:00 – 14:30',
+    )
   })
 
   it('should put the weekday in front of the time when asked to', () => {

@@ -26,6 +26,11 @@ export default async function seedSettings(db: MySql2Database) {
         name: 'livestreamUrl',
         value: '',
       },
+      {
+        // the IANA time zone of the LAN party, every date the frontend shows is in it
+        name: 'timeZone',
+        value: 'Europe/Berlin',
+      },
     ])
     .execute()
 }

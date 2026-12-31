@@ -102,6 +102,7 @@ import {
   mdiCrownOutline,
 } from '@mdi/js'
 import ImageWithFallback from '~/components/common/ImageWithFallback.vue'
+import useTimeZone from '~/composables/useTimeZone'
 import getGameImage from '~/utils/getGameImage'
 import { freeSlots, type GameSearchAction } from '~/utils/gameSearchActions'
 import { type GameSearchEntry } from '@repo/shared/src/api/gaming/gameSearch/gameSearchList.schema'
@@ -119,6 +120,7 @@ defineEmits<{
 }>()
 
 const $config = useRuntimeConfig()
+const { inTimeZone } = useTimeZone()
 
 // A running search has started with the players it has, only an open one is waiting for more
 const isFull = computed(
@@ -129,7 +131,7 @@ const isFull = computed(
 
 // the time of day like the timetable and the announcements show it, no clock that ticks
 const postedAt = computed(() =>
-  format(new Date(props.search.createdAt), 'HH:mm'),
+  format(new Date(props.search.createdAt), 'HH:mm', { in: inTimeZone.value }),
 )
 
 // the actions that bring the search forward stand out, the ones that end it or take someone out of it are red or plain
