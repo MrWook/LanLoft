@@ -212,6 +212,12 @@ describe('simulation actions', () => {
         entry.end > new Date(),
     )
     expect(simulated.length).toBeGreaterThanOrEqual(3)
+    expect(simulated.length).toBeLessThanOrEqual(4)
+    expect(
+      simulated.every(
+        (entry) => entry.start.getTime() < Date.now() + 2 * 3_600_000,
+      ),
+    ).toBe(true)
     const real = entries.find((entry) => entry.id === realId)
     expect(real?.start).toEqual(start)
     expect(real?.end).toEqual(end)
@@ -242,6 +248,13 @@ describe('simulation actions', () => {
     ).toBe(true)
     expect(next).not.toBeNull()
     expect(next?.id).not.toBe(realId)
+    const live = (await shifts.findAll()).filter(
+      (shift) =>
+        shift.id !== realId &&
+        SIM_DUTY_TITLES.includes(shift.title) &&
+        shift.end > new Date(),
+    )
+    expect(live.length).toBeLessThanOrEqual(3)
     const real = (await shifts.findAll()).find((shift) => shift.id === realId)
     expect(real?.userId).toBeNull()
   }, 120_000)

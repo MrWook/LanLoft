@@ -11,12 +11,13 @@ import {
   staffUser,
   toResult,
 } from './helpers'
-import { nextStart, upcoming } from './rollingWindow'
+import { createStart, shiftable, upcoming } from './rollingWindow'
 import type { ActionResult, SimulationAction } from './types'
 
 const BASE_URL = '/api/gaming/timetable'
 const TIMETABLE_AHEAD = 3
 const HORIZON_MS = 2 * 3_600_000
+const SHIFT_MINUTES = 15
 
 export const SIM_TIMETABLE_TITLES = [
   'CS2 Turnier',
@@ -27,7 +28,8 @@ export const SIM_TIMETABLE_TITLES = [
 ]
 // An entry has no author column, so the simulation knows its own entries by these titles and by the ids it got when it
 // created them; a real entry with the same title is left alone. Kept across runs, as the entries of an earlier run
-// stay in the list.
+// stay in the list. The ids live in memory only, so after a server restart the earlier entries count as real and stay
+// until the next party archive wipes them.
 const createdIds = new Set<number>()
 
 // One step of the timetable: the orga keeps entries coming up, then moves, clears or an attendee reminds of one
@@ -57,9 +59,9 @@ const timetable: SimulationAction = {
         end: new Date(entry.end),
       }))
 
-    if (upcoming(own, now, HORIZON_MS).length < TIMETABLE_AHEAD) {
+    const start = createStart(own, now, HORIZON_MS, TIMETABLE_AHEAD)
+    if (start) {
       const title = pick(context.random, SIM_TIMETABLE_TITLES)
-      const start = nextStart(own, now)
       const created = await context.client.request(orga, {
         method: 'POST',
         url: BASE_URL,
@@ -79,11 +81,10 @@ const timetable: SimulationAction = {
       return toResult(created.statusCode)
     }
 
-    const notStarted = own.filter((entry) => entry.start > now)
     const ended = own.filter((entry) => entry.end <= now)
     const coming = upcoming(own, now, HORIZON_MS)
     const moves: (() => Promise<ActionResult>)[] = []
-    const shifted = pick(context.random, notStarted)
+    const shifted = shiftable(own, now, HORIZON_MS, SHIFT_MINUTES * 60_000)
     if (shifted) {
       moves.push(() =>
         send(context, orga, {
@@ -92,8 +93,8 @@ const timetable: SimulationAction = {
           body: {
             title: shifted.title,
             details: shifted.details,
-            start: addMinutes(shifted.start, 15).toISOString(),
-            end: addMinutes(shifted.end, 15).toISOString(),
+            start: addMinutes(shifted.start, SHIFT_MINUTES).toISOString(),
+            end: addMinutes(shifted.end, SHIFT_MINUTES).toISOString(),
           },
         }),
       )

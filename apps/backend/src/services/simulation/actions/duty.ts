@@ -24,7 +24,8 @@ const UNASSIGNED_CHANCE = 0.2
 export const SIM_DUTY_TITLES = ['Einlass', 'Theke', 'Technik', 'Aufräumen']
 // A shift has no author column, so the simulation knows its own shifts by these titles and by the ids it got when it
 // created them; a real shift with the same title is left alone. Kept across runs, as the shifts of an earlier run
-// stay in the roster.
+// stay in the roster. The ids live in memory only, so after a server restart the earlier shifts count as real and stay
+// until the next party archive wipes them.
 const createdIds = new Set<number>()
 
 // One step of the duty roster: the orga keeps a shift running and a next one coming, then staffs or clears shifts
