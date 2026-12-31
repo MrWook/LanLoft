@@ -171,7 +171,10 @@ describe('DialogArchiveParty', () => {
     await waitFor(() => {
       expect(archiveCalls()).toHaveLength(1)
     })
-    expect(download).toHaveBeenCalledWith(expect.any(Blob), 'dump.sql')
+    expect(download).toHaveBeenCalledWith(
+      expect.any(Blob),
+      expect.stringMatching(/^lanloft-\d{4}-\d{2}-\d{2}\.sql$/),
+    )
     const urls = vi.mocked(useApiCall).mock.calls.map((c) => c[0])
     expect(urls.indexOf('/admin/settings/export-database')).toBeLessThan(
       urls.indexOf('/admin/parties/archive'),

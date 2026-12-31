@@ -4,10 +4,12 @@
       <LayoutWidgetPageHeader name="settings" />
     </VCol>
     <VCol cols="12">
-      <!-- while a link's tab waits for its status, the tabs must not pick their first one, which would replace the link -->
+      <!-- While a link's tab waits for its status, the tabs must not pick their first one, which would replace the link.
+        The arrows reach the tabs a phone cuts off. -->
       <VTabs
         :model-value="activeTab"
         :mandatory="activeTab === null ? false : 'force'"
+        show-arrows
         data-testid="settings-tabs"
         @update:model-value="selectTab"
       >
@@ -18,12 +20,13 @@
           :data-testid="`settings-tab-${tab}`"
         >
           {{ $t(`pages.settings.tabs.${tab}`) }}
-          <!-- each form has its own save, so an edit left on the other tab would be lost without a sign -->
+          <!-- Each form has its own save, so an edit left on the other tab would be lost without a sign. Not in the colour
+            of the active tab's underline, next to which it sits. -->
           <VBadge
             v-if="isUnsaved(tab)"
             dot
             inline
-            color="primary"
+            color="warning"
             class="ms-1"
             :aria-label="$t('pages.settings.tabs.unsaved')"
             :title="$t('pages.settings.tabs.unsaved')"
@@ -36,13 +39,19 @@
     <VCol v-show="activeTab === 'general'" cols="12">
       <!-- the update itself is run from the maintenance tab -->
       <VAlert
-        v-if="version?.isUpdateAvailable && version.latest"
+        v-if="
+          version.status === 'ok' &&
+          version.payload.isUpdateAvailable &&
+          version.payload.latest
+        "
         type="info"
         variant="tonal"
         class="mb-4"
         data-testid="settings-update-notice"
       >
-        {{ $t('pages.settings.updateNotice', { version: version.latest }) }}
+        {{
+          $t('pages.settings.updateNotice', { version: version.payload.latest })
+        }}
         <template #append>
           <VBtn variant="text" @click="selectTab('maintenance')">
             {{ $t('pages.settings.updateNoticeOpen') }}
@@ -263,6 +272,20 @@
       </LayoutWidgetForm>
     </VCol>
     <VCol v-show="activeTab === 'menu'" cols="12">
+      <VAlert
+        v-if="isMenuChangedMeanwhile && isMenuUnsaved"
+        type="warning"
+        variant="tonal"
+        class="mb-4"
+        data-testid="settings-menu-changed-meanwhile"
+      >
+        {{ $t('pages.settings.menuChangedMeanwhile') }}
+        <template #append>
+          <VBtn variant="text" @click="loadMenu">
+            {{ $t('pages.settings.changedMeanwhileDiscard') }}
+          </VBtn>
+        </template>
+      </VAlert>
       <LayoutWidgetForm
         :title="$t('pages.settings.tabs.menu')"
         :btn-secondary-show="false"
@@ -275,31 +298,9 @@
         </VRow>
       </LayoutWidgetForm>
     </VCol>
-    <!-- not a setting, so it is not part of the form and its save button -->
-    <VCol v-if="activeTab === 'database'" cols="12">
-      <LayoutWidget
-        :title="$t('pages.settings.exportDatabaseHeader')"
-        :enable-content-actions="true"
-        data-testid="settings-export-database"
-      >
-        <template #widget-content>
-          {{ $t('pages.settings.exportDatabaseDescription') }}
-        </template>
-        <template #widget-content-action>
-          <VSpacer />
-          <VBtn
-            :prepend-icon="mdiDownload"
-            :loading="isExportLoading"
-            @click="exportDatabase"
-          >
-            {{ $t('pages.settings.exportDatabase') }}
-          </VBtn>
-        </template>
-      </LayoutWidget>
-    </VCol>
-    <!-- the version and the full backup, the restore is for super users only -->
+    <!-- the version, the full backup and the SQL export, the restore is for super users only -->
     <VCol v-if="activeTab === 'maintenance'" cols="12">
-      <MaintenanceCard :version="version" />
+      <MaintenanceCard :version="version" :reload-version="loadVersion" />
     </VCol>
     <!-- not a setting either: it empties the data of the party and starts the next one -->
     <VCol v-if="activeTab === 'archive'" cols="12">
@@ -325,7 +326,10 @@
     </VCol>
     <!-- it changes party data, so its tab sits next to the archive that removes it -->
     <VCol v-if="activeTab === 'simulation'" cols="12">
-      <SimulationCard @status="setSimulationStatus" />
+      <SimulationCard
+        :initial-status="loadedSimulationStatus"
+        @status="setSimulationStatus"
+      />
     </VCol>
     <DialogArchiveParty v-if="canArchive" v-model="isArchiveDialogOpen" />
   </VRow>
@@ -336,7 +340,6 @@ import {
   mdiArchive,
   mdiClose,
   mdiContentCopy,
-  mdiDownload,
   mdiKeyPlus,
   mdiMonitor,
 } from '@mdi/js'
@@ -347,7 +350,6 @@ import LayoutWidgetForm from '~/components/layout/Widget/LayoutWidgetForm.vue'
 import LayoutWidgetPageHeader from '~/components/layout/Widget/LayoutWidgetPageHeader.vue'
 import useFormRules from '~/composables/utils/useFormRules'
 import { Language } from '~/types'
-import useDatabaseExport from '~/composables/admin/useDatabaseExport'
 import DialogArchiveParty from '~/components/pages/admin/settings/DialogArchiveParty.vue'
 import useSettings from '~/composables/useSettings'
 import usePermissions from '~/composables/usePermissions'
@@ -366,8 +368,9 @@ import { generateAgentToken } from '~/utils/generateAgentToken'
 import {
   activeMenuIds,
   activeMenuKeys,
-  isMenuSelectionChanged,
+  isSameMenuSelection,
   menuIdsToSave,
+  mergeMenuSelection,
 } from '~/utils/menuSelection'
 import { loadSimulationStatus } from '~/composables/pages/admin/usePartySimulation'
 import type { SimulationStatusPayload } from '@repo/shared/src/api/admin/simulation/simulation.schema'
@@ -390,34 +393,41 @@ const { settings, menu, getSettings } = useSettings()
 const { checkPermissionByRouteName } = usePermissions()
 const { user } = useUser()
 const canArchive = computed(() => checkPermissionByRouteName('partiesArchive'))
-// The export route needs a permission of its own, which the settings don't bring along.
-const canExportDatabase = computed(() =>
-  checkPermissionByRouteName('settingsExportDatabase'),
-)
-// The maintenance tab shows with any of the three rights: the version and the backup each have their own permission,
-// the restore is for super users.
+// The maintenance tab shows with any of its rights: the version, the backup and the SQL export each have their own
+// permission, the restore is for super users.
 const canMaintain = computed(
   () =>
     checkPermissionByRouteName('settingsVersion') ||
     checkPermissionByRouteName('settingsBackup') ||
+    checkPermissionByRouteName('settingsExportDatabase') ||
     user.value.isSuper,
 )
 // one request for the card of the maintenance tab and the notice of the general tab
-const { version } = useLanLoftVersion()
+const { version, load: loadVersion } = useLanLoftVersion()
 // the page asks for the status, which the backend refuses without the permission
 const canSimulate = computed(() =>
   checkPermissionByRouteName('simulationStatus'),
 )
-// The card shows nothing while the simulation is switched off and not running, which is the default, so the tab only
-// shows once the status says otherwise. The page asks once, in the browser like the card; while the card is open, it
-// follows the card's poll. A failed ask counts as loaded, so the tab stays hidden instead of pending.
+// The simulation is switched off and not running by default, so the tab only shows once the status says otherwise.
+// The page asks once, in the browser like the card; while the card is open, it follows the card's poll. A failed ask
+// counts as loaded, so the tab stays hidden instead of pending.
 const simulation = shallowRef<
   | { state: 'loading' }
   | { state: 'loaded'; status: SimulationStatusPayload | null }
 >({ state: 'loading' })
+// Once shown, the tab stays for the visit: a run stopped while the simulation is switched off would otherwise take the
+// open tab away under the admin's cursor, and the card says why it can't be started again.
+const wasSimulationShown = ref(false)
 const setSimulationStatus = (status: SimulationStatusPayload | null) => {
   simulation.value = { state: 'loaded', status }
+  if (status?.available === true || status?.running === true) {
+    wasSimulationShown.value = true
+  }
 }
+// the card starts from the status the page has, instead of an empty card until its first poll
+const loadedSimulationStatus = computed(() =>
+  simulation.value.state === 'loaded' ? simulation.value.status : null,
+)
 onMounted(async () => {
   if (!canSimulate.value) {
     return
@@ -426,18 +436,13 @@ onMounted(async () => {
   setSimulationStatus(status)
 })
 const isSimulationShown = computed(
-  () =>
-    canSimulate.value &&
-    simulation.value.state === 'loaded' &&
-    (simulation.value.status?.available === true ||
-      simulation.value.status?.running === true),
+  () => canSimulate.value && wasSimulationShown.value,
 )
 
 // The tabs, each shown with the permission its card needs. The general settings and the menu come with the page.
 const tabNames = [
   'general',
   'menu',
-  'database',
   'maintenance',
   'archive',
   'simulation',
@@ -449,8 +454,6 @@ const isAllowed = (tab: TabName) => {
     case 'general':
     case 'menu':
       return true
-    case 'database':
-      return canExportDatabase.value
     case 'maintenance':
       return canMaintain.value
     case 'archive':
@@ -552,6 +555,7 @@ const loadForm = () => {
 onMounted(async () => {
   await getSettings()
   loadForm()
+  loadMenu()
 })
 const generateToken = () => {
   form.value.gameServerPollAgentToken = generateAgentToken()
@@ -592,6 +596,15 @@ const copyToken = async () => {
 }
 // The tree fills it on mount as well; starting from the stored menu keeps the menu tab from showing as unsaved before.
 const selectedMenuEntries = ref<string[]>(activeMenuKeys(menu.value))
+// The stored leaves the selection started from, which the unsaved marker compares with, as the general tab does: a
+// change of the stored menu by another admin is no edit of this admin's.
+const loadedMenuEntries = ref<string[]>(activeMenuKeys(menu.value))
+const isMenuChangedMeanwhile = ref(false)
+const loadMenu = () => {
+  selectedMenuEntries.value = activeMenuKeys(menu.value)
+  loadedMenuEntries.value = activeMenuKeys(menu.value)
+  isMenuChangedMeanwhile.value = false
+}
 
 // Whether both records hold the same values, compared as JSON per key, since the form holds plain values and arrays.
 const isSameRecord = (record: object, other: object) => {
@@ -632,16 +645,52 @@ watch(storedSettings, (stored) => {
   // A save of this admin's that is reloaded live leaves no edit behind, so there is nothing to tell.
   isChangedMeanwhile.value = isGeneralUnsaved.value
 })
-const isMenuUnsaved = computed(() =>
-  isMenuSelectionChanged(selectedMenuEntries.value, menu.value),
+const isMenuUnsaved = computed(
+  () =>
+    !isSameMenuSelection(selectedMenuEntries.value, loadedMenuEntries.value),
 )
+// The same for the menu: a clean selection takes the stored menu over, an edited one keeps the leaves this admin ticked
+// or unticked and takes the others from the stored menu, so a save doesn't revert another admin's change.
+const storedMenuEntries = computed(() => activeMenuKeys(menu.value))
+watch(storedMenuEntries, (stored) => {
+  if (isSameMenuSelection(stored, loadedMenuEntries.value)) {
+    return
+  }
+  if (!isMenuUnsaved.value) {
+    loadMenu()
+    return
+  }
+  selectedMenuEntries.value = mergeMenuSelection(
+    selectedMenuEntries.value,
+    loadedMenuEntries.value,
+    stored,
+  )
+  loadedMenuEntries.value = [...stored]
+  isMenuChangedMeanwhile.value = isMenuUnsaved.value
+})
+// An edit left in either form is lost on leaving the page, so the admin is asked first. A change of the tab only
+// changes the query, which is no leave.
+const hasUnsavedEdits = computed(
+  () => isGeneralUnsaved.value || isMenuUnsaved.value,
+)
+onBeforeRouteLeave(
+  () =>
+    !hasUnsavedEdits.value ||
+    window.confirm($i18n.t('pages.settings.leaveConfirm')),
+)
+// A reload or a closed tab skips the router, so the browser asks with its own text. Without a target vueuse listens on
+// the window, and on the server, which has none, not at all.
+useEventListener('beforeunload', (event: BeforeUnloadEvent) => {
+  if (hasUnsavedEdits.value) {
+    event.preventDefault()
+  }
+})
 const isUnsaved = (tab: TabName) => {
   switch (tab) {
     case 'general':
       return isGeneralUnsaved.value
     case 'menu':
       return isMenuUnsaved.value
-    case 'database':
     case 'maintenance':
     case 'archive':
     case 'simulation':
@@ -652,7 +701,6 @@ const isUnsaved = (tab: TabName) => {
     }
   }
 }
-const { exportDatabase, isLoading: isExportLoading } = useDatabaseExport()
 const isArchiveDialogOpen = ref(false)
 
 const isLoading = ref(false)
@@ -703,6 +751,7 @@ const saveMenu = async () => {
   })
   if (response) {
     await getSettings()
+    loadMenu()
   }
 
   isLoading.value = false

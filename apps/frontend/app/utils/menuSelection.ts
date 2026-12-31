@@ -21,17 +21,32 @@ export const activeMenuIds = (routes: readonly MenuRoutes[]): number[] =>
     ...activeMenuIds(route.children ?? []),
   ])
 
-// The selection differs from the stored menu, whatever the order of its keys.
-export const isMenuSelectionChanged = (
-  selectedKeys: readonly string[],
-  routes: readonly MenuRoutes[],
+// Both selections hold the same leaves, whatever the order of their keys.
+export const isSameMenuSelection = (
+  keys: readonly string[],
+  otherKeys: readonly string[],
 ): boolean => {
-  const stored = new Set(activeMenuKeys(routes))
-  const selected = new Set(selectedKeys)
+  const other = new Set(otherKeys)
+  const selected = new Set(keys)
   return (
-    stored.size !== selected.size ||
-    [...selected].some((key) => !stored.has(key))
+    other.size === selected.size && [...selected].every((key) => other.has(key))
   )
+}
+
+// The stored menu changed while the selection held an edit: the stored leaves, with the leaves this admin unticked
+// since the load taken out and the ones they ticked added, so a save sends only their own edit.
+export const mergeMenuSelection = (
+  selectedKeys: readonly string[],
+  loadedKeys: readonly string[],
+  storedKeys: readonly string[],
+): string[] => {
+  const selected = new Set(selectedKeys)
+  const loaded = new Set(loadedKeys)
+  const unticked = new Set(loadedKeys.filter((key) => !selected.has(key)))
+  const ticked = selectedKeys.filter((key) => !loaded.has(key))
+  return [
+    ...new Set([...storedKeys.filter((key) => !unticked.has(key)), ...ticked]),
+  ]
 }
 
 const hasSelectedChild = (

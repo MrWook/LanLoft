@@ -3,8 +3,9 @@ import type { MenuRoutes } from '~/composables/useSettings'
 import {
   activeMenuIds,
   activeMenuKeys,
-  isMenuSelectionChanged,
+  isSameMenuSelection,
   menuIdsToSave,
+  mergeMenuSelection,
 } from './menuSelection'
 
 const menu: MenuRoutes[] = [
@@ -68,20 +69,44 @@ describe('activeMenuIds', () => {
   })
 })
 
-describe('isMenuSelectionChanged', () => {
-  it('is unchanged with the stored leaves in any order', () => {
-    expect(isMenuSelectionChanged(['home', 'faq'], menu)).toBe(false)
+describe('isSameMenuSelection', () => {
+  it('is the same with the same leaves in any order', () => {
+    expect(isSameMenuSelection(['home', 'faq'], ['faq', 'home'])).toBe(true)
   })
 
-  it('is changed with a leaf added', () => {
-    expect(isMenuSelectionChanged(['faq', 'home', 'rules'], menu)).toBe(true)
+  it('differs with a leaf added', () => {
+    expect(isSameMenuSelection(['faq', 'home', 'rules'], ['faq', 'home'])).toBe(
+      false,
+    )
   })
 
-  it('is changed with a leaf removed', () => {
-    expect(isMenuSelectionChanged(['faq'], menu)).toBe(true)
+  it('differs with a leaf removed', () => {
+    expect(isSameMenuSelection(['faq'], ['faq', 'home'])).toBe(false)
   })
 
-  it('is changed with a leaf swapped for another', () => {
-    expect(isMenuSelectionChanged(['faq', 'rules'], menu)).toBe(true)
+  it('differs with a leaf swapped for another', () => {
+    expect(isSameMenuSelection(['faq', 'rules'], ['faq', 'home'])).toBe(false)
+  })
+})
+
+describe('mergeMenuSelection', () => {
+  it('keeps a ticked leaf and takes over a leaf another admin ticked', () => {
+    expect(
+      mergeMenuSelection(
+        ['faq', 'home', 'rules'],
+        ['faq', 'home'],
+        ['faq', 'home', 'users'],
+      ),
+    ).toEqual(['faq', 'home', 'users', 'rules'])
+  })
+
+  it('keeps an unticked leaf off while another admin unticked another one', () => {
+    expect(mergeMenuSelection(['home'], ['faq', 'home'], ['faq'])).toEqual([])
+  })
+
+  it('keeps an unticked leaf off that another admin left on', () => {
+    expect(
+      mergeMenuSelection(['home'], ['faq', 'home'], ['faq', 'home', 'rules']),
+    ).toEqual(['home', 'rules'])
   })
 })

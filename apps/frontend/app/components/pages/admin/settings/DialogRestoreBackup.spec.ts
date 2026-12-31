@@ -21,6 +21,15 @@ describe('DialogRestoreBackup', () => {
     })
   }
 
+  // the restore replaces everything, so the dialog points to the backup that lets the organizer go back
+  it('asks for a backup of the current data first', async () => {
+    open()
+
+    expect(await screen.findByTestId('restore-backup-first')).toHaveTextContent(
+      'pages.settings.maintenance.restoreBackupFirst',
+    )
+  })
+
   it('keeps the restore button disabled until a file is chosen and the word is typed', async () => {
     const user = userEvent.setup()
     open()

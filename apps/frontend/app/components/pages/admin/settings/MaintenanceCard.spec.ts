@@ -8,10 +8,15 @@ import grantPermissions from '~~/tests/utils/grantPermissions'
 import useApiCall from '~/composables/utils/useApiCall'
 import useUser from '~/composables/useUser'
 import useCopy from '~/composables/utils/useCopy'
+import download from '~/utils/download'
+import type { LanLoftVersionState } from '~/composables/admin/useLanLoftVersion'
 import MaintenanceCard from './MaintenanceCard.vue'
 
 vi.mock('~/composables/utils/useApiCall')
 vi.mock('~/composables/utils/useCopy')
+vi.mock('~/utils/download', () => ({
+  default: vi.fn(),
+}))
 
 const upToDate: VersionPayloadSchema = {
   current: '1.4.0',
@@ -26,14 +31,20 @@ const outdated: VersionPayloadSchema = {
   releaseUrl: 'https://example.com/releases/1.5.0',
 }
 
-const renderCard = async (version: VersionPayloadSchema) => {
-  renderComponent(MaintenanceCard, { props: { version } })
+const renderState = (
+  version: LanLoftVersionState,
+  reloadVersion: () => Promise<void> = () => Promise.resolve(),
+) => renderComponent(MaintenanceCard, { props: { version, reloadVersion } })
+
+const renderCard = async (payload: VersionPayloadSchema) => {
+  renderState({ status: 'ok', payload })
   await screen.findByTestId('maintenance-version')
 }
 
 describe('MaintenanceCard', () => {
   beforeEach(() => {
     vi.mocked(useApiCall).mockReset()
+    vi.mocked(download).mockReset()
     grantPermissions('settingsVersion')
     vi.mocked(useCopy).mockReturnValue({ copy: vi.fn() })
   })
@@ -41,18 +52,36 @@ describe('MaintenanceCard', () => {
     useUser().user.value.isSuper = false
   })
 
-  it('shows the running version', async () => {
-    await renderCard({ ...upToDate, latest: null })
+  it('shows the installed version', async () => {
+    await renderCard(upToDate)
 
     expect(screen.getByTestId('maintenance-version')).toHaveTextContent(
-      'pages.settings.maintenance.running',
+      'pages.settings.maintenance.installed',
     )
+  })
+
+  // without internet, usual on a LAN, the newest release is unknown, which must not read as up to date
+  it('says the newest release could not be checked', async () => {
+    await renderCard({ ...upToDate, latest: null })
+
+    expect(screen.getByTestId('maintenance-update-unknown')).toHaveTextContent(
+      'pages.settings.maintenance.updateUnknown',
+    )
+    expect(
+      screen.queryByTestId('maintenance-up-to-date'),
+    ).not.toBeInTheDocument()
     expect(screen.queryByTestId('maintenance-update')).not.toBeInTheDocument()
   })
 
-  it('shows no update for the running release', async () => {
+  it('says the installed version is the newest release', async () => {
     await renderCard(upToDate)
 
+    expect(screen.getByTestId('maintenance-up-to-date')).toHaveTextContent(
+      'pages.settings.maintenance.upToDate',
+    )
+    expect(
+      screen.queryByTestId('maintenance-update-unknown'),
+    ).not.toBeInTheDocument()
     expect(screen.queryByTestId('maintenance-update')).not.toBeInTheDocument()
     expect(
       screen.queryByTestId('maintenance-command-unix'),
@@ -119,9 +148,46 @@ describe('MaintenanceCard', () => {
     )
   })
 
+  it('shows a skeleton while the version loads', () => {
+    renderState({ status: 'loading' })
+
+    expect(
+      screen.getByTestId('maintenance-version-loading'),
+    ).toBeInTheDocument()
+    expect(screen.queryByTestId('maintenance-version')).not.toBeInTheDocument()
+  })
+
+  it('says the version failed and loads it again on retry', async () => {
+    const reloadVersion = vi.fn().mockResolvedValue(undefined)
+    renderState({ status: 'error' }, reloadVersion)
+
+    expect(screen.getByTestId('maintenance-version-failed')).toHaveTextContent(
+      'pages.settings.maintenance.versionFailed',
+    )
+    await userEvent.click(screen.getByTestId('maintenance-version-retry'))
+
+    expect(reloadVersion).toHaveBeenCalledOnce()
+  })
+
+  it('shows no version card without the permission', () => {
+    grantPermissions('settingsBackup')
+    renderState({ status: 'notAllowed' })
+
+    expect(
+      screen.queryByTestId('maintenance-version-card'),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.queryByTestId('maintenance-version-loading'),
+    ).not.toBeInTheDocument()
+    expect(screen.getByTestId('maintenance-backup')).toBeInTheDocument()
+  })
+
   it('offers the backup only with the permission', async () => {
     await renderCard(upToDate)
     expect(screen.queryByTestId('maintenance-backup')).not.toBeInTheDocument()
+    expect(
+      screen.queryByTestId('maintenance-backup-card'),
+    ).not.toBeInTheDocument()
   })
 
   it('offers the backup with settingsBackup', async () => {
@@ -139,5 +205,106 @@ describe('MaintenanceCard', () => {
     useUser().user.value.isSuper = true
     await renderCard(upToDate)
     expect(screen.getByTestId('maintenance-restore')).toBeInTheDocument()
+  })
+
+  // the restore replaces everything, so it is a card of its own after the backup and not the loudest button
+  it('puts the restore last as an outlined button', async () => {
+    useUser().user.value.isSuper = true
+    grantPermissions('settingsVersion', 'settingsBackup')
+    await renderCard(upToDate)
+
+    const cards = [
+      screen.getByTestId('maintenance-version-card'),
+      screen.getByTestId('maintenance-backup-card'),
+      screen.getByTestId('maintenance-restore-card'),
+    ]
+    expect(
+      cards.every(
+        (card, index) =>
+          index === 0 ||
+          Boolean(
+            cards[index - 1].compareDocumentPosition(card) &
+            Node.DOCUMENT_POSITION_FOLLOWING,
+          ),
+      ),
+    ).toBe(true)
+    expect(screen.getByTestId('maintenance-restore')).toHaveClass(
+      'v-btn--variant-outlined',
+    )
+    expect(screen.getByTestId('maintenance-backup')).toHaveClass(
+      'v-btn--variant-flat',
+    )
+  })
+
+  describe('database export', () => {
+    it('offers the SQL export only with its permission', async () => {
+      grantPermissions('settingsVersion', 'settingsBackup')
+      await renderCard(upToDate)
+
+      expect(
+        screen.queryByTestId('maintenance-export-database'),
+      ).not.toBeInTheDocument()
+    })
+
+    // the dump is no backup LanLoft can restore, so it is the quiet action of the backup card
+    it('offers the SQL export as the secondary action of the backup card', async () => {
+      grantPermissions(
+        'settingsVersion',
+        'settingsBackup',
+        'settingsExportDatabase',
+      )
+      await renderCard(upToDate)
+
+      const card = screen.getByTestId('maintenance-backup-card')
+      expect(card).toHaveTextContent(
+        'pages.settings.maintenance.exportDatabaseDescription',
+      )
+      const button = within(card).getByTestId('maintenance-export-database')
+      expect(button).toHaveTextContent(
+        'pages.settings.maintenance.exportDatabase',
+      )
+      expect(button).toHaveClass('v-btn--variant-text')
+    })
+
+    it('shows the backup card for the export alone', async () => {
+      grantPermissions('settingsVersion', 'settingsExportDatabase')
+      await renderCard(upToDate)
+
+      expect(screen.getByTestId('maintenance-backup-card')).toBeInTheDocument()
+      expect(screen.queryByTestId('maintenance-backup')).not.toBeInTheDocument()
+    })
+
+    it('downloads the dump named after the day of the party', async () => {
+      vi.useFakeTimers({ toFake: ['Date'] })
+      // 23:30 UTC is already the next day in Berlin, the zone of the party
+      vi.setSystemTime(new Date('2026-10-16T23:30:00Z'))
+      const dump = new Blob(['CREATE TABLE users;'])
+      vi.mocked(useApiCall).mockResolvedValue(dump)
+      grantPermissions('settingsVersion', 'settingsExportDatabase')
+      await renderCard(upToDate)
+
+      await userEvent.click(screen.getByTestId('maintenance-export-database'))
+
+      expect(useApiCall).toHaveBeenCalledExactlyOnceWith(
+        '/admin/settings/export-database',
+        { method: 'get', responseType: 'blob' },
+      )
+      expect(download).toHaveBeenCalledExactlyOnceWith(
+        dump,
+        'lanloft-2026-10-17.sql',
+      )
+      vi.useRealTimers()
+    })
+
+    it('downloads nothing when the export fails', async () => {
+      vi.mocked(useApiCall).mockResolvedValue(null)
+      grantPermissions('settingsVersion', 'settingsExportDatabase')
+      await renderCard(upToDate)
+
+      await userEvent.click(screen.getByTestId('maintenance-export-database'))
+
+      expect(useApiCall).toHaveBeenCalledOnce()
+      expect(download).not.toHaveBeenCalled()
+    })
   })
 })

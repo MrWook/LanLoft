@@ -19,13 +19,20 @@ const initial: SimulationStatusPayload = {
 export const loadSimulationStatus = () =>
   useApiCall<SimulationStatusPayload>(`${apiBasePath}/`, {})
 
-export default function usePartySimulation() {
+// A page that already asked for the status passes it, so the card shows it before its own first poll arrives.
+export default function usePartySimulation(
+  initialStatus: SimulationStatusPayload | null = null,
+) {
   const loaded = ref<SimulationStatusPayload | null>(null)
   // a failed reload keeps the last status instead of claiming the simulation is off
-  const status = useLastLoaded(loaded, initial)
+  const status = useLastLoaded(loaded, initialStatus ?? initial)
+  // when the shown status arrived, so a status the failed polls left behind shows its age
+  const lastUpdatedAt = ref<Date | null>(initialStatus ? new Date() : null)
 
-  // True while the last poll failed, so a server that is down toasts once instead of every 5 seconds.
-  let hasFailed = false
+  // True while the last poll failed, so the card says that its status may be old.
+  const hasFailed = ref(false)
+  // True from the first failure of a streak, so a server that is down toasts once instead of every 5 seconds.
+  let isFailureToasted = false
 
   const load = async () => {
     const payload = await useApiCall<SimulationStatusPayload>(
@@ -33,13 +40,15 @@ export default function usePartySimulation() {
       {},
       undefined,
       () => {
-        const isRepeat = hasFailed
-        hasFailed = true
+        const isRepeat = isFailureToasted
+        isFailureToasted = true
         return isRepeat
       },
     )
+    hasFailed.value = payload === null
     if (payload) {
-      hasFailed = false
+      isFailureToasted = false
+      lastUpdatedAt.value = new Date()
     }
     loaded.value = payload
   }
@@ -62,6 +71,7 @@ export default function usePartySimulation() {
       )
       if (payload) {
         loaded.value = payload
+        lastUpdatedAt.value = new Date()
       }
     } finally {
       isPending.value = false
@@ -78,5 +88,5 @@ export default function usePartySimulation() {
     })
   }
 
-  return { status, isPending, load, start, stop }
+  return { status, isPending, hasFailed, lastUpdatedAt, load, start, stop }
 }

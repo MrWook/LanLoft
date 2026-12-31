@@ -155,4 +155,48 @@ describe('usePartySimulation', () => {
     expect($simulation.isPending.value).toBe(false)
     scope.stop()
   })
+
+  it('should start from the status it is given until its first poll', async () => {
+    vi.mocked(useApiCall).mockReturnValue(new Promise(() => undefined))
+    const scope = effectScope()
+    const $simulation = scope.run(() => usePartySimulation(running))!
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect($simulation.status.value).toEqual(running)
+    expect($simulation.lastUpdatedAt.value).toBeInstanceOf(Date)
+    scope.stop()
+  })
+
+  it('should have no update time before a status arrived', () => {
+    vi.mocked(useApiCall).mockReturnValue(new Promise(() => undefined))
+    const scope = effectScope()
+    const $simulation = scope.run(() => usePartySimulation())!
+
+    expect($simulation.lastUpdatedAt.value).toBeNull()
+    scope.stop()
+  })
+
+  it('should mark a failed poll and the time of the last good one', async () => {
+    vi.setSystemTime(new Date('2026-10-16T18:00:00.000Z'))
+    vi.mocked(useApiCall).mockResolvedValueOnce(stopped)
+    const scope = effectScope()
+    const $simulation = scope.run(() => usePartySimulation())!
+    await vi.advanceTimersByTimeAsync(0)
+    expect($simulation.hasFailed.value).toBe(false)
+    const updatedAt = $simulation.lastUpdatedAt.value
+
+    vi.mocked(useApiCall).mockResolvedValueOnce(null)
+    await vi.advanceTimersByTimeAsync(5000)
+    expect($simulation.hasFailed.value).toBe(true)
+    expect($simulation.lastUpdatedAt.value).toEqual(updatedAt)
+    expect($simulation.status.value).toEqual(stopped)
+
+    vi.mocked(useApiCall).mockResolvedValueOnce(stopped)
+    await vi.advanceTimersByTimeAsync(5000)
+    expect($simulation.hasFailed.value).toBe(false)
+    expect($simulation.lastUpdatedAt.value).toEqual(
+      new Date('2026-10-16T18:00:10.000Z'),
+    )
+    scope.stop()
+  })
 })

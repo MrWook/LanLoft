@@ -26,6 +26,10 @@
           <VAlert type="warning" class="mb-4">
             {{ $t('pages.settings.maintenance.restoreWarning') }}
           </VAlert>
+          <!-- the restore cannot be undone, so the state it replaces is only kept by a backup made before -->
+          <p class="mb-4" data-testid="restore-backup-first">
+            {{ $t('pages.settings.maintenance.restoreBackupFirst') }}
+          </p>
           <VFileInput
             v-model="file"
             :label="$t('pages.settings.maintenance.restoreFile')"

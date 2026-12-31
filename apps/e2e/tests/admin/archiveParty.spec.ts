@@ -161,7 +161,9 @@ test('admin archives the party in the dialog, which lists the open loans and ask
   // the dump goes to the disk before the archive
   const download = page.waitForEvent('download')
   await submit.click()
-  expect((await download).suggestedFilename()).toBe('dump.sql')
+  expect((await download).suggestedFilename()).toMatch(
+    /^lanloft-\d{4}-\d{2}-\d{2}\.sql$/,
+  )
   await expect(page.getByTestId('toast')).toContainText(labels.success)
   await expect(dialog).toBeHidden()
   expect(archiveBody).toEqual({

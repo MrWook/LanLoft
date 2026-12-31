@@ -183,16 +183,16 @@ test('the big screen shows a running shift once the duty panel is chosen', async
 })
 
 test('admin exports the database as an SQL dump', async ({ page }) => {
-  await page.goto('/admin/settings?tab=database')
+  await page.goto('/admin/settings?tab=maintenance')
   await waitForHydration(page)
   const download = page.waitForEvent('download')
 
   await page
-    .getByRole('button', { name: de.pages.settings.exportDatabase })
+    .getByRole('button', { name: de.pages.settings.maintenance.exportDatabase })
     .click()
 
   const dump = await download
-  expect(dump.suggestedFilename()).toBe('dump.sql')
+  expect(dump.suggestedFilename()).toMatch(/^lanloft-\d{4}-\d{2}-\d{2}\.sql$/)
   const content = fs.readFileSync(await dump.path(), 'utf8')
   expect(content).toContain('CREATE TABLE `settings`')
 })

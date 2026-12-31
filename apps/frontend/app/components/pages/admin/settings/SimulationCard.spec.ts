@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { screen } from '@testing-library/vue'
+import { screen, within } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import {
   SIMULATION_ACTION_NAMES,
@@ -32,6 +32,14 @@ const running: SimulationStatusPayload = {
   errors: 1,
 }
 
+// The start asks first in a dialog of its own, whose button has the label of the card's.
+const confirmStart = async () => {
+  const dialog = within(await screen.findByRole('dialog'))
+  await userEvent.click(
+    dialog.getByRole('button', { name: 'pages.settings.simulation.start' }),
+  )
+}
+
 describe('SimulationCard', () => {
   beforeEach(() => {
     vi.mocked(useApiCall).mockReset()
@@ -55,15 +63,82 @@ describe('SimulationCard', () => {
     },
   )
 
-  it('renders nothing when unavailable', async () => {
+  // the page keeps the tab once it showed, so the card says why the simulation can't be started instead of vanishing
+  it('says the simulation is switched off and offers no start', async () => {
     vi.mocked(useApiCall).mockResolvedValue({ ...stopped, available: false })
     renderComponent(SimulationCard)
     await vi.waitFor(() => {
       expect(useApiCall).toHaveBeenCalled()
     })
 
-    expect(screen.queryByTestId('settings-simulation')).not.toBeInTheDocument()
-    expect(screen.queryByRole('button')).not.toBeInTheDocument()
+    expect(screen.getByTestId('simulation-switched-off')).toHaveTextContent(
+      'pages.settings.simulation.switchedOff',
+    )
+    expect(screen.getByTestId('simulation-state')).toHaveTextContent(
+      'pages.settings.simulation.stoppedChip',
+    )
+    expect(screen.getByTestId('simulation-start')).toBeDisabled()
+  })
+
+  it('shows the status of the page before its own first poll', () => {
+    vi.mocked(useApiCall).mockReturnValue(new Promise(() => undefined))
+    renderComponent(SimulationCard, { props: { initialStatus: running } })
+
+    expect(screen.getByTestId('simulation-state')).toHaveTextContent(
+      'pages.settings.simulation.running',
+    )
+    expect(screen.getByTestId('simulation-counts')).toBeInTheDocument()
+    expect(screen.getByTestId('simulation-last-updated')).toBeInTheDocument()
+  })
+
+  // "changes party data" alone doesn't say that everyone sees what a run creates
+  it('warns that everyone sees what the simulation creates', async () => {
+    vi.mocked(useApiCall).mockResolvedValue(stopped)
+    renderComponent(SimulationCard)
+
+    expect(await screen.findByTestId('simulation-warning')).toHaveTextContent(
+      'pages.settings.simulation.warning',
+    )
+  })
+
+  it('shows when the status was last updated', async () => {
+    vi.mocked(useApiCall).mockResolvedValue(stopped)
+    renderComponent(SimulationCard)
+
+    expect(
+      await screen.findByTestId('simulation-last-updated'),
+    ).toHaveTextContent('pages.settings.simulation.lastUpdated')
+    expect(
+      screen.queryByTestId('simulation-poll-failed'),
+    ).not.toBeInTheDocument()
+  })
+
+  it('warns when a poll failed, with the time of the last good one', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: false })
+    vi.mocked(useApiCall).mockResolvedValueOnce(running)
+    renderComponent(SimulationCard)
+    await vi.advanceTimersByTimeAsync(0)
+
+    vi.mocked(useApiCall).mockResolvedValue(null)
+    await vi.advanceTimersByTimeAsync(5000)
+
+    const failed = screen.getByTestId('simulation-poll-failed')
+    expect(failed).toHaveTextContent('pages.settings.simulation.pollFailed')
+    expect(failed).toHaveClass('text-warning')
+    expect(
+      screen.queryByTestId('simulation-last-updated'),
+    ).not.toBeInTheDocument()
+    // the status of the last good poll stays
+    expect(screen.getByTestId('simulation-counts')).toBeInTheDocument()
+  })
+
+  it('says the status could not be loaded when no poll succeeded yet', async () => {
+    vi.mocked(useApiCall).mockResolvedValue(null)
+    renderComponent(SimulationCard)
+
+    expect(
+      await screen.findByTestId('simulation-poll-failed'),
+    ).toHaveTextContent('pages.settings.simulation.pollFailedNever')
   })
 
   it('shows the state without Start or Stop to anyone but a super user', async () => {
@@ -105,18 +180,38 @@ describe('SimulationCard', () => {
     })
   })
 
+  it('starts only after the confirmation', async () => {
+    vi.mocked(useApiCall).mockResolvedValueOnce(stopped)
+    renderComponent(SimulationCard)
+    await userEvent.click(await screen.findByTestId('simulation-start'))
+
+    const dialog = within(await screen.findByRole('dialog'))
+    expect(dialog.getByTestId('dialog-confirm-text')).toHaveTextContent(
+      'pages.settings.simulation.startConfirmText',
+    )
+    await userEvent.click(dialog.getByRole('button', { name: 'form.cancel' }))
+
+    expect(useApiCall).not.toHaveBeenCalledWith(
+      '/admin/simulation/start',
+      expect.anything(),
+      expect.anything(),
+    )
+  })
+
   it('shows Start when stopped and calls the start route', async () => {
     vi.mocked(useApiCall).mockResolvedValueOnce(stopped)
     renderComponent(SimulationCard)
-    const start = await screen.findByRole('button', {
-      name: 'pages.settings.simulation.start',
-    })
+    const start = await screen.findByTestId('simulation-start')
+    expect(screen.getByTestId('simulation-state')).toHaveTextContent(
+      'pages.settings.simulation.stoppedChip',
+    )
     expect(
       screen.queryByRole('button', { name: 'pages.settings.simulation.stop' }),
     ).not.toBeInTheDocument()
 
     vi.mocked(useApiCall).mockResolvedValueOnce(running)
     await userEvent.click(start)
+    await confirmStart()
 
     expect(useApiCall).toHaveBeenCalledWith(
       '/admin/simulation/start',
@@ -155,6 +250,19 @@ describe('SimulationCard', () => {
     expect(screen.getByTestId('simulation-started-at')).toHaveTextContent(
       'pages.settings.simulation.startedAt',
     )
+    expect(screen.getByTestId('simulation-state')).toHaveTextContent(
+      'pages.settings.simulation.running',
+    )
+  })
+
+  // stopping is the safe action, so it is not dressed as a dangerous one
+  it('shows Stop as a tonal button', async () => {
+    vi.mocked(useApiCall).mockResolvedValue(running)
+    renderComponent(SimulationCard)
+
+    const stop = await screen.findByTestId('simulation-stop')
+    expect(stop).toHaveClass('v-btn--variant-tonal')
+    expect(stop).not.toHaveClass('bg-error')
   })
 
   it('stops polling on unmount', async () => {
@@ -173,9 +281,7 @@ describe('SimulationCard', () => {
   it('disables the button while the start request is pending', async () => {
     vi.mocked(useApiCall).mockResolvedValueOnce(stopped)
     renderComponent(SimulationCard)
-    const start = await screen.findByRole('button', {
-      name: 'pages.settings.simulation.start',
-    })
+    const start = await screen.findByTestId('simulation-start')
     let finish: (value: SimulationStatusPayload) => void = () => undefined
     vi.mocked(useApiCall).mockReturnValueOnce(
       new Promise<SimulationStatusPayload>((resolve) => {
@@ -184,6 +290,7 @@ describe('SimulationCard', () => {
     )
 
     await userEvent.click(start)
+    await confirmStart()
 
     await vi.waitFor(() => {
       expect(start).toBeDisabled()

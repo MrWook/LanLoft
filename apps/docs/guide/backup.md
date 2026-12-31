@@ -11,8 +11,8 @@ uploads and the LanLoft version that made it. A file from the settings and a fil
 can restore either with either.
 
 ::: warning Keep it safe
-The backup holds every user's password hash and the private key of the push notifications. The SQL file of **Export
-database** holds both as well. Don't put either on a shared drive.
+The backup holds every user's password hash and the private key of the push notifications. The SQL file of **Database
+only (SQL)** holds both as well. Don't put either on a shared drive.
 :::
 
 ::: tip Disk space
@@ -23,14 +23,16 @@ once for its unpacked content, as the current uploads stay until the backup's ta
 
 ## In the settings
 
-Open **System → Settings** and the tab **Maintenance**. It has the buttons:
+Open **System → Settings** and the tab **Maintenance**. It has a card per task:
 
-- **Download backup:** the browser downloads the backup and shows it in its downloads. A big one with many game
-  downloads takes a while, as the server packs it first. If the download fails, the browser shows it there, not
-  LanLoft.
-- **Restore backup:** pick a backup file, type `RESTORE` and confirm. See [Restore](#restore).
+- **Download backup** (card **Backup**): the browser downloads the backup and shows it in its downloads. A big one
+  with many game downloads takes a while, as the server packs it first. If the download fails, the browser shows it
+  there, not LanLoft.
+- **Restore backup** (card **Restore**, super users only): download a backup of the current data first, then pick a
+  backup file, type `RESTORE` and confirm. See [Restore](#restore).
 
-**Export database** next to it downloads only the database as an SQL file, without the uploaded files.
+**Database only (SQL)** below the backup downloads only the database as an SQL file named like
+`lanloft-2026-12-08.sql`, without the uploaded files. It is no backup: **Restore backup** doesn't take it.
 
 ## With the script
 

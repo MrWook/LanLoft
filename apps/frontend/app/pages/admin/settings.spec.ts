@@ -598,15 +598,15 @@ describe('settings page', () => {
     ])
   })
 
-  // the export route refuses an admin without its own permission
-  it('should show the database tab with the permission to export', async () => {
+  // the export route refuses an admin without its own permission, and its button sits on the maintenance tab
+  it('should show the maintenance tab with the permission to export alone', async () => {
     grantPermissions('settingsEdit', 'settingsExportDatabase')
     await renderPage()
 
     expect(tabNames()).toEqual([
       'pages.settings.tabs.general',
       'pages.settings.tabs.menu',
-      'pages.settings.tabs.database',
+      'pages.settings.tabs.maintenance',
     ])
   })
 
@@ -625,7 +625,6 @@ describe('settings page', () => {
     expect(tabNames()).toEqual([
       'pages.settings.tabs.general',
       'pages.settings.tabs.menu',
-      'pages.settings.tabs.database',
       'pages.settings.tabs.maintenance',
       'pages.settings.tabs.archive',
       'pages.settings.tabs.simulation',
@@ -734,7 +733,8 @@ describe('settings page', () => {
       ).toHaveAttribute('aria-selected', 'true')
     })
 
-    it('should hide the tab once a run of a switched off simulation is stopped', async () => {
+    // taking the open tab away under the cursor would leave the admin without the reason the start is disabled
+    it('should keep the tab once a run of a switched off simulation is stopped', async () => {
       useRoute().query.tab = 'simulation'
       useUser().user.value.isSuper = true
       grantPermissions('settingsEdit', 'simulationStatus')
@@ -752,12 +752,11 @@ describe('settings page', () => {
       )
       await userEvent.click(stop)
 
-      await waitFor(() => {
-        expect(tabNames()).not.toContain('pages.settings.tabs.simulation')
-      })
+      expect(await screen.findByTestId('simulation-switched-off')).toBeVisible()
       expect(
-        screen.getByRole('tab', { name: 'pages.settings.tabs.general' }),
+        screen.getByRole('tab', { name: 'pages.settings.tabs.simulation' }),
       ).toHaveAttribute('aria-selected', 'true')
+      expect(screen.getByTestId('simulation-start')).toBeDisabled()
     })
   })
 
@@ -983,6 +982,150 @@ describe('settings page', () => {
       })
     })
 
+    describe('when the stored menu changes meanwhile', () => {
+      // as another admin's save or the archive's reload does
+      const switchOnFaq = () => {
+        useSettings().settings.value.activeMenuKeys = ['home', 'faq']
+      }
+      const faqCheckbox = () =>
+        within(screen.getByRole('treeitem', { name: 'menu.faq' })).getByRole(
+          'checkbox',
+          { hidden: true },
+        )
+      const homeCheckbox = () =>
+        within(screen.getByRole('treeitem', { name: 'menu.home' })).getByRole(
+          'checkbox',
+          { hidden: true },
+        )
+
+      it('should take the stored menu over without an edit', async () => {
+        await renderPage(menu)
+        await openTab('menu')
+
+        switchOnFaq()
+
+        await waitFor(() => {
+          expect(faqCheckbox()).toBeChecked()
+        })
+        expect(
+          screen.queryByTestId('settings-tab-unsaved-menu'),
+        ).not.toBeInTheDocument()
+        expect(
+          screen.queryByTestId('settings-menu-changed-meanwhile'),
+        ).not.toBeInTheDocument()
+      })
+
+      it('should keep the edit, take the other entries over and say so', async () => {
+        await renderPage(menu)
+        await openTab('menu')
+        await toggleMenuEntry('menu.home')
+
+        switchOnFaq()
+
+        expect(
+          await screen.findByTestId('settings-menu-changed-meanwhile'),
+        ).toHaveTextContent('pages.settings.menuChangedMeanwhile')
+        expect(faqCheckbox()).toBeChecked()
+        expect(homeCheckbox()).not.toBeChecked()
+        expect(
+          screen.getByTestId('settings-tab-unsaved-menu'),
+        ).toBeInTheDocument()
+      })
+
+      it('should load the stored menu when the edit is discarded', async () => {
+        await renderPage(menu)
+        await openTab('menu')
+        await toggleMenuEntry('menu.home')
+        switchOnFaq()
+
+        await userEvent.click(
+          within(
+            await screen.findByTestId('settings-menu-changed-meanwhile'),
+          ).getByRole('button', {
+            name: 'pages.settings.changedMeanwhileDiscard',
+          }),
+        )
+
+        expect(homeCheckbox()).toBeChecked()
+        expect(faqCheckbox()).toBeChecked()
+        expect(
+          screen.queryByTestId('settings-menu-changed-meanwhile'),
+        ).not.toBeInTheDocument()
+        expect(
+          screen.queryByTestId('settings-tab-unsaved-menu'),
+        ).not.toBeInTheDocument()
+      })
+    })
+
+    describe('leaving the page', () => {
+      const leaveGuard = () => {
+        const [[guard]] = vi.mocked(onBeforeRouteLeave).mock.calls as [
+          [() => boolean],
+        ]
+        return guard
+      }
+
+      it('should leave without asking when nothing is unsaved', async () => {
+        await renderPage(menu)
+        const confirm = vi.spyOn(window, 'confirm')
+
+        expect(leaveGuard()()).toBe(true)
+        expect(confirm).not.toHaveBeenCalled()
+      })
+
+      it('should ask before leaving with an unsaved edit of the general settings', async () => {
+        await renderPage(menu)
+        await userEvent.type(screen.getByLabelText('pages.settings.name'), '!')
+        const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+
+        expect(leaveGuard()()).toBe(false)
+        expect(confirm).toHaveBeenCalledExactlyOnceWith(
+          'pages.settings.leaveConfirm',
+        )
+      })
+
+      it('should ask before leaving with an unsaved edit of the menu', async () => {
+        await renderPage(menu)
+        await openTab('menu')
+        await toggleMenuEntry('menu.faq')
+        const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
+
+        expect(leaveGuard()()).toBe(true)
+        expect(confirm).toHaveBeenCalledOnce()
+      })
+
+      it('should leave without asking once the edit is saved', async () => {
+        await renderPage(menu)
+        vi.mocked(useApiCall)
+          .mockResolvedValueOnce(true)
+          .mockResolvedValueOnce(storedSettings('LanLoft!'))
+        await userEvent.type(screen.getByLabelText('pages.settings.name'), '!')
+        await save()
+        await waitFor(() => {
+          expect(
+            screen.queryByTestId('settings-tab-unsaved-general'),
+          ).not.toBeInTheDocument()
+        })
+        const confirm = vi.spyOn(window, 'confirm')
+
+        expect(leaveGuard()()).toBe(true)
+        expect(confirm).not.toHaveBeenCalled()
+      })
+
+      it('should ask the browser before closing with an unsaved edit', async () => {
+        await renderPage(menu)
+
+        const clean = new Event('beforeunload', { cancelable: true })
+        window.dispatchEvent(clean)
+        expect(clean.defaultPrevented).toBe(false)
+
+        await userEvent.type(screen.getByLabelText('pages.settings.name'), '!')
+        const edited = new Event('beforeunload', { cancelable: true })
+        window.dispatchEvent(edited)
+        expect(edited.defaultPrevented).toBe(true)
+      })
+    })
+
     it('should mark the menu tab after an edit', async () => {
       await renderPage(menu)
       await openTab('menu')
@@ -1129,28 +1272,36 @@ describe('settings page', () => {
       screen.getByRole('tab', { name: 'pages.settings.tabs.general' }),
     ).toHaveAttribute('aria-selected', 'true')
     expect(screen.getByLabelText('pages.settings.name')).toBeVisible()
-    expect(
-      screen.queryByTestId('settings-export-database'),
-    ).not.toBeInTheDocument()
+    expect(screen.queryByTestId('settings-maintenance')).not.toBeInTheDocument()
   })
 
   it('should open the tab of the address', async () => {
+    useRoute().query.tab = 'maintenance'
+    grantPermissions('settingsEdit', 'settingsExportDatabase')
+    await renderPage()
+
+    expect(screen.getByTestId('maintenance-export-database')).toBeVisible()
+    expect(screen.getByLabelText('pages.settings.name')).not.toBeVisible()
+  })
+
+  it('should open the general settings for the maintenance tab of the address without a right of it', async () => {
+    useRoute().query.tab = 'maintenance'
+    grantPermissions('settingsEdit')
+    await renderPage()
+
+    expect(screen.queryByTestId('settings-maintenance')).not.toBeInTheDocument()
+    expect(screen.getByLabelText('pages.settings.name')).toBeVisible()
+  })
+
+  // the export had a tab of its own before it moved into the maintenance tab
+  it('should open the general settings for a link to the former database tab', async () => {
     useRoute().query.tab = 'database'
     grantPermissions('settingsEdit', 'settingsExportDatabase')
     await renderPage()
 
-    expect(screen.getByTestId('settings-export-database')).toBeVisible()
-    expect(screen.getByLabelText('pages.settings.name')).not.toBeVisible()
-  })
-
-  it('should open the general settings for the database tab of the address without the permission to export', async () => {
-    useRoute().query.tab = 'database'
-    grantPermissions('settingsEdit')
-    await renderPage()
-
     expect(
-      screen.queryByTestId('settings-export-database'),
-    ).not.toBeInTheDocument()
+      screen.getByRole('tab', { name: 'pages.settings.tabs.general' }),
+    ).toHaveAttribute('aria-selected', 'true')
     expect(screen.getByLabelText('pages.settings.name')).toBeVisible()
   })
 
@@ -1215,53 +1366,25 @@ describe('settings page', () => {
     expect(screen.getByLabelText('pages.settings.name')).toHaveValue('Frag')
   })
 
-  it('should offer the database export in a section of its own, outside of the settings form', async () => {
-    grantPermissions('settingsEdit', 'settingsExportDatabase')
-    await renderPage()
-    await openTab('database')
-
-    const section = screen.getByTestId('settings-export-database')
-    expect(section).toHaveTextContent('pages.settings.exportDatabaseHeader')
-    expect(section).toHaveTextContent(
-      'pages.settings.exportDatabaseDescription',
-    )
-    const button = within(section).getByRole('button', {
-      name: 'pages.settings.exportDatabase',
-    })
-    expect(button.closest('form')).toBeNull()
-  })
-
-  it('should download the exported database', async () => {
+  it('should download the exported database from the maintenance tab', async () => {
     const dump = new Blob(['CREATE TABLE users;'])
     grantPermissions('settingsEdit', 'settingsExportDatabase')
     await renderPage()
-    // the dump is mocked after the render, so the settings loaded on mount don't receive it
-    vi.mocked(useApiCall).mockResolvedValue(dump)
-    await openTab('database')
+    // the dump is mocked after the render, so the settings loaded on mount don't receive it, and only once, as the
+    // implementation would outlast the test
+    vi.mocked(useApiCall).mockResolvedValueOnce(dump)
+    await openTab('maintenance')
 
-    await userEvent.click(
-      screen.getByRole('button', { name: /pages.settings.exportDatabase/ }),
-    )
+    await userEvent.click(screen.getByTestId('maintenance-export-database'))
 
     expect(useApiCall).toHaveBeenCalledExactlyOnceWith(
       '/admin/settings/export-database',
       { method: 'get', responseType: 'blob' },
     )
-    expect(download).toHaveBeenCalledExactlyOnceWith(dump, 'dump.sql')
-  })
-
-  it('should not download anything when the export fails', async () => {
-    vi.mocked(useApiCall).mockResolvedValue(null)
-    grantPermissions('settingsEdit', 'settingsExportDatabase')
-    await renderPage()
-    await openTab('database')
-
-    await userEvent.click(
-      screen.getByRole('button', { name: /pages.settings.exportDatabase/ }),
+    expect(download).toHaveBeenCalledExactlyOnceWith(
+      dump,
+      expect.stringMatching(/^lanloft-\d{4}-\d{2}-\d{2}\.sql$/) as string,
     )
-
-    expect(useApiCall).toHaveBeenCalledOnce()
-    expect(download).not.toHaveBeenCalled()
   })
 
   it('should save a generated token', async () => {

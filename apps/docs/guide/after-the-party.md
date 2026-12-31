@@ -20,7 +20,8 @@ next one".
 3. If money is still open, confirm with **I know this money is deleted by archiving.**
 4. Type the name of the party to confirm, and click **Export and archive**.
 
-LanLoft first downloads a database backup, then archives.
+LanLoft first downloads the database as an SQL file (`lanloft-<date>.sql`), then archives. The file can't be restored
+in LanLoft, so take a full [backup](./backup) as well.
 
 ![The recap](../../e2e/visual/__screenshots__/darwin/pages/recap.png)
 
