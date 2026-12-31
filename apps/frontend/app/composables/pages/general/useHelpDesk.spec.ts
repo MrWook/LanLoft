@@ -209,7 +209,7 @@ describe('useHelpDesk', () => {
       )
       const $helpDesk = useHelpDesk()
 
-      expect(await $helpDesk.closeToFaq(3, question, answer)).toBe(true)
+      expect(await $helpDesk.closeToFaq(3, question, answer)).toBe('closed')
 
       const { calls } = vi.mocked(useApiCall).mock
       expect(calls[0]).toEqual([
@@ -234,21 +234,23 @@ describe('useHelpDesk', () => {
       })
     })
 
-    it('does not close and returns false when the append fails', async () => {
+    it('does not close and returns notAdded when the append fails', async () => {
       vi.mocked(useApiCall).mockResolvedValue(null)
       const $helpDesk = useHelpDesk()
 
-      expect(await $helpDesk.closeToFaq(3, question, answer)).toBe(false)
+      expect(await $helpDesk.closeToFaq(3, question, answer)).toBe('notAdded')
 
       expect(useApiCall).toHaveBeenCalledTimes(1)
     })
 
-    it('returns false when only the close fails, the question stays', async () => {
+    it('returns addedNotClosed when only the close fails, the question stays', async () => {
       vi.mocked(useApiCall).mockResolvedValueOnce({ ok: true })
       vi.mocked(useApiCall).mockResolvedValueOnce(null)
       const $helpDesk = useHelpDesk()
 
-      expect(await $helpDesk.closeToFaq(3, question, answer)).toBe(false)
+      expect(await $helpDesk.closeToFaq(3, question, answer)).toBe(
+        'addedNotClosed',
+      )
 
       expect(useApiCall).toHaveBeenCalledTimes(2)
     })

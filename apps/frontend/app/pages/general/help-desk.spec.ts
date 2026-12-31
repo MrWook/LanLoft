@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { nextTick } from 'vue'
 import { screen, waitFor, within } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import {
@@ -347,6 +348,116 @@ describe('help desk page', () => {
           expect.any(String),
         )
       })
+    })
+  })
+
+  describe('the FAQ dialog after a failed step', () => {
+    beforeEach(() => {
+      grantPermissions(
+        'helpDeskMine',
+        'helpDeskQueue',
+        'helpDeskClaim',
+        'helpDeskClose',
+        'faqQuestionAdd',
+      )
+    })
+
+    const saveToFaq = async () => {
+      await renderAsyncComponent(HelpDeskPage)
+      const queue = await screen.findByTestId('help-desk-queue')
+      await within(queue).findByText('Problem 3')
+      await userEvent.click(within(queue).getByTestId('help-desk-close-to-faq'))
+      await userEvent.type(
+        await screen.findByLabelText('pages.helpDesk.faqDialog.answer'),
+        'Restart it',
+      )
+      await userEvent.click(
+        within(screen.getByTestId('dialog-wrapper')).getByRole('button', {
+          name: 'pages.helpDesk.closeToFaq',
+        }),
+      )
+    }
+
+    it('keeps the dialog open when the question was not added', async () => {
+      vi.mocked(useApiCall).mockImplementation(async (url, options) => {
+        if (options.method === 'post') {
+          return null
+        }
+        return { tickets: url.endsWith('/mine') ? mineTickets : queueTickets }
+      })
+      await saveToFaq()
+
+      await waitFor(() => {
+        expect(useApiCall).toHaveBeenCalledWith(
+          '/markup/faq/questions',
+          expect.anything(),
+          expect.any(String),
+        )
+      })
+      await nextTick()
+      expect(useApiCall).not.toHaveBeenCalledWith(
+        '/general/help-desk/3/close',
+        expect.anything(),
+        expect.anything(),
+      )
+      expect(screen.getByTestId('dialog-wrapper')).toBeInTheDocument()
+    })
+
+    it('closes the dialog when the question is in but the close failed', async () => {
+      vi.mocked(useApiCall).mockImplementation(async (url, options) => {
+        if (options.method === 'post') {
+          return url === '/markup/faq/questions' ? { ok: true } : null
+        }
+        return { tickets: url.endsWith('/mine') ? mineTickets : queueTickets }
+      })
+      await saveToFaq()
+
+      await waitFor(() => {
+        expect(screen.queryByTestId('dialog-wrapper')).not.toBeInTheDocument()
+      })
+    })
+  })
+
+  describe('the saved answers', () => {
+    it('shows the button only with helpDeskRepliesManage', async () => {
+      const view = await renderAsyncComponent(HelpDeskPage)
+      await screen.findByTestId('help-desk-mine')
+      expect(
+        screen.queryByTestId('help-desk-saved-answers'),
+      ).not.toBeInTheDocument()
+      view.unmount()
+
+      grantPermissions('helpDeskRepliesManage')
+      await renderAsyncComponent(HelpDeskPage)
+
+      expect(
+        await screen.findByTestId('help-desk-saved-answers'),
+      ).toBeInTheDocument()
+    })
+
+    it('opens a dialog with the editor', async () => {
+      grantPermissions('helpDeskRepliesManage')
+      savedReplies = [
+        {
+          id: 1,
+          language: 'de',
+          title: 'Kabel',
+          text: 'Check the cable',
+          position: 0,
+        },
+      ]
+      await renderAsyncComponent(HelpDeskPage)
+
+      await userEvent.click(
+        await screen.findByTestId('help-desk-saved-answers'),
+      )
+
+      const dialog = within(await screen.findByTestId('dialog-wrapper'))
+      expect(
+        await dialog.findByText('pages.helpDesk.savedAnswers.header'),
+      ).toBeInTheDocument()
+      expect(await dialog.findByText('Kabel')).toBeInTheDocument()
+      expect(dialog.getByTestId('help-desk-reply-add')).toBeInTheDocument()
     })
   })
 

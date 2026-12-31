@@ -167,8 +167,12 @@ export default function useHelpDesk() {
   }
 
   // The question goes first, so a ticket is never closed with its answer lost. A failed close after the append reports
-  // false, as the ticket is still open, and the close shows its own error.
-  const closeToFaq = async (id: number, question: string, answer: string) => {
+  // addedNotClosed, as the ticket is still open and the question already in the FAQ; the close shows its own error.
+  const closeToFaq = async (
+    id: number,
+    question: string,
+    answer: string,
+  ): Promise<'notAdded' | 'addedNotClosed' | 'closed'> => {
     const body: AddFaqQuestionBodySchema = {
       language: settings.value.config.language,
       question,
@@ -181,9 +185,10 @@ export default function useHelpDesk() {
       'pages.helpDesk.messages.closeToFaq',
     )
     if (!isAdded) {
-      return false
+      return 'notAdded'
     }
-    return await close(id, answer)
+    const isClosed = await close(id, answer)
+    return isClosed ? 'closed' : 'addedNotClosed'
   }
 
   return {
