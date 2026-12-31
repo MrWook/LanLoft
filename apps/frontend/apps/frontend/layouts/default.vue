@@ -1,19 +1,17 @@
 <template>
   <VApp dark>
-    <VLayout>
-      <LayoutSidebar v-model="isDrawerOpen" :menu="userMenu" />
-      <LayoutHeader
-        :title="settings.config.name"
-        :show-logout-button="showLogoutBtn"
-        @drawer="changeDrawerState"
-        @logout="logout"
-      />
-      <LayoutContent>
-        <slot />
-      </LayoutContent>
-      <Toast />
-      <ButtonToTop />
-    </VLayout>
+    <LayoutSidebar v-model="isDrawerOpen" :menu="userMenu" />
+    <LayoutHeader
+      :title="settings.config.name"
+      :show-logout-button="showLogoutBtn"
+      @drawer="changeDrawerState"
+      @logout="logout"
+    />
+    <LayoutContent>
+      <slot />
+    </LayoutContent>
+    <Toast />
+    <ButtonToTop />
   </VApp>
 </template>
 

@@ -48,7 +48,7 @@ import FormDayTimePicker from '~/components/common/form/FormDayTimePicker.vue'
 import { ruleRequire } from '~/utils/formRules'
 import type { LayoutWidgetFormProps } from '~/components/layout/Widget/layoutWidgetForm.props'
 import useModelWrapper from '~/composables/utils/useModelWrapper'
-import useSettings from '@lan-loft/frontend/apps/frontend/composables/useSettings'
+import useSettings from '~/composables/useSettings'
 import useTimetable from '~/composables/pages/gaming/useTimetable'
 import { type TimetableEntry } from '@repo/shared/src/api/gaming/timetable/listTimetable.schema'
 

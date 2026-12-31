@@ -42,7 +42,7 @@ import { isAfter, isBefore } from 'date-fns'
 import type { TimetableEvent } from '~/components/pages/gaming/timetable/formTimetable/formTimetable.props'
 import DialogConfirm from '~/components/dialogs/DialogConfirm.vue'
 import useSettings from '~/composables/useSettings'
-import DialogTimetableEvent from '~/components/pages/admin/gaming/timetable/DialogTimetableEvent.vue'
+import DialogTimetableEvent from '~/components/pages/gaming/timetable/DialogTimetableEvent.vue'
 import useTimetable from '~/composables/pages/gaming/useTimetable'
 import useConfirmationDialog from '~/composables/utils/useConfirmationDialog'
 import useEditAddDialog from '~/composables/utils/useEditAddDialog'
@@ -92,7 +92,7 @@ const parseBackendEventToVueCal = (entry: TimetableEntry): TimetableEvent => {
   }
 }
 
-const { data } = await useAsyncData('timetable', async () => {
+const { data, refresh } = await useAsyncData('timetable', async () => {
   return await $timetable.apiList()
 })
 const poll = useTimeoutPoll(refresh, pollInterval)

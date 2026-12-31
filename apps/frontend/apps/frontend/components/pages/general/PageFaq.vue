@@ -1,0 +1,89 @@
+<template>
+  <VRow>
+    <VCol cols="12" :lg="viewSize">
+      <LayoutWidget :enable-header="isPreview">
+        <template #widget-header-action>
+          <VBtn v-if="isPreview" nuxt :to="showMoreLink">
+            {{ $t('showMore') }}
+          </VBtn>
+        </template>
+        <template #widget-content>
+          <MarkdownView v-model="content" :max-height="useMaxHeight" />
+        </template>
+      </LayoutWidget>
+    </VCol>
+    <VCol
+      v-if="$markup.isAllowedToUpdate.value && !isPreview"
+      cols="12"
+      lg="6"
+      data-testid="template-markdown-update"
+    >
+      <LayoutWidgetForm
+        :title="$t(`pages.markdown.update`)"
+        :btn-secondary-show="false"
+        :enable-content-actions="true"
+        @primary="onSave"
+      >
+        <FormTextArea v-model="content" />
+      </LayoutWidgetForm>
+    </VCol>
+  </VRow>
+</template>
+<script lang="ts" setup>
+import useMarkup from '~/composables/pages/general/useMarkup'
+import MarkdownView from '~/components/common/MarkdownView.vue'
+import FormTextArea from '~/components/common/form/FormTextArea.vue'
+import useSettings from '~/composables/useSettings'
+import pollInterval from '~/utils/pollInterval'
+
+interface Props {
+  isPreview?: boolean
+  showMoreLink?: string
+  disableCta?: boolean
+}
+
+const props = withDefaults(defineProps<Props>(), {
+  isPreview: false,
+  showMoreLink: '',
+  disableCta: false,
+})
+
+const useMaxHeight = computed(() => {
+  return props.isPreview
+})
+
+const markupName = 'faq'
+const $markup = useMarkup()
+const { data, refresh } = await useAsyncData('faq-details', async () => {
+  return await $markup.apiDetail(markupName)
+})
+const poll = useTimeoutPoll(refresh, pollInterval)
+poll.resume()
+
+const viewSize = computed(() => {
+  return $markup.isAllowedToUpdate.value ? 6 : 12
+})
+
+const content = ref('')
+const id = ref<number | null>(null)
+
+watch(
+  data,
+  (newValue) => {
+    if (newValue) {
+      content.value = newValue.content
+      id.value = newValue.id
+    }
+  },
+  { immediate: true },
+)
+
+const { settings } = useSettings()
+const onSave = async () => {
+  await $markup.apiUpdate(id.value!, {
+    content: content.value,
+    name: markupName,
+    language: settings.value.config.language,
+  })
+}
+</script>

@@ -90,7 +90,6 @@
 </template>
 
 <script lang="ts" setup>
-import { ref, onMounted, onUnmounted } from 'vue'
 import DialogDownloads from '~/components/dialogs/pages/DialogDownloads.vue'
 import DialogConfirm from '~/components/dialogs/DialogConfirm.vue'
 import useDownloads from '~/composables/pages/general/useDownloads'
