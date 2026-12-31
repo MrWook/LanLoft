@@ -21,6 +21,7 @@
     "@repo/shared": "*",
     "@repo/typescript-config": "*",
     "@types/node": "24.19.2",
+    "std-env": "4.3.0",
     "vuetify": "4.2.5"
   }
 }

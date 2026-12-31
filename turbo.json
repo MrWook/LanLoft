@@ -1,5 +1,6 @@
 {
   "$schema": "https://turbo.build/schema.json",
+  "globalPassThroughEnv": ["AI_AGENT", "CLAUDECODE", "CLAUDE_CODE"],
   "tasks": {
     "build": {
       "outputs": ["dist/**", ".next/**", "!.next/cache/**", "public/dist/**"],
@@ -7,8 +8,9 @@
       "env": ["NEXT_PUBLIC_API_HOST"]
     },
     "test": {
-      "outputs": ["coverage/**"],
-      "dependsOn": []
+      "outputs": ["tests/coverage/**", "tests/reports/**"],
+      "dependsOn": [],
+      "env": ["AI_AGENT", "CLAUDECODE", "CLAUDE_CODE"]
     },
     "test:e2e": {
       "cache": false,

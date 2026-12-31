@@ -33,6 +33,9 @@ const createServer = async ({
   }
   const fastify = Fastify({
     logger: {
+      // read here, as the logger exists before @fastify/env loads the config; agents' test runs turn it off
+      // (tests/setup/setupVitest.ts)
+      level: process.env.APP_LOG_LEVEL ?? 'info',
       timestamp: stdTimeFunctions.isoTime,
       base: undefined,
       messageKey: 'message',

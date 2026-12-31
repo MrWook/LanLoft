@@ -1,7 +1,17 @@
 import { defineConfig, devices } from '@playwright/test'
+import { isAgent } from 'std-env'
 import { ADMIN_STORAGE_STATE, env } from './support/env'
 
 const isCi = Boolean(process.env.CI)
+
+// an agent (Claude Code, Cursor, …) reads a dot per test and the failures in full, instead of a line per test
+const getConsoleReporter = () => {
+  if (isCi) {
+    return 'github'
+  }
+
+  return isAgent ? 'dot' : 'list'
+}
 
 // No `webServer` on purpose: the suite expects frontend, backend and database to be running already.
 export default defineConfig({
@@ -11,7 +21,7 @@ export default defineConfig({
   forbidOnly: isCi,
   retries: isCi ? 2 : 0,
   reporter: [
-    [isCi ? 'github' : 'list'],
+    [getConsoleReporter()],
     ['html', { outputFolder: './reports/html', open: 'never' }],
   ],
   use: {

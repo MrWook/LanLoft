@@ -1,5 +1,6 @@
 import path from 'node:path'
 import { defineConfig, devices } from '@playwright/test'
+import { isAgent } from 'std-env'
 import { VISUAL_ADMIN_STORAGE_STATE, visual } from './visual/env'
 
 // Screenshots of every page, compared against the ones committed in visual/__screenshots__
@@ -11,7 +12,8 @@ export default defineConfig({
   snapshotPathTemplate: '{testDir}/__screenshots__/{platform}/{arg}{ext}',
   fullyParallel: true,
   reporter: [
-    ['list'],
+    // an agent (Claude Code, Cursor, …) reads a dot per test and the failures in full, instead of a line per test
+    [isAgent ? 'dot' : 'list'],
     ['html', { outputFolder: './reports/visual/html', open: 'never' }],
   ],
   expect: {

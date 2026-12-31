@@ -5,6 +5,7 @@ import { migrate } from 'drizzle-orm/mysql2/migrator'
 import path from 'path'
 import { mkdtemp, rm } from 'node:fs/promises'
 import os from 'node:os'
+import { isAgent } from 'std-env'
 
 export default async function setup() {
   const container = await new MariaDbContainer('mariadb:11.4.2').start()
@@ -53,6 +54,11 @@ export default async function setup() {
   process.env.APP_MYSQL_USER = process.env.TEST_DB_USER
   process.env.APP_MYSQL_PASSWORD = process.env.TEST_DB_PASSWORD
   process.env.APP_MYSQL_PORT = process.env.TEST_DB_PORT
+  // the full server logs every request through pino, which writes to stdout past the reporter, so an agent (Claude
+  // Code, Cursor, …) would read them all; `APP_LOG_LEVEL=info yarn test` shows them
+  if (isAgent) {
+    process.env.APP_LOG_LEVEL ??= 'silent'
+  }
   // the full server empties the upload folder's .incoming on boot, which must not be the one of a running dev server
   const uploadDir = await mkdtemp(
     path.join(os.tmpdir(), 'lanloft-test-uploads-'),
