@@ -2879,6 +2879,7 @@
       "dutyShiftTaken": "The shift was already taken or has started.",
       "dutyShiftHolderChanged": "Someone else holds the shift by now. The roster shows the current state.",
       "dutySeriesInvalid": "A series needs at least one and at most 100 shifts, and the last one must end inside the party.",
+      "feedbackEmpty": "Write a text or give at least one rating.",
       "tournamentMatchChanged": "The match was changed meanwhile. The tournament shows the current state.",
       "tournamentChanged": "The tournament was changed meanwhile. The page shows the current state.",
       "tournamentTemplateNameTaken": "Another tournament template already has this name.",

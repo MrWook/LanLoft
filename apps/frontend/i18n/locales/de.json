@@ -2879,6 +2879,7 @@
       "dutyShiftTaken": "Die Schicht wurde schon übernommen oder hat begonnen.",
       "dutyShiftHolderChanged": "Die Schicht hat inzwischen jemand anderes. Der Dienstplan zeigt jetzt den aktuellen Stand.",
       "dutySeriesInvalid": "Eine Serie braucht mindestens eine und höchstens 100 Schichten, und die letzte muss innerhalb der Party enden.",
+      "feedbackEmpty": "Schreib einen Text oder gib mindestens eine Bewertung ab.",
       "tournamentMatchChanged": "Das Spiel wurde inzwischen geändert. Das Turnier zeigt jetzt den aktuellen Stand.",
       "tournamentChanged": "Das Turnier wurde inzwischen geändert. Die Seite zeigt jetzt den aktuellen Stand.",
       "tournamentTemplateNameTaken": "Eine andere Turniervorlage hat schon diesen Namen.",
