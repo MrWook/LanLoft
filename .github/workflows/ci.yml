@@ -36,8 +36,9 @@ jobs:
       - uses: ./.github/actions/setup
         with:
           turbo-cache: test-backend
-      # the backend's repository specs start MariaDB through Testcontainers, ubuntu-latest has Docker
-      - run: yarn turbo run test --filter=@lan-loft/backend --filter=@lan-loft/poll-agent
+      # the backend's repository specs start MariaDB through Testcontainers, ubuntu-latest has Docker; the shared package
+      # and the agent are small enough to ride along
+      - run: yarn turbo run test --filter=@lan-loft/backend --filter=@lan-loft/poll-agent --filter=@repo/shared
 
   # The frontend's component specs take about three times the CPU of the backend's specs, so they are split across
   # runners. Without coverage there is nothing to merge.
