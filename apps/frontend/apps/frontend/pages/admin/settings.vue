@@ -113,6 +113,17 @@
               persistent-hint
             />
           </VCol>
+          <VCol cols="12">
+            <!-- a plain link: the page is public and uses its own layout, so a full page load is right -->
+            <VBtn
+              href="/screen"
+              target="_blank"
+              :prepend-icon="mdiMonitor"
+              variant="tonal"
+            >
+              {{ $t('pages.settings.openScreen') }}
+            </VBtn>
+          </VCol>
           <TreeMenu v-model="selectedMenuEntries" />
         </VRow>
       </LayoutWidgetForm>
@@ -143,7 +154,7 @@
 </template>
 
 <script lang="ts" setup>
-import { mdiDownload } from '@mdi/js'
+import { mdiDownload, mdiMonitor } from '@mdi/js'
 import { useI18n } from 'vue-i18n'
 import { format } from 'date-fns'
 import LayoutWidget from '~/components/layout/Widget/LayoutWidget.vue'

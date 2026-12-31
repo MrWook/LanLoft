@@ -607,7 +607,8 @@
       "menuSelectionHint": "Nur ausgewählte Seiten erscheinen im Menü und auf der Startseite.",
       "exportDatabase": "Datenbank exportieren",
       "exportDatabaseHeader": "Datenbank",
-      "exportDatabaseDescription": "Lädt die komplette Datenbank als SQL-Dump herunter, zum Beispiel als Sicherung vor einem Update."
+      "exportDatabaseDescription": "Lädt die komplette Datenbank als SQL-Dump herunter, zum Beispiel als Sicherung vor einem Update.",
+      "openScreen": "Großbildschirm öffnen"
     },
     "users": {
       "header": "Benutzer",
@@ -1252,6 +1253,18 @@
         "epic": "Epic Games",
         "success": "Profil gespeichert"
       }
+    },
+    "screen": {
+      "title": "Screen",
+      "now": "Jetzt",
+      "next": "Als Nächstes",
+      "nothingNext": "Es läuft nichts und es steht nichts mehr an.",
+      "announcement": "Ankündigung",
+      "tournaments": "Turniere",
+      "playing": "Wer spielt was",
+      "players": "{n} Spieler",
+      "server": "Server: {address}",
+      "livestream": "Livestream"
     }
   },
   "feedback": {

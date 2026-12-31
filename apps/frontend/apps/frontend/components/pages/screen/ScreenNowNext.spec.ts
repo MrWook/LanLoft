@@ -1,0 +1,54 @@
+// @vitest-environment jsdom
+import { describe, expect, it } from 'vitest'
+import { screen, within } from '@testing-library/vue'
+import { type TimetableEntry } from '@repo/shared/src/api/gaming/timetable/listTimetable.schema'
+import renderComponent from '~~/tests/utils/renderComponent'
+import useSettings from '~/composables/useSettings'
+import ScreenNowNext from './ScreenNowNext.vue'
+
+// UTC instants, the party is in Berlin, one hour ahead in November
+const running: TimetableEntry = {
+  id: 1,
+  title: 'CS2 Tournament',
+  details: 'Finals in hall A',
+  start: '2019-11-22T10:00:00.000Z',
+  end: '2019-11-22T15:00:00.000Z',
+}
+const next: TimetableEntry = {
+  id: 2,
+  title: 'Quake Duel',
+  details: '',
+  start: '2019-11-22T17:30:00.000Z',
+  end: '2019-11-22T18:30:00.000Z',
+}
+
+describe('screen now and next', () => {
+  it('should show the running entry and the next one with times in the party zone', () => {
+    renderComponent(ScreenNowNext, { props: { running, next } })
+
+    const now = screen.getByTestId('screen-now')
+    expect(within(now).getByText('pages.screen.now')).toBeInTheDocument()
+    expect(within(now).getByText('CS2 Tournament')).toBeInTheDocument()
+    expect(within(now).getByText('Finals in hall A')).toBeInTheDocument()
+    expect(within(now).getByText('11:00 – 16:00')).toBeInTheDocument()
+    const upNext = screen.getByTestId('screen-next')
+    expect(within(upNext).getByText('pages.screen.next')).toBeInTheDocument()
+    expect(within(upNext).getByText('Quake Duel')).toBeInTheDocument()
+    expect(within(upNext).getByText('18:30 – 19:30')).toBeInTheDocument()
+  })
+
+  it('should follow the time zone setting', () => {
+    useSettings().settings.value.config.timeZone = 'UTC'
+
+    renderComponent(ScreenNowNext, { props: { running, next } })
+
+    expect(screen.getByText('10:00 – 15:00')).toBeInTheDocument()
+  })
+
+  it('should leave out what is not there', () => {
+    renderComponent(ScreenNowNext, { props: { running: null, next } })
+
+    expect(screen.queryByTestId('screen-now')).not.toBeInTheDocument()
+    expect(screen.getByTestId('screen-next')).toBeInTheDocument()
+  })
+})

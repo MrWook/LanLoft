@@ -1,0 +1,175 @@
+<template>
+  <div class="screen-page">
+    <v-fade-transition mode="out-in">
+      <div :key="current ?? 'idle'" class="screen-page__panel">
+        <template v-if="current === null">
+          <h1 class="screen-page__name">{{ settings.config.name }}</h1>
+          <ScreenClock :now="now" large />
+        </template>
+        <ScreenNowNext
+          v-else-if="current === 'nowNext'"
+          :running="running"
+          :next="next"
+        />
+        <ScreenAnnouncement
+          v-else-if="current === 'announcement'"
+          :announcement="announcement"
+        />
+        <ScreenTournaments
+          v-else-if="current === 'tournaments'"
+          :matches="liveMatches"
+        />
+        <ScreenPlaying v-else-if="current === 'playing'" :games="playing" />
+        <ScreenLivestream
+          v-else-if="current === 'livestream'"
+          :url="settings.config.livestreamUrl"
+        />
+      </div>
+    </v-fade-transition>
+    <ScreenClock
+      v-if="current !== null"
+      class="screen-page__clock"
+      :now="now"
+    />
+  </div>
+</template>
+
+<script lang="ts" setup>
+import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
+import ScreenAnnouncement from '~/components/pages/screen/ScreenAnnouncement.vue'
+import ScreenClock from '~/components/pages/screen/ScreenClock.vue'
+import ScreenLivestream from '~/components/pages/screen/ScreenLivestream.vue'
+import ScreenNowNext from '~/components/pages/screen/ScreenNowNext.vue'
+import ScreenPlaying from '~/components/pages/screen/ScreenPlaying.vue'
+import ScreenTournaments from '~/components/pages/screen/ScreenTournaments.vue'
+import useAnnouncements from '~/composables/pages/general/useAnnouncements'
+import {
+  useScreenRotation,
+  type ScreenPanel,
+} from '~/composables/pages/general/useScreenRotation'
+import usePlaying from '~/composables/pages/gaming/usePlaying'
+import useTimetable from '~/composables/pages/gaming/useTimetable'
+import useTournaments from '~/composables/pages/gaming/useTournaments'
+import useSettings from '~/composables/useSettings'
+import useLastLoaded from '~/composables/utils/useLastLoaded'
+import useLiveUpdates from '~/composables/utils/useLiveUpdates'
+import pollInterval from '~/utils/pollInterval'
+
+definePageMeta({ layout: 'screen' })
+
+const { t } = useI18n()
+const { settings } = useSettings()
+
+useHead({
+  title: computed(
+    () => `${settings.value.config.name} – ${t('pages.screen.title')}`,
+  ),
+})
+
+// all four requests start before the first is awaited, so they run side by side
+const timetableLoading = useAsyncData('screen-timetable', () =>
+  useTimetable().apiList(),
+)
+const announcementsLoading = useAsyncData('screen-announcements', () =>
+  useAnnouncements().apiList(),
+)
+const tournamentsLoading = useAsyncData('screen-tournaments', () =>
+  useTournaments().apiCurrent(),
+)
+const playingLoading = useAsyncData('screen-playing', () =>
+  usePlaying().apiList(),
+)
+const timetable = await timetableLoading
+const announcements = await announcementsLoading
+const tournaments = await tournamentsLoading
+const playingGames = await playingLoading
+
+const entries = useLastLoaded(timetable.data, [])
+const announcementList = useLastLoaded(announcements.data, null)
+const currentTournaments = useLastLoaded(tournaments.data, null)
+const playing = useLastLoaded(playingGames.data, [])
+
+useLiveUpdates(LiveUpdateTopic.TIMETABLE, timetable.refresh)
+useLiveUpdates(LiveUpdateTopic.ANNOUNCEMENTS, announcements.refresh)
+useLiveUpdates(LiveUpdateTopic.TOURNAMENTS, tournaments.refresh)
+useLiveUpdates(LiveUpdateTopic.PLAYING, playingGames.refresh)
+
+// a clock, not a refetch: what is running changes without any data changing
+const now = useNow({
+  scheduler: (callback) => useIntervalFn(callback, pollInterval),
+})
+
+const sortedEntries = computed(() =>
+  [...entries.value].sort(
+    (a, b) => new Date(a.start).getTime() - new Date(b.start).getTime(),
+  ),
+)
+const running = computed(
+  () =>
+    sortedEntries.value.find(
+      (entry) =>
+        new Date(entry.start) <= now.value && now.value <= new Date(entry.end),
+    ) ?? null,
+)
+const next = computed(
+  () =>
+    sortedEntries.value.find((entry) => new Date(entry.start) > now.value) ??
+    null,
+)
+
+// an admin may be logged in on the kiosk, the hall must not see what is meant for them
+const announcement = computed(
+  () =>
+    announcementList.value?.announcements.find((entry) => !entry.personal) ??
+    null,
+)
+const liveMatches = computed(() => currentTournaments.value?.liveMatches ?? [])
+
+const isEmpty = (panel: ScreenPanel) => {
+  switch (panel) {
+    case 'nowNext':
+      return running.value === null && next.value === null
+    case 'announcement':
+      return announcement.value === null
+    case 'tournaments':
+      return liveMatches.value.length === 0
+    case 'playing':
+      return playing.value.length === 0
+    case 'livestream':
+      return !settings.value.config.livestreamUrl
+  }
+}
+
+const { current } = useScreenRotation(
+  computed(() => settings.value.config.screenPanels),
+  computed(() => settings.value.config.screenInterval),
+  isEmpty,
+)
+</script>
+
+<style lang="scss" scoped>
+.screen-page {
+  position: relative;
+  height: 100%;
+  padding: 3vh 3vw;
+}
+
+.screen-page__panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+}
+
+.screen-page__name {
+  font-size: clamp(2rem, 6vw, 8rem);
+  text-align: center;
+}
+
+.screen-page__clock {
+  position: absolute;
+  top: 3vh;
+  right: 3vw;
+}
+</style>

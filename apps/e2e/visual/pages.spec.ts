@@ -36,6 +36,8 @@ const pages: {
   { name: 'tournament-overview', path: '/gaming/tournaments/6' },
   { name: 'tournament-teams', path: '/gaming/tournaments/6?tab=teams' },
   { name: 'tournament-standings', path: '/gaming/tournaments/7?tab=standings' },
+  // the public screen of the hall, on its now and next panel: the running and the next event of seedExampleData.ts
+  { name: 'screen', path: '/screen', readyTestId: 'screen-now' },
   { name: 'rules', path: '/general/rules' },
   { name: 'downloads', path: '/general/downloads' },
   { name: 'faq', path: '/general/faq' },

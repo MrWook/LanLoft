@@ -405,4 +405,15 @@ describe('settings page', () => {
     expect(useApiCall).toHaveBeenCalledOnce()
     expect(download).not.toHaveBeenCalled()
   })
+
+  it('should link to the big screen, which opens in a new tab', async () => {
+    await renderPage()
+
+    const link = screen.getByRole('link', {
+      name: 'pages.settings.openScreen',
+    })
+
+    expect(link).toHaveAttribute('href', '/screen')
+    expect(link).toHaveAttribute('target', '_blank')
+  })
 })

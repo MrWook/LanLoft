@@ -94,6 +94,19 @@ describe('LivestreamPlayer', () => {
     expect(video().volume).toBe(1)
   })
 
+  it('should start muted without a press on play when it autoplays', async () => {
+    renderComponent(LivestreamPlayer, { props: { url, autoplay: true } })
+
+    await waitFor(() => {
+      expect(flvPlayer.load).toHaveBeenCalled()
+    })
+
+    expect(flvPlayer.attachMediaElement).toHaveBeenCalledExactlyOnceWith(
+      video(),
+    )
+    expect(video().muted).toBe(true)
+  })
+
   it('should keep the console free of the debug output of flv.js', async () => {
     renderPlayer()
 

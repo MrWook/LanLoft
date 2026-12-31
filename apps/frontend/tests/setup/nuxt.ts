@@ -119,6 +119,8 @@ beforeEach(() => {
     }),
   )
   vi.stubGlobal('useHead', vi.fn())
+  // a compiler macro in Nuxt, which the layout of a page is read from
+  vi.stubGlobal('definePageMeta', vi.fn())
   vi.stubGlobal('useRoute', () => route)
   vi.stubGlobal('navigateTo', vi.fn())
   // a spec runs the guard it registered: vi.mocked(onBeforeRouteLeave).mock.calls

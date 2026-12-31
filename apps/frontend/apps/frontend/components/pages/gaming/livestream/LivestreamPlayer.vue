@@ -8,6 +8,8 @@
       v-model:playing="playing"
       v-model:volume="volume"
       :eager="attempt > 0"
+      :autoplay="autoplay"
+      :muted="autoplay"
       :max-width="maxWidth"
       class="mx-auto"
       theme="dark"
@@ -52,12 +54,16 @@ import { VVideo } from 'vuetify/labs/VVideo'
 interface Props {
   // the FLV stream, e.g. OBS streaming to an RTMP server that serves it as HTTP-FLV
   url: string
+  // starts without a press on play, which browsers only allow for a muted video, e.g. on the big screen
+  autoplay?: boolean
+  // as wide as the page, but never higher than the window below the header
+  maxWidth?: string
 }
 
-const props = defineProps<Props>()
-
-// as wide as the page, but never higher than the window below the header
-const maxWidth = 'calc((100dvh - 200px) * 16 / 9)'
+const props = withDefaults(defineProps<Props>(), {
+  autoplay: false,
+  maxWidth: 'calc((100dvh - 200px) * 16 / 9)',
+})
 // how far a resumed stream may lag behind before it jumps back to live, and where it lands, in seconds
 const maxDelay = 3
 const liveDelay = 1
