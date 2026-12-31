@@ -798,8 +798,8 @@ const playTournament = (
   }
 }
 
-// The tournaments, one per mode page of the visual regression tests: 1 to 5 run, 6 takes sign-ups, 7 is over. Every
-// team has a seed (6 only some), so the engine draws the same brackets every time.
+// The tournaments, one per mode page of the visual regression tests: 1 to 5 and 8 run, 6 takes sign-ups, 7 is
+// over. Every team has a seed (6 only some), so the engine draws the same brackets every time.
 const exampleTournaments: (TournamentsTableNew & {
   id: number
   teams: ExampleTeam[]
@@ -980,6 +980,31 @@ const exampleTournaments: (TournamentsTableNew & {
       'Villager Vera',
     ]),
   },
+  {
+    id: 8,
+    name: 'Warcraft 3 – Swiss 1on1',
+    gameName: 'Warcraft 3',
+    mode: TournamentMode.SWISS,
+    teamSize: 1,
+    minTeamSize: 1,
+    maxTeams: 8,
+    startsAt: new Date('2019-11-22T11:00:00Z'),
+    description:
+      'Three Swiss rounds on Turtle Rock, best of 2, the best four play it out.',
+    rules: '',
+    settings: { bestOf: 2, topCut: 4 },
+    createdAt: new Date('2019-11-20T20:00:00Z'),
+    teams: soloTeams(801, [
+      'Footman Frank',
+      'Grunt Greta',
+      'Ghoul Gustav',
+      'Wisp Wanda',
+      'Peasant Paul',
+      'Peon Petra',
+      'Acolyte Anton',
+      'Archer Alma',
+    ]),
+  },
 ]
 
 // The tournaments open their registration with all their teams signed up, then the engine starts and plays them
@@ -1140,6 +1165,20 @@ const seedTournaments = async (
     ['Mangonel Manni', 2, 1, 'Wololo Willi'],
     ['Trebuchet Trudi', 2, 0, 'Castle Rush Carla'],
     ['Scout Rush Sven', 2, 1, 'Villager Vera'],
+  ])
+
+  // Two of three Swiss rounds are played, with an upset in the first and a draw in the second, so the third is drawn
+  const swiss = play(8, '2019-11-22T13:00:00Z')
+  await swiss.start()
+  await swiss.setScores([
+    ['Footman Frank', 2, 0, 'Peasant Paul'],
+    ['Grunt Greta', 0, 2, 'Peon Petra'],
+    ['Ghoul Gustav', 2, 0, 'Acolyte Anton'],
+    ['Wisp Wanda', 2, 0, 'Archer Alma'],
+    ['Footman Frank', 2, 0, 'Ghoul Gustav'],
+    ['Wisp Wanda', 2, 0, 'Peon Petra'],
+    ['Grunt Greta', 2, 0, 'Peasant Paul'],
+    ['Acolyte Anton', 1, 1, 'Archer Alma'],
   ])
 }
 
@@ -2192,8 +2231,8 @@ const seedAuditLog = async (
       routeName: 'tournamentDelete',
       url: '/api/gaming/tournaments/:id',
       scope: 'staff' as const,
-      // a deleted tournament is gone by definition, the seeded ones are 1 to 7
-      targetId: 8,
+      // a deleted tournament is gone by definition, the seeded ones are 1 to 8
+      targetId: 9,
       change: null,
     },
     {

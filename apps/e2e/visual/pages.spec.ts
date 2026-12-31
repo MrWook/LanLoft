@@ -46,6 +46,11 @@ const pages: {
   { name: 'tournament-overview', path: '/gaming/tournaments/6' },
   { name: 'tournament-teams', path: '/gaming/tournaments/6?tab=teams' },
   { name: 'tournament-standings', path: '/gaming/tournaments/7?tab=standings' },
+  { name: 'tournament-swiss', path: '/gaming/tournaments/8' },
+  {
+    name: 'tournament-swiss-standings',
+    path: '/gaming/tournaments/8?tab=standings',
+  },
   { name: 'rules', path: '/general/rules' },
   { name: 'downloads', path: '/general/downloads' },
   { name: 'faq', path: '/general/faq' },
