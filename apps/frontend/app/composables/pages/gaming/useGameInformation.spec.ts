@@ -25,10 +25,10 @@ describe('useGameInformation', () => {
     )
   })
 
-  it('should list no game information when the request failed', async () => {
+  it('should resolve null when the request failed', async () => {
     vi.mocked(useApiCall).mockResolvedValue(null)
 
-    expect(await useGameInformation().apiList('de')).toEqual([])
+    expect(await useGameInformation().apiList('de')).toBeNull()
   })
 
   it('should load the details of a game', async () => {

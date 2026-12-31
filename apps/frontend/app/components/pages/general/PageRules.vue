@@ -9,7 +9,10 @@
         @add="openAdd"
       />
     </VCol>
-    <VCol v-if="dataFiltered?.length" cols="12">
+    <VCol v-if="isLoadFailed" cols="12">
+      <LoadFailed :on-retry="refresh" />
+    </VCol>
+    <VCol v-else-if="dataFiltered.length" cols="12">
       <LayoutWidgetList :items="dataFiltered" item-key="id">
         <template #default="{ item: row, index }">
           <div
@@ -65,6 +68,9 @@ import useEditAddDialog from '~/composables/utils/useEditAddDialog'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import useHighlight from '~/composables/utils/useHighlight'
 import useLiveUpdates from '~/composables/utils/useLiveUpdates'
+import useLastLoaded from '~/composables/utils/useLastLoaded'
+import useLoadFailed from '~/composables/utils/useLoadFailed'
+import LoadFailed from '~/components/common/LoadFailed.vue'
 
 // Only rendered for admins, async so that its form fields stay out of the bundle of everyone else
 const DialogRule = defineAsyncComponent(
@@ -85,19 +91,12 @@ const props = withDefaults(defineProps<Props>(), {
 })
 
 const $rules = useRules()
-// Keep last successful data so that UI doesn't clear on transient network/server errors
-const lastSuccessful = ref<ListRulesEntry[] | null>(null)
 const { data, refresh } = await useAsyncData('rules-list', async () => {
-  try {
-    const result = await $rules.apiList()
-    // cache last successful response
-    lastSuccessful.value = result
-    return result
-  } catch {
-    // on error, keep showing the last known good data
-    return lastSuccessful.value ?? []
-  }
+  return await $rules.apiList()
 })
+// a failed reload keeps the rules shown
+const rules = useLastLoaded(data, [])
+const isLoadFailed = useLoadFailed(data)
 useLiveUpdates(LiveUpdateTopic.RULES, refresh)
 // the preview on the home page has no use for a link to one rule
 const { highlightedId } = useHighlight(
@@ -105,10 +104,10 @@ const { highlightedId } = useHighlight(
 )
 
 const dataFiltered = computed(() => {
-  if (data.value && props.maxEntries) {
-    return data.value.slice(0, props.maxEntries)
+  if (props.maxEntries) {
+    return rules.value.slice(0, props.maxEntries)
   }
-  return data.value
+  return rules.value
 })
 
 const { openAdd, openEdit, isDialogEditAddOpen, editData } =

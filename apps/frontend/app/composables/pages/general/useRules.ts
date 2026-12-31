@@ -17,14 +17,10 @@ export default function useRules() {
   const { settings } = useSettings()
 
   const apiList = async () => {
-    const response = await useApiCall<ListRulesPayloadSchema>(
+    return await useApiCall<ListRulesPayloadSchema>(
       `${apiBasePath}?language=${settings.value.config.language}`,
       {},
     )
-    if (!response) {
-      return []
-    }
-    return response
   }
 
   const apiCreate = async (body: Omit<CreateRuleBodySchema, 'id'>) => {

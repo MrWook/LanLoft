@@ -9,7 +9,10 @@
         @add="openAdd"
       />
     </VCol>
-    <VCol v-if="dataFiltered?.length" cols="12">
+    <VCol v-if="isLoadFailed" cols="12">
+      <LoadFailed :on-retry="refresh" />
+    </VCol>
+    <VCol v-else-if="dataFiltered.length" cols="12">
       <LayoutWidgetList :items="dataFiltered" item-key="slug">
         <template #default="{ item: row }">
           <div class="d-flex align-center game-row">
@@ -54,7 +57,7 @@
         </template>
       </LayoutWidgetList>
     </VCol>
-    <VCol v-if="!data || data.length === 0" cols="12">
+    <VCol v-else cols="12">
       <LayoutWidget :enable-header="false">
         <template #widget-content>
           <VRow class="align-center">
@@ -100,6 +103,9 @@ import useEditAddDialog from '~/composables/utils/useEditAddDialog'
 import type { ListGameInformationPayloadEntrySchema } from '@repo/shared/src/api/gaming/gameInformation/listGameInformation.schema'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import useLiveUpdates from '~/composables/utils/useLiveUpdates'
+import useLastLoaded from '~/composables/utils/useLastLoaded'
+import useLoadFailed from '~/composables/utils/useLoadFailed'
+import LoadFailed from '~/components/common/LoadFailed.vue'
 
 // Only rendered for admins, async so that its form fields stay out of the bundle of everyone else
 const DialogGame = defineAsyncComponent(
@@ -129,13 +135,16 @@ const { data, refresh } = await useAsyncData(
     return await $gameInformation.apiList(settings.value.config.language)
   },
 )
+// a failed reload keeps the games shown
+const games = useLastLoaded(data, [])
+const isLoadFailed = useLoadFailed(data)
 useLiveUpdates(LiveUpdateTopic.GAME_INFORMATION, refresh)
 
 const dataFiltered = computed(() => {
-  if (data.value && props.maxEntries) {
-    return data.value.slice(0, props.maxEntries)
+  if (props.maxEntries) {
+    return games.value.slice(0, props.maxEntries)
   }
-  return data.value
+  return games.value
 })
 
 const { openAdd, openEdit, isDialogEditAddOpen, editData } =

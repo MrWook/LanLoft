@@ -126,6 +126,49 @@ describe('PageGameInformation', () => {
     expect(screen.getByText('pages.gaming.games.noGames')).toBeInTheDocument()
   })
 
+  it('should say so instead of the hint when the first load fails', async () => {
+    const $gameInformation = mockGameInformation()
+    $gameInformation.apiList.mockResolvedValue(null)
+
+    await renderPage()
+
+    expect(screen.getByTestId('load-failed')).toHaveTextContent(
+      'fetch.loadFailed',
+    )
+    expect(
+      screen.queryByText('pages.gaming.games.noGames'),
+    ).not.toBeInTheDocument()
+  })
+
+  it('should load the games again on a retry', async () => {
+    const $gameInformation = mockGameInformation()
+    $gameInformation.apiList.mockResolvedValue(null)
+    await renderPage()
+    $gameInformation.apiList.mockResolvedValue(games)
+
+    await userEvent.click(screen.getByTestId('load-failed-retry'))
+    await flushPromises()
+
+    expect(screen.getByText('Minecraft')).toBeInTheDocument()
+    expect(screen.queryByTestId('load-failed')).not.toBeInTheDocument()
+  })
+
+  it('should keep the last loaded games when reloading fails', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    const $gameInformation = mockGameInformation()
+    await renderPage()
+    $gameInformation.apiList.mockResolvedValue(null)
+
+    await vi.advanceTimersByTimeAsync(pollInterval)
+
+    expect($gameInformation.apiList).toHaveBeenCalledTimes(2)
+    expect(screen.getByText('Minecraft')).toBeInTheDocument()
+    expect(screen.queryByTestId('load-failed')).not.toBeInTheDocument()
+    expect(
+      screen.queryByText('pages.gaming.games.noGames'),
+    ).not.toBeInTheDocument()
+  })
+
   it('should not render the hint while games exist', async () => {
     mockGameInformation()
 

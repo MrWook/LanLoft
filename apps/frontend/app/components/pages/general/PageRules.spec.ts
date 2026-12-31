@@ -119,13 +119,29 @@ describe('PageRules', () => {
     expect(screen.queryByText('Have fun')).not.toBeInTheDocument()
   })
 
-  it('should render no rules when the first load fails', async () => {
+  it('should say so when the first load fails', async () => {
     const $rules = mockRules()
-    $rules.apiList.mockRejectedValue(new Error('offline'))
+    $rules.apiList.mockResolvedValue(null)
 
     await renderPage()
 
     expect(screen.queryByTestId('layout-widget-list')).not.toBeInTheDocument()
+    expect(screen.getByTestId('load-failed')).toHaveTextContent(
+      'fetch.loadFailed',
+    )
+  })
+
+  it('should load the rules again on a retry', async () => {
+    const $rules = mockRules()
+    $rules.apiList.mockResolvedValue(null)
+    await renderPage()
+    $rules.apiList.mockResolvedValue(rules)
+
+    await userEvent.click(screen.getByTestId('load-failed-retry'))
+    await flushPromises()
+
+    expect(screen.getByText('Be nice')).toBeInTheDocument()
+    expect(screen.queryByTestId('load-failed')).not.toBeInTheDocument()
   })
 
   it('should reload the rules every poll interval while the live updates are down', async () => {
@@ -162,11 +178,12 @@ describe('PageRules', () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
     const $rules = mockRules()
     await renderPage()
-    $rules.apiList.mockRejectedValue(new Error('offline'))
+    $rules.apiList.mockResolvedValue(null)
 
     await vi.advanceTimersByTimeAsync(pollInterval)
 
     expect($rules.apiList).toHaveBeenCalledTimes(2)
+    expect(screen.queryByTestId('load-failed')).not.toBeInTheDocument()
     rules.forEach((rule) => {
       expect(screen.getByText(rule.text)).toBeInTheDocument()
     })

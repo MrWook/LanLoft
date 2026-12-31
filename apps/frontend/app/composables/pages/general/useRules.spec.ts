@@ -23,10 +23,10 @@ describe('useRules', () => {
     expect(useApiCall).toHaveBeenCalledWith('/general/rules?language=en', {})
   })
 
-  it('should list no rules when the request failed', async () => {
+  it('should resolve null when the request failed', async () => {
     vi.mocked(useApiCall).mockResolvedValue(null)
 
-    expect(await useRules().apiList()).toEqual([])
+    expect(await useRules().apiList()).toBeNull()
   })
 
   it.each([

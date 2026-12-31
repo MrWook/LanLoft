@@ -15,14 +15,10 @@ export default function useGameInformation() {
   const { settings } = useSettings()
 
   const apiList = async (language: string) => {
-    const response = await useApiCall<ListGameInformationPayloadSchema>(
+    return await useApiCall<ListGameInformationPayloadSchema>(
       `${apiBasePath}?language=${language}`,
       {},
     )
-    if (!response) {
-      return []
-    }
-    return response
   }
 
   const apiDetail = async (
