@@ -5,6 +5,16 @@
 set -eu
 
 REPOSITORY_URL=https://raw.githubusercontent.com/MrWook/LanLoft/main
+RELEASES_URL=https://api.github.com/repos/MrWook/LanLoft/releases/latest
+
+# the configs inlined in docker-compose.yml need Compose 2.23.1, an older one fails with a cryptic error; only a
+# warning, as the .env can be prepared before Docker is installed
+compose_version=$(docker compose version --short 2>/dev/null | sed 's/^v//' || true)
+if [ -z "$compose_version" ]; then
+  echo "Warning: docker compose was not found. Install Docker (with the compose plugin on Linux) before starting."
+elif ! echo "$compose_version" | awk -F. '{ exit !($1 > 2 || ($1 == 2 && ($2 > 23 || ($2 == 23 && $3 + 0 >= 1)))) }'; then
+  echo "Warning: Docker Compose $compose_version is too old, LanLoft needs 2.23.1 or newer. Update Docker first."
+fi
 
 for file in docker-compose.yml .env.example; do
   if [ ! -f "$file" ]; then
@@ -15,6 +25,13 @@ done
 
 if [ ! -f .env ]; then
   cp .env.example .env
+  # a fresh .env runs the newest release instead of latest, so a pull right before the party brings no surprise; an
+  # update then sets LANLOFT_VERSION by hand
+  release=$(curl -fsSL "$RELEASES_URL" 2>/dev/null | sed -n 's/.*"tag_name": *"v\{0,1\}\([^"]*\)".*/\1/p' | head -n1 || true)
+  if [ -n "$release" ]; then
+    sed "s/^LANLOFT_VERSION=latest\$/LANLOFT_VERSION=$release/" .env > .env.tmp
+    mv .env.tmp .env
+  fi
 fi
 
 # hex, so a secret needs no quoting in the .env
@@ -63,7 +80,8 @@ fi
 
 echo
 echo "The .env is ready. Next:"
-echo "  docker compose up -d"
+echo "  docker compose up -d --wait"
+echo "It returns once the page works, on the first start after a few minutes."
 if [ -n "$admin_password" ]; then
   echo "Then open $url and log in as admin with the password $admin_password"
   echo "(ADMIN_INITIAL_PASSWORD in .env). The first login asks for a new one."

@@ -7,6 +7,16 @@ $ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 
 $repositoryUrl = 'https://raw.githubusercontent.com/MrWook/LanLoft/main'
+$releasesUrl = 'https://api.github.com/repos/MrWook/LanLoft/releases/latest'
+
+# the configs inlined in docker-compose.yml need Compose 2.23.1, an older one fails with a cryptic error; only a
+# warning, as the .env can be prepared before Docker is installed
+$composeVersion = try { (docker compose version --short 2>$null) -replace '^v', '' } catch { '' }
+if (-not $composeVersion) {
+  Write-Host 'Warning: docker compose was not found. Install Docker Desktop before starting.'
+} elseif ([version]($composeVersion -replace '[^0-9.].*$', '') -lt [version]'2.23.1') {
+  Write-Host "Warning: Docker Compose $composeVersion is too old, LanLoft needs 2.23.1 or newer. Update Docker Desktop first."
+}
 
 foreach ($file in 'docker-compose.yml', '.env.example') {
   if (-not (Test-Path $file)) {
@@ -16,7 +26,13 @@ foreach ($file in 'docker-compose.yml', '.env.example') {
 }
 
 if (-not (Test-Path .env)) {
-  Copy-Item .env.example .env
+  # a fresh .env runs the newest release instead of latest, so a pull right before the party brings no surprise; an
+  # update then sets LANLOFT_VERSION by hand
+  $release = try { (Invoke-RestMethod -UseBasicParsing $releasesUrl).tag_name -replace '^v', '' } catch { '' }
+  $lines = Get-Content .env.example | ForEach-Object {
+    if ($release -and $_ -eq 'LANLOFT_VERSION=latest') { "LANLOFT_VERSION=$release" } else { $_ }
+  }
+  [System.IO.File]::WriteAllLines((Join-Path (Get-Location) '.env'), [string[]] $lines)
 }
 
 # hex, so a secret needs no quoting in the .env
@@ -55,7 +71,8 @@ if ($port -ne '80') { $url = "${url}:$port" }
 
 Write-Host ''
 Write-Host 'The .env is ready. Next:'
-Write-Host '  docker compose up -d'
+Write-Host '  docker compose up -d --wait'
+Write-Host 'It returns once the page works, on the first start after a few minutes.'
 if ($adminPassword) {
   Write-Host "Then open $url and log in as admin with the password $adminPassword"
   Write-Host '(ADMIN_INITIAL_PASSWORD in .env). The first login asks for a new one.'

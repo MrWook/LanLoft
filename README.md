@@ -19,7 +19,7 @@ In an empty folder on that machine:
 # Linux, macOS
 curl -fsSLO https://raw.githubusercontent.com/MrWook/LanLoft/main/setup.sh
 sh setup.sh
-docker compose up -d
+docker compose up -d --wait
 ```
 
 ```powershell
@@ -27,14 +27,16 @@ docker compose up -d
 [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 Invoke-WebRequest -UseBasicParsing https://raw.githubusercontent.com/MrWook/LanLoft/main/setup.ps1 -OutFile setup.ps1
 powershell -ExecutionPolicy Bypass -File setup.ps1
-docker compose up -d
+docker compose up -d --wait
 ```
 
-The setup script downloads `docker-compose.yml` and `.env.example`, writes a `.env` with fresh secrets and prints the
-address to open and the first password of `admin` (the first line of the Windows block lets an older PowerShell reach
-GitHub). Running it again keeps what is set and no longer prints the password, which only holds until the first login.
-`docker compose up -d` pulls the images; MariaDB creates the database on its first start, and the backend waits for it,
-migrates it and fills it with the defaults (menu, permissions, settings, an admin). Log in as `admin` with that
+The setup script downloads `docker-compose.yml` and `.env.example`, writes a `.env` with fresh secrets and the newest
+release as `LANLOFT_VERSION`, warns when Docker Compose is missing or too old, and prints the address to open and the
+first password of `admin` (the first line of the Windows block lets an older PowerShell reach GitHub). Running it again
+keeps what is set and no longer prints the password, which only holds until the first login.
+`docker compose up -d --wait` pulls the images; MariaDB creates the database on its first start, and the backend waits
+for it, migrates it and fills it with the defaults (menu, permissions, settings, an admin). The command returns once the
+page works, which takes a few minutes on the first start, longer on a Raspberry Pi. Log in as `admin` with that
 password; the first login asks for a new one. `docker compose logs -f backend` shows what the backend does.
 
 Without the script, copy `.env.example` to `.env` and fill in the secrets yourself, see the comments in it.
@@ -51,7 +53,18 @@ Without the script, copy `.env.example` to `.env` and fill in the secrets yourse
 - **Set up the party** after the first login: under Admin → Settings its name, dates, language and time zone (German
   and `Europe/Berlin` until changed), and the rules on the rules page, which start out in German.
 - **Pull the images at home** with `docker compose pull`, in case the party has no internet. Once pulled, LanLoft needs
-  none.
+  none. `LANLOFT_VERSION` in `.env` names the release, so the images you tested at home are the ones that run at the
+  party; with `latest` a pull on site may bring a newer one.
+
+### When something fails
+
+- **"ports are not available"** on `docker compose up`: another program holds the port, see above.
+- **"Pool overlaps with other one on this address space"**: the network of LanLoft (`172.31.250.0/24` in
+  `docker-compose.yml`) collides with a network of the machine, e.g. a VPN. Replace `172.31.250` with a free range like
+  `172.30.250` in the three places of `docker-compose.yml` (the subnet, the proxy's `ipv4_address` and
+  `APP_TRUST_PROXY`).
+- **`docker compose up -d --wait` ends with an unhealthy container**: `docker compose logs backend` (or `mysql`,
+  `frontend`) names the reason.
 
 ### Who is playing what (ETI)
 
@@ -63,34 +76,53 @@ until an admin removes it with the close button on its chip.
 ### Backup and restore
 
 The database is in the volume `mariadbdata`, the uploads (downloads, images of the catalog and the
-pages) in `backend_uploads`. Back up both before an update:
+pages) in `backend_uploads`. Back up both before an update, into `lanloft.sql` and a folder `uploads` that doesn't
+exist yet. The commands copy the files with `docker compose cp` instead of redirecting the output, so they work the
+same in PowerShell, where `>` would change the bytes and `<` doesn't exist:
 
 ```sh
-docker compose exec mysql sh -c 'mariadb-dump -uroot -p"$MYSQL_ROOT_PASSWORD" lanloft' > lanloft.sql
-docker compose exec backend tar czf - -C /data/uploads . > uploads.tgz
+docker compose exec mysql sh -c 'MYSQL_PWD=$MYSQL_ROOT_PASSWORD mariadb-dump -uroot lanloft > /tmp/lanloft.sql'
+docker compose cp mysql:/tmp/lanloft.sql lanloft.sql
+docker compose exec mysql rm /tmp/lanloft.sql
+docker compose cp backend:/data/uploads uploads
 ```
 
 Restore into a running setup:
 
 ```sh
-docker compose exec -T mysql sh -c 'mariadb -uroot -p"$MYSQL_ROOT_PASSWORD" lanloft' < lanloft.sql
-docker compose exec -T backend tar xzf - -C /data/uploads < uploads.tgz
+docker compose cp lanloft.sql mysql:/tmp/lanloft.sql
+docker compose exec mysql sh -c 'MYSQL_PWD=$MYSQL_ROOT_PASSWORD mariadb -uroot lanloft < /tmp/lanloft.sql && rm /tmp/lanloft.sql'
+docker compose cp uploads/. backend:/data/uploads
+docker compose exec -u root backend chown -R node:node /data/uploads
 ```
+
+The last line hands the copied files back to the backend, which runs as `node`.
 
 The export under Admin → Settings gives the same database dump through the browser. A dump holds
 every password hash, so keep it off shared drives.
 
 ### Update
 
+Set `LANLOFT_VERSION` in `.env` to the new release (see the
+[releases](https://github.com/MrWook/LanLoft/releases); `latest` follows the newest one on every pull), then:
+
 ```sh
 docker compose pull
-docker compose up -d
+docker compose up -d --wait
 ```
 
-`LANLOFT_VERSION` in `.env` picks the release (`latest` by default). The volumes stay, so the
-database and the uploads survive an update; the backend migrates the database when it starts. To
-go back, set `LANLOFT_VERSION` to the release before and restore the backup taken before the
-update, since a migration isn't undone by an older image.
+The volumes stay, so the database and the uploads survive an update; the backend migrates the database when it starts.
+To go back, set `LANLOFT_VERSION` to the release before and restore the backup taken before the update, since a
+migration isn't undone by an older image.
+
+### After the party
+
+```sh
+docker compose stop    # stops LanLoft, `docker compose up -d --wait` starts it again
+docker compose down    # also removes the containers; the database and the uploads stay in their volumes
+```
+
+`docker compose down -v` deletes the volumes as well, i.e. the database and every upload, so back up first.
 
 ## Develop
 
@@ -131,7 +163,9 @@ Files that belong to this machine only (notes, database dumps, the files of a pa
 ### Releasing a version
 
 Pushing a tag `v<version>` builds both images and pushes them as `:<version>`, `:<commit>` and
-`:latest` (`.github/workflows/release.yml`), once the checks of the CI passed:
+`:latest` (`.github/workflows/release.yml`), once the checks of the CI passed, and then creates the GitHub release with
+generated notes. The setup scripts write the newest release into a fresh `.env`, so it only appears once both images
+exist:
 
 ```sh
 git tag v1.2.0
