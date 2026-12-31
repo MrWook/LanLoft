@@ -23,6 +23,7 @@ const itemBody: OrderItemBody = {
   description: '0,5 l',
   price: 250,
   stock: 0,
+  minStock: null,
   isActive: true,
 }
 

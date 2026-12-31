@@ -27,7 +27,10 @@ describe('notification paths', () => {
   it.each(Object.entries(NOTIFICATION_PATHS))(
     'opens a page for %s',
     (_key, notificationPath) => {
-      const filled = notificationPath.replace(/\{\w+\}/g, '1')
+      // a query only picks a tab of the page
+      const filled = notificationPath
+        .replace(/\?.*$/, '')
+        .replace(/\{\w+\}/g, '1')
 
       expect(pageRoutes.some((route) => route.test(filled))).toBe(true)
     },

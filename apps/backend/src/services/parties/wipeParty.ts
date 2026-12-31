@@ -1,5 +1,6 @@
 import type { MySql2Database } from 'drizzle-orm/mysql2'
 import { isNotNull, or } from 'drizzle-orm'
+import itemsTable from '../../db/schema/orders/items'
 import usersTable from '../../db/schema/users'
 import etiPlayersTable from '../../db/schema/independent/etiPlayers'
 import etiGameSessionsTable from '../../db/schema/independent/etiGameSessions'
@@ -86,6 +87,12 @@ const wipeParty = async (tx: Transaction): Promise<void> => {
   for (const table of WIPED_TABLES) {
     await tx.delete(table).execute()
   }
+  // The next party's first shortage of an item alerts again
+  await tx
+    .update(itemsTable)
+    .set({ restockAlertedAt: null })
+    .where(isNotNull(itemsTable.restockAlertedAt))
+    .execute()
   await tx
     .update(usersTable)
     .set({ paidAt: null, checkedInAt: null })

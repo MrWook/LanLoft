@@ -6,6 +6,7 @@ import {
 } from '@repo/shared/src/api/general/orders/placeOrder.schema'
 import OrdersRepository from '../../../db/repository/Orders'
 import rethrowOrderError from '../../../services/orders/rethrowOrderError'
+import notifyLowStock from '../../admin/orders/helper/notifyLowStock'
 import requireRequestUser from '../../gaming/tournaments/helper/requireRequestUser'
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
@@ -32,8 +33,9 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     async (request) => {
       const user = requireRequestUser(fastify, request, 'ordersCreate')
 
+      let placed: Awaited<ReturnType<OrdersRepository['place']>>
       try {
-        return await new OrdersRepository(fastify.db).place(
+        placed = await new OrdersRepository(fastify.db).place(
           user.userId,
           { ...request.body, note: request.body.note.trim() },
           new Date(),
@@ -41,6 +43,10 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       } catch (error) {
         return rethrowOrderError(fastify, error, 'ordersCreate')
       }
+
+      // The order is stored, so the staff hears of the shortage after the commit
+      await notifyLowStock(fastify, placed.lowStock)
+      return { id: placed.id }
     },
   )
 }

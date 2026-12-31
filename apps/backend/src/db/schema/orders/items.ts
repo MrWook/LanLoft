@@ -4,6 +4,7 @@ import {
   int,
   text,
   boolean,
+  datetime,
   index,
 } from 'drizzle-orm/mysql-core'
 import { createInsertSchema, createSelectSchema } from 'drizzle-orm/typebox'
@@ -21,6 +22,10 @@ export const itemsTable = mysqlTable(
     price: int('price').notNull(),
     // null: unlimited, 0: sold out
     stock: int('stock'),
+    // null: no alert; below it a restock alert goes out once
+    minStock: int('minStock'),
+    // when the stock fell below minStock and the staff was told; stays until the stock is back at the minimum
+    restockAlertedAt: datetime('restockAlertedAt', { mode: 'date' }),
     description: text('description').notNull(),
     isActive: boolean('isActive').notNull().default(true),
     imageId: int('imageId').references(() => filesTable.id, {

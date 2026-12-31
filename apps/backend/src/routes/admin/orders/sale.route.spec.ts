@@ -2,6 +2,9 @@ import { describe, expect, it, vi } from 'vitest'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import { OrderLineKind } from '@repo/shared/src/api/general/orders/orderTypes'
 import OrdersRepository from '../../../db/repository/Orders'
+import UsersRepository from '../../../db/repository/Users'
+import Notifier from '../../../services/notifications/Notifier'
+import { NotificationKey } from '../../../services/notifications/messages'
 import { ErrorCodes } from '../../../fastify/errors/customErrors'
 import OrderError from '../../../services/orders/OrderError'
 import {
@@ -44,7 +47,12 @@ describe('POST /admin/orders/sales', () => {
   it('should sell as the staff user who asks and answer the order with the balance', async () => {
     const sellMock = vi
       .spyOn(OrdersRepository.prototype, 'sell')
-      .mockResolvedValue({ id: 12, balance: 350, isCharged: true })
+      .mockResolvedValue({
+        id: 12,
+        balance: 350,
+        isCharged: true,
+        lowStock: [],
+      })
 
     const response = await sell({ ...payload, cardUid: 'a1:b2:c3:d4' })
 
@@ -66,6 +74,7 @@ describe('POST /admin/orders/sales', () => {
       id: 12,
       balance: 350,
       isCharged: true,
+      lowStock: [],
     })
     const { audits, prepare } = captureAudits()
 
@@ -80,6 +89,7 @@ describe('POST /admin/orders/sales', () => {
       id: 12,
       balance: null,
       isCharged: false,
+      lowStock: [],
     })
     const { audits, prepare } = captureAudits()
 
@@ -94,6 +104,7 @@ describe('POST /admin/orders/sales', () => {
       id: 12,
       balance: 700,
       isCharged: false,
+      lowStock: [],
     })
     const { audits, prepare } = captureAudits()
 
@@ -107,7 +118,12 @@ describe('POST /admin/orders/sales', () => {
   it('should answer a null balance for a sale without a card', async () => {
     const sellMock = vi
       .spyOn(OrdersRepository.prototype, 'sell')
-      .mockResolvedValue({ id: 12, balance: null, isCharged: false })
+      .mockResolvedValue({
+        id: 12,
+        balance: null,
+        isCharged: false,
+        lowStock: [],
+      })
 
     const response = await sell()
 
@@ -116,10 +132,40 @@ describe('POST /admin/orders/sales', () => {
     expect(sellMock.mock.calls[0][1]).toStrictEqual(payload)
   })
 
+  it('should notify the staff of an item that fell below its minimum', async () => {
+    vi.spyOn(OrdersRepository.prototype, 'sell').mockResolvedValue({
+      id: 12,
+      balance: null,
+      isCharged: false,
+      lowStock: [{ id: 3, name: 'Cola', stock: 9 }],
+    })
+    vi.spyOn(
+      UsersRepository.prototype,
+      'findActiveIdsByGroupNames',
+    ).mockResolvedValue([4, 5])
+    const notifyMock = vi
+      .spyOn(Notifier.prototype, 'notify')
+      .mockResolvedValue(true)
+
+    const response = await sell()
+
+    expect(response.statusCode).toBe(200)
+    expect(notifyMock).toHaveBeenCalledExactlyOnceWith(
+      [4, 5],
+      NotificationKey.STOCK_LOW,
+      { name: 'Cola', stock: '9' },
+    )
+  })
+
   it('should leave a price sent with a line out of the sale', async () => {
     const sellMock = vi
       .spyOn(OrdersRepository.prototype, 'sell')
-      .mockResolvedValue({ id: 12, balance: null, isCharged: false })
+      .mockResolvedValue({
+        id: 12,
+        balance: null,
+        isCharged: false,
+        lowStock: [],
+      })
 
     const response = await sell({ ...payload, lines: [{ ...line, price: 1 }] })
 

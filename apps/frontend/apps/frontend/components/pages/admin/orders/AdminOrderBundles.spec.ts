@@ -65,6 +65,8 @@ const createItem = (id: number, name: string): AdminOrderItem => ({
   description: '',
   price: 250,
   stock: null,
+  minStock: null,
+  restockAlertedAt: null,
   imagePath: null,
   isActive: true,
 })

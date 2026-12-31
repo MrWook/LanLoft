@@ -2,6 +2,9 @@ import { describe, expect, it, vi } from 'vitest'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import { OrderLineKind } from '@repo/shared/src/api/general/orders/orderTypes'
 import OrdersRepository from '../../../db/repository/Orders'
+import UsersRepository from '../../../db/repository/Users'
+import Notifier from '../../../services/notifications/Notifier'
+import { NotificationKey } from '../../../services/notifications/messages'
 import { ErrorCodes } from '../../../fastify/errors/customErrors'
 import OrderError from '../../../services/orders/OrderError'
 import {
@@ -42,7 +45,7 @@ describe('POST /general/orders', () => {
   it('should place the order for the user with a trimmed note', async () => {
     const placeMock = vi
       .spyOn(OrdersRepository.prototype, 'place')
-      .mockResolvedValue({ id: 9 })
+      .mockResolvedValue({ id: 9, lowStock: [] })
 
     const response = await create({ ...payload, note: '  ohne Zwiebeln ' })
 
@@ -59,10 +62,45 @@ describe('POST /general/orders', () => {
     )
   })
 
+  it('should notify the staff of an item that fell below its minimum', async () => {
+    vi.spyOn(OrdersRepository.prototype, 'place').mockResolvedValue({
+      id: 9,
+      lowStock: [{ id: 3, name: 'Cola', stock: 9 }],
+    })
+    vi.spyOn(
+      UsersRepository.prototype,
+      'findActiveIdsByGroupNames',
+    ).mockResolvedValue([4, 5])
+    const notifyMock = vi
+      .spyOn(Notifier.prototype, 'notify')
+      .mockResolvedValue(true)
+
+    const response = await create()
+
+    expect(response.statusCode).toBe(200)
+    expect(notifyMock).toHaveBeenCalledExactlyOnceWith(
+      [4, 5],
+      NotificationKey.STOCK_LOW,
+      { name: 'Cola', stock: '9' },
+    )
+  })
+
+  it('should notify nobody when the order falls short of the stock', async () => {
+    vi.spyOn(OrdersRepository.prototype, 'place').mockRejectedValue(
+      new OrderError(ErrorCodes.orderOutOfStock),
+    )
+    const notifyMock = vi.spyOn(Notifier.prototype, 'notify')
+
+    const response = await create()
+
+    expect(response.statusCode).toBe(400)
+    expect(notifyMock).not.toHaveBeenCalled()
+  })
+
   it('should leave a price sent with a line out of the order', async () => {
     const placeMock = vi
       .spyOn(OrdersRepository.prototype, 'place')
-      .mockResolvedValue({ id: 9 })
+      .mockResolvedValue({ id: 9, lowStock: [] })
 
     const response = await create({
       ...payload,
@@ -99,7 +137,7 @@ describe('POST /general/orders', () => {
   it('should accept 30 lines and a quantity of 20', async () => {
     const placeMock = vi
       .spyOn(OrdersRepository.prototype, 'place')
-      .mockResolvedValue({ id: 9 })
+      .mockResolvedValue({ id: 9, lowStock: [] })
 
     const response = await create({
       ...payload,

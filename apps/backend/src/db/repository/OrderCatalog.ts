@@ -42,6 +42,12 @@ const itemColumns = {
   stock: itemsTable.stock,
   imagePath: filesTable.filePath,
 }
+const adminItemColumns = {
+  ...itemColumns,
+  minStock: itemsTable.minStock,
+  restockAlertedAt: itemsTable.restockAlertedAt,
+  isActive: itemsTable.isActive,
+}
 const bundleColumns = {
   id: itemGroupsTable.id,
   name: itemGroupsTable.name,
@@ -62,8 +68,16 @@ const itemFields = ({
   description,
   price,
   stock,
+  minStock,
   isActive,
-}: OrderItemBody) => ({ name, description, price, stock, isActive })
+}: OrderItemBody) => ({
+  name,
+  description,
+  price,
+  stock,
+  minStock,
+  isActive,
+})
 const bundleFields = ({
   name,
   description,
@@ -127,7 +141,7 @@ class OrderCatalogRepository {
   // The admin's catalog: everything, what is switched off included, sorted as the offer
   async findAll(): Promise<AdminOrderCatalogPayload> {
     const items = await this.db
-      .select({ ...itemColumns, isActive: itemsTable.isActive })
+      .select(adminItemColumns)
       .from(itemsTable)
       .leftJoin(filesTable, eq(filesTable.id, itemsTable.imageId))
       .orderBy(asc(itemsTable.name), asc(itemsTable.id))
@@ -149,7 +163,10 @@ class OrderCatalogRepository {
       .execute()
 
     return {
-      items,
+      items: items.map((item) => ({
+        ...item,
+        restockAlertedAt: item.restockAlertedAt?.toISOString() ?? null,
+      })),
       bundles: bundles.map((bundle) => ({
         ...bundle,
         contents: (contents.get(bundle.id) ?? []).map(toLineContent),
@@ -166,13 +183,43 @@ class OrderCatalogRepository {
     return { id }
   }
 
+  // The restock flag stays only while the item is still short of the same minimum: a stock at the minimum or above,
+  // a stock that is unlimited by now and a changed or removed minimum all start the next shortage afresh. Reads the
+  // row under its lock first, since a single UPDATE would see its own new values and not the old minimum.
   async updateItem(id: number, item: OrderItemBody): Promise<boolean> {
-    const result = await this.db
-      .update(itemsTable)
-      .set(itemFields(item))
-      .where(eq(itemsTable.id, id))
-      .execute()
-    return result[0].affectedRows > 0
+    return await this.db.transaction(
+      async (transaction) => {
+        const rows = await transaction
+          .select({
+            minStock: itemsTable.minStock,
+            restockAlertedAt: itemsTable.restockAlertedAt,
+          })
+          .from(itemsTable)
+          .where(eq(itemsTable.id, id))
+          .for('update')
+          .execute()
+        if (!rows.length) {
+          return false
+        }
+
+        const [{ minStock, restockAlertedAt }] = rows
+        const isStillShort =
+          item.stock !== null &&
+          item.minStock !== null &&
+          item.stock < item.minStock &&
+          item.minStock === minStock
+        await transaction
+          .update(itemsTable)
+          .set({
+            ...itemFields(item),
+            restockAlertedAt: isStillShort ? restockAlertedAt : null,
+          })
+          .where(eq(itemsTable.id, id))
+          .execute()
+        return true
+      },
+      { isolationLevel: 'read committed' },
+    )
   }
 
   // Refuses an item a bundle holds, it is taken out of the bundle first; the orders keep its name and price. Locks the

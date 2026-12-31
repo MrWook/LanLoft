@@ -18,6 +18,13 @@ export interface CatalogItemRow {
   isActive: boolean
 }
 
+// An item an order or a sale took below its minimum stock, which the staff is told about once
+export interface LowStockItem {
+  id: number
+  name: string
+  stock: number
+}
+
 export interface CatalogBundleRow {
   id: number
   name: string

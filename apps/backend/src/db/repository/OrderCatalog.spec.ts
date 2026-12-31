@@ -117,6 +117,7 @@ describe('OrderCatalogRepository', () => {
     description: 'Cold',
     price: 250,
     stock: 10,
+    minStock: null,
     isActive: true,
     ...overrides,
   })
@@ -343,6 +344,8 @@ describe('OrderCatalogRepository', () => {
           description: 'Cold',
           price: 250,
           stock: 0,
+          minStock: null,
+          restockAlertedAt: null,
           imagePath: file.filePath,
           isActive: false,
         },
@@ -384,7 +387,7 @@ describe('OrderCatalogRepository', () => {
       expect(await repository.findItemStock(unlimitedId)).toBeNull()
       const { items } = await repository.findAll()
       expect(ownOf(items, [soldOutId])).toEqual([
-        { id: soldOutId, ...soldOut, imagePath: null },
+        { id: soldOutId, ...soldOut, restockAlertedAt: null, imagePath: null },
       ])
     })
 
@@ -396,13 +399,64 @@ describe('OrderCatalogRepository', () => {
         description: 'Orange',
         price: 300,
         stock: 0,
+        minStock: 4,
         isActive: false,
       }
 
       expect(await repository.updateItem(id, changed)).toBe(true)
 
       const { items } = await repository.findAll()
-      expect(ownOf(items, [id])).toEqual([{ id, ...changed, imagePath: null }])
+      expect(ownOf(items, [id])).toEqual([
+        { id, ...changed, restockAlertedAt: null, imagePath: null },
+      ])
+    })
+
+    describe('the restock flag', () => {
+      const alertedAt = new Date('2026-11-21T12:00:00.000Z')
+
+      const flagged = async (stock: number, minStock: number | null) =>
+        await seedItem({ stock, minStock, restockAlertedAt: alertedAt })
+
+      it('should clear the flag when the stock reaches the minimum', async () => {
+        const id = await flagged(5, 10)
+
+        await repository.updateItem(id, itemBody({ stock: 10, minStock: 10 }))
+
+        expect(await repository.findRestockAlertedAt(id)).toBeNull()
+      })
+
+      it('should keep the flag while the stock stays below the same minimum', async () => {
+        const id = await flagged(5, 10)
+
+        await repository.updateItem(id, itemBody({ stock: 7, minStock: 10 }))
+
+        expect(await repository.findRestockAlertedAt(id)).toEqual(alertedAt)
+      })
+
+      it('should clear the flag when the minimum changes or goes', async () => {
+        const changedId = await flagged(5, 10)
+        const removedId = await flagged(5, 10)
+
+        await repository.updateItem(
+          changedId,
+          itemBody({ stock: 5, minStock: 8 }),
+        )
+        await repository.updateItem(
+          removedId,
+          itemBody({ stock: 5, minStock: null }),
+        )
+
+        expect(await repository.findRestockAlertedAt(changedId)).toBeNull()
+        expect(await repository.findRestockAlertedAt(removedId)).toBeNull()
+      })
+
+      it('should clear the flag when the stock becomes unlimited', async () => {
+        const id = await flagged(5, 10)
+
+        await repository.updateItem(id, itemBody({ stock: null, minStock: 10 }))
+
+        expect(await repository.findRestockAlertedAt(id)).toBeNull()
+      })
     })
 
     it('should resolve false for an item that does not exist', async () => {

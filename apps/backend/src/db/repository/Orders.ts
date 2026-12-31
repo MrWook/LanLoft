@@ -25,6 +25,7 @@ import isMissingReference from '../isMissingReference'
 import OrderError from '../../services/orders/OrderError'
 import {
   type CatalogBundleRow,
+  type LowStockItem,
   type StoredLine,
   itemTotals,
   priceOrder,
@@ -89,7 +90,7 @@ class OrdersRepository {
       lines: RequestedOrderLine[]
     },
     now: Date,
-  ): Promise<{ id: number }> {
+  ): Promise<{ id: number; lowStock: LowStockItem[] }> {
     return await this.db.transaction(
       async (transaction) => {
         const kind = await this.findPaymentMethodKind(
@@ -99,7 +100,7 @@ class OrdersRepository {
         await new BalanceRepository(this.db).lockUser(transaction, userId)
 
         const isCharged = kind === PaymentMethodKind.BALANCE
-        const { id, total } = await this.insertPricedOrder(
+        const { id, total, lowStock } = await this.insertPricedOrder(
           transaction,
           {
             userId,
@@ -119,7 +120,7 @@ class OrdersRepository {
             now,
           )
         }
-        return { id }
+        return { id, lowStock }
       },
       { isolationLevel: 'read committed' },
     )
@@ -137,7 +138,12 @@ class OrdersRepository {
       cardUid?: string
     },
     now: Date,
-  ): Promise<{ id: number; balance: number | null; isCharged: boolean }> {
+  ): Promise<{
+    id: number
+    balance: number | null
+    isCharged: boolean
+    lowStock: LowStockItem[]
+  }> {
     const balances = new BalanceRepository(this.db)
     const userId =
       sale.cardUid === undefined
@@ -171,7 +177,7 @@ class OrdersRepository {
           }
         }
 
-        const { id, total } = await this.insertPricedOrder(
+        const { id, total, lowStock } = await this.insertPricedOrder(
           transaction,
           {
             userId,
@@ -185,11 +191,12 @@ class OrdersRepository {
           now,
         )
         if (userId === null) {
-          return { id, balance: null, isCharged: false }
+          return { id, balance: null, isCharged: false, lowStock }
         }
         return {
           id,
           isCharged,
+          lowStock,
           balance: isCharged
             ? await this.chargeBalance(
                 transaction,
@@ -600,7 +607,8 @@ class OrdersRepository {
   // Stores the order with its lines priced from the catalog of this moment and takes the stock of its items. Locks the
   // bundles' rows and then the items' rows in ascending id, the order the catalog's bundle changes lock them in, so
   // orders at once can't take more than the stock, and a bundle can't change in between. The caller locked the user's
-  // row before. Resolves the order's id and total.
+  // row before. Resolves the order's id and total, and the items the order took below their minimum stock for the first
+  // time since they were last restocked: those get their flag set here, so the staff is told once.
   private async insertPricedOrder(
     transaction: Transaction,
     order: {
@@ -613,7 +621,7 @@ class OrdersRepository {
       lines: RequestedOrderLine[]
     },
     now: Date,
-  ): Promise<{ id: number; total: number }> {
+  ): Promise<{ id: number; total: number; lowStock: LowStockItem[] }> {
     const bundles = await this.lockBundles(
       transaction,
       uniqueAscending(
@@ -637,6 +645,8 @@ class OrdersRepository {
             name: itemsTable.name,
             price: itemsTable.price,
             stock: itemsTable.stock,
+            minStock: itemsTable.minStock,
+            restockAlertedAt: itemsTable.restockAlertedAt,
             isActive: itemsTable.isActive,
           })
           .from(itemsTable)
@@ -648,18 +658,29 @@ class OrdersRepository {
 
     const { lines, demand } = priceOrder(order.lines, items, bundles)
 
-    for (const { id, stock } of items) {
+    const lowStock: LowStockItem[] = []
+    for (const { id, name, stock, minStock, restockAlertedAt } of items) {
       const quantity = demand.get(id)
       if (stock === null || quantity === undefined) {
         continue
       }
+      // The rows are locked, so the stock read above is the one the update subtracts from.
+      const left = stock - quantity
+      const isShort =
+        minStock !== null && left < minStock && restockAlertedAt === null
       const result = await transaction
         .update(itemsTable)
-        .set({ stock: sql`${itemsTable.stock} - ${quantity}` })
+        .set({
+          stock: sql`${itemsTable.stock} - ${quantity}`,
+          ...(isShort ? { restockAlertedAt: now } : {}),
+        })
         .where(and(eq(itemsTable.id, id), gte(itemsTable.stock, quantity)))
         .execute()
       if (!result[0].affectedRows) {
         throw new OrderError(ErrorCodes.orderOutOfStock)
+      }
+      if (isShort) {
+        lowStock.push({ id, name, stock: left })
       }
     }
 
@@ -679,7 +700,7 @@ class OrdersRepository {
         })),
       )
       .execute()
-    return { id, total: orderTotal(lines) }
+    return { id, total: orderTotal(lines), lowStock }
   }
 
   // Stores the order's row and resolves its id. The payment method was found on offer without a lock, so the admin may

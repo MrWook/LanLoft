@@ -207,6 +207,8 @@ const toBody = (): OrderItemBody | null => {
     description: model.value.description.trim(),
     price,
     stock,
+    // The field for the minimum comes with the shopping list, so an edit hands the item's own minimum back
+    minStock: props.data?.minStock ?? null,
     isActive: model.value.isActive,
   }
 }

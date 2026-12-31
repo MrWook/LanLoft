@@ -61,6 +61,8 @@ const cola: AdminOrderItem = {
   description: '0,5 l',
   price: 250,
   stock: 12,
+  minStock: null,
+  restockAlertedAt: null,
   imagePath: '/files/cola.png',
   isActive: true,
 }
@@ -70,6 +72,8 @@ const pizza: AdminOrderItem = {
   description: '',
   price: 600,
   stock: null,
+  minStock: null,
+  restockAlertedAt: null,
   imagePath: null,
   isActive: true,
 }
@@ -79,6 +83,8 @@ const chips: AdminOrderItem = {
   description: '',
   price: 150,
   stock: 0,
+  minStock: null,
+  restockAlertedAt: null,
   imagePath: null,
   isActive: false,
 }

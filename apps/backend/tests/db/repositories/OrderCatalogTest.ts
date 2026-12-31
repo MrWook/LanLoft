@@ -63,6 +63,15 @@ class OrderCatalogTestRepository extends OrderCatalogRepository {
     return id
   }
 
+  async findRestockAlertedAt(id: number): Promise<Date | null> {
+    const result = await this.db
+      .select({ restockAlertedAt: itemsTable.restockAlertedAt })
+      .from(itemsTable)
+      .where(eq(itemsTable.id, id))
+      .execute()
+    return result[0]?.restockAlertedAt ?? null
+  }
+
   async findItemStock(id: number): Promise<number | null> {
     const result = await this.db
       .select({ stock: itemsTable.stock })
