@@ -8,6 +8,7 @@ import type { TournamentStandingRow } from '@repo/shared/src/api/gaming/tourname
 import {
   computeGroupStandings,
   computeLeagueTable,
+  rankTeams,
   seedOf,
 } from './leagueTable'
 import { advanceCount, isEliminationStage } from './matchKey'
@@ -26,30 +27,6 @@ export const isTournamentFinished = (tournament: EngineTournament): boolean =>
   tournament.matches.length > 0 &&
   tournament.matches.every((match) => match.status === DONE) &&
   settle(tournament).length === tournament.matches.length
-
-// Sorts by compare, then by seed, and gives teams that are equal on compare the same place (competition ranking)
-const rankBy = <T extends { row: TournamentStandingRow }>(
-  tournament: EngineTournament,
-  entries: T[],
-  compare: (a: T, b: T) => number,
-): TournamentStandingRow[] => {
-  const sorted = [...entries].sort(
-    (a, b) =>
-      compare(a, b) ||
-      seedOf(tournament, a.row.teamId) - seedOf(tournament, b.row.teamId),
-  )
-  const places: number[] = []
-
-  sorted.forEach((entry, index) => {
-    places.push(
-      index > 0 && compare(sorted[index - 1], entry) === 0
-        ? places[index - 1]
-        : index + 1,
-    )
-  })
-
-  return sorted.map((entry, index) => ({ ...entry.row, place: places[index] }))
-}
 
 const emptyRow = (teamId: number): TournamentStandingRow => ({
   teamId,
@@ -118,10 +95,10 @@ const computeFfaStandings = (
       0,
     )
 
-    return { row: { ...row, points, roundValues }, rankCounts }
+    return { teamId: team.id, row: { ...row, points, roundValues }, rankCounts }
   })
 
-  return rankBy(tournament, entries, (a, b) => {
+  return rankTeams(tournament, entries, (a, b) => {
     const byPoints = (b.row.points ?? 0) - (a.row.points ?? 0)
 
     if (byPoints !== 0 || !isRankPoints) {
@@ -135,12 +112,13 @@ const computeFfaStandings = (
     }
 
     return 0
-  })
+  }).map(({ row, place }) => ({ ...row, place }))
 }
 
-// What a team got out of the matches it played. A team wins when its rank is among the ones that move on (1 in a group),
-// a shared 1st place in a group is a draw. Scores count in 1v1 matches only.
-const tallyOf = (
+// What a team got out of the matches it played. A team wins when its rank is among the ones that move on, in a final
+// and in a group only the 1st place wins, and a shared 1st place in a group is a draw. Scores count in 1v1 matches
+// only.
+const knockoutTally = (
   matches: EngineMatch[],
   settings: ResolvedTournamentSettings,
   teamId: number,
@@ -156,9 +134,12 @@ const tallyOf = (
 
     const others = match.teams.filter((entry) => entry !== team)
 
+    const advancing =
+      match.nextKey === null ? 1 : advanceCount(match.stage, settings)
+
     row.played += 1
 
-    if (team.rank === null || team.rank > advanceCount(match.stage, settings)) {
+    if (team.rank === null || team.rank > advancing) {
       row.losses += 1
     } else if (
       match.stage === TournamentMatchStage.GROUP &&
@@ -285,7 +266,7 @@ const computeKnockoutStandings = (
 
   return tournament.teams
     .map((team) => ({
-      ...tallyOf(matches, tournament.settings, team.id),
+      ...knockoutTally(matches, tournament.settings, team.id),
       place: places.get(team.id) ?? null,
     }))
     .sort(
@@ -297,21 +278,36 @@ const computeKnockoutStandings = (
     )
 }
 
+// Round robin and FFA rank from the first result on, before it nobody is ahead of anybody
+const withPlacesFromFirstResult = (
+  tournament: EngineTournament,
+  rows: TournamentStandingRow[],
+): TournamentStandingRow[] =>
+  tournament.matches.some((match) => match.status === DONE)
+    ? rows
+    : rows.map((row) => ({ ...row, place: null }))
+
 // The standings of the tournament, best first. Computed from the current matches whenever they are read, never stored.
 export const computeStandings = (
   tournament: EngineTournament,
 ): TournamentStandingRow[] => {
   switch (tournament.mode) {
     case TournamentMode.ROUND_ROBIN:
-      return computeLeagueTable(
+      return withPlacesFromFirstResult(
         tournament,
-        tournament.matches,
-        tournament.teams.map((team) => team.id),
+        computeLeagueTable(
+          tournament,
+          tournament.matches,
+          tournament.teams.map((team) => team.id),
+        ),
       )
 
     case TournamentMode.FFA_RANK_POINTS:
     case TournamentMode.FFA_SCORE:
-      return computeFfaStandings(tournament)
+      return withPlacesFromFirstResult(
+        tournament,
+        computeFfaStandings(tournament),
+      )
 
     case TournamentMode.SINGLE_ELIMINATION:
     case TournamentMode.PLACEMENT_ELIMINATION:

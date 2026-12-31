@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  TournamentMatchStage,
   TournamentMatchStatus,
   TournamentMode,
   TournamentResultKind,
@@ -16,8 +17,15 @@ import { applyResult, normalizeResult } from './results'
 import { computeStandings, isTournamentFinished } from './standings'
 import type { EngineMatch, EngineTournament, ResultInput } from './types'
 
-const { SINGLE_ELIMINATION, PLACEMENT_ELIMINATION, GROUPS_PLAYOFFS } =
-  TournamentMode
+const {
+  SINGLE_ELIMINATION,
+  PLACEMENT_ELIMINATION,
+  DOUBLE_ELIMINATION,
+  GROUPS_PLAYOFFS,
+  FFA_RANK_POINTS,
+  FFA_SCORE,
+  ROUND_ROBIN,
+} = TournamentMode
 
 // A seeded pseudo-random generator (mulberry32) so a failing run can be repeated
 const mulberry32 = (seed: number) => {
@@ -146,14 +154,139 @@ const scenarios: Scenario[] = [
     settings: { groupCount: 3, advancePerGroup: 2, thirdPlaceMatch: true },
   },
   {
+    name: 'groups + playoffs, 4 groups, 1 advances, a third place match',
+    mode: GROUPS_PLAYOFFS,
+    settings: { groupCount: 4, advancePerGroup: 1, thirdPlaceMatch: true },
+  },
+  {
     name: 'FFA rank points in heats of 3',
-    mode: TournamentMode.FFA_RANK_POINTS,
+    mode: FFA_RANK_POINTS,
     settings: { matchSize: 3 },
+  },
+  {
+    name: 'FFA rank points, 2 rounds',
+    mode: FFA_RANK_POINTS,
+    settings: { rounds: 2 },
+  },
+  {
+    name: 'FFA in-game score in heats of 4',
+    mode: FFA_SCORE,
+    settings: { matchSize: 4 },
   },
 ]
 
 const TEAM_COUNTS = Array.from({ length: 16 }, (_, index) => index + 2)
-const RUNS_PER_COUNT = 3
+const RUNS_PER_COUNT = 20
+
+const ELIMINATION_MODES = [
+  SINGLE_ELIMINATION,
+  PLACEMENT_ELIMINATION,
+  DOUBLE_ELIMINATION,
+  GROUPS_PLAYOFFS,
+]
+const FFA_MODES = [FFA_RANK_POINTS, FFA_SCORE]
+
+// The rank-1 team of the one final that decides the 1st place
+const championOf = (tournament: EngineTournament): number => {
+  const finals = tournament.matches.filter(
+    (match) =>
+      match.status === TournamentMatchStatus.DONE &&
+      match.nextKey === null &&
+      match.placeFrom === 1 &&
+      [
+        TournamentMatchStage.BRACKET,
+        TournamentMatchStage.GRAND_FINAL,
+        TournamentMatchStage.PLAYOFFS,
+      ].includes(match.stage),
+  )
+
+  expect(finals).toHaveLength(1)
+
+  return finals[0].teams.find((team) => team.rank === 1)!.teamId
+}
+
+// What a finished tournament has to look like, whoever won what
+const expectConsistentStandings = (finished: EngineTournament) => {
+  const { mode, settings } = finished
+  const teamCount = finished.teams.length
+  const rows = computeStandings(finished)
+  const places = rows.map((row) => row.place)
+  const played = finished.matches.filter(
+    (match) => match.status === TournamentMatchStatus.DONE && !match.isBye,
+  )
+
+  expect(isTournamentFinished(finished)).toBe(true)
+  expect(
+    finished.matches.filter(
+      (match) => match.status === TournamentMatchStatus.PENDING,
+    ),
+  ).toEqual([])
+  expect(rows.map((row) => row.teamId).sort((a, b) => a - b)).toEqual(
+    finished.teams.map((team) => team.id),
+  )
+  expect(places.every((place) => place !== null)).toBe(true)
+
+  const taken = places as number[]
+
+  expect(Math.min(...taken)).toBe(1)
+  expect(taken).toEqual([...taken].sort((a, b) => a - b))
+
+  // A place taken by k teams is followed by place + k
+  const distinct = [...new Set(taken)]
+
+  distinct.forEach((place, index) => {
+    const count = taken.filter((other) => other === place).length
+
+    expect(distinct[index + 1] ?? teamCount + 1).toBe(place + count)
+  })
+
+  for (const row of rows) {
+    expect(row.wins + row.draws + row.losses).toBe(row.played)
+  }
+
+  expect(rows.reduce((sum, row) => sum + row.played, 0)).toBe(
+    played.reduce((sum, match) => sum + match.teams.length, 0),
+  )
+
+  if (ELIMINATION_MODES.includes(mode)) {
+    expect(taken.filter((place) => place === 1)).toHaveLength(1)
+    expect(taken.filter((place) => place === 2)).toHaveLength(1)
+    expect(rows[0].teamId).toBe(championOf(finished))
+  }
+
+  // Every place 1 to n is taken, each once: every team ends in a final of a placement bracket
+  if (mode === PLACEMENT_ELIMINATION) {
+    expect(taken).toEqual(Array.from({ length: teamCount }, (_, i) => i + 1))
+  }
+
+  if (mode === ROUND_ROBIN) {
+    const best = Math.max(...rows.map((row) => row.points ?? 0))
+
+    expect(rows.every((row) => row.played === teamCount - 1)).toBe(true)
+    expect(
+      rows.filter((row) => row.place === 1).map((row) => row.points),
+    ).toEqual(rows.filter((row) => row.place === 1).map(() => best))
+  }
+
+  if (FFA_MODES.includes(mode)) {
+    const best = Math.max(...rows.map((row) => row.points ?? 0))
+    const given = played
+      .flatMap((match) => match.teams)
+      .reduce(
+        (sum, team) =>
+          sum +
+          (mode === FFA_RANK_POINTS
+            ? (settings.pointsPerRank[team.rank! - 1] ?? 0)
+            : (team.score ?? 0)),
+        0,
+      )
+
+    expect(rows.reduce((sum, row) => sum + (row.points ?? 0), 0)).toBe(given)
+    expect(
+      rows.filter((row) => row.place === 1).map((row) => row.points),
+    ).toEqual(rows.filter((row) => row.place === 1).map(() => best))
+  }
+}
 
 describe('tournament simulation', () => {
   for (const { name, mode, settings } of scenarios) {
@@ -162,45 +295,26 @@ describe('tournament simulation', () => {
       const startable = TEAM_COUNTS.filter(
         (teamCount) => checkStart(mode, resolved, teamCount) === null,
       )
+      // The seed is in the title, so a failing run can be repeated
+      const runs = startable.flatMap((teamCount) =>
+        Array.from({ length: RUNS_PER_COUNT }, (_, run): [number, number] => [
+          teamCount,
+          teamCount * 1000 + run,
+        ]),
+      )
 
-      it.each(startable)('plays %i teams to the end', (teamCount) => {
-        for (let run = 0; run < RUNS_PER_COUNT; run += 1) {
-          const finished = playRandomly(
-            tournamentOf(mode, teamCount, settings),
-            teamCount * 100 + run,
-          )
-          const rows = computeStandings(finished)
-          const places = rows.map((row) => row.place)
-
-          expect(isTournamentFinished(finished)).toBe(true)
-          expect(
-            finished.matches.filter(
-              (match) => match.status === TournamentMatchStatus.PENDING,
-            ),
-          ).toEqual([])
-          expect(rows.map((row) => row.teamId).sort((a, b) => a - b)).toEqual(
-            finished.teams.map((team) => team.id),
-          )
-          expect(places.every((place) => place !== null)).toBe(true)
-          expect(Math.min(...(places as number[]))).toBe(1)
-
-          // A place taken by k teams is followed by place + k
-          const taken = [...new Set(places as number[])].sort((a, b) => a - b)
-
-          taken.forEach((place, index) => {
-            const count = places.filter((other) => other === place).length
-
-            expect(taken[index + 1] ?? teamCount + 1).toBe(place + count)
-          })
-
-          // Every team ends in a final of a placement bracket, so nobody shares a place
-          if (mode === PLACEMENT_ELIMINATION) {
-            expect(places).toEqual(
-              Array.from({ length: teamCount }, (_, index) => index + 1),
-            )
-          }
-        }
+      it('can start with some team count', () => {
+        expect(startable.length).toBeGreaterThan(0)
       })
+
+      it.each(runs)(
+        'plays %i teams to the end (seed %i)',
+        (teamCount, seed) => {
+          expectConsistentStandings(
+            playRandomly(tournamentOf(mode, teamCount, settings), seed),
+          )
+        },
+      )
     })
   }
 })

@@ -92,7 +92,7 @@ export const playBySeed = (
 }
 
 // Plays the ready matches until none is left, which ends a tournament that can be played to the end. playMatch picks
-// one of the ready matches and plays it, by default the first one by seed.
+// one of the ready matches and plays it, by default the first one in the match list, the better seed winning.
 export const playOut = (
   tournament: EngineTournament,
   playMatch: (

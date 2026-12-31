@@ -13,7 +13,7 @@ import {
   tournamentOf,
 } from '~/tests/tournament/engine'
 import { computeStandings, isTournamentFinished } from './standings'
-import type { EngineTournament } from './types'
+import type { EngineMatch, EngineTournament } from './types'
 
 const { BRACKET, PLACEMENT, GROUP, ROUND } = TournamentMatchStage
 
@@ -22,6 +22,24 @@ const placesOf = (tournament: EngineTournament) =>
 
 const rowOf = (tournament: EngineTournament, teamId: number) =>
   computeStandings(tournament).find((row) => row.teamId === teamId)!
+
+// Plays the first ready 1v1 match with the worst seed (the higher id) winning, 1:0
+const playByWorstSeed = (
+  tournament: EngineTournament,
+  ready: EngineMatch[],
+): EngineTournament => {
+  const teams = teamsBySlot(ready[0])
+  const ranks = teams.map(
+    (teamId) => teams.filter((other) => other > teamId).length + 1,
+  )
+
+  return play(
+    tournament,
+    ready[0].key,
+    ranks,
+    ranks.map((rank) => (rank === 1 ? 1 : 0)),
+  )
+}
 
 // Plays the group matches only, the playoffs are drawn but not played
 const playGroupStage = (tournament: EngineTournament): EngineTournament =>
@@ -143,6 +161,47 @@ describe('computeStandings', () => {
       })
     })
 
+    it('counts only the 1st place of a final as a win, whatever advancePerMatch is', () => {
+      const tournament = playOut(
+        tournamentOf(TournamentMode.SINGLE_ELIMINATION, 8, {
+          matchSize: 4,
+          advancePerMatch: 2,
+        }),
+      )
+
+      // 102 advanced from its first match (a win) and came 2nd in the final (a loss)
+      expect(rowOf(tournament, 102)).toMatchObject({
+        played: 2,
+        wins: 1,
+        losses: 1,
+      })
+      expect(rowOf(tournament, 104)).toMatchObject({
+        played: 2,
+        wins: 1,
+        losses: 1,
+      })
+    })
+
+    it('places the teams by what they did, not by their seed: the worst seed wins every match', () => {
+      const tournament = playOut(
+        tournamentOf(TournamentMode.SINGLE_ELIMINATION, 8),
+        playByWorstSeed,
+      )
+
+      expect(
+        computeStandings(tournament).map((row) => [row.teamId, row.place]),
+      ).toEqual([
+        [108, 1],
+        [107, 2],
+        [105, 3],
+        [106, 3],
+        [101, 5],
+        [102, 5],
+        [103, 5],
+        [104, 5],
+      ])
+    })
+
     it('has no places before the end and orders by wins, then seed', () => {
       const start = tournamentOf(TournamentMode.SINGLE_ELIMINATION, 4)
       const tournament = playBySeed(start, find(start, BRACKET, 1, 1))
@@ -202,6 +261,26 @@ describe('computeStandings', () => {
       )
 
       expect(placesOf(tournament)).toEqual([1, 2, 3, 4, 5, 5, 7, 7])
+    })
+
+    it('places the teams by what they did, not by their seed: the worst seed wins every match', () => {
+      const tournament = playOut(
+        tournamentOf(TournamentMode.DOUBLE_ELIMINATION, 8),
+        playByWorstSeed,
+      )
+
+      expect(
+        computeStandings(tournament).map((row) => [row.teamId, row.place]),
+      ).toEqual([
+        [108, 1],
+        [107, 2],
+        [106, 3],
+        [105, 4],
+        [103, 5],
+        [104, 5],
+        [101, 7],
+        [102, 7],
+      ])
     })
 
     it('places every team for an odd count, with no gap', () => {
@@ -286,6 +365,17 @@ describe('computeStandings', () => {
         [103, 3, 0],
       ])
     })
+
+    it('has no places until the first match is done', () => {
+      const start = tournamentOf(TournamentMode.ROUND_ROBIN, 3)
+      const first = playBySeed(start, start.matches[0])
+
+      expect(placesOf(start)).toEqual([null, null, null])
+      expect(computeStandings(start).map((row) => row.teamId)).toEqual([
+        101, 102, 103,
+      ])
+      expect(placesOf(first).every((place) => place !== null)).toBe(true)
+    })
   })
 
   describe('FFA rank points', () => {
@@ -331,6 +421,13 @@ describe('computeStandings', () => {
         [102, 3, 8],
         [101, 4, 8],
       ])
+    })
+
+    it('has no places until the first match is done', () => {
+      const first = play(start, find(start, ROUND, 1, 0).key, [1, 2, 3, 4])
+
+      expect(placesOf(start)).toEqual([null, null, null, null])
+      expect(placesOf(first)).toEqual([1, 2, 3, 4])
     })
 
     it('leaves the value of an unplayed round null', () => {
@@ -483,17 +580,52 @@ describe('isTournamentFinished', () => {
     ).toBe(false)
   })
 
-  it('does not change the tournament it looks at', () => {
-    const tournament = playOut(tournamentOf(TournamentMode.GROUPS_PLAYOFFS, 8))
-    const groupsOnly = {
-      ...tournament,
-      matches: tournament.matches.filter((match) => match.stage === GROUP),
-    }
-    const before = structuredClone(groupsOnly)
+  describe('does not change the tournament it looks at', () => {
+    const finishedOf = (mode: TournamentMode, settings = {}) =>
+      playOut(tournamentOf(mode, 8, settings))
+    const states: [string, EngineTournament][] = [
+      [
+        'groups without the playoffs',
+        {
+          ...finishedOf(TournamentMode.GROUPS_PLAYOFFS),
+          matches: finishedOf(TournamentMode.GROUPS_PLAYOFFS).matches.filter(
+            (match) => match.stage === GROUP,
+          ),
+        },
+      ],
+      [
+        'placement without the placement brackets',
+        {
+          ...finishedOf(TournamentMode.PLACEMENT_ELIMINATION),
+          matches: finishedOf(
+            TournamentMode.PLACEMENT_ELIMINATION,
+          ).matches.filter((match) => match.stage === BRACKET),
+        },
+      ],
+      [
+        'a finished placement tournament',
+        finishedOf(TournamentMode.PLACEMENT_ELIMINATION),
+      ],
+      [
+        'FFA after its first match',
+        (() => {
+          const start = tournamentOf(TournamentMode.FFA_RANK_POINTS, 8, {
+            matchSize: 4,
+          })
 
-    isTournamentFinished(groupsOnly)
-    computeStandings(groupsOnly)
+          return playBySeed(start, find(start, ROUND, 1, 0))
+        })(),
+      ],
+      ['a finished FFA tournament', finishedOf(TournamentMode.FFA_SCORE)],
+    ]
 
-    expect(groupsOnly).toEqual(before)
+    it.each(states)('%s', (_name, tournament) => {
+      const before = structuredClone(tournament)
+
+      isTournamentFinished(tournament)
+      computeStandings(tournament)
+
+      expect(tournament).toEqual(before)
+    })
   })
 })

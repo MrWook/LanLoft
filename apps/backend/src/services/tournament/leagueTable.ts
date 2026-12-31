@@ -14,6 +14,31 @@ export const seedOf = (tournament: EngineTournament, teamId: number): number =>
   tournament.teams.find((team) => team.id === teamId)?.seed ??
   Number.MAX_SAFE_INTEGER
 
+// Sorts the teams by compare, then by seed, and gives the ones equal on compare the same place (competition ranking:
+// 1, 2, 2, 4)
+export const rankTeams = <T extends { teamId: number }>(
+  tournament: EngineTournament,
+  entries: T[],
+  compare: (a: T, b: T) => number,
+): (T & { place: number })[] => {
+  const sorted = [...entries].sort(
+    (a, b) =>
+      compare(a, b) ||
+      seedOf(tournament, a.teamId) - seedOf(tournament, b.teamId),
+  )
+  const places: number[] = []
+
+  sorted.forEach((entry, index) => {
+    places.push(
+      index > 0 && compare(sorted[index - 1], entry) === 0
+        ? places[index - 1]
+        : index + 1,
+    )
+  })
+
+  return sorted.map((entry, index) => ({ ...entry, place: places[index] }))
+}
+
 // What a team got out of the matches: rank 1 alone is a win, rank 1 shared a draw, anything else a loss
 const tallyOf = (
   tournament: EngineTournament,
@@ -104,24 +129,8 @@ export const computeLeagueTable = (
     compareTally(a, b) ||
     (headToHead.get(b.teamId) ?? 0) - (headToHead.get(a.teamId) ?? 0)
 
-  const sorted = [...tallies].sort(
-    (a, b) =>
-      compare(a, b) ||
-      seedOf(tournament, a.teamId) - seedOf(tournament, b.teamId),
-  )
-  const places: number[] = []
-
-  sorted.forEach((tally, index) => {
-    places.push(
-      index > 0 && compare(sorted[index - 1], tally) === 0
-        ? places[index - 1]
-        : index + 1,
-    )
-  })
-
-  return sorted.map((tally, index) => ({
+  return rankTeams(tournament, tallies, compare).map((tally) => ({
     ...tally,
-    place: places[index],
     roundValues: null,
   }))
 }
