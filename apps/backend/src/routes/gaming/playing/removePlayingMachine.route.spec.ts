@@ -6,7 +6,7 @@ import removePlayingMachineRoute from './removePlayingMachine.route'
 const setupApp = async () => {
   const removeMachine = vi
     .fn<PlayingService['removeMachine']>()
-    .mockResolvedValue(undefined)
+    .mockResolvedValue(true)
   const app = await setupFastify()
   app.decorate('playingService', { removeMachine } as unknown as PlayingService)
   app.register(removePlayingMachineRoute)
@@ -25,5 +25,16 @@ describe('DELETE /gaming/playing/machine/:hash', () => {
     expect(response.statusCode).toBe(200)
     expect(response.body).toBe('')
     expect(removeMachine).toHaveBeenCalledExactlyOnceWith('abc123')
+  })
+  it('should answer 404 for a machine that is not listed', async () => {
+    const { app, removeMachine } = await setupApp()
+    removeMachine.mockResolvedValue(false)
+
+    const response = await app.inject({
+      method: 'DELETE',
+      url: '/machine/abc123',
+    })
+
+    expect(response.statusCode).toBe(404)
   })
 })

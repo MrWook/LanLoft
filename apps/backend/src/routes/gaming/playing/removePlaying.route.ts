@@ -21,7 +21,12 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     schema,
     config: { isPermissionNeeded: true, name: 'deletePlaying' },
     handler: async (request) => {
-      await fastify.playingService.remove(request.params.etiGameId)
+      const isRemoved = await fastify.playingService.remove(
+        request.params.etiGameId,
+      )
+      if (!isRemoved) {
+        throw fastify.customErrors.notFound({ origin: 'deletePlaying' })
+      }
     },
   })
 }

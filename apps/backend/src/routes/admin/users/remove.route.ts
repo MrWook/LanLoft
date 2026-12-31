@@ -15,6 +15,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     response: {
       200: removeUserPayloadSchema,
       400: { $ref: 'HttpError' },
+      403: { $ref: 'HttpError' },
       404: { $ref: 'HttpError' },
     },
   }

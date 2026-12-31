@@ -26,6 +26,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     response: {
       200: editUserPayloadSchema,
       400: { $ref: 'HttpError' },
+      403: { $ref: 'HttpError' },
     },
   }
 
@@ -130,26 +131,34 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       // the username index doesn't know the nicknames, so a new name is checked and taken under the name lock; the
       // user may keep their own
       const hasNewName = request.body.username !== userData.username
-      try {
-        if (hasNewName) {
-          await usersRepository.withNameLock(async (users) => {
-            const isTaken = await users.isNameTaken(
-              request.body.username,
-              userData.id,
-            )
-            if (isTaken) {
-              throw fastify.customErrors.usernameTaken({ origin: 'usersEdit' })
-            }
-            await users.update(userData.id, values)
-          })
-        } else {
-          await usersRepository.update(userData.id, values)
+      const updateUser = async () => {
+        try {
+          if (hasNewName) {
+            return await usersRepository.withNameLock(async (users) => {
+              const isTaken = await users.isNameTaken(
+                request.body.username,
+                userData.id,
+              )
+              if (isTaken) {
+                throw fastify.customErrors.usernameTaken({
+                  origin: 'usersEdit',
+                })
+              }
+              return await users.update(userData.id, values)
+            })
+          }
+          return await usersRepository.update(userData.id, values)
+        } catch (error) {
+          if (isDuplicateEntry(error, USERNAME_INDEX)) {
+            throw fastify.customErrors.usernameTaken({ origin: 'usersEdit' })
+          }
+          throw error
         }
-      } catch (error) {
-        if (isDuplicateEntry(error, USERNAME_INDEX)) {
-          throw fastify.customErrors.usernameTaken({ origin: 'usersEdit' })
-        }
-        throw error
+      }
+      // a user deleted since the read is neither updated nor told about an approval
+      const updatedUser = await updateUser()
+      if (!updatedUser) {
+        throw fastify.customErrors.userNotFound({ origin: 'usersEdit' })
       }
 
       // activating a registered user approves their sign-up, as the approve route does

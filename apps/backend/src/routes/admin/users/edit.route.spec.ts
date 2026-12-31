@@ -6,6 +6,7 @@ import type { RouteOptions } from 'fastify'
 import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 import { UserStatus } from '@repo/shared/src/api/typeList.schema'
 import UsersRepository from '../../../db/repository/Users'
+import { ErrorCodes } from '../../../fastify/errors/customErrors'
 import PermissionsRepository from '../../../db/repository/Permissions'
 import setupFastify from '../../../../tests/setup/setupFastify'
 import createTestConfig from '../../../../tests/setup/createTestConfig'
@@ -113,7 +114,7 @@ describe('PUT /admin/users/edit/:id', () => {
     )
     const updateMock = vi
       .spyOn(UsersRepository.prototype, 'update')
-      .mockResolvedValue(null)
+      .mockResolvedValue(existingUser)
     const app = await setupApp()
 
     const response = await app.inject({
@@ -136,7 +137,7 @@ describe('PUT /admin/users/edit/:id', () => {
     )
     const updateMock = vi
       .spyOn(UsersRepository.prototype, 'update')
-      .mockResolvedValue(null)
+      .mockResolvedValue(existingUser)
     const app = await setupApp()
 
     const response = await app.inject({
@@ -161,7 +162,7 @@ describe('PUT /admin/users/edit/:id', () => {
     })
     const updateMock = vi
       .spyOn(UsersRepository.prototype, 'update')
-      .mockResolvedValue(null)
+      .mockResolvedValue(existingUser)
     const app = await setupApp()
 
     const response = await app.inject({
@@ -182,12 +183,36 @@ describe('PUT /admin/users/edit/:id', () => {
     })
   })
 
-  it('should tell a registered user that they were activated', async () => {
+  it('should answer userNotFound and tell nobody when the user was deleted since the read', async () => {
     vi.spyOn(UsersRepository.prototype, 'findById').mockResolvedValue({
       ...existingUser,
       status: UserStatus.REGISTERED,
     })
     vi.spyOn(UsersRepository.prototype, 'update').mockResolvedValue(null)
+    const notifyMock = vi
+      .spyOn(Notifier.prototype, 'notify')
+      .mockResolvedValue(true)
+    const app = await setupApp()
+
+    const response = await app.inject({
+      method: 'PUT',
+      url: '/edit/3',
+      payload: body,
+    })
+
+    expect(response.statusCode).toBe(400)
+    expect(response.json().code).toBe(ErrorCodes.userNotFound)
+    expect(notifyMock).not.toHaveBeenCalled()
+  })
+
+  it('should tell a registered user that they were activated', async () => {
+    vi.spyOn(UsersRepository.prototype, 'findById').mockResolvedValue({
+      ...existingUser,
+      status: UserStatus.REGISTERED,
+    })
+    vi.spyOn(UsersRepository.prototype, 'update').mockResolvedValue(
+      existingUser,
+    )
     const notifyMock = vi
       .spyOn(Notifier.prototype, 'notify')
       .mockResolvedValue(true)
@@ -217,7 +242,9 @@ describe('PUT /admin/users/edit/:id', () => {
       ...existingUser,
       status: before,
     })
-    vi.spyOn(UsersRepository.prototype, 'update').mockResolvedValue(null)
+    vi.spyOn(UsersRepository.prototype, 'update').mockResolvedValue(
+      existingUser,
+    )
     const notifyMock = vi
       .spyOn(Notifier.prototype, 'notify')
       .mockResolvedValue(true)
@@ -239,7 +266,7 @@ describe('PUT /admin/users/edit/:id', () => {
     )
     const updateMock = vi
       .spyOn(UsersRepository.prototype, 'update')
-      .mockResolvedValue(null)
+      .mockResolvedValue(existingUser)
     const app = await setupApp()
 
     const response = await app.inject({
@@ -267,7 +294,7 @@ describe('PUT /admin/users/edit/:id', () => {
       })
       const updateMock = vi
         .spyOn(UsersRepository.prototype, 'update')
-        .mockResolvedValue(null)
+        .mockResolvedValue(existingUser)
       const app = await setupApp()
 
       const response = await app.inject({
@@ -371,7 +398,7 @@ describe('PUT /admin/users/edit/:id', () => {
     )
     const updateMock = vi
       .spyOn(UsersRepository.prototype, 'update')
-      .mockResolvedValue(null)
+      .mockResolvedValue(existingUser)
     const app = await setupApp()
 
     const response = await app.inject({
@@ -424,7 +451,7 @@ describe('PUT /admin/users/edit/:id', () => {
     )
     const updateMock = vi
       .spyOn(UsersRepository.prototype, 'update')
-      .mockResolvedValue(null)
+      .mockResolvedValue(existingUser)
     const app = await setupApp({ isSuper: true })
 
     const response = await app.inject({
@@ -444,7 +471,7 @@ describe('PUT /admin/users/edit/:id', () => {
     })
     const updateMock = vi
       .spyOn(UsersRepository.prototype, 'update')
-      .mockResolvedValue(null)
+      .mockResolvedValue(existingUser)
     const app = await setupApp({ isSuper: true })
 
     const response = await app.inject({
@@ -487,7 +514,7 @@ describe('PUT /admin/users/edit/:id', () => {
     })
     const updateMock = vi
       .spyOn(UsersRepository.prototype, 'update')
-      .mockResolvedValue(null)
+      .mockResolvedValue(existingUser)
     const app = await setupApp({ isSuper: true })
 
     const response = await app.inject({
@@ -509,7 +536,7 @@ describe('PUT /admin/users/edit/:id', () => {
     )
     const updateMock = vi
       .spyOn(UsersRepository.prototype, 'update')
-      .mockResolvedValue(null)
+      .mockResolvedValue(existingUser)
     const app = await setupApp()
 
     const response = await app.inject({
@@ -534,7 +561,7 @@ describe('PUT /admin/users/edit/:id', () => {
     })
     const updateMock = vi
       .spyOn(UsersRepository.prototype, 'update')
-      .mockResolvedValue(null)
+      .mockResolvedValue(existingUser)
     const app = await setupApp()
 
     const response = await app.inject({
@@ -614,7 +641,7 @@ describe('PUT /admin/users/edit/:id', () => {
       })
       const updateMock = vi
         .spyOn(UsersRepository.prototype, 'update')
-        .mockResolvedValue(null)
+        .mockResolvedValue(existingUser)
       const app = await setupApp()
 
       const response = await app.inject({
@@ -631,7 +658,9 @@ describe('PUT /admin/users/edit/:id', () => {
       vi.spyOn(UsersRepository.prototype, 'findById').mockResolvedValue(
         existingUser,
       )
-      vi.spyOn(UsersRepository.prototype, 'update').mockResolvedValue(null)
+      vi.spyOn(UsersRepository.prototype, 'update').mockResolvedValue(
+        existingUser,
+      )
       const app = await setupApp({ isSuper: true })
 
       const response = await app.inject({

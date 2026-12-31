@@ -30,6 +30,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     body: bookBalanceBodySchema,
     response: {
       200: balancePayloadSchema,
+      400: { $ref: 'HttpError' },
       404: { $ref: 'HttpError' },
     },
   }

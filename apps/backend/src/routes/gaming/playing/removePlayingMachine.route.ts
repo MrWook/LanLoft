@@ -22,7 +22,12 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     schema,
     config: { isPermissionNeeded: true, name: 'deletePlayingMachine' },
     handler: async (request) => {
-      await fastify.playingService.removeMachine(request.params.hash)
+      const isRemoved = await fastify.playingService.removeMachine(
+        request.params.hash,
+      )
+      if (!isRemoved) {
+        throw fastify.customErrors.notFound({ origin: 'deletePlayingMachine' })
+      }
     },
   })
 }

@@ -1,11 +1,38 @@
 import type { MySql2Database } from 'drizzle-orm/mysql2'
-import { eq } from 'drizzle-orm'
+import { asc, eq, inArray } from 'drizzle-orm'
 import gamesTable, {
   GamesTable,
   GamesTableNew,
 } from '../schema/independent/games'
 import tournamentsTable from '../schema/tournament/tournaments'
 import gameSearchTable from '../schema/gameSearch'
+
+type Transaction = Parameters<Parameters<MySql2Database['transaction']>[0]>[0]
+
+export type GamesMergeResult =
+  | { merged: Pick<GamesTable, 'gamedigId' | 'etiId'> }
+  | 'missing'
+  | 'notMergeable'
+
+const hasOnlyGamedigId = (game: GamesTable) =>
+  Boolean(game.gamedigId) && !game.etiId
+
+const hasOnlyEtiId = (game: GamesTable) =>
+  !game.gamedigId && Boolean(game.etiId)
+
+// Two games can be merged when one only has a gamedig id and the other only an eti id
+const canMerge = (target: GamesTable, source: GamesTable) =>
+  (hasOnlyGamedigId(target) && hasOnlyEtiId(source)) ||
+  (hasOnlyEtiId(target) && hasOnlyGamedigId(source))
+
+const findLockedByName = async (transaction: Transaction, name: string) => {
+  const [game] = await transaction
+    .select()
+    .from(gamesTable)
+    .where(eq(gamesTable.name, name))
+    .execute()
+  return game
+}
 
 class GamesRepository {
   constructor(protected db: MySql2Database) {
@@ -59,16 +86,39 @@ class GamesRepository {
   // Moves the merged ids, the tournaments and the game searches onto the target
   // and removes the source in one transaction, so a failure cannot leave both
   // games with the same ids, the removal cannot take the game off its
-  // tournaments and cannot delete its searches
+  // tournaments and cannot delete its searches. Both games are locked in the
+  // order of their names and checked under the lock, so two merges of one
+  // source at once can't give its ETI id to two games, and a game deleted in
+  // between is refused instead of failing a foreign key.
   async merge(
     targetName: string,
     sourceName: string,
-    mergeData: Partial<GamesTableNew>,
-  ): Promise<void> {
-    await this.db.transaction(async (transaction) => {
+  ): Promise<GamesMergeResult> {
+    return await this.db.transaction(async (transaction) => {
+      await transaction
+        .select({ name: gamesTable.name })
+        .from(gamesTable)
+        .where(inArray(gamesTable.name, [targetName, sourceName]))
+        .orderBy(asc(gamesTable.name))
+        .for('update')
+        .execute()
+      // read one by one, since the collation can make two spellings the same game
+      const targetGame = await findLockedByName(transaction, targetName)
+      const sourceGame = await findLockedByName(transaction, sourceName)
+      if (!targetGame || !sourceGame) {
+        return 'missing'
+      }
+      if (!canMerge(targetGame, sourceGame)) {
+        return 'notMergeable'
+      }
+
+      const merged = {
+        gamedigId: targetGame.gamedigId ?? sourceGame.gamedigId,
+        etiId: targetGame.etiId ?? sourceGame.etiId,
+      }
       await transaction
         .update(gamesTable)
-        .set(mergeData)
+        .set(merged)
         .where(eq(gamesTable.name, targetName))
         .execute()
       await transaction
@@ -85,6 +135,7 @@ class GamesRepository {
         .delete(gamesTable)
         .where(eq(gamesTable.name, sourceName))
         .execute()
+      return { merged }
     })
   }
 }

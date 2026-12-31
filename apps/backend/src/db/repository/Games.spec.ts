@@ -1,4 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import mysql from 'mysql2/promise'
+import { drizzle } from 'drizzle-orm/mysql2'
+import GamesRepository from '~/src/db/repository/Games'
 import GamesTestRepository from '~/tests/db/repositories/GamesTest'
 import GameSearchTestRepository from '~/tests/db/repositories/GameSearchTest'
 import UsersTestRepository from '~/tests/db/repositories/UsersTest'
@@ -108,11 +111,11 @@ describe('GamesRepository', () => {
     const target = await repository.seedEntry({ etiId: null })
     const source = await repository.seedEntry({ gamedigId: null })
 
-    await repository.merge(target.name, source.name, {
-      gamedigId: target.gamedigId,
-      etiId: source.etiId,
-    })
+    const result = await repository.merge(target.name, source.name)
 
+    expect(result).toEqual({
+      merged: { gamedigId: target.gamedigId, etiId: source.etiId },
+    })
     expect(await repository.findByName(target.name)).toEqual({
       name: target.name,
       gamedigId: target.gamedigId,
@@ -154,10 +157,7 @@ describe('GamesRepository', () => {
     const movedId = await seedTournament(source.name)
     const untouchedId = await seedTournament(other.name)
 
-    await repository.merge(target.name, source.name, {
-      gamedigId: target.gamedigId,
-      etiId: source.etiId,
-    })
+    await repository.merge(target.name, source.name)
 
     expect(await gameNameOf(movedId)).toBe(target.name)
     expect(await gameNameOf(untouchedId)).toBe(other.name)
@@ -184,10 +184,7 @@ describe('GamesRepository', () => {
       gameName: source.name,
     })
 
-    await repository.merge(target.name, source.name, {
-      gamedigId: target.gamedigId,
-      etiId: source.etiId,
-    })
+    await repository.merge(target.name, source.name)
 
     expect((await gameSearchRepository.findSearch(searchId))?.gameName).toBe(
       target.name,
@@ -197,5 +194,90 @@ describe('GamesRepository', () => {
     await usersRepository.deleteEntry(user.id)
     await permissionGroupsRepository.deleteEntry(permissionGroup.id)
     await repository.deleteEntry(target.name)
+  })
+  it('should merge a gamedig-only game into an eti-only game', async () => {
+    const target = await repository.seedEntry({ gamedigId: null })
+    const source = await repository.seedEntry({ etiId: null })
+
+    const result = await repository.merge(target.name, source.name)
+
+    expect(result).toEqual({
+      merged: { gamedigId: source.gamedigId, etiId: target.etiId },
+    })
+    await repository.deleteEntry(target.name)
+  })
+
+  it('should refuse a missing game and leave the other', async () => {
+    const target = await repository.seedEntry({ etiId: null })
+
+    const result = await repository.merge(target.name, randomUUID())
+
+    expect(result).toBe('missing')
+    expect(await repository.findByName(target.name)).toMatchObject({
+      etiId: null,
+    })
+    await repository.deleteEntry(target.name)
+  })
+
+  it.each([
+    ['both games only have a gamedig id', { etiId: null }, { etiId: null }],
+    [
+      'both games only have an eti id',
+      { gamedigId: null },
+      { gamedigId: null },
+    ],
+    ['the target already has both ids', {}, { gamedigId: null }],
+  ])('should refuse to merge when %s', async (_, targetIds, sourceIds) => {
+    const target = await repository.seedEntry(targetIds)
+    const source = await repository.seedEntry(sourceIds)
+
+    const result = await repository.merge(target.name, source.name)
+
+    expect(result).toBe('notMergeable')
+    expect(await repository.findByName(source.name)).not.toBeNull()
+    await repository.deleteEntry(target.name)
+    await repository.deleteEntry(source.name)
+  })
+
+  it('should merge one source into only one of two targets merged at once', async () => {
+    const pool = mysql.createPool({
+      host: process.env.TEST_DB_HOST!,
+      port: Number(process.env.TEST_DB_PORT),
+      user: process.env.TEST_DB_USER!,
+      password: process.env.TEST_DB_PASSWORD!,
+      database: process.env.TEST_DB_NAME!,
+      connectionLimit: 2,
+    })
+    // opens both connections up front, so the merges start together
+    const connections = await Promise.all(
+      Array.from({ length: 2 }, () => pool.getConnection()),
+    )
+    for (const connection of connections) {
+      connection.release()
+    }
+    const poolRepository = new GamesRepository(drizzle({ client: pool }))
+    const firstTarget = await repository.seedEntry({ etiId: null })
+    const secondTarget = await repository.seedEntry({ etiId: null })
+    const source = await repository.seedEntry({ gamedigId: null })
+
+    try {
+      const results = await Promise.all([
+        poolRepository.merge(firstTarget.name, source.name),
+        poolRepository.merge(secondTarget.name, source.name),
+      ])
+
+      expect(results.filter((result) => result === 'missing')).toHaveLength(1)
+      const targets = [
+        await repository.findByName(firstTarget.name),
+        await repository.findByName(secondTarget.name),
+      ]
+      expect(
+        targets.filter((target) => target?.etiId === source.etiId),
+      ).toHaveLength(1)
+    } finally {
+      await pool.end()
+      await repository.deleteEntry(firstTarget.name)
+      await repository.deleteEntry(secondTarget.name)
+    }
   })
 })

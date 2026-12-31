@@ -22,6 +22,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     response: {
       200: editPermissionGroupPayloadSchema,
       400: { $ref: 'HttpError' },
+      403: { $ref: 'HttpError' },
       404: { $ref: 'HttpError' },
     },
   }

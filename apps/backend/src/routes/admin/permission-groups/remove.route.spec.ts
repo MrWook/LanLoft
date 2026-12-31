@@ -46,6 +46,24 @@ describe('DELETE /admin/permission-groups/:id', () => {
     expect(removeMock).toHaveBeenCalledWith(5)
   })
 
+  it('should answer 404 when another request removed the group since the read', async () => {
+    vi.spyOn(
+      PermissionGroupsRepository.prototype,
+      'findById',
+    ).mockResolvedValue({ id: 5, name: 'Helpers' })
+    vi.spyOn(
+      PermissionGroupsRepository.prototype,
+      'countUsers',
+    ).mockResolvedValue(0)
+    vi.spyOn(PermissionGroupsRepository.prototype, 'remove').mockResolvedValue(
+      false,
+    )
+
+    const response = await inject('/permission-groups/5')
+
+    expect(response.statusCode).toBe(404)
+  })
+
   it('should fail for an unknown group', async () => {
     vi.spyOn(
       PermissionGroupsRepository.prototype,

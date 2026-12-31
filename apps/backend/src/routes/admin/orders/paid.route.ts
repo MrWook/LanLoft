@@ -14,6 +14,7 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
     body: updateOrderPaidBodySchema,
     response: {
       200: emptyResponseTypebox,
+      400: { $ref: 'HttpError' },
       404: { $ref: 'HttpError' },
     },
   }

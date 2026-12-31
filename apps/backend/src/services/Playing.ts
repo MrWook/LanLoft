@@ -38,18 +38,23 @@ class PlayingService {
     return true
   }
 
-  public async remove(etiGameId: string) {
-    await this.playingRepository.remove(etiGameId)
-
-    this.event.emit(PlayingServiceEvent.UPDATED)
+  // false when no machine played the game
+  public async remove(etiGameId: string): Promise<boolean> {
+    const isRemoved = await this.playingRepository.remove(etiGameId)
+    if (isRemoved) {
+      this.event.emit(PlayingServiceEvent.UPDATED)
+    }
+    return isRemoved
   }
 
   // one machine, where remove takes every player of the game; ETI reports only the start and the end of a game, so
   // a machine that crashed or was switched off during one stays listed until then
-  public async removeMachine(hash: string) {
-    await this.playingRepository.removeByHash(hash)
-
-    this.event.emit(PlayingServiceEvent.UPDATED)
+  public async removeMachine(hash: string): Promise<boolean> {
+    const isRemoved = await this.playingRepository.removeByHash(hash)
+    if (isRemoved) {
+      this.event.emit(PlayingServiceEvent.UPDATED)
+    }
+    return isRemoved
   }
 
   onUpdate(callback: () => void) {

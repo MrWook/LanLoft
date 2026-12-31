@@ -54,13 +54,22 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       }
 
       // a user moved into the group after the count makes the users' foreign key refuse the delete
-      try {
-        await permissionGroupsRepository.remove(group.id)
-      } catch (error) {
-        if (isReferencedRow(error)) {
-          throw permissionGroupInUse()
+      const removeGroup = async () => {
+        try {
+          return await permissionGroupsRepository.remove(group.id)
+        } catch (error) {
+          if (isReferencedRow(error)) {
+            throw permissionGroupInUse()
+          }
+          throw error
         }
-        throw error
+      }
+      // a group another request removed since the read
+      const isRemoved = await removeGroup()
+      if (!isRemoved) {
+        throw fastify.customErrors.notFound({
+          origin: 'permissionGroupsDelete',
+        })
       }
     },
   )

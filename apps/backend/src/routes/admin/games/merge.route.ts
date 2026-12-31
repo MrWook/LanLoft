@@ -5,18 +5,6 @@ import {
   mergeGamesResponseSchema,
 } from '@repo/shared/src/api/admin/games/mergeGames.schema'
 import GamesRepository from '../../../db/repository/Games'
-import type { GamesTable } from '../../../db/schema/independent/games'
-
-const hasOnlyGamedigId = (game: GamesTable) =>
-  Boolean(game.gamedigId) && !game.etiId
-
-const hasOnlyEtiId = (game: GamesTable) =>
-  !game.gamedigId && Boolean(game.etiId)
-
-// Two games can be merged when one only has a gamedig id and the other only an eti id
-const canMerge = (target: GamesTable, source: GamesTable) =>
-  (hasOnlyGamedigId(target) && hasOnlyEtiId(source)) ||
-  (hasOnlyEtiId(target) && hasOnlyGamedigId(source))
 
 const routes: FastifyPluginAsyncTypebox = async (fastify) => {
   const schema = {
@@ -51,28 +39,20 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       const { targetName, sourceName } = request.body
       const gamesRepository = new GamesRepository(fastify.db)
 
-      const targetGame = await gamesRepository.findByName(targetName)
-      const sourceGame = await gamesRepository.findByName(sourceName)
-
-      if (!targetGame || !sourceGame) {
+      const result = await gamesRepository.merge(targetName, sourceName)
+      if (result === 'missing') {
         throw fastify.customErrors.gameDoesNotExists({ origin: 'gamesMerge' })
       }
-      if (!canMerge(targetGame, sourceGame)) {
+      if (result === 'notMergeable') {
         throw fastify.customErrors.gamesNotMergeable({ origin: 'gamesMerge' })
       }
-
-      const mergeData = {
-        gamedigId: targetGame.gamedigId ?? sourceGame.gamedigId,
-        etiId: targetGame.etiId ?? sourceGame.etiId,
-      }
-      await gamesRepository.merge(targetName, sourceName, mergeData)
 
       return {
         success: true,
         message: 'Games merged successfully',
         mergedGame: {
           name: targetName,
-          ...mergeData,
+          ...result.merged,
         },
       }
     },

@@ -71,6 +71,26 @@ describe('DELETE /files/:id', () => {
     expect(removeMock).toHaveBeenCalledWith(5)
   })
 
+  it('should answer 404 when another request removed the row since the read', async () => {
+    const storedFile = path.join(publicPath, 'files', 'banner.png')
+    fs.writeFileSync(storedFile, 'png-bytes')
+    vi.spyOn(FilesRepository.prototype, 'findById').mockResolvedValue({
+      id: 5,
+      name: 'banner.png',
+      filePath: '/files/banner.png',
+    })
+    vi.spyOn(FilesRepository.prototype, 'remove').mockResolvedValue(false)
+    const app = await setupApp()
+
+    const response = await app.inject({
+      method: 'DELETE',
+      url: '/files/5',
+    })
+
+    expect(response.statusCode).toBe(404)
+    expect(fs.existsSync(storedFile)).toBe(true)
+  })
+
   it('should keep the file on disk and answer fileInUse when a download still uses it', async () => {
     const storedFile = path.join(publicPath, 'files', 'banner.png')
     fs.writeFileSync(storedFile, 'png-bytes')

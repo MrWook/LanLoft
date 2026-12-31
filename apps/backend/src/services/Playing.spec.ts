@@ -156,4 +156,24 @@ describe('PlayingService', () => {
     expect(removeByHashMock).toHaveBeenCalledExactlyOnceWith('hash1')
     expect(listener).toHaveBeenCalledOnce()
   })
+  it.each([
+    ['remove', 'game1'],
+    ['removeMachine', 'hash1'],
+  ] as const)(
+    'should not notify listeners when %s removed nothing',
+    async (method, value) => {
+      vi.spyOn(PlayingRepository.prototype, 'remove').mockResolvedValue(false)
+      vi.spyOn(PlayingRepository.prototype, 'removeByHash').mockResolvedValue(
+        false,
+      )
+      const service = createService()
+      const listener = vi.fn()
+      service.event.on(PlayingServiceEvent.UPDATED, listener)
+
+      const isRemoved = await service[method](value)
+
+      expect(isRemoved).toBe(false)
+      expect(listener).not.toHaveBeenCalled()
+    },
+  )
 })
