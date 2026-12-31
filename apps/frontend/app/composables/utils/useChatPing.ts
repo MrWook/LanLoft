@@ -9,6 +9,7 @@ import type { NotificationPreferencesPayload } from '@repo/shared/src/api/profil
 import useApiCall from '~/composables/utils/useApiCall'
 import useChatSound from '~/composables/utils/useChatSound'
 import usePermissions from '~/composables/usePermissions'
+import usePresence from '~/composables/usePresence'
 import useTimeZone from '~/composables/useTimeZone'
 import useUser from '~/composables/useUser'
 
@@ -44,8 +45,8 @@ export const useChatPingPreferences =
     )
 
 // Whether a new chat message plays the blip, decided like the push the server sends: never for the viewer's own
-// message or a blocked author's, in a chat room only for a mention, and not while the chat area is muted or during
-// the quiet hours. A message the viewer looks at plays nothing and keeps the other tabs quiet as well.
+// message or a blocked author's, in a chat room only for a mention, and not while the chat area is muted, during
+// the quiet hours or while do not disturb holds. A message the viewer looks at plays nothing and keeps the other tabs quiet as well.
 export default function useChatPing(): {
   loadPreferences: () => Promise<void>
   notify: (message: ChatMessage, context: Readonly<ChatPingContext>) => void
@@ -54,6 +55,7 @@ export default function useChatPing(): {
   const { checkPermissionByRouteName } = usePermissions()
   const { inTimeZone } = useTimeZone()
   const { ping, silence } = useChatSound()
+  const { presenceOf } = usePresence()
   const preferences = useChatPingPreferences()
 
   // Without the preferences nothing is muted, so a user who can't read them hears every message.
@@ -92,6 +94,12 @@ export default function useChatPing(): {
     )
   }
 
+  // like the push, the sound waits while the viewer's own do not disturb holds
+  const isDoNotDisturb = () => {
+    const viewerId = user.value.userId
+    return viewerId !== null && presenceOf(viewerId)?.doNotDisturb === true
+  }
+
   const notify = (
     message: ChatMessage,
     { isRoom, isBlocked, isWatched }: Readonly<ChatPingContext>,
@@ -109,7 +117,7 @@ export default function useChatPing(): {
       silence(message.id)
       return
     }
-    if (isMuted() || isQuietNow()) {
+    if (isMuted() || isQuietNow() || isDoNotDisturb()) {
       return
     }
     ping(message.id).catch(logFailure)

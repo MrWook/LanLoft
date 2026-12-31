@@ -26,15 +26,16 @@ const usePresence = () => {
   const presences = useState<PresenceMap>('presence-map', () => ({}))
   const isLoaded = useState('presence-loaded', () => false)
   const users = useState('presence-users', () => 0)
+  const nuxtApp = useNuxtApp()
   const { checkPermissionByRouteName } = usePermissions()
 
   // the browser asks, the server renders no dots
   if (!import.meta.server && getCurrentScope()) {
     if (users.value === 0) {
       const scope = effectScope(true)
-      scopes.set(users, scope)
+      scopes.set(nuxtApp, scope)
       scope.run(() => {
-        const { $liveUpdates } = useNuxtApp()
+        const { $liveUpdates } = nuxtApp
 
         const load = async () => {
           const payload = await useApiCall<ChatPresencePayload>(
@@ -99,8 +100,8 @@ const usePresence = () => {
     onScopeDispose(() => {
       users.value -= 1
       if (users.value === 0) {
-        scopes.get(users)?.stop()
-        scopes.delete(users)
+        scopes.get(nuxtApp)?.stop()
+        scopes.delete(nuxtApp)
       }
     })
   }

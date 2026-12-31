@@ -20,7 +20,7 @@ export interface LiveUpdates {
   onChat: (listener: (event: ChatEvent) => void) => () => void
   // called on every open after the first, since the chat missed events while the socket was down
   onReconnect: (listener: Listener) => () => void
-  // tells the backend whether a tab of the user is in use; a closed socket sends nothing, as it starts as active again
+  // tells the backend whether a tab of the user is in use; a message sent while the socket is closed waits in the buffer and goes out on the next open
   sendPresence: (state: PresenceClientMessage['state']) => void
   // Closes the socket and opens a new one, so it carries the cookie of the session that just began or ended
   reconnect: () => void

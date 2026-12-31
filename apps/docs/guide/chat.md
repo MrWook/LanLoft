@@ -115,8 +115,8 @@ chat, the game searches and the tournament teams, and everyone who may read the 
 the seat: blocks don't hide it and it can't be switched off.
 
 - **Green, online:** a tab of the app is open and was used in the last 5 minutes.
-- **Yellow, away:** the app is open, but every tab is in the background or unused for 5 minutes, or the device went to
-  sleep.
+- **Yellow, away:** the app is open, but every tab is in the background or unused for 5 minutes. A device that goes to
+  sleep drops off after a short while.
 - **Blue, playing:** ETI reports a game of theirs and no tab is in use, so a player whose browser sleeps is still shown
   as being in the hall.
 - **Red, offline:** no tab is open (for 30 seconds already) and no game is running.

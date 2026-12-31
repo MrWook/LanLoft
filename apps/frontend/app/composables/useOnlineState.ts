@@ -50,6 +50,7 @@ const useOnlineState = () => {
   const hasSocketConnected = useState('online-state-socket-seen', () => false)
   const isProbeFailed = useState('online-state-probe-failed', () => false)
   const users = useState('online-state-users', () => 0)
+  const nuxtApp = useNuxtApp()
   const isOffline = computed(
     () => !isBrowserOnline.value || isSocketDown.value || isProbeFailed.value,
   )
@@ -58,9 +59,9 @@ const useOnlineState = () => {
   if (!import.meta.server && getCurrentScope()) {
     if (users.value === 0) {
       const scope = effectScope(true)
-      scopes.set(users, scope)
+      scopes.set(nuxtApp, scope)
       scope.run(() => {
-        const { $liveUpdates } = useNuxtApp()
+        const { $liveUpdates } = nuxtApp
         isBrowserOnline.value = navigator.onLine
         renderedAtIso.value = readRenderedAt()
         useEventListener(window, 'online', () => {
@@ -142,8 +143,8 @@ const useOnlineState = () => {
     onScopeDispose(() => {
       users.value -= 1
       if (users.value === 0) {
-        scopes.get(users)?.stop()
-        scopes.delete(users)
+        scopes.get(nuxtApp)?.stop()
+        scopes.delete(nuxtApp)
       }
     })
   }

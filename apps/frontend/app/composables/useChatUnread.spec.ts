@@ -25,6 +25,14 @@ vi.mock('~/composables/utils/useChatSound', () => ({
   default: () => ({ ping, silence }),
 }))
 
+// the presence list is not under test here, nobody is in do not disturb
+vi.mock('~/composables/usePresence', () => ({
+  default: () => ({
+    presenceOf: () => undefined,
+    onlineIds: new Set<number>(),
+  }),
+}))
+
 const VIEWER_ID = 1
 
 const conversation = (
