@@ -1,4 +1,4 @@
-import { FastifyPluginAsyncTypebox, Type } from '@fastify/type-provider-typebox'
+import { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox'
 import { selectTimetableTableSchema } from '../../../db/schema/independent/timetable'
 import TimetableRepository from '../../../db/repository/Timetable'
 

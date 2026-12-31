@@ -6,7 +6,6 @@ import markupEdit from './markup/edit'
 import markupRemove from './markup/remove'
 import filesCreate from './files/create'
 import filesDetail from './files/detail'
-import filesEdit from './files/edit'
 import filesRemove from './files/remove'
 
 // Register plugins
@@ -18,7 +17,6 @@ const routesRegister: FastifyPluginAsync = async (fastify) => {
   await fastify.register(markupRemove)
   await fastify.register(filesCreate)
   await fastify.register(filesDetail)
-  await fastify.register(filesEdit)
   await fastify.register(filesRemove)
 }
 

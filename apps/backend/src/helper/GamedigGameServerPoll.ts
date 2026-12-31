@@ -44,7 +44,7 @@ export default class GamedigGameServerPoll {
           }
         }
       } catch (err) {
-        console.warn('test', err)
+        console.info('test', err)
       }
     }
 

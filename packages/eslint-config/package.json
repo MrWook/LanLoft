@@ -7,18 +7,18 @@
     "prettier.cjs"
   ],
   "devDependencies": {
-    "@commitlint/config-conventional": "19.2.2",
+    "@commitlint/config-conventional": "19.5.0",
     "@tsconfig/node20": "20.1.4",
-    "@typescript-eslint/eslint-plugin": "8.1.0",
-    "@typescript-eslint/parser": "8.1.0",
+    "@typescript-eslint/eslint-plugin": "8.12.2",
+    "@typescript-eslint/parser": "8.12.2",
     "eslint-config-airbnb-base": "15.0.0",
     "eslint-config-prettier": "9.1.0",
-    "eslint-import-resolver-typescript": "3.6.1",
-    "eslint-import-resolver-webpack": "0.13.8",
+    "eslint-import-resolver-typescript": "3.6.3",
+    "eslint-import-resolver-webpack": "0.13.9",
     "eslint-plugin-drizzle": "0.2.3",
-    "eslint-plugin-import": "2.29.1",
+    "eslint-plugin-import": "2.31.0",
     "eslint-plugin-prettier": "5.2.1",
-    "eslint-plugin-sort-class-members": "1.20.0",
-    "typescript": "^5.5.4"
+    "eslint-plugin-sort-class-members": "1.21.0",
+    "typescript": "^5.6.3"
   }
 }

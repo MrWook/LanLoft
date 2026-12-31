@@ -21,6 +21,15 @@ class FilesRepository {
     return result.length ? result[0] : null
   }
 
+  async findByName(name: string): Promise<FilesTable | null> {
+    const result = await this.db
+      .select()
+      .from(filesTable)
+      .where(eq(filesTable.name, name))
+      .execute()
+    return result.length ? result[0] : null
+  }
+
   async create(data: FilesTableNew): Promise<FilesTable> {
     const result = await this.db.insert(filesTable).values(data).execute()
     return {

@@ -5,9 +5,8 @@ import { Type } from '@fastify/type-provider-typebox'
 // a file can have an image but an image can be alone too
 export const filesTable = mysqlTable('files', {
   id: int('id').autoincrement().primaryKey(),
-  name: varchar('name', { length: 191 }).notNull(),
-  file: varchar('filePath', { length: 191 }).notNull(),
-  image: varchar('imagePath', { length: 191 }).notNull(),
+  name: varchar('name', { length: 191 }).notNull().unique(),
+  filePath: varchar('filePath', { length: 191 }).notNull(),
 })
 
 export default filesTable

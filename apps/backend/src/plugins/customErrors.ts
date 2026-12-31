@@ -20,6 +20,7 @@ export enum ErrorCodes {
   superUserChange = 'superUserChange',
   routeConfigNotFound = 'routeConfigNotFound',
   userNotFound = 'userNotFound',
+  fileAlreadyExists = 'fileAlreadyExists',
 }
 
 const errors = [
@@ -90,6 +91,10 @@ const errors = [
   {
     code: ErrorCodes.userNotFound,
     message: 'The user could not be found',
+  },
+  {
+    code: ErrorCodes.fileAlreadyExists,
+    message: 'The file already exists',
   },
 ]
 
