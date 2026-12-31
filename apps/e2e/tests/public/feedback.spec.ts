@@ -2,7 +2,9 @@ import { expect, test } from '@playwright/test'
 import de from '../../support/i18n'
 import { waitForHydration } from '../../support/nuxt'
 
-test('the feedback dialog is not sent without a message', async ({ page }) => {
+test('the feedback dialog cannot be sent without a message or a rating', async ({
+  page,
+}) => {
   await page.goto('/')
   await waitForHydration(page)
   let isFeedbackSent = false
@@ -18,11 +20,14 @@ test('the feedback dialog is not sent without a message', async ({ page }) => {
     .click()
   const dialog = page.getByRole('dialog')
   await dialog.getByLabel(de.feedback.username).fill('e2e')
-  await dialog.getByRole('button', { name: de.form.submit }).click()
-
+  // send stays disabled until there is a message or a rating
   await expect(
-    dialog.getByLabel(de.feedback.feedback),
-  ).toHaveAccessibleDescription(de.form.validation.required)
+    dialog.getByRole('button', { name: de.form.submit }),
+  ).toBeDisabled()
+  await dialog.getByLabel(de.feedback.feedback).fill('   ')
+  await expect(
+    dialog.getByRole('button', { name: de.form.submit }),
+  ).toBeDisabled()
   await expect(dialog).toBeVisible()
   expect(isFeedbackSent).toBe(false)
 })
