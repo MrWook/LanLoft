@@ -126,4 +126,25 @@ describe('buildBaseSet', () => {
     expect(response.statusCode).toBe(200)
     expect(response.json).toMatchObject({ username: 'sim-07' })
   })
+
+  it('leaves a real user with a simulated name alone', async () => {
+    await isolated.db
+      .update(usersTable)
+      .set({ isSimulated: false })
+      .where(eq(usersTable.username, 'sim-40'))
+      .execute()
+    const before = await countRows(usersTable)
+
+    const users = await buildBaseSet(fastify, new SimulationClient(fastify))
+
+    expect(users).toHaveLength(43)
+    expect(users.map((user) => user.username)).not.toContain('sim-40')
+    expect(await countRows(usersTable)).toBe(before)
+    const [real] = await isolated.db
+      .select({ isSimulated: usersTable.isSimulated })
+      .from(usersTable)
+      .where(eq(usersTable.username, 'sim-40'))
+      .execute()
+    expect(real.isSimulated).toBe(false)
+  })
 })

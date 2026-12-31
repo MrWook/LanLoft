@@ -60,10 +60,15 @@ export default class SimulationClient {
       payload: body === undefined ? undefined : (body as object),
       cookies: { [this.fastify.config.APP_STATIC.jwt.cookieName]: token },
     })
-    const text = response.body
+    const isJson = (response.headers['content-type'] ?? '').includes(
+      'application/json',
+    )
     return {
       statusCode: response.statusCode,
-      json: text === '' ? null : (JSON.parse(text) as unknown),
+      json:
+        isJson && response.body !== ''
+          ? (JSON.parse(response.body) as unknown)
+          : null,
     }
   }
 }

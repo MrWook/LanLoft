@@ -75,6 +75,10 @@ const ensureUsers = async (fastify: FastifyInstance): Promise<SimUser[]> => {
     }
     const existing = await users.findByUsername(spec.username)
     if (existing) {
+      // a real user who happens to carry the name is none of the simulation's business
+      if (!existing.isSimulated) {
+        continue
+      }
       result.push({
         id: existing.id,
         username: existing.username,
