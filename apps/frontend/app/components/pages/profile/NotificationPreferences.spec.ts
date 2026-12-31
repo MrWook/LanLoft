@@ -12,6 +12,7 @@ import renderComponent from '~~/tests/utils/renderComponent'
 import grantPermissions from '~~/tests/utils/grantPermissions'
 import useApiCall from '~/composables/utils/useApiCall'
 import useUser from '~/composables/useUser'
+import { useChatPingPreferences } from '~/composables/utils/useChatPing'
 import setMenu from '~~/tests/utils/setMenu'
 import NotificationPreferences from './NotificationPreferences.vue'
 
@@ -160,6 +161,24 @@ describe('NotificationPreferences', () => {
         mutedAreas: [NotificationArea.TOURNAMENTS],
         quietHours: { mode: QuietHoursMode.OFF },
       })
+    })
+  })
+
+  it('should hand the loaded and the saved preferences to the chat blip', async () => {
+    const loaded = payload()
+    await render(loaded)
+    expect(useChatPingPreferences().value).toEqual(loaded)
+
+    const saved = payload({ mutedAreas: [NotificationArea.CHAT] })
+    vi.mocked(useApiCall).mockResolvedValue(saved)
+    await userEvent.click(
+      screen.getByRole('checkbox', {
+        name: 'pages.profile.notifications.areas.chat',
+      }),
+    )
+
+    await waitFor(() => {
+      expect(useChatPingPreferences().value).toEqual(saved)
     })
   })
 

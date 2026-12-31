@@ -19,6 +19,12 @@ import useChatUnread, { useChatUnreadState } from './useChatUnread'
 
 vi.mock('~/composables/utils/useApiCall')
 
+const ping = vi.fn<(messageId: number) => Promise<void>>()
+const silence = vi.fn<(messageId: number) => void>()
+vi.mock('~/composables/utils/useChatSound', () => ({
+  default: () => ({ ping, silence }),
+}))
+
 const VIEWER_ID = 1
 
 const conversation = (
@@ -111,6 +117,9 @@ describe('useChatUnread', () => {
     ]
     blocks = []
     nextListAnswers = []
+    ping.mockReset()
+    ping.mockResolvedValue()
+    silence.mockReset()
     vi.mocked(useApiCall).mockReset()
     vi.mocked(useApiCall).mockImplementation((url) => {
       if (url === '/general/chat') {
@@ -133,6 +142,81 @@ describe('useChatUnread', () => {
 
     expect(count.value).toBe(3)
     expect(listCalls()).toHaveLength(1)
+  })
+
+  describe('ping', () => {
+    it('pings for a direct message away from the chat page', async () => {
+      await setup()
+
+      publishChatEvent({
+        kind: 'message.created',
+        conversationId: 11,
+        message: message(6, { conversationId: 11 }),
+      })
+
+      expect(ping).toHaveBeenCalledExactlyOnceWith(6)
+    })
+
+    it('pings for a room message only with a mention of the viewer', async () => {
+      await setup()
+
+      publishChatEvent({
+        kind: 'message.created',
+        conversationId: 10,
+        message: message(6),
+      })
+      expect(ping).not.toHaveBeenCalled()
+
+      publishChatEvent({
+        kind: 'message.created',
+        conversationId: 10,
+        message: message(7, { mentionedUserIds: [VIEWER_ID] }),
+      })
+      expect(ping).toHaveBeenCalledExactlyOnceWith(7)
+    })
+
+    it('pings for the first message of a conversation it does not know yet', async () => {
+      await setup()
+
+      publishChatEvent({
+        kind: 'message.created',
+        conversationId: 12,
+        message: message(6, { conversationId: 12 }),
+      })
+
+      expect(ping).toHaveBeenCalledExactlyOnceWith(6)
+    })
+
+    it('does not ping for a blocked author or the own message', async () => {
+      blocks = [{ id: 2, nickname: 'Gordon' }]
+      await setup()
+
+      publishChatEvent({
+        kind: 'message.created',
+        conversationId: 11,
+        message: message(6, { conversationId: 11 }),
+      })
+      publishChatEvent({
+        kind: 'message.created',
+        conversationId: 11,
+        message: message(7, { conversationId: 11, authorId: VIEWER_ID }),
+      })
+
+      expect(ping).not.toHaveBeenCalled()
+    })
+
+    it('leaves the ping to an open chat page', async () => {
+      await setup()
+      useChatUnreadState().value.pages = 1
+
+      publishChatEvent({
+        kind: 'message.created',
+        conversationId: 11,
+        message: message(6, { conversationId: 11 }),
+      })
+
+      expect(ping).not.toHaveBeenCalled()
+    })
   })
 
   it('counts a created message locally without a request', async () => {
@@ -342,7 +426,9 @@ describe('useChatUnread', () => {
     // A chat page opens, writes what it shows and closes again before the answer arrives.
     state.value.pages += 1
     state.value.generation += 1
-    state.value.byConversation = { 10: { unreadCount: 0, lastMessageId: 5 } }
+    state.value.byConversation = {
+      10: { unreadCount: 0, lastMessageId: 5, kind: ChatConversationKind.ROOM },
+    }
     state.value.pages -= 1
     state.value.generation += 1
     answer.resolve({ conversations })

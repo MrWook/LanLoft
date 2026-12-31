@@ -15,6 +15,12 @@ export const getAudioContext = (): AudioContext => {
   return context
 }
 
+// A context the page first creates in a tab in the background, outside a click or a key press, may stay suspended,
+// so the sound of a message that arrives there is lost. Started on the user's first click or key press instead.
+export const unlockAudio = (): void => {
+  void getAudioContext().resume()
+}
+
 const playTone = (audio: AudioContext, frequency: number, at: number) => {
   const oscillator = audio.createOscillator()
   const volume = audio.createGain()

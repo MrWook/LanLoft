@@ -1,6 +1,7 @@
 import { computed, onScopeDispose, watch, type Ref } from 'vue'
 import {
   CHAT_UNREAD_CAP,
+  ChatConversationKind,
   type ChatConversation,
   type ChatConversationsPayload,
   type ChatMessage,
@@ -8,10 +9,15 @@ import {
 } from '@repo/shared/src/api/general/chat/chat.schema'
 import type { ChatEvent } from '@repo/shared/src/api/general/chat/chatEvents'
 import useApiCall from '~/composables/utils/useApiCall'
+import useChatPing from '~/composables/utils/useChatPing'
 import usePermissions from '~/composables/usePermissions'
 import useUser from '~/composables/useUser'
 
-type UnreadEntry = Pick<ChatConversation, 'unreadCount' | 'lastMessageId'>
+// The kind decides whether a message pings without a mention.
+type UnreadEntry = Pick<
+  ChatConversation,
+  'unreadCount' | 'lastMessageId' | 'kind'
+>
 
 export interface ChatUnreadState {
   // The unread messages of each conversation the viewer is in, keyed by its id.
@@ -41,8 +47,8 @@ export const toUnreadEntries = (
   conversations: readonly ChatConversation[],
 ): ChatUnreadState['byConversation'] => {
   const entries: ChatUnreadState['byConversation'] = {}
-  conversations.forEach(({ id, unreadCount, lastMessageId }) => {
-    entries[id] = { unreadCount, lastMessageId }
+  conversations.forEach(({ id, unreadCount, lastMessageId, kind }) => {
+    entries[id] = { unreadCount, lastMessageId, kind }
   })
   return entries
 }
@@ -55,12 +61,13 @@ export const countCreatedMessage = (
   options: { viewerId: number | null; blockedIds: readonly number[] },
 ): UnreadEntry => {
   if (message.authorId === options.viewerId) {
-    return { unreadCount: 0, lastMessageId: message.id }
+    return { ...entry, unreadCount: 0, lastMessageId: message.id }
   }
   if (options.blockedIds.includes(message.authorId)) {
     return { ...entry, lastMessageId: message.id }
   }
   return {
+    ...entry,
     unreadCount: Math.min(entry.unreadCount + 1, CHAT_UNREAD_CAP + 1),
     lastMessageId: message.id,
   }
@@ -84,6 +91,7 @@ export default function useChatUnread(): { count: Readonly<Ref<number>> } {
   const $permissions = usePermissions()
   const { user } = useUser()
   const state = useChatUnreadState()
+  const { loadPreferences, notify } = useChatPing()
 
   const count = computed(() =>
     Object.values(state.value.byConversation).reduce(
@@ -143,7 +151,8 @@ export default function useChatUnread(): { count: Readonly<Ref<number>> } {
       return 'dropped'
     }
     if (withBlocks) {
-      await loadBlocks()
+      // The preferences change as rarely as the blocks, and the profile's form writes them itself.
+      await Promise.all([loadBlocks(), loadPreferences()])
     }
     // Every message before this point is part of the answer, so only the later ones are kept for it.
     arrivedDuringLoad.length = 0
@@ -235,6 +244,16 @@ export default function useChatUnread(): { count: Readonly<Ref<number>> } {
   const handleCreated = (message: ChatMessage) => {
     if (queue.isRunning) {
       arrivedDuringLoad.push(message)
+    }
+    const known = state.value.byConversation[message.conversationId]
+    // Away from the chat page the badge plays the blip. A conversation it doesn't know yet is a new chat group or
+    // direct message, as every room is listed; before the first answer it can't tell a new one from a known one.
+    if (known !== undefined || lifecycle.hasLoaded) {
+      notify(message, {
+        isRoom: known?.kind === ChatConversationKind.ROOM,
+        isBlocked: state.value.blockedIds.includes(message.authorId),
+        isWatched: false,
+      })
     }
     const entries = { ...state.value.byConversation }
     if (countInto(entries, message)) {

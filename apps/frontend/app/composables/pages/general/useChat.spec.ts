@@ -25,8 +25,9 @@ import useChat from './useChat'
 vi.mock('~/composables/utils/useApiCall')
 
 const ping = vi.fn<(messageId: number) => Promise<void>>()
+const silence = vi.fn<(messageId: number) => void>()
 vi.mock('~/composables/utils/useChatSound', () => ({
-  default: () => ({ ping }),
+  default: () => ({ ping, silence }),
 }))
 
 const VIEWER_ID = 1
@@ -156,7 +157,9 @@ describe('useChat', () => {
     vi.mocked(useApiCall).mockReset()
     ping.mockReset()
     ping.mockResolvedValue()
+    silence.mockReset()
     setVisibility('visible')
+    vi.spyOn(document, 'hasFocus').mockReturnValue(true)
     grantPermissions('chatList', 'chatBlocks', 'profileNotificationsDetail')
     useUser().user.value.userId = VIEWER_ID
     server = {
@@ -312,6 +315,23 @@ describe('useChat', () => {
       await flush()
 
       expect(ping).not.toHaveBeenCalled()
+      expect(silence).toHaveBeenCalledExactlyOnceWith(6)
+    })
+
+    it('pings for the open conversation in a visible window without the focus', async () => {
+      const $chat = await setup()
+      await $chat.open(11)
+      vi.spyOn(document, 'hasFocus').mockReturnValue(false)
+
+      publishChatEvent({
+        kind: 'message.created',
+        conversationId: 11,
+        message: message(6, { conversationId: 11 }),
+      })
+      await flush()
+
+      expect(ping).toHaveBeenCalledExactlyOnceWith(6)
+      expect(silence).not.toHaveBeenCalled()
     })
 
     it('pings for the open conversation in a hidden tab', async () => {
@@ -492,6 +512,7 @@ describe('useChat', () => {
 
     expect($chat.totalUnread.value).toBe(1)
     expect(shared.value.byConversation[11]).toEqual({
+      kind: ChatConversationKind.DIRECT,
       unreadCount: 1,
       lastMessageId: 6,
     })
@@ -545,7 +566,11 @@ describe('useChat', () => {
 
       expect($chat.messages.value).toEqual([])
       expect(useChatUnreadState().value.byConversation).toEqual({
-        10: { unreadCount: 0, lastMessageId: null },
+        10: {
+          kind: ChatConversationKind.ROOM,
+          unreadCount: 0,
+          lastMessageId: null,
+        },
       })
     })
   })

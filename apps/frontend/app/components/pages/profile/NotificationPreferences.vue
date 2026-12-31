@@ -98,6 +98,7 @@ import {
 import useNewestRequest from '~/composables/utils/useNewestRequest'
 import useApiCall from '~/composables/utils/useApiCall'
 import usePermissions from '~/composables/usePermissions'
+import { useChatPingPreferences } from '~/composables/utils/useChatPing'
 import useUser from '~/composables/useUser'
 
 const $i18n = useI18n()
@@ -132,6 +133,8 @@ const areas = computed(() => {
 const timePattern = new RegExp(QUIET_TIME_PATTERN)
 
 const stored = ref<NotificationPreferencesPayload | null>(null)
+// The chat's blip follows the saved preferences in this tab without a reload.
+const chatPingPreferences = useChatPingPreferences()
 const isLoaded = computed(() => stored.value !== null)
 const mutedAreas = ref<NotificationArea[]>([])
 const mode = ref<QuietHoursMode>(QuietHoursMode.DEFAULT)
@@ -149,6 +152,7 @@ const defaultHours = computed(() => {
 // The local state follows the stored preferences, also after a refused save, so no switch shows what is not stored.
 const apply = (preferences: NotificationPreferencesPayload) => {
   stored.value = preferences
+  chatPingPreferences.value = preferences
   mutedAreas.value = [...preferences.mutedAreas]
   mode.value = preferences.quietHours.mode
   if (preferences.quietHours.mode === QuietHoursMode.CUSTOM) {
@@ -188,6 +192,7 @@ const save = async (body: NotificationPreferencesBody) => {
     // The fields already show what was sent. Taking the mode and times of the answer would reset an own-hours choice
     // that is not complete, and so not stored, yet.
     stored.value = response
+    chatPingPreferences.value = response
     return
   }
   if (stored.value) {

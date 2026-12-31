@@ -143,4 +143,14 @@ describe('playChime', () => {
 
     expect(FakeAudioContext.created[0].resume).toHaveBeenCalled()
   })
+
+  it('should start the audio context ahead of the first sound', async () => {
+    const { unlockAudio, default: playChime } = await import('./playChime')
+
+    unlockAudio()
+    playChime()
+
+    expect(FakeAudioContext.created).toHaveLength(1)
+    expect(FakeAudioContext.created[0].resume).toHaveBeenCalledTimes(2)
+  })
 })

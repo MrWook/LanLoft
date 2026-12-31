@@ -38,9 +38,11 @@ blocked under **System → Users**.
 
 ## Notifications
 
-While the chat is open in a tab, a new chat message in a chat group or a direct message plays a short sound, unless
-the attendee is looking at that conversation. In a chat room only a mention or a reply that pings the attendee does, so
-a busy chat room stays quiet. The **Chat** entry of the menu counts the unread chat messages (**10+** above 10). An
+While a tab of the app is open, a new chat message in a chat group or a direct message plays a short sound, also in a
+tab in the background or a window without the focus, unless the attendee is looking at that conversation. Several tabs
+play it once. In a chat room only a mention or a reply that pings the attendee does, so a busy chat room stays quiet. A
+browser plays sounds only after the attendee clicked or typed in the tab once. The **Chat** entry of the menu counts the
+unread chat messages (**10+** above 10), and so does the icon of the browser tab. An
 attendee who is mentioned with `@nickname` gets a separate notification. While no tab of the app is open the notification arrives as a push, see [Settings](./settings). Every attendee turns
 the sound and the **Chat** area off in their profile, and the quiet hours apply.
 

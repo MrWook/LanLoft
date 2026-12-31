@@ -51,6 +51,25 @@ export const claimSound = async (
   return readClaim(storage, claimKey)?.tab === tab
 }
 
+// Takes the sound of the id for this tab without playing it: a tab that shows the message silences it, so that
+// another tab that waits for its claim to settle finds this one and stays quiet. Only a fresh claim of a newer id
+// is kept, which a silenced older message must not take back.
+export const takeSound = (
+  storage: Storage,
+  claimKey: string,
+  id: number,
+): void => {
+  const claimed = readClaim(storage, claimKey)
+  if (
+    claimed !== null &&
+    claimed.id > id &&
+    Date.now() - claimed.at < CLAIM_EXPIRES_MS
+  ) {
+    return
+  }
+  storage.setItem(claimKey, JSON.stringify({ id, tab, at: Date.now() }))
+}
+
 // Browsers play sound only once the user clicked or typed on the page since it loaded. A tab that can't play
 // leaves the sound to one that can.
 // The DOM types declare it always present, but older browsers lack it

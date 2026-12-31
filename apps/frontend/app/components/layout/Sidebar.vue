@@ -39,6 +39,7 @@ import useModelWrapper from '~/composables/utils/useModelWrapper'
 import { CHAT_UNREAD_CAP } from '@repo/shared/src/api/general/chat/chat.schema'
 import usePendingSignUps from '~/composables/admin/usePendingSignUps'
 import useChatUnread from '~/composables/useChatUnread'
+import useFaviconBadge from '~/composables/utils/useFaviconBadge'
 import type { MenuRoutes } from '~/composables/useSettings'
 
 interface Props {
@@ -53,6 +54,7 @@ const { author } = pkg
 const $i18n = useI18n()
 const { count: pendingCount } = usePendingSignUps()
 const { count: chatUnread } = useChatUnread()
+useFaviconBadge(chatUnread)
 // Every page in view at once: a group becomes a heading over its pages, instead
 // of a collapsed group that hides them and indents them until their names are cut off
 const items = computed(() => {

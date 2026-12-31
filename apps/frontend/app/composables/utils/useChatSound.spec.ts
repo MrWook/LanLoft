@@ -101,6 +101,53 @@ describe('useChatSound', () => {
     expect(playChatBlip).not.toHaveBeenCalled()
   })
 
+  it('should take over the claim another tab made for the message it shows', () => {
+    // what another open tab wrote while it waits to play the message
+    localStorage.setItem(
+      CLAIM_KEY,
+      JSON.stringify({ id: 7, tab: 'other', at: Date.now() }),
+    )
+
+    start().silence(7)
+
+    // the other tab finds a claim of this one once its wait is over, and plays nothing
+    expect(JSON.parse(localStorage.getItem(CLAIM_KEY) ?? 'null')).toEqual({
+      id: 7,
+      tab: expect.not.stringMatching(/^other$/) as string,
+      at: Date.now(),
+    })
+  })
+
+  it('should silence while switched off, for the tabs that have it on', () => {
+    localStorage.setItem(ENABLED_KEY, 'false')
+    start().silence(7)
+
+    expect(JSON.parse(localStorage.getItem(CLAIM_KEY) ?? 'null')).toEqual({
+      id: 7,
+      tab: expect.any(String) as string,
+      at: Date.now(),
+    })
+  })
+
+  it('should not take back the claim of a newer message', async () => {
+    const sound = start()
+    localStorage.setItem(
+      CLAIM_KEY,
+      JSON.stringify({ id: 9, tab: 'other', at: Date.now() }),
+    )
+
+    sound.silence(7)
+
+    expect(JSON.parse(localStorage.getItem(CLAIM_KEY) ?? 'null')).toEqual({
+      id: 9,
+      tab: 'other',
+      at: Date.now(),
+    })
+    // the newer message is still the other tab's to play
+    await sound.ping(9)
+    expect(playChatBlip).not.toHaveBeenCalled()
+  })
+
   it('should switch off and let the user hear the blip when switched on', () => {
     const sound = start()
 

@@ -1,5 +1,4 @@
 import { onScopeDispose } from 'vue'
-import { format } from 'date-fns'
 import {
   CHAT_PAGE_LIMIT,
   CHAT_UNREAD_CAP,
@@ -15,21 +14,15 @@ import {
   type SendChatMessageBody,
 } from '@repo/shared/src/api/general/chat/chat.schema'
 import type { ChatEvent } from '@repo/shared/src/api/general/chat/chatEvents'
-import {
-  NotificationArea,
-  QuietHoursMode,
-} from '@repo/shared/src/api/notificationAreas'
-import type { NotificationPreferencesPayload } from '@repo/shared/src/api/profile/notificationPreferences.schema'
 import useApiCall from '~/composables/utils/useApiCall'
 import {
   countCreatedMessage,
   toUnreadEntries,
   useChatUnreadState,
 } from '~/composables/useChatUnread'
-import useChatSound from '~/composables/utils/useChatSound'
+import useChatPing from '~/composables/utils/useChatPing'
 import useNewestRequest from '~/composables/utils/useNewestRequest'
 import usePermissions from '~/composables/usePermissions'
-import useTimeZone from '~/composables/useTimeZone'
 import useUser from '~/composables/useUser'
 
 const apiBasePath = '/general/chat'
@@ -60,24 +53,12 @@ const logFailure = (error: unknown) => {
   console.error(error)
 }
 
-// HH:mm strings of the same length compare like the minutes of the day, which is how the backend decides it too
-const isWithinHours = (minuteOfDay: string, start: string, end: string) => {
-  if (start === end) {
-    return false
-  }
-  if (start < end) {
-    return minuteOfDay >= start && minuteOfDay < end
-  }
-  return minuteOfDay >= start || minuteOfDay < end
-}
-
 // The state of the chat page: the sidebar, the open conversation with its messages, who is online and the blocked
 // users, kept up to date by the chat events of the live-updates socket.
 export default function useChat() {
   const { user } = useUser()
   const { checkPermissionByRouteName } = usePermissions()
-  const { inTimeZone } = useTimeZone()
-  const { ping } = useChatSound()
+  const { loadPreferences, notify } = useChatPing()
 
   const conversations = ref<ChatConversation[]>([])
   const openId = ref<number | null>(null)
@@ -87,7 +68,6 @@ export default function useChat() {
   const users = ref<ChatUser[]>([])
   const viewer = ref<ChatUser | null>(null)
   const blockedIds = ref<ReadonlySet<number>>(new Set())
-  const preferences = ref<NotificationPreferencesPayload | null>(null)
 
   const totalUnread = computed(() =>
     conversations.value.reduce((sum, { unreadCount }) => sum + unreadCount, 0),
@@ -149,20 +129,6 @@ export default function useChat() {
     const blocks = await useApiCall<ChatUser[]>('/profile/chat-blocks', {})
     if (blocks) {
       blockedIds.value = new Set(blocks.map(({ id }) => id))
-    }
-  }
-
-  // Without the preferences nothing is muted, so a user who can't read them hears every message.
-  const loadPreferences = async () => {
-    if (!checkPermissionByRouteName('profileNotificationsDetail')) {
-      return
-    }
-    const payload = await useApiCall<NotificationPreferencesPayload>(
-      '/profile/notifications',
-      {},
-    )
-    if (payload) {
-      preferences.value = payload
     }
   }
 
@@ -456,45 +422,13 @@ export default function useChat() {
     }
   }
 
-  const isQuietNow = () => {
-    const quietHours = preferences.value?.quietHours
-    if (quietHours === undefined || quietHours.mode === QuietHoursMode.OFF) {
-      return false
-    }
-    const hours =
-      quietHours.mode === QuietHoursMode.CUSTOM
-        ? quietHours
-        : preferences.value?.defaultQuietHours
-    if (!hours) {
-      return false
-    }
-    const minuteOfDay = format(new Date(), 'HH:mm', { in: inTimeZone.value })
-    return isWithinHours(minuteOfDay, hours.start, hours.end)
-  }
-
-  const isMuted = () => {
+  // A window that shows the page but lacks the focus (another window or app in front of it) counts as not looked
+  // at, so the blip still sounds there; reading follows the visibility alone.
+  const isWatched = (conversationId: number) => {
     return (
-      preferences.value?.mutedAreas.includes(NotificationArea.CHAT) ?? false
-    )
-  }
-
-  const isOpenAndVisible = (conversationId: number) => {
-    return (
-      openId.value === conversationId && document.visibilityState === 'visible'
-    )
-  }
-
-  const shouldPing = (message: ChatMessage, conversation: ChatConversation) => {
-    const viewerId = user.value.userId
-    const isMentioned =
-      viewerId !== null && message.mentionedUserIds.includes(viewerId)
-    return (
-      message.authorId !== viewerId &&
-      !blockedIds.value.has(message.authorId) &&
-      (conversation.kind !== ChatConversationKind.ROOM || isMentioned) &&
-      !isOpenAndVisible(message.conversationId) &&
-      !isMuted() &&
-      !isQuietNow()
+      openId.value === conversationId &&
+      document.visibilityState === 'visible' &&
+      document.hasFocus()
     )
   }
 
@@ -589,8 +523,12 @@ export default function useChat() {
     const conversation = conversations.value.find(
       ({ id }) => id === message.conversationId,
     )
-    if (conversation && shouldPing(message, conversation)) {
-      ping(message.id).catch(logFailure)
+    if (conversation) {
+      notify(message, {
+        isRoom: conversation.kind === ChatConversationKind.ROOM,
+        isBlocked: blockedIds.value.has(message.authorId),
+        isWatched: isWatched(message.conversationId),
+      })
     }
   }
 
