@@ -5,7 +5,12 @@ import {
 } from '@repo/shared/src/gameServers/queryGameServer'
 import { runRound } from './runRound'
 
-const config = { url: 'https://lan.example', token: 'secret-token' }
+const config = {
+  url: 'https://lan.example',
+  token: 'secret-token',
+  poll: true,
+  downloads: null,
+}
 
 const servers = [
   { id: 1, gamedigId: 'counterstrike2', ip: '10.0.0.1', port: '27015' },

@@ -1,0 +1,162 @@
+import { createHash } from 'node:crypto'
+import {
+  mkdir,
+  mkdtemp,
+  readFile,
+  readdir,
+  rm,
+  writeFile,
+} from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { AgentConfig } from '../config'
+import { nodeFs } from './folderFs'
+import { runDownloadRound } from './runDownloadRound'
+
+const content = 'hello lan party'
+const sha256 = (text: string) => createHash('sha256').update(text).digest('hex')
+
+let folder = ''
+let config: AgentConfig
+
+beforeEach(async () => {
+  folder = await mkdtemp(join(tmpdir(), 'round-'))
+  config = {
+    url: 'https://lan.example',
+    token: 'secret-token',
+    poll: false,
+    downloads: { folder, port: 8080, publicUrl: 'http://10.0.0.5:8080' },
+  }
+})
+afterEach(async () => {
+  await rm(folder, { recursive: true, force: true })
+})
+
+const answer = (status: number, body?: unknown) =>
+  new Response(body === undefined ? null : JSON.stringify(body), { status })
+
+const wantedItem = (downloadId: number, name = 'game.zip') => ({
+  downloadId,
+  name,
+  size: content.length,
+  checksum: sha256(content),
+  source: `https://lan.example/api/files/${name}`,
+})
+
+const deps = (fetchMock: typeof fetch, log = vi.fn()) => ({
+  fetch: fetchMock,
+  fs: nodeFs,
+  log,
+  now: () => 0,
+})
+
+const reportOf = (fetchMock: ReturnType<typeof vi.fn<typeof fetch>>) => {
+  const call = fetchMock.mock.calls.find(
+    ([url]) => url === 'https://lan.example/api/general/downloads/agent/report',
+  )
+  const body = call?.[1]?.body
+  return typeof body === 'string' ? (JSON.parse(body) as unknown) : undefined
+}
+
+describe('runDownloadRound', () => {
+  it('removes files that are no longer wanted', async () => {
+    await mkdir(join(folder, '9'))
+    await writeFile(join(folder, '9', 'old.zip'), 'old')
+    await mkdir(join(folder, '10'))
+    await writeFile(join(folder, '10', 'half.zip.part'), 'ol')
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(answer(200, []))
+      .mockResolvedValueOnce(answer(204))
+
+    await runDownloadRound(config, deps(fetchMock))
+
+    expect(await readdir(folder)).toEqual([])
+  })
+
+  it('keeps loose files', async () => {
+    await writeFile(join(folder, 'map.bsp'), 'xyz')
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(answer(200, []))
+      .mockResolvedValueOnce(answer(204))
+
+    await runDownloadRound(config, deps(fetchMock))
+
+    expect(await readFile(join(folder, 'map.bsp'), 'utf8')).toBe('xyz')
+  })
+
+  it('posts ready, fetching and the loose files', async () => {
+    await mkdir(join(folder, '1'))
+    await writeFile(join(folder, '1', 'game.zip'), content)
+    await writeFile(join(folder, 'map.bsp'), 'xyz')
+    // the first one that is not ready fails, so the second one is still waiting
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(
+        answer(200, [
+          wantedItem(1),
+          wantedItem(2, 'b.zip'),
+          wantedItem(3, 'c.zip'),
+        ]),
+      )
+      .mockResolvedValueOnce(answer(200, 'wrong content!!'))
+      .mockResolvedValueOnce(answer(204))
+
+    await runDownloadRound(config, deps(fetchMock))
+
+    expect(reportOf(fetchMock)).toEqual({
+      roles: ['downloads'],
+      publicUrl: 'http://10.0.0.5:8080',
+      downloads: [
+        { downloadId: 1, status: 'ready', bytes: content.length },
+        { downloadId: 2, status: 'failed', bytes: 0 },
+        { downloadId: 3, status: 'fetching', bytes: 0 },
+      ],
+      looseFiles: [{ name: 'map.bsp', size: 3 }],
+      freeBytes: expect.any(Number) as number,
+    })
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      1,
+      'https://lan.example/api/general/downloads/agent/wanted',
+      {
+        headers: { Authorization: 'Bearer secret-token' },
+        signal: expect.any(AbortSignal) as AbortSignal,
+      },
+    )
+  })
+
+  it('names both roles when the poll runs too', async () => {
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(answer(200, []))
+      .mockResolvedValueOnce(answer(204))
+
+    await runDownloadRound({ ...config, poll: true }, deps(fetchMock))
+
+    expect(reportOf(fetchMock)).toMatchObject({ roles: ['poll', 'downloads'] })
+  })
+
+  it('never throws on a failed request', async () => {
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockRejectedValue(new Error('fetch failed'))
+    const log = vi.fn()
+
+    await expect(
+      runDownloadRound(config, deps(fetchMock, log)),
+    ).resolves.toBeUndefined()
+
+    expect(log).toHaveBeenCalledWith(expect.stringContaining('fetch failed'))
+  })
+
+  it('logs a 401 as a wrong token', async () => {
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(answer(401))
+    const log = vi.fn()
+
+    await runDownloadRound(config, deps(fetchMock, log))
+
+    expect(log).toHaveBeenCalledWith(expect.stringContaining('token is wrong'))
+  })
+})

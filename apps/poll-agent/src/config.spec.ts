@@ -11,7 +11,12 @@ describe('readConfig', () => {
       },
     )
 
-    expect(config).toEqual({ url: 'https://flag.example', token: 'flag-token' })
+    expect(config).toEqual({
+      url: 'https://flag.example',
+      token: 'flag-token',
+      poll: true,
+      downloads: null,
+    })
   })
 
   it('reads the env alone', () => {
@@ -20,7 +25,12 @@ describe('readConfig', () => {
       LANLOFT_AGENT_TOKEN: 'env-token',
     })
 
-    expect(config).toEqual({ url: 'http://env.example', token: 'env-token' })
+    expect(config).toEqual({
+      url: 'http://env.example',
+      token: 'env-token',
+      poll: true,
+      downloads: null,
+    })
   })
 
   it('trims the token', () => {
@@ -57,5 +67,105 @@ describe('readConfig', () => {
     expect(() => readConfig(['--url', 'ftp://x', '--token', 'x'], {})).toThrow(
       /url/,
     )
+  })
+
+  it('keeps the poll on by default', () => {
+    const config = readConfig(
+      ['--url', 'https://lan.example', '--token', 'x'],
+      {},
+    )
+
+    expect(config.poll).toBe(true)
+    expect(config.downloads).toBeNull()
+  })
+
+  it('switches the poll off with --no-poll or LANLOFT_POLL', () => {
+    const base = ['--url', 'https://lan.example', '--token', 'x']
+    const downloads = ['--downloads', '--public-url', 'http://10.0.0.5:8080']
+
+    expect(readConfig([...base, ...downloads, '--no-poll'], {}).poll).toBe(
+      false,
+    )
+    expect(
+      readConfig([...base, ...downloads], { LANLOFT_POLL: 'false' }).poll,
+    ).toBe(false)
+  })
+
+  it('reads --downloads with --folder, --port and --public-url', () => {
+    const config = readConfig(
+      [
+        '--url',
+        'https://lan.example',
+        '--token',
+        'x',
+        '--downloads',
+        '--folder',
+        '/srv/files',
+        '--port',
+        '8081',
+        '--public-url',
+        'http://10.0.0.5:8081/',
+      ],
+      {},
+    )
+
+    expect(config.downloads).toEqual({
+      folder: '/srv/files',
+      port: 8081,
+      publicUrl: 'http://10.0.0.5:8081',
+    })
+  })
+
+  it('reads the downloads from the env', () => {
+    const config = readConfig([], {
+      LANLOFT_URL: 'https://lan.example',
+      LANLOFT_AGENT_TOKEN: 'x',
+      LANLOFT_DOWNLOADS: 'true',
+      LANLOFT_FOLDER: '/srv/files',
+      LANLOFT_PUBLIC_URL: 'http://10.0.0.5:8080',
+    })
+
+    expect(config.downloads).toEqual({
+      folder: '/srv/files',
+      port: 8080,
+      publicUrl: 'http://10.0.0.5:8080',
+    })
+  })
+
+  it('refuses --downloads without --public-url', () => {
+    expect(() =>
+      readConfig(
+        ['--url', 'https://lan.example', '--token', 'x', '--downloads'],
+        {},
+      ),
+    ).toThrow(/public-url/)
+  })
+
+  it('refuses a port that is no port', () => {
+    expect(() =>
+      readConfig(
+        [
+          '--url',
+          'https://lan.example',
+          '--token',
+          'x',
+          '--downloads',
+          '--public-url',
+          'http://10.0.0.5',
+          '--port',
+          '70000',
+        ],
+        {},
+      ),
+    ).toThrow(/port/)
+  })
+
+  it('refuses a start without any role', () => {
+    expect(() =>
+      readConfig(
+        ['--url', 'https://lan.example', '--token', 'x', '--no-poll'],
+        {},
+      ),
+    ).toThrow(/At least one/)
   })
 })

@@ -3,6 +3,8 @@ import {
   queryGameServer,
 } from '@repo/shared/src/gameServers/queryGameServer'
 import { readConfig, USAGE, type AgentConfig } from './config'
+import { runDownloadRound } from './downloads/runDownloadRound'
+import { nodeFs } from './downloads/folderFs'
 import { runRound } from './runRound'
 import { skipWhileRunning } from './skipWhileRunning'
 
@@ -19,11 +21,24 @@ try {
   process.exit(1)
 }
 
-log(
-  `Polling the game servers for ${config.url} every ${GAME_SERVER_POLL_INTERVAL_MS / 1000} s`,
-)
-const tick = skipWhileRunning(() =>
-  runRound(config, { fetch, query: queryGameServer, log }),
-)
-void tick()
-setInterval(() => void tick(), GAME_SERVER_POLL_INTERVAL_MS)
+// Each role has its own guard, so a slow fetch of a big file never holds back the poll of the game servers.
+const startRole = (round: () => Promise<void>) => {
+  const tick = skipWhileRunning(round)
+  void tick()
+  setInterval(() => void tick(), GAME_SERVER_POLL_INTERVAL_MS)
+}
+
+if (config.poll) {
+  log(
+    `Polling the game servers for ${config.url} every ${GAME_SERVER_POLL_INTERVAL_MS / 1000} s`,
+  )
+  startRole(() => runRound(config, { fetch, query: queryGameServer, log }))
+}
+if (config.downloads) {
+  log(
+    `Fetching the downloads of ${config.url} into ${config.downloads.folder} every ${GAME_SERVER_POLL_INTERVAL_MS / 1000} s`,
+  )
+  startRole(() =>
+    runDownloadRound(config, { fetch, fs: nodeFs, log, now: Date.now }),
+  )
+}
