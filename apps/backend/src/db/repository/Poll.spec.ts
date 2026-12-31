@@ -7,6 +7,9 @@ import UsersTestRepository from '~/tests/db/repositories/UsersTest'
 import PermissionGroupsTestRepository from '~/tests/db/repositories/PermissionGroupsTest'
 import getDrizzleClient, { DrizzleSetup } from '~/tests/setup/getDrizzleClient'
 
+// an hour before the seeded polls expire
+const BEFORE_EXPIRY = new Date('2025-10-10T11:00:00.000Z')
+
 describe('PollRepository', () => {
   let drizzleSetup: DrizzleSetup
   let repository: PollTestRepository
@@ -84,9 +87,14 @@ describe('PollRepository', () => {
       const [first, second, third] = poll.items
       const userA = await seedUser()
       const userB = await seedUser()
-      await repository.vote(poll.id, userA, [first.id, second.id])
-      await repository.vote(poll.id, userB, [first.id])
-      await repository.vote(other.id, userA, [other.items[1].id])
+      await repository.vote(
+        poll.id,
+        userA,
+        [first.id, second.id],
+        BEFORE_EXPIRY,
+      )
+      await repository.vote(poll.id, userB, [first.id], BEFORE_EXPIRY)
+      await repository.vote(other.id, userA, [other.items[1].id], BEFORE_EXPIRY)
 
       const polls = await repository.findAllWithResults(null)
 
@@ -109,8 +117,18 @@ describe('PollRepository', () => {
       const other = await repository.seedEntry()
       const user = await seedUser()
       const otherUser = await seedUser()
-      await repository.vote(poll.id, user, [poll.items[2].id, poll.items[0].id])
-      await repository.vote(poll.id, otherUser, [poll.items[1].id])
+      await repository.vote(
+        poll.id,
+        user,
+        [poll.items[2].id, poll.items[0].id],
+        BEFORE_EXPIRY,
+      )
+      await repository.vote(
+        poll.id,
+        otherUser,
+        [poll.items[1].id],
+        BEFORE_EXPIRY,
+      )
 
       const polls = await repository.findAllWithResults(user)
 
@@ -130,7 +148,12 @@ describe('PollRepository', () => {
     it('should return the poll with its items and voters', async () => {
       const poll = await repository.seedEntry({ multiSelect: true })
       const user = await seedUser()
-      await repository.vote(poll.id, user, [poll.items[0].id, poll.items[1].id])
+      await repository.vote(
+        poll.id,
+        user,
+        [poll.items[0].id, poll.items[1].id],
+        BEFORE_EXPIRY,
+      )
 
       const details = await repository.findDetails(poll.id)
 
@@ -181,7 +204,7 @@ describe('PollRepository', () => {
     ])
     const [kept, removed] = poll.items
     const user = await seedUser()
-    await repository.vote(poll.id, user, [kept.id, removed.id])
+    await repository.vote(poll.id, user, [kept.id, removed.id], BEFORE_EXPIRY)
 
     await repository.update(
       poll.id,
@@ -204,7 +227,7 @@ describe('PollRepository', () => {
   it('should refuse to change multiSelect of a poll with votes', async () => {
     const poll = await repository.seedEntry({ multiSelect: false })
     const user = await seedUser()
-    await repository.vote(poll.id, user, [poll.items[0].id])
+    await repository.vote(poll.id, user, [poll.items[0].id], BEFORE_EXPIRY)
 
     const result = await repository.update(
       poll.id,
@@ -282,7 +305,7 @@ describe('PollRepository', () => {
   it('should remove a poll with its items and votes', async () => {
     const poll = await repository.seedEntry()
     const user = await seedUser()
-    await repository.vote(poll.id, user, [poll.items[0].id])
+    await repository.vote(poll.id, user, [poll.items[0].id], BEFORE_EXPIRY)
 
     expect(await repository.remove(poll.id)).toBe(true)
     expect(await repository.remove(poll.id)).toBe(false)
@@ -293,7 +316,7 @@ describe('PollRepository', () => {
   it('should remove the votes of a deleted user', async () => {
     const poll = await repository.seedEntry()
     const user = await seedUser()
-    await repository.vote(poll.id, user, [poll.items[0].id])
+    await repository.vote(poll.id, user, [poll.items[0].id], BEFORE_EXPIRY)
 
     await usersRepository.deleteEntry(user)
 
@@ -305,12 +328,14 @@ describe('PollRepository', () => {
       const poll = await repository.seedEntry({ multiSelect: true })
       const user = await seedUser()
 
-      const voted = await repository.vote(poll.id, user, [
-        poll.items[0].id,
-        poll.items[1].id,
-      ])
+      const voted = await repository.vote(
+        poll.id,
+        user,
+        [poll.items[0].id, poll.items[1].id],
+        BEFORE_EXPIRY,
+      )
 
-      expect(voted).toBe(true)
+      expect(voted).toBe('voted')
       const votes = await repository.findVotes(poll.id)
       expect(votes).toMatchObject([
         { pollId: poll.id, itemId: poll.items[0].id, userId: user },
@@ -321,11 +346,16 @@ describe('PollRepository', () => {
     it('should refuse a second vote of the same user', async () => {
       const poll = await repository.seedEntry()
       const user = await seedUser()
-      await repository.vote(poll.id, user, [poll.items[0].id])
+      await repository.vote(poll.id, user, [poll.items[0].id], BEFORE_EXPIRY)
 
-      const voted = await repository.vote(poll.id, user, [poll.items[1].id])
+      const voted = await repository.vote(
+        poll.id,
+        user,
+        [poll.items[1].id],
+        BEFORE_EXPIRY,
+      )
 
-      expect(voted).toBe(false)
+      expect(voted).toBe('alreadyVoted')
       const votes = await repository.findVotes(poll.id)
       expect(votes.map((vote) => vote.itemId)).toEqual([poll.items[0].id])
     })
@@ -335,12 +365,56 @@ describe('PollRepository', () => {
       const user = await seedUser()
       const otherUser = await seedUser()
 
-      expect(await repository.vote(poll.id, user, [poll.items[0].id])).toBe(
-        true,
-      )
       expect(
-        await repository.vote(poll.id, otherUser, [poll.items[0].id]),
-      ).toBe(true)
+        await repository.vote(poll.id, user, [poll.items[0].id], BEFORE_EXPIRY),
+      ).toBe('voted')
+      expect(
+        await repository.vote(
+          poll.id,
+          otherUser,
+          [poll.items[0].id],
+          BEFORE_EXPIRY,
+        ),
+      ).toBe('voted')
+    })
+
+    it('should store no vote once the poll expired', async () => {
+      const poll = await repository.seedEntry()
+      const user = await seedUser()
+
+      const result = await repository.vote(
+        poll.id,
+        user,
+        [poll.items[0].id],
+        poll.expires,
+      )
+
+      expect(result).toBe('expired')
+      expect(await repository.findVotes(poll.id)).toEqual([])
+    })
+
+    it('should store no vote once the poll was closed', async () => {
+      const poll = await repository.seedEntry()
+      const user = await seedUser()
+      await repository.close(poll.id, BEFORE_EXPIRY)
+
+      const result = await repository.vote(
+        poll.id,
+        user,
+        [poll.items[0].id],
+        BEFORE_EXPIRY,
+      )
+
+      expect(result).toBe('expired')
+      expect(await repository.findVotes(poll.id)).toEqual([])
+    })
+
+    it('should answer notFound for an unknown poll', async () => {
+      const user = await seedUser()
+
+      expect(await repository.vote(0, user, [1], BEFORE_EXPIRY)).toBe(
+        'notFound',
+      )
     })
 
     describe('at the same time', () => {
@@ -369,12 +443,12 @@ describe('PollRepository', () => {
         const user = await seedUser()
 
         const results = await Promise.all([
-          poolRepository.vote(poll.id, user, [poll.items[0].id]),
-          poolRepository.vote(poll.id, user, [poll.items[1].id]),
-          poolRepository.vote(poll.id, user, [poll.items[0].id]),
+          poolRepository.vote(poll.id, user, [poll.items[0].id], BEFORE_EXPIRY),
+          poolRepository.vote(poll.id, user, [poll.items[1].id], BEFORE_EXPIRY),
+          poolRepository.vote(poll.id, user, [poll.items[0].id], BEFORE_EXPIRY),
         ])
 
-        expect(results.filter(Boolean)).toHaveLength(1)
+        expect(results.filter((result) => result === 'voted')).toHaveLength(1)
         expect(await repository.findVotes(poll.id)).toHaveLength(1)
       })
 
@@ -387,11 +461,16 @@ describe('PollRepository', () => {
 
         const results = await Promise.all(
           polls.map((poll) =>
-            poolRepository.vote(poll.id, user, [poll.items[0].id]),
+            poolRepository.vote(
+              poll.id,
+              user,
+              [poll.items[0].id],
+              BEFORE_EXPIRY,
+            ),
           ),
         )
 
-        expect(results).toEqual([true, true, true, true])
+        expect(results).toEqual(['voted', 'voted', 'voted', 'voted'])
       })
     })
   })

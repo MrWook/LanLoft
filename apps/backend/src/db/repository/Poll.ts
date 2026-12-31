@@ -28,6 +28,8 @@ export interface PollDetails extends PollTable {
 
 export type PollUpdateResult = 'updated' | 'notFound' | 'multiSelectLocked'
 
+export type PollVoteResult = 'voted' | 'notFound' | 'expired' | 'alreadyVoted'
+
 export interface PollItemChange {
   id?: number
   name: string
@@ -246,15 +248,24 @@ class PollRepository {
     pollId: number,
     userId: number,
     itemIds: number[],
-  ): Promise<boolean> {
+    now: Date,
+  ): Promise<PollVoteResult> {
     return await this.db.transaction(
       async (transaction) => {
-        await transaction
-          .select({ id: pollTable.id })
+        // The route checks the expiry before, but a close that ran in between set it to its now; close updates the
+        // row, so this lock waits for it and reads the expiry it wrote
+        const [poll] = await transaction
+          .select({ expires: pollTable.expires })
           .from(pollTable)
           .where(eq(pollTable.id, pollId))
           .for('update')
           .execute()
+        if (!poll) {
+          return 'notFound'
+        }
+        if (poll.expires <= now) {
+          return 'expired'
+        }
 
         // No locking read: without a vote it would lock the gap of the index, which the votes of the user on other
         // polls share, and their inserts would deadlock. Read committed sees the votes of the transaction that held
@@ -271,14 +282,14 @@ class PollRepository {
           .limit(1)
           .execute()
         if (existingVotes.length) {
-          return false
+          return 'alreadyVoted'
         }
 
         await transaction
           .insert(pollVotesTable)
           .values(itemIds.map((itemId) => ({ pollId, itemId, userId })))
           .execute()
-        return true
+        return 'voted'
       },
       { isolationLevel: 'read committed' },
     )

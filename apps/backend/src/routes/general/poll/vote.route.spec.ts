@@ -75,12 +75,12 @@ describe('POST /general/poll/:id/vote', () => {
     vi.spyOn(PollRepository.prototype, 'findDetails').mockResolvedValue(poll)
     const voteMock = vi
       .spyOn(PollRepository.prototype, 'vote')
-      .mockResolvedValue(true)
+      .mockResolvedValue('voted')
 
     const response = await vote([8])
 
     expect(response.statusCode).toBe(200)
-    expect(voteMock).toHaveBeenCalledWith(3, 5, [8])
+    expect(voteMock).toHaveBeenCalledWith(3, 5, [8], expect.any(Date))
   })
 
   it('should store several items of a multiple choice poll', async () => {
@@ -90,22 +90,41 @@ describe('POST /general/poll/:id/vote', () => {
     })
     const voteMock = vi
       .spyOn(PollRepository.prototype, 'vote')
-      .mockResolvedValue(true)
+      .mockResolvedValue('voted')
 
     const response = await vote([7, 8])
 
     expect(response.statusCode).toBe(200)
-    expect(voteMock).toHaveBeenCalledWith(3, 5, [7, 8])
+    expect(voteMock).toHaveBeenCalledWith(3, 5, [7, 8], expect.any(Date))
   })
 
   it('should refuse a second vote', async () => {
     vi.spyOn(PollRepository.prototype, 'findDetails').mockResolvedValue(poll)
-    vi.spyOn(PollRepository.prototype, 'vote').mockResolvedValue(false)
+    vi.spyOn(PollRepository.prototype, 'vote').mockResolvedValue('alreadyVoted')
 
     const response = await vote([8])
 
     expect(response.statusCode).toBe(400)
     expect(response.json().code).toBe('pollAlreadyVoted')
+  })
+
+  it('should refuse a vote when the poll was closed meanwhile', async () => {
+    vi.spyOn(PollRepository.prototype, 'findDetails').mockResolvedValue(poll)
+    vi.spyOn(PollRepository.prototype, 'vote').mockResolvedValue('expired')
+
+    const response = await vote([8])
+
+    expect(response.statusCode).toBe(400)
+    expect(response.json().code).toBe('pollExpired')
+  })
+
+  it('should answer 404 when the poll was removed meanwhile', async () => {
+    vi.spyOn(PollRepository.prototype, 'findDetails').mockResolvedValue(poll)
+    vi.spyOn(PollRepository.prototype, 'vote').mockResolvedValue('notFound')
+
+    const response = await vote([8])
+
+    expect(response.statusCode).toBe(404)
   })
 
   it('should refuse a vote once the poll expired', async () => {
