@@ -8,8 +8,11 @@ import UsersTestRepository from '~/tests/db/repositories/UsersTest'
 import PermissionGroupsTestRepository from '~/tests/db/repositories/PermissionGroupsTest'
 import getDrizzleClient, { DrizzleSetup } from '~/tests/setup/getDrizzleClient'
 import { randomUUID } from 'node:crypto'
-import { eq, inArray } from 'drizzle-orm'
+import { and, eq, inArray } from 'drizzle-orm'
 import gameFollowsTable from '~/src/db/schema/gameFollows'
+import ScheduledAnnouncementsTestRepository from '~/tests/db/repositories/ScheduledAnnouncementsTest'
+import { scheduledAnnouncementTargetsTable } from '~/src/db/schema/scheduledAnnouncements'
+import { AnnouncementTargetKind } from '@repo/shared/src/api/general/announcements/announcementTargets.schema'
 import tournamentsTable from '~/src/db/schema/tournament/tournaments'
 import {
   TournamentMode,
@@ -238,6 +241,66 @@ describe('GamesRepository', () => {
     await usersRepository.deleteEntry(movedUser.id)
     await usersRepository.deleteEntry(doubleUser.id)
     await permissionGroupsRepository.deleteEntry(permissionGroup.id)
+    await repository.deleteEntry(target.name)
+  })
+
+  it('should move the announcement targets of the source game to the target game', async () => {
+    const target = await repository.seedEntry({ etiId: null })
+    const source = await repository.seedEntry({ gamedigId: null })
+    const announcements = new ScheduledAnnouncementsTestRepository(
+      drizzleSetup.db,
+    )
+    const moved = await announcements.seedEntry()
+    const double = await announcements.seedEntry()
+    await drizzleSetup.db.insert(scheduledAnnouncementTargetsTable).values([
+      {
+        scheduledAnnouncementId: moved.id,
+        kind: AnnouncementTargetKind.GAME,
+        targetId: source.id,
+      },
+      {
+        scheduledAnnouncementId: double.id,
+        kind: AnnouncementTargetKind.GAME,
+        targetId: source.id,
+      },
+      {
+        scheduledAnnouncementId: double.id,
+        kind: AnnouncementTargetKind.GAME,
+        targetId: target.id,
+      },
+    ])
+
+    await repository.merge(target.name, source.name)
+
+    const rows = await drizzleSetup.db
+      .select()
+      .from(scheduledAnnouncementTargetsTable)
+      .where(
+        and(
+          inArray(scheduledAnnouncementTargetsTable.scheduledAnnouncementId, [
+            moved.id,
+            double.id,
+          ]),
+          eq(
+            scheduledAnnouncementTargetsTable.kind,
+            AnnouncementTargetKind.GAME,
+          ),
+        ),
+      )
+    expect(
+      rows
+        .map((row) => `${row.scheduledAnnouncementId}:${row.targetId}`)
+        .sort(),
+    ).toEqual([`${moved.id}:${target.id}`, `${double.id}:${target.id}`].sort())
+
+    await drizzleSetup.db
+      .delete(scheduledAnnouncementTargetsTable)
+      .where(
+        inArray(scheduledAnnouncementTargetsTable.scheduledAnnouncementId, [
+          moved.id,
+          double.id,
+        ]),
+      )
     await repository.deleteEntry(target.name)
   })
 

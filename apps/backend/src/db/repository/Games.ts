@@ -1,5 +1,5 @@
 import type { MySql2Database } from 'drizzle-orm/mysql2'
-import { asc, eq, inArray, sql } from 'drizzle-orm'
+import { and, asc, eq, inArray, sql } from 'drizzle-orm'
 import gamesTable, {
   GamesTable,
   GamesTableNew,
@@ -7,8 +7,13 @@ import gamesTable, {
 import tournamentsTable from '../schema/tournament/tournaments'
 import gameSearchTable from '../schema/gameSearch'
 import gameFollowsTable from '../schema/gameFollows'
+import { scheduledAnnouncementTargetsTable } from '../schema/scheduledAnnouncements'
+import { AnnouncementTargetKind } from '@repo/shared/src/api/general/announcements/announcementTargets.schema'
 
 type Transaction = Parameters<Parameters<MySql2Database['transaction']>[0]>[0]
+
+// The id is the database's to assign
+type GamesWrite = Omit<GamesTableNew, 'id'>
 
 export type GamesMergeResult =
   | { merged: Pick<GamesTable, 'gamedigId' | 'etiId'> }
@@ -65,7 +70,7 @@ class GamesRepository {
     return result.length ? result[0] : null
   }
 
-  async add(data: GamesTableNew): Promise<GamesTable> {
+  async add(data: GamesWrite): Promise<GamesTable> {
     const result = await this.db.insert(gamesTable).values(data).execute()
 
     return {
@@ -74,7 +79,7 @@ class GamesRepository {
     } as GamesTable
   }
 
-  async update(name: string, data: Partial<GamesTableNew>): Promise<void> {
+  async update(name: string, data: Partial<GamesWrite>): Promise<void> {
     await this.db
       .update(gamesTable)
       .set(data)
@@ -90,15 +95,16 @@ class GamesRepository {
     return result[0].affectedRows > 0
   }
 
-  async addMany(data: GamesTableNew[]): Promise<void> {
+  async addMany(data: GamesWrite[]): Promise<void> {
     if (data.length === 0) return
     await this.db.insert(gamesTable).values(data).execute()
   }
 
-  // Moves the merged ids, the tournaments, the game searches and the follows
-  // onto the target (every table that references games.name needs a line here,
-  // or the cascade of the delete drops its rows) and removes the source in one transaction, so a failure cannot leave both
-  // games with the same ids, the removal cannot take the game off its
+  // Moves the merged ids, the tournaments, the game searches, the follows and
+  // the announcement targets onto the target (every table that references
+  // games.name or games.id needs a line here, or the delete drops its rows or
+  // leaves them pointing at nothing) and removes the source in one
+  // transaction, so a failure cannot leave both games with the same ids, the removal cannot take the game off its
   // tournaments and cannot delete its searches. Both games are locked in the
   // order of their names and checked under the lock, so two merges of one
   // source at once can't give its ETI id to two games, and a game deleted in
@@ -154,6 +160,26 @@ class GamesRepository {
           SELECT userId, ${targetName}, createdAt FROM ${gameFollowsTable}
           WHERE gameName = ${sourceName}`,
       )
+      // An announcement that targets both games keeps the target of the target
+      // game, so the copy ignores the duplicate key and the delete removes the
+      // source's rows (no foreign key points at games.id).
+      await transaction.execute(
+        sql`UPDATE IGNORE ${scheduledAnnouncementTargetsTable}
+          SET targetId = ${targetGame.id}
+          WHERE kind = ${AnnouncementTargetKind.GAME} AND targetId = ${sourceGame.id}`,
+      )
+      await transaction
+        .delete(scheduledAnnouncementTargetsTable)
+        .where(
+          and(
+            eq(
+              scheduledAnnouncementTargetsTable.kind,
+              AnnouncementTargetKind.GAME,
+            ),
+            eq(scheduledAnnouncementTargetsTable.targetId, sourceGame.id),
+          ),
+        )
+        .execute()
       await transaction
         .delete(gamesTable)
         .where(eq(gamesTable.name, sourceName))
