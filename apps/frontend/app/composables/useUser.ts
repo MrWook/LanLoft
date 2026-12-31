@@ -1,4 +1,6 @@
 import useApiCall from '~/composables/utils/useApiCall'
+import useLeaveRouteIfNotAllowed from '~/composables/utils/useLeaveRouteIfNotAllowed'
+import useToast from '~/composables/utils/useToast'
 import {
   dropPushSubscription,
   forgetNotifications,
@@ -163,14 +165,17 @@ export default () => {
     return true
   }
 
-  // A view changes what the session may do, so `me` is read again (the permissions, and the bar follow it) and the
-  // socket opens again to carry the cookie with the new view. Resolves false when the change was refused.
+  // A view changes what the session may do, so `me` is read again (the permissions, and the bar follow it), the socket
+  // opens again to carry the cookie with the new view, and the open page leaves for the home page when the view does
+  // not hold it, or else loads its data again, as the group would see it. Resolves false when the change was refused.
   const changeViewAs = async (
     method: 'put' | 'delete',
     body?: ViewAsBodySchema,
   ) => {
     // grab the app before the first await, on the server the Nuxt context is gone after it
     const nuxtApp = useNuxtApp()
+    const leaveRouteIfNotAllowed = useLeaveRouteIfNotAllowed(nuxtApp)
+    const toast = useToast()
     const response = await useApiCall<ViewAsPayloadSchema>(
       '/authenticate/view-as',
       { method, ...(body && { body }) },
@@ -179,8 +184,18 @@ export default () => {
     if (!response) {
       return false
     }
-    await nuxtApp.runWithContext(() => checkUser())
+    const isChecked = await nuxtApp.runWithContext(() => checkUser())
+    // The view changed on the server, so the state is read from there. When that failed, the bar and the permissions
+    // would show the old view, so the user is told to reload.
+    if (!isChecked) {
+      toast.error(nuxtApp.$i18n.t('layout.viewAs.checkFailed'))
+      return false
+    }
     renewSocket()
+    const hasLeft = leaveRouteIfNotAllowed()
+    if (!hasLeft) {
+      await nuxtApp.runWithContext(() => refreshNuxtData())
+    }
     return true
   }
 

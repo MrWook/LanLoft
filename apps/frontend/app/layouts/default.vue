@@ -1,5 +1,10 @@
 <template>
-  <VApp :class="{ 'layout--unmeasured': !isViewportMeasured }">
+  <VApp
+    :class="{
+      'layout--unmeasured': !isViewportMeasured,
+      'layout--viewing': !!user.viewAs,
+    }"
+  >
     <!-- the first stop of the keyboard, so it doesn't have to tab through the whole menu on every page -->
     <a href="#main-content" class="skip-link" data-testid="skip-link">
       {{ $t('layout.skipToContent') }}
@@ -91,9 +96,20 @@ const isViewportMeasured = computed(() => width.value > 0)
 // by default) is permanent instead of temporary.
 // !important because Vuetify sets the inline layout styles on mount, a render
 // before it measured the viewport.
+// While a view runs, the bar of the view (44px, see ViewAsBar.vue) sits above the app bar.
 .layout--unmeasured {
   .v-main {
     --v-layout-top: 64px !important;
+  }
+
+  &.layout--viewing {
+    .v-main {
+      --v-layout-top: 108px !important;
+    }
+
+    .v-app-bar {
+      top: 44px !important;
+    }
   }
 
   @media (min-width: 1145px) {

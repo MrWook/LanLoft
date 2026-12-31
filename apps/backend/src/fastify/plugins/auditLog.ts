@@ -60,7 +60,10 @@ const auditLogPlugin: FastifyPluginAsync = async (fastify) => {
           ? detail.targetId
           : findTargetId(request.params, detail?.answerId ?? null),
       change: summarizeChange(request.body, detail?.change),
-      viewAsGroupId: readViewAsGroupId(request),
+      viewAsGroupId:
+        detail?.viewAsGroupId !== undefined
+          ? detail.viewAsGroupId
+          : readViewAsGroupId(request),
       createdAt: new Date(),
     }
     repository ??= new AuditLogRepository(fastify.db)

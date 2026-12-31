@@ -13,7 +13,7 @@ import type { ErrorBody } from '~/tests/utils/errorBody'
 
 // Stands in for the jwtVerify of the authentication hook, which sets request.user; the x-user-id header picks
 // another user than 5
-const setupApp = async ({ isLoggedIn = true } = {}) => {
+const setupApp = async ({ isLoggedIn = true, viewAsGroupId = 0 } = {}) => {
   const app = await setupFastify()
   app.decorate('config', createTestConfig())
   await registerJwt(app)
@@ -27,6 +27,13 @@ const setupApp = async ({ isLoggedIn = true } = {}) => {
           permissionGroupId: 2,
           isSuper: false,
           exp: new Date(),
+          ...(viewAsGroupId > 0 && {
+            viewAs: {
+              permissionGroupId: viewAsGroupId,
+              name: 'crew',
+              isViewerSuper: false,
+            },
+          }),
         }
       : null
   })
@@ -119,6 +126,22 @@ describe('PUT /profile/password', () => {
       isSuper: false,
       passwordChangedAt: passwordChangedAt!.getTime() / 1000,
     })
+  })
+
+  it('should keep the view of the session', async () => {
+    vi.spyOn(UsersRepository.prototype, 'findById').mockResolvedValue(
+      storedUser(),
+    )
+    vi.spyOn(UsersRepository.prototype, 'update').mockResolvedValue(null)
+    const app = await setupApp({ viewAsGroupId: 7 })
+
+    const response = await changePassword(app)
+
+    expect(response.statusCode).toBe(200)
+    const cookie = response.cookies.find(
+      (entry) => entry.name === 'authorization',
+    )
+    expect(app.jwt.verify(cookie!.value)).toMatchObject({ viewAsGroupId: 7 })
   })
 
   // the sockets would only notice on their next heartbeat that the sessions from before the change ended

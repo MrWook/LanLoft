@@ -15,6 +15,9 @@ export interface AuditDetail {
   // The row names no user id, as the id may belong to someone else by the time it is written, e.g. after a restore
   // replaced the users; the name in the row and the change still say who it was
   isWithoutUserId?: boolean
+  // The view the row names when it is not the one the request ran in: the start of a view carries the new group, and
+  // the logout, which reads no session user, the group of the token.
+  viewAsGroupId?: number | null
 }
 
 type AuditState = AuditDetail & { isForced: boolean; answerId: number | null }
@@ -41,6 +44,9 @@ export const auditRequest = (
   if (detail.scope !== undefined) state.scope = detail.scope
   if (detail.isWithoutUserId !== undefined) {
     state.isWithoutUserId = detail.isWithoutUserId
+  }
+  if (detail.viewAsGroupId !== undefined) {
+    state.viewAsGroupId = detail.viewAsGroupId
   }
   if (detail.change !== undefined) {
     state.change = { ...state.change, ...detail.change }

@@ -95,6 +95,21 @@ describe('auditLog plugin', () => {
     })
   })
 
+  it('names the view the route sets, not the one the request ran in', async () => {
+    const { app, createMock } = await setupApp(7)
+    app.put('/switch', permission('viewAsGroup'), async (request) => {
+      auditRequest(request, { viewAsGroupId: 9 })
+      return { ok: true }
+    })
+
+    await app.inject({ method: 'PUT', url: '/switch' })
+
+    await vi.waitFor(() => {
+      expect(createMock).toHaveBeenCalledTimes(1)
+    })
+    expect(createMock.mock.calls[0][0]).toMatchObject({ viewAsGroupId: 9 })
+  })
+
   it('leaves the view empty for an entry written without one', async () => {
     const { app, createMock } = await setupApp()
     app.put('/items/:id', permission('itemsEdit'), async () => ({ ok: true }))

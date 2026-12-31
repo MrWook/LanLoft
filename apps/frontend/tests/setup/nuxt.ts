@@ -165,6 +165,7 @@ beforeEach(() => {
     }),
   )
   vi.stubGlobal('reloadNuxtApp', vi.fn())
+  vi.stubGlobal('refreshNuxtData', vi.fn())
   vi.stubGlobal(
     'createError',
     vi.fn((input: { statusCode: number; statusMessage?: string }) =>

@@ -2776,6 +2776,7 @@
   "copyToClipboard": "In die Zwischenablage kopieren",
   "layout": {
     "viewAs": {
+      "checkFailed": "Die Ansicht konnte nicht vom Server gelesen werden. Lade die Seite neu.",
       "bar": "Ansicht als",
       "exit": "Beenden",
       "menu": "Als Gruppe ansehen",

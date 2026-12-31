@@ -10,6 +10,11 @@ import { getReconnectSpy } from '~~/tests/utils/liveUpdates'
 import useUser from './useUser'
 
 vi.mock('~/composables/utils/useApiCall')
+// the menu decides which routes the permissions open, the specs of usePermissions cover it
+const checkIfRouteIsAllowed = vi.hoisted(() => vi.fn(() => true))
+vi.mock('~/composables/usePermissions', () => ({
+  default: () => ({ checkIfRouteIsAllowed }),
+}))
 vi.mock('~/composables/utils/useNotificationOptIn', () => ({
   dropPushSubscription: vi.fn(),
   forgetNotifications: vi.fn(),
@@ -390,6 +395,60 @@ describe('useUser', () => {
       )
       expect(user.value.viewAs).toBeNull()
       expect(getReconnectSpy()).toHaveBeenCalledOnce()
+    })
+
+    const meOfView = {
+      status: MeStatus.LOGGED_IN,
+      username: 'admin',
+      userId: 1,
+      exp: '2026-10-16T12:00:00.000Z',
+      isSuper: false,
+      viewAs: viewedGroup,
+      permissions: ['pollVote'],
+    }
+
+    it('should leave a page the viewed group does not hold for the home page', async () => {
+      vi.mocked(useApiCall)
+        .mockResolvedValueOnce(true)
+        .mockResolvedValueOnce(meOfView)
+      useRoute().path = '/admin/permissionGroups'
+      checkIfRouteIsAllowed.mockReturnValueOnce(false)
+      const { startViewAs } = useUser()
+
+      await startViewAs(3)
+
+      expect(navigateTo).toHaveBeenCalledWith('/')
+      expect(useNuxtApp().$i18n.t).toHaveBeenCalledWith('pageNoLongerAllowed')
+      expect(refreshNuxtData).not.toHaveBeenCalled()
+    })
+
+    it('should load the data of a page that stays open again', async () => {
+      vi.mocked(useApiCall)
+        .mockResolvedValueOnce(true)
+        .mockResolvedValueOnce(meOfView)
+      useRoute().path = '/'
+      checkIfRouteIsAllowed.mockReturnValueOnce(true)
+      const { startViewAs } = useUser()
+
+      await startViewAs(3)
+
+      expect(navigateTo).not.toHaveBeenCalled()
+      expect(refreshNuxtData).toHaveBeenCalledOnce()
+    })
+
+    it('should tell when the new view could not be read', async () => {
+      vi.mocked(useApiCall)
+        .mockResolvedValueOnce(true)
+        .mockResolvedValueOnce(null)
+      const { startViewAs } = useUser()
+
+      expect(await startViewAs(3)).toBe(false)
+
+      expect(navigateTo).not.toHaveBeenCalled()
+      expect(refreshNuxtData).not.toHaveBeenCalled()
+      expect(useNuxtApp().$i18n.t).toHaveBeenCalledWith(
+        'layout.viewAs.checkFailed',
+      )
     })
 
     it('should keep the state and the socket when the view is refused', async () => {

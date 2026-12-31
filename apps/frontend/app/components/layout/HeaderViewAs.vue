@@ -38,12 +38,13 @@ const { user, startViewAs } = useUser()
 const { checkPermissionByRouteName } = usePermissions()
 const { types } = useTypes()
 
-// The admin group would show nothing new, so the backend refuses it. A view in progress is left with its bar.
+// The admin group would show nothing new, so the backend refuses it. During a view the permissions are those of the
+// viewed group, which may not hold the permission, so the view itself tells the picker is the admin's: the backend
+// checks the real permission and switches the view directly.
 const isAllowed = computed(() => {
   return (
     user.value.isLoggedIn &&
-    !user.value.viewAs &&
-    checkPermissionByRouteName(VIEW_AS_PERMISSION)
+    (!!user.value.viewAs || checkPermissionByRouteName(VIEW_AS_PERMISSION))
   )
 })
 const groups = computed(() => {

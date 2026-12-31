@@ -139,6 +139,7 @@ describe('PUT /view-as', () => {
     expect(audits[0]).toMatchObject({
       isForced: true,
       targetId: 7,
+      viewAsGroupId: 7,
       change: { action: 'viewAsStart', groupName: 'crew' },
     })
     expect(audits[1]).toMatchObject({

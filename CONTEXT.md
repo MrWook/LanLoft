@@ -267,6 +267,10 @@ _Avoid_: Role
 A User flagged to bypass all permission checks entirely, regardless of permission group.
 _Avoid_: Admin, superadmin
 
+**View**:
+An admin sees and uses the app with the permissions of one Permission group (never more than their own), with a bar on every page until they exit; what they change is saved under their own name, and the Audit log marks the entries "as" the group. Started and ended by the admin with the `viewAsGroup` permission; the `admin` group can't be viewed.
+_Avoid_: Impersonation, switch user, preview, view as user (it is a group, never a User)
+
 **Self registration**:
 A visitor creates their own account from the login while the setting is on; the big screen's QR code then leads to it (`/?signUp=1`).
 _Avoid_: Registration (a Tournament's is a sign-up of a team), sign-up (the Tournament term)

@@ -64,6 +64,10 @@ a group, or use the eye icon in the header. A bar at the top of every page says 
 ends the view. You get what the group holds, but never more than your own account holds, and what you change is
 saved under your own name. The view has no time limit and stays until you exit it. The `admin` group can't be viewed.
 
+Starting a view takes you to the home page when the group can't open the page you are on, and the page you stay on
+loads its data again. To look at another group, pick it with the eye icon while the view runs, you don't have to exit
+first. Changing your own password in a view keeps the view, and logging out ends it.
+
 **Who can do it:** the `admin`, who holds the permission **View as a group**.
 
 ## During the party

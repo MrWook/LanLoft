@@ -64,6 +64,8 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
       await setSessionCookie(fastify, reply, user, group.id)
       auditRequest(request, {
         targetId: group.id,
+        // a switch from another view runs in the old one, the entry belongs to the new
+        viewAsGroupId: group.id,
         change: { action: 'viewAsStart', groupName: group.name },
       })
     },

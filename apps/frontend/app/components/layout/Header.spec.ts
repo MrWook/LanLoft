@@ -277,13 +277,28 @@ describe('Header', () => {
       expect(screen.queryByTestId('header-view-as')).not.toBeInTheDocument()
     })
 
-    it('should hide View as while a view is running', () => {
+    it('should switch the view directly while one is running, also when the viewed group lacks the permission', async () => {
+      vi.mocked(useApiCall)
+        .mockResolvedValueOnce(true)
+        .mockResolvedValueOnce({
+          status: MeStatus.LOGGED_IN,
+          viewAs: { permissionGroupId: 3, name: 'Helpers' },
+          permissions: [],
+        })
       grantViewAs()
-      useUser().user.value.viewAs = { permissionGroupId: 3, name: 'Helpers' }
-
+      useUser().user.value.viewAs = { permissionGroupId: 4, name: 'Cooks' }
+      useUser().user.value.permissions = []
       renderHeader()
 
-      expect(screen.queryByTestId('header-view-as')).not.toBeInTheDocument()
+      await userEvent.click(screen.getByTestId('header-view-as'))
+      await userEvent.click(await screen.findByText('Helpers'))
+
+      expect(useApiCall).toHaveBeenNthCalledWith(
+        1,
+        '/authenticate/view-as',
+        { method: 'put', body: { permissionGroupId: 3 } },
+        'viewAs',
+      )
     })
   })
 })

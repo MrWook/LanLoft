@@ -145,14 +145,14 @@ const data = useLastLoaded(loaded, {
 })
 const isLoadFailed = useLoadFailed(loaded)
 
-// The admin group would show nothing new, so the backend refuses it, and a view in progress ends first.
+// The admin group would show nothing new, so the backend refuses it. A view in progress is switched directly, and its
+// permissions are the viewed group's, so the view itself tells the admin holds the permission (the backend checks it).
 const { user, startViewAs } = useUser()
 const { checkPermissionByRouteName } = usePermissions()
 const isViewAsAllowed = (group: ListPermissionGroupsEntry) => {
   return (
-    !user.value.viewAs &&
     group.name !== ADMIN_PERMISSION_GROUP_NAME &&
-    checkPermissionByRouteName(VIEW_AS_PERMISSION)
+    (!!user.value.viewAs || checkPermissionByRouteName(VIEW_AS_PERMISSION))
   )
 }
 

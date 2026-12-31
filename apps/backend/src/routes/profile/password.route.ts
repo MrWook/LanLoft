@@ -84,7 +84,13 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
         mustChangePassword: false,
         passwordChangedAt,
       })
-      await setSessionCookie(fastify, reply, { ...user, passwordChangedAt })
+      // the view goes on, the password change is no reason to end it
+      await setSessionCookie(
+        fastify,
+        reply,
+        { ...user, passwordChangedAt },
+        request.user?.viewAs?.permissionGroupId,
+      )
       // The sockets of the sessions from before would only notice on their next heartbeat; the browsers reconnect with
       // the new token
       fastify.liveUpdates.closeUser(user.id)

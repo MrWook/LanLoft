@@ -7,6 +7,7 @@ import { LiveUpdateTopic } from '@repo/shared/src/api/liveUpdates/liveUpdates.sc
 import { publishLiveUpdate } from '~~/tests/utils/liveUpdates'
 import userEvent from '@testing-library/user-event'
 import { renderAsyncComponent } from '~~/tests/utils/renderComponent'
+import useUser from '~/composables/useUser'
 import grantPermissions from '~~/tests/utils/grantPermissions'
 import useApiCall from '~/composables/utils/useApiCall'
 import usePermissionGroups from '~/composables/pages/admin/usePermissionGroups'
@@ -235,6 +236,23 @@ describe('permission groups page', () => {
         within(getRow('admin')).queryByTestId('button-view-as'),
       ).not.toBeInTheDocument()
       expect(table().getAllByTestId('button-view-as')).toHaveLength(4)
+    })
+
+    it('should switch the view directly while one is running', async () => {
+      mockPermissionGroups()
+      useUser().user.value.viewAs = { permissionGroupId: 4, name: 'Cooks' }
+      vi.mocked(useApiCall).mockResolvedValue(null)
+      await renderPage()
+
+      await userEvent.click(
+        within(getRow('Helpers')).getByTestId('button-view-as'),
+      )
+
+      expect(useApiCall).toHaveBeenCalledWith(
+        '/authenticate/view-as',
+        { method: 'put', body: { permissionGroupId: 3 } },
+        'viewAs',
+      )
     })
 
     it('should offer no view without the permission', async () => {

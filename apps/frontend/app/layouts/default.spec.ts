@@ -223,4 +223,14 @@ describe('default layout', () => {
       'layout.viewAs.bar',
     )
   })
+
+  it('should mark the app while a view runs, so the unmeasured render makes room for the bar', () => {
+    useUser().user.value.viewAs = { permissionGroupId: 3, name: 'Helpers' }
+
+    const { container } = renderLayout()
+
+    expect(
+      container.querySelector('.v-application.layout--viewing'),
+    ).not.toBeNull()
+  })
 })

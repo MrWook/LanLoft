@@ -214,13 +214,19 @@ const routes: FastifyPluginAsyncTypebox = async (fastify) => {
 
       // an admin who sets their own password here stays logged in in this session, like on the profile
       if (passwordChangedAt && request.user?.userId === userData.id) {
-        await setSessionCookie(fastify, reply, {
-          id: userData.id,
-          username: request.body.username,
-          permissionGroupId: request.body.permissionGroupId,
-          isSuper,
-          passwordChangedAt,
-        })
+        await setSessionCookie(
+          fastify,
+          reply,
+          {
+            id: userData.id,
+            username: request.body.username,
+            permissionGroupId: request.body.permissionGroupId,
+            isSuper,
+            passwordChangedAt,
+          },
+          // the view goes on, the password change is no reason to end it
+          request.user.viewAs?.permissionGroupId,
+        )
       }
     },
   )

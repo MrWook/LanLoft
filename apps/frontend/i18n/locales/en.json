@@ -2776,6 +2776,7 @@
   "copyToClipboard": "Copy to clipboard",
   "layout": {
     "viewAs": {
+      "checkFailed": "The view could not be read from the server. Reload the page.",
       "bar": "Viewing as",
       "exit": "Exit",
       "menu": "View as a group",

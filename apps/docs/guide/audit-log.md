@@ -15,7 +15,8 @@ when something changed and nobody knows who did it.
 ![The audit log](../../e2e/visual/__screenshots__/darwin/pages/admin-audit-log.png)
 
 ::: details What it keeps
-An entry an admin made while viewing the app as a group shows "as" and the group.
+An entry an admin made while viewing the app as a group shows "as" and the group. Starting and ending a view are
+entries too, also when the logout ends it, and a switch from one group to another is logged as a start of the new one.
 Passwords and tokens are never stored. Entries are deleted after a year. When an attendee deletes their account, their
 own entries lose the name; what staff did stays.
 :::

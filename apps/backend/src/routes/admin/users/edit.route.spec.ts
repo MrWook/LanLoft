@@ -20,7 +20,7 @@ import editUserRoute from './edit.route'
 import type { ErrorBody } from '~/tests/utils/errorBody'
 
 // Stands in for the jwtVerify of the authentication hook, which sets request.user
-const setupApp = async ({ isSuper = false } = {}) => {
+const setupApp = async ({ isSuper = false, viewAsGroupId = 0 } = {}) => {
   const app = await setupFastify()
   app.decorate('config', createTestConfig())
   app.decorate('liveUpdates', new LiveUpdatesService())
@@ -44,6 +44,13 @@ const setupApp = async ({ isSuper = false } = {}) => {
       permissionGroupId: 1,
       isSuper,
       exp: new Date(),
+      ...(viewAsGroupId > 0 && {
+        viewAs: {
+          permissionGroupId: viewAsGroupId,
+          name: 'crew',
+          isViewerSuper: isSuper,
+        },
+      }),
     }
   })
   await app.register(pluginRoutes)
@@ -257,6 +264,23 @@ describe('PUT /admin/users/edit/:id', () => {
     expect(passwordChangedAt!.getMilliseconds()).toBe(0)
     // the admin's own session is another one's
     expect(response.cookies).toHaveLength(0)
+  })
+
+  it('should keep the view of an admin who sets their own password', async () => {
+    mockUser({ ...existingUser, id: 1, username: 'admin' })
+    const app = await setupApp({ viewAsGroupId: 3 })
+
+    const response = await app.inject({
+      method: 'PUT',
+      url: '/edit/1',
+      payload: { ...body, username: 'admin', password: 'new-secret' },
+    })
+
+    expect(response.statusCode).toBe(200)
+    const cookie = response.cookies.find(
+      (entry) => entry.name === 'authorization',
+    )
+    expect(app.jwt.verify(cookie!.value)).toMatchObject({ viewAsGroupId: 3 })
   })
 
   it('should keep the session of an admin who sets their own password', async () => {
