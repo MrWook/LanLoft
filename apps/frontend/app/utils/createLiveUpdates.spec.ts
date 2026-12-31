@@ -263,6 +263,20 @@ describe('createLiveUpdates', () => {
     expect(onRules).toHaveBeenCalledOnce()
   })
 
+  it('should not call a server restart listener after a reconnect, as it would reload the page', async () => {
+    const liveUpdates = create()
+    const onRestart = vi.fn()
+    liveUpdates.subscribe(LiveUpdateTopic.SERVER_RESTART, onRestart)
+    latestSocket().open()
+
+    latestSocket().drop()
+    await vi.advanceTimersByTimeAsync(1000)
+    latestSocket().open()
+    await waitForRefresh()
+
+    expect(onRestart).not.toHaveBeenCalled()
+  })
+
   it('should call a listener of several topics once after a reconnect', async () => {
     const liveUpdates = create()
     const listener = vi.fn()

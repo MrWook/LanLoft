@@ -6,7 +6,7 @@ import {
   LIVE_UPDATES_PING,
   LIVE_UPDATES_PONG,
   type LiveUpdatesMessage,
-  type LiveUpdateTopic,
+  LiveUpdateTopic,
 } from '@repo/shared/src/api/liveUpdates/liveUpdates.schema'
 
 type Listener = () => void
@@ -143,7 +143,13 @@ const createLiveUpdates = (apiUrl: string): LiveUpdates => {
       hasConnected = true
       if (hasMissedUpdates) {
         hasMissedUpdates = false
-        notifyLater([...listeners.keys()])
+        // A restart is no data to refetch: its listeners reload the page, which every logout would do then, as it
+        // opens a new socket.
+        notifyLater(
+          [...listeners.keys()].filter(
+            (topic) => topic !== LiveUpdateTopic.SERVER_RESTART,
+          ),
+        )
       }
     },
     onDisconnected(_ws, event) {
